@@ -17,7 +17,6 @@ import androidx.webkit.WebViewClientCompat;
 import com.rutinitas.islamic.MainActivity;
 
 import defpackage.o0;
-import defpackage.u;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
@@ -37,14 +36,13 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
             MainActivity mainActivity = this.c;
             ActivityManager activityManager = (ActivityManager) mainActivity.getSystemService(ActivityManager.class);
             boolean z = true;
-            byte b = 0;
             boolean z2 = activityManager == null || activityManager.isLowRamDevice() || activityManager.getMemoryClass() <= 128;
             if (activityManager != null && !activityManager.isLowRamDevice() && activityManager.getMemoryClass() > 256) {
                 z = false;
             }
             webView.evaluateJavascript("document.documentElement.classList.add('android-webview');document.documentElement.classList.toggle('mid-low-device', " + z + ");document.documentElement.classList.toggle('low-end-device', " + z2 + ")", null);
             if (Build.VERSION.SDK_INT >= 33) {
-                webView.post(new u(mainActivity, b));
+                webView.post(mainActivity::registerBackCallback);
             }
         }
     }
