@@ -16,8 +16,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import com.rutinitas.R;
-import com.rutinitas.islamic.LockScreenPreviewActivity;
-import defpackage.o;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
@@ -96,7 +94,7 @@ public final class LockScreenPreviewActivity extends Activity {
         linearLayout.setBackground(gradientDrawable);
         linearLayout.setClickable(true);
         linearLayout.setFocusable(true);
-        linearLayout.setOnClickListener(new o());
+        linearLayout.setOnClickListener(view -> {});
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setGravity(16);
         linearLayout2.setOrientation(0);

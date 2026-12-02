@@ -21,15 +21,14 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import com.rutinitas.R;
-import com.rutinitas.islamic.MainActivity;
-import defpackage.a0;
-import defpackage.d;
+import com.rutinitas.islamic.bridge.RutinitasJsBridge;
+
 import defpackage.f0;
 import defpackage.i;
 import defpackage.n0;
 import defpackage.o0;
-import defpackage.v;
-import defpackage.w;
+import com.rutinitas.islamic.web.RutinitasWebViewClient;
+import com.rutinitas.islamic.web.RutinitasWebChromeClient;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -38,25 +37,25 @@ import java.util.ArrayList;
 /* JADX INFO: loaded from: classes.dex */
 public final class MainActivity extends Activity {
     public static final /* synthetic */ int r = 0;
-    public WebView a;
-    public FrameLayout b;
-    public OnBackInvokedCallback c;
-    public boolean d;
-    public ValueCallback e;
-    public GeolocationPermissions.Callback f;
-    public String g;
-    public String h;
-    public String i;
-    public String j;
-    public String k;
-    public int l;
-    public boolean m;
-    public boolean n;
-    public boolean o;
-    public String p = "";
-    public boolean q;
+    public WebView webView;
+    public FrameLayout rootContainer;
+    public OnBackInvokedCallback backCallback;
+    public boolean isBackCallbackRegistered;
+    public ValueCallback filePathCallback;
+    public GeolocationPermissions.Callback geoCallback;
+    public String geoOrigin;
+    public String pendingBackupFileName;
+    public String pendingBackupJson;
+    public String lockScreenTitle;
+    public String lockScreenText;
+    public int remainingSeconds;
+    public boolean hasCountdown;
+    public boolean isLockScreenActive;
+    public boolean hasRequestedNotificationPerm;
+    public String lastNotificationSignature = "";
+    public boolean isDarkTheme;
 
-    public static String a(String str, String str2, int i) {
+    public static String truncateText(String str, String str2, int i) {
         String strReplaceAll = str == null ? "" : str.trim().replaceAll("\\s+", " ");
         if (!strReplaceAll.isEmpty()) {
             str2 = strReplaceAll;
@@ -67,7 +66,7 @@ public final class MainActivity extends Activity {
         return str2.substring(0, i - 1).trim() + "…";
     }
 
-    public static boolean e(Uri uri) {
+    public static boolean isAppAssetUri(Uri uri) {
         if (uri != null && "https".equalsIgnoreCase(uri.getScheme()) && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())) {
             return (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
         }
@@ -92,7 +91,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    public final void b() {
+    public final void setupWebView() {
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & 2) != 0);
         ArrayList arrayList = new ArrayList();
         arrayList.add(new f0(new i(this)));
@@ -107,36 +106,36 @@ public final class MainActivity extends Activity {
             arrayList2.add(new n0(f0Var.a));
         }
         o0 o0Var = new o0(arrayList2);
-        this.a.getSettings().setJavaScriptEnabled(true);
-        this.a.getSettings().setDomStorageEnabled(true);
-        this.a.getSettings().setDatabaseEnabled(true);
-        this.a.getSettings().setGeolocationEnabled(true);
-        this.a.getSettings().setAllowFileAccess(false);
-        this.a.getSettings().setAllowContentAccess(true);
-        this.a.getSettings().setSupportZoom(false);
-        this.a.getSettings().setBuiltInZoomControls(false);
-        this.a.getSettings().setDisplayZoomControls(false);
-        this.a.getSettings().setMixedContentMode(1);
+        this.webView.getSettings().setJavaScriptEnabled(true);
+        this.webView.getSettings().setDomStorageEnabled(true);
+        this.webView.getSettings().setDatabaseEnabled(true);
+        this.webView.getSettings().setGeolocationEnabled(true);
+        this.webView.getSettings().setAllowFileAccess(false);
+        this.webView.getSettings().setAllowContentAccess(true);
+        this.webView.getSettings().setSupportZoom(false);
+        this.webView.getSettings().setBuiltInZoomControls(false);
+        this.webView.getSettings().setDisplayZoomControls(false);
+        this.webView.getSettings().setMixedContentMode(1);
         GeolocationPermissions geolocationPermissions = GeolocationPermissions.getInstance();
         geolocationPermissions.clear("https://appassets.androidplatform.net");
         geolocationPermissions.clear("https://appassets.androidplatform.net/");
-        this.a.addJavascriptInterface(new a0(this), "RutinitasAndroid");
-        this.a.setWebViewClient(new v(this, o0Var));
-        this.a.setWebChromeClient(new w(this));
+        this.webView.addJavascriptInterface(new RutinitasJsBridge(this), "RutinitasAndroid");
+        this.webView.setWebViewClient(new RutinitasWebViewClient(this, o0Var));
+        this.webView.setWebChromeClient(new RutinitasWebChromeClient(this));
     }
 
-    public final SharedPreferences c() {
+    public final SharedPreferences getSurfacePrefs() {
         return getSharedPreferences("routine_surfaces", 0);
     }
 
-    public final void d() {
+    public final void handleBackNavigation() {
         WindowInsets rootWindowInsets;
-        if (this.a == null) {
+        if (this.webView == null) {
             super.onBackPressed();
             return;
         }
         if (Build.VERSION.SDK_INT < 30 || (rootWindowInsets = getWindow().getDecorView().getRootWindowInsets()) == null || !rootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-            this.a.evaluateJavascript("(() => { const quran = document.getElementById('quranReader'); const quranClose = document.getElementById('quranCloseBtn'); if (quran && !quran.classList.contains('hidden') && quranClose) { quranClose.click(); return 'closed'; } const close = document.getElementById('closeSettingsBtn'); const overlay = document.getElementById('settingsOverlay'); if (overlay && !overlay.classList.contains('hidden') && close) { close.click(); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
+            this.webView.evaluateJavascript("(() => { const quran = document.getElementById('quranReader'); const quranClose = document.getElementById('quranCloseBtn'); if (quran && !quran.classList.contains('hidden') && quranClose) { quranClose.click(); return 'closed'; } const close = document.getElementById('closeSettingsBtn'); const overlay = document.getElementById('settingsOverlay'); if (overlay && !overlay.classList.contains('hidden') && close) { close.click(); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
                 @Override // android.webkit.ValueCallback
                 public final void onReceiveValue(Object obj) {
                     int i = MainActivity.r;
@@ -149,7 +148,7 @@ public final class MainActivity extends Activity {
         }
         View currentFocus = getCurrentFocus();
         if (currentFocus == null) {
-            currentFocus = this.a;
+            currentFocus = this.webView;
         }
         InputMethodManager inputMethodManager = (InputMethodManager) getSystemService("input_method");
         if (inputMethodManager != null) {
@@ -157,27 +156,27 @@ public final class MainActivity extends Activity {
         }
     }
 
-    public final void f() {
+    public final void updateOngoingNotification() {
         Notification.Builder builder;
         Notification.Builder builder2;
         int i;
-        String str = this.j + "|" + this.k + "|" + this.m + "|" + (this.m ? this.l / 60 : 0);
-        if (str.equals(this.p)) {
+        String str = this.lockScreenTitle + "|" + this.lockScreenText + "|" + this.hasCountdown + "|" + (this.hasCountdown ? this.remainingSeconds / 60 : 0);
+        if (str.equals(this.lastNotificationSignature)) {
             return;
         }
-        this.p = str;
-        PendingIntent activity = PendingIntent.getActivity(this, 2401, new Intent(this, (Class<?>) LockScreenPreviewActivity.class).addFlags(268468224).putExtra("com.rutinitas.islamic.extra.LOCKSCREEN_TITLE", this.j).putExtra("com.rutinitas.islamic.extra.LOCKSCREEN_TEXT", this.k), 201326592);
+        this.lastNotificationSignature = str;
+        PendingIntent activity = PendingIntent.getActivity(this, 2401, new Intent(this, (Class<?>) LockScreenPreviewActivity.class).addFlags(268468224).putExtra("com.rutinitas.islamic.extra.LOCKSCREEN_TITLE", this.lockScreenTitle).putExtra("com.rutinitas.islamic.extra.LOCKSCREEN_TEXT", this.lockScreenText), 201326592);
         long jCurrentTimeMillis = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 26) {
-            builder = defpackage.d.a(this);
-            builder2 = defpackage.d.a(this);
+            builder = new Notification.Builder(this, "active_routine_v2");
+            builder2 = new Notification.Builder(this, "active_routine_v2");
         } else {
             builder = new Notification.Builder(this);
             builder.setPriority(0).setSound(null).setVibrate(new long[0]);
             builder2 = new Notification.Builder(this);
         }
-        builder.setSmallIcon(R.drawable.ic_notification).setContentTitle(a(this.j, "Rutinitas", 30)).setContentText(a(this.k, "Lihat target rutinitas hari ini.", 72)).setVisibility(0).setPublicVersion(builder2.setSmallIcon(R.drawable.ic_notification).setContentTitle(a(this.j, "Rutinitas", 30)).setContentText(a(this.k, "Lihat target rutinitas hari ini.", 72)).setVisibility(1).setCategory("status").build()).setCategory("status").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(this.m).setContentIntent(activity);
-        if (this.m && (i = this.l) > 0) {
+        builder.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas", 30)).setContentText(truncateText(this.lockScreenText, "Lihat target rutinitas hari ini.", 72)).setVisibility(0).setPublicVersion(builder2.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas", 30)).setContentText(truncateText(this.lockScreenText, "Lihat target rutinitas hari ini.", 72)).setVisibility(1).setCategory("status").build()).setCategory("status").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(this.hasCountdown).setContentIntent(activity);
+        if (this.hasCountdown && (i = this.remainingSeconds) > 0) {
             builder.setWhen((((long) i) * 1000) + jCurrentTimeMillis);
             builder.setUsesChronometer(true);
             builder.setChronometerCountDown(true);
@@ -186,22 +185,22 @@ public final class MainActivity extends Activity {
     }
 
     /* JADX WARN: Type inference failed for: r0v5, types: [s] */
-    public final void g() {
-        if (Build.VERSION.SDK_INT < 33 || this.d) {
+    public final void registerBackCallback() {
+        if (Build.VERSION.SDK_INT < 33 || this.isBackCallbackRegistered) {
             return;
         }
-        if (this.c == null) {
-            this.c = new OnBackInvokedCallback() { // from class: s
+        if (this.backCallback == null) {
+            this.backCallback = new OnBackInvokedCallback() { // from class: s
                 @Override // android.window.OnBackInvokedCallback
                 public final void onBackInvoked() {
                     MainActivity mainActivity = MainActivity.this;
                     int i = MainActivity.r;
-                    mainActivity.d();
+                    mainActivity.handleBackNavigation();
                 }
             };
         }
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this.c);
-        this.d = true;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this.backCallback);
+        this.isBackCallbackRegistered = true;
     }
 
     @Override // android.app.Activity
@@ -209,22 +208,22 @@ public final class MainActivity extends Activity {
         super.onActivityResult(i, i2, intent);
         if (i == 4103) {
             Uri[] uriArr = (i2 != -1 || intent == null || intent.getData() == null) ? null : new Uri[]{intent.getData()};
-            ValueCallback valueCallback = this.e;
+            ValueCallback valueCallback = this.filePathCallback;
             if (valueCallback != null) {
                 valueCallback.onReceiveValue(uriArr);
             }
-            this.e = null;
+            this.filePathCallback = null;
             return;
         }
         if (i == 4104) {
-            if (i2 == -1 && intent != null && intent.getData() != null && this.i != null) {
+            if (i2 == -1 && intent != null && intent.getData() != null && this.pendingBackupJson != null) {
                 try {
                     OutputStream outputStreamOpenOutputStream = getContentResolver().openOutputStream(intent.getData());
                     try {
                         if (outputStreamOpenOutputStream == null) {
                             throw new IllegalStateException("Output stream tidak tersedia");
                         }
-                        outputStreamOpenOutputStream.write(this.i.getBytes(StandardCharsets.UTF_8));
+                        outputStreamOpenOutputStream.write(this.pendingBackupJson.getBytes(StandardCharsets.UTF_8));
                         Toast.makeText(this, "Cadangan jadwal berhasil disimpan.", 0).show();
                         outputStreamOpenOutputStream.close();
                     } catch (Throwable th) {
@@ -241,14 +240,14 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, "Gagal menyimpan cadangan jadwal.", 1).show();
                 }
             }
-            this.h = null;
-            this.i = null;
+            this.pendingBackupFileName = null;
+            this.pendingBackupJson = null;
         }
     }
 
     @Override // android.app.Activity
     public final void onBackPressed() {
-        d();
+        handleBackNavigation();
     }
 
     @Override // android.app.Activity
@@ -261,24 +260,24 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(-657421);
         getWindow().getDecorView().setSystemUiVisibility(i2);
         FrameLayout frameLayout = new FrameLayout(this);
-        this.b = frameLayout;
+        this.rootContainer = frameLayout;
         frameLayout.setBackgroundColor(-657421);
         WebView webView = new WebView(this);
-        this.a = webView;
+        this.webView = webView;
         webView.setBackgroundColor(-657421);
-        this.a.setOverScrollMode(2);
-        this.a.setScrollBarStyle(0);
-        frameLayout.addView(this.a, new FrameLayout.LayoutParams(-1, -1));
+        this.webView.setOverScrollMode(2);
+        this.webView.setScrollBarStyle(0);
+        frameLayout.addView(this.webView, new FrameLayout.LayoutParams(-1, -1));
         frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { // from class: t
             @Override // android.view.View.OnApplyWindowInsetsListener
             public final WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
                 int i3 = MainActivity.r;
-                MainActivity.this.a.setPadding(windowInsets.getSystemWindowInsetLeft(), windowInsets.getSystemWindowInsetTop(), windowInsets.getSystemWindowInsetRight(), windowInsets.getSystemWindowInsetBottom());
+                MainActivity.this.webView.setPadding(windowInsets.getSystemWindowInsetLeft(), windowInsets.getSystemWindowInsetTop(), windowInsets.getSystemWindowInsetRight(), windowInsets.getSystemWindowInsetBottom());
                 return windowInsets;
             }
         });
         setContentView(frameLayout);
-        b();
+        setupWebView();
         if (i >= 26) {
             NotificationChannel notificationChannel = new NotificationChannel("active_routine_v2", getString(R.string.lockscreen_channel_name), 3);
             notificationChannel.setDescription(getString(R.string.lockscreen_channel_description));
@@ -288,26 +287,26 @@ public final class MainActivity extends Activity {
             notificationChannel.enableLights(false);
             ((NotificationManager) getSystemService(NotificationManager.class)).createNotificationChannel(notificationChannel);
         }
-        this.a.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
-        g();
+        this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
+        registerBackCallback();
     }
 
     @Override // android.app.Activity
     public final void onDestroy() {
-        if (Build.VERSION.SDK_INT >= 33 && this.c != null) {
-            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(this.c);
-            this.c = null;
-            this.d = false;
+        if (Build.VERSION.SDK_INT >= 33 && this.backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(this.backCallback);
+            this.backCallback = null;
+            this.isBackCallbackRegistered = false;
         }
-        ValueCallback valueCallback = this.e;
+        ValueCallback valueCallback = this.filePathCallback;
         if (valueCallback != null) {
             valueCallback.onReceiveValue(null);
         }
-        WebView webView = this.a;
+        WebView webView = this.webView;
         if (webView != null) {
             webView.removeJavascriptInterface("RutinitasAndroid");
-            this.a.stopLoading();
-            this.a.destroy();
+            this.webView.stopLoading();
+            this.webView.destroy();
         }
         super.onDestroy();
     }
@@ -318,18 +317,18 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(i, strArr, iArr);
         if (i != 4101) {
             if (i == 4102 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0) {
-                f();
+                updateOngoingNotification();
                 return;
             }
             return;
         }
         boolean z = checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == 0 || checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == 0;
-        GeolocationPermissions.Callback callback = this.f;
-        if (callback != null && (str = this.g) != null) {
+        GeolocationPermissions.Callback callback = this.geoCallback;
+        if (callback != null && (str = this.geoOrigin) != null) {
             callback.invoke(str, z, false);
         }
-        this.f = null;
-        this.g = null;
+        this.geoCallback = null;
+        this.geoOrigin = null;
     }
 
     @Override // android.app.Activity
@@ -337,8 +336,8 @@ public final class MainActivity extends Activity {
         super.onResume();
         boolean z = Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0;
         NotificationManager notificationManager = (NotificationManager) getSystemService(NotificationManager.class);
-        if (this.n && this.j != null && c().getBoolean("notification_enabled", true) && z && notificationManager != null && notificationManager.areNotificationsEnabled()) {
-            f();
+        if (this.isLockScreenActive && this.lockScreenTitle != null && getSurfacePrefs().getBoolean("notification_enabled", true) && z && notificationManager != null && notificationManager.areNotificationsEnabled()) {
+            updateOngoingNotification();
         }
     }
 }

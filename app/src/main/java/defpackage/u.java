@@ -28,7 +28,7 @@ public final /* synthetic */ class u implements Runnable {
         switch (b) {
             case 0:
                 int i = MainActivity.r;
-                mainActivity.g();
+                mainActivity.registerBackCallback();
                 break;
             case 1:
                 int i2 = MainActivity.r;
