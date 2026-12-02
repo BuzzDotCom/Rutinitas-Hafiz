@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.rutinitas.app-mergeReleaseResources-2:/values-v27/values-v27.xml",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "4",
+                        "endColumns": "12",
+                        "endOffsets": "192"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,180 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.rutinitas"
+4    platformBuildVersionCode="36"
+5    platformBuildVersionName="16"
+6    android:compileSdkVersion="36"
+7    android:compileSdkVersionCodename="16"
+8    android:versionCode="17"
+9    android:versionName="1.0.16" >
+10
+11    <uses-sdk
+11-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:10:5-12:40
+12        android:minSdkVersion="24"
+12-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:11:9-35
+13        android:targetSdkVersion="36" />
+13-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:12:9-38
+14
+15    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+15-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:13:5-80
+15-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:13:22-78
+16    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+16-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:14:5-78
+16-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:14:22-76
+17    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+17-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:15:5-76
+17-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:15:22-74
+18
+19    <uses-feature
+19-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:16:5-18:35
+20        android:name="android.hardware.location"
+20-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:17:9-49
+21        android:required="false" />
+21-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:18:9-33
+22    <uses-feature
+22-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:19:5-21:35
+23        android:name="android.hardware.location.gps"
+23-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:20:9-53
+24        android:required="false" />
+24-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:21:9-33
+25
+26    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+26-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:22:5-80
+26-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:22:22-78
+27    <uses-permission android:name="android.permission.WAKE_LOCK" />
+27-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:23:5-67
+27-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:23:22-65
+28    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+28-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:24:5-78
+28-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:24:22-76
+29    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+29-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:25:5-80
+29-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:25:22-78
+30    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+30-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:26:5-76
+30-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:26:22-74
+31    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+31-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:27:5-88
+31-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:27:22-86
+32    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+32-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:28:5-77
+32-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:28:22-75
+33
+34    <application
+34-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:29:5-85:19
+35        android:allowBackup="false"
+35-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:33:9-36
+36        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+36-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:39:9-77
+37        android:dataExtractionRules="@xml/data_extraction_rules"
+37-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:40:9-65
+38        android:enableOnBackInvokedCallback="true"
+38-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:41:9-51
+39        android:extractNativeLibs="false"
+39-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:35:9-42
+40        android:fullBackupContent="@xml/backup_rules"
+40-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:36:9-54
+41        android:icon="@mipmap/ic_launcher"
+41-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:32:9-43
+42        android:label="@string/app_name"
+42-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:31:9-41
+43        android:roundIcon="@mipmap/ic_launcher"
+43-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:38:9-48
+44        android:supportsRtl="true"
+44-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:34:9-35
+45        android:theme="@style/AppTheme"
+45-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:30:9-40
+46        android:usesCleartextTraffic="false" >
+46-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:37:9-45
+47        <activity
+47-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:42:9-54:20
+48            android:name="com.rutinitas.islamic.MainActivity"
+48-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:43:13-62
+49            android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
+49-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:46:13-90
+50            android:exported="true"
+50-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:44:13-36
+51            android:launchMode="singleTop"
+51-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:45:13-43
+52            android:showWhenLocked="true"
+52-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:48:13-42
+53            android:turnScreenOn="true"
+53-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:49:13-40
+54            android:windowSoftInputMode="adjustResize" >
+54-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:47:13-55
+55            <intent-filter>
+55-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:50:13-53:29
+56                <action android:name="android.intent.action.MAIN" />
+56-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:51:17-68
+56-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:51:25-66
+57
+58                <category android:name="android.intent.category.LAUNCHER" />
+58-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:52:17-76
+58-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:52:27-74
+59            </intent-filter>
+60        </activity>
+61
+62        <service
+62-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:55:9-63:19
+63            android:name="com.rutinitas.islamic.ScreenWakeService"
+63-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:56:13-67
+64            android:enabled="true"
+64-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:57:13-35
+65            android:exported="false"
+65-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:58:13-37
+66            android:foregroundServiceType="specialUse" >
+66-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:59:13-55
+67            <property
+67-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:60:13-62:88
+68                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+68-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:61:17-76
+69                android:value="Displays Islamic routine screen when the device wakes" />
+69-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:62:17-86
+70        </service>
+71
+72        <activity
+72-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:64:9-72:42
+73            android:name="com.rutinitas.islamic.LockScreenPreviewActivity"
+73-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:66:13-75
+74            android:excludeFromRecents="true"
+74-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:69:13-46
+75            android:exported="false"
+75-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:67:13-37
+76            android:launchMode="singleTop"
+76-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:70:13-43
+77            android:showWhenLocked="true"
+77-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:71:13-42
+78            android:taskAffinity="com.rutinitas.lockscreen"
+78-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:68:13-60
+79            android:theme="@style/LockScreenPreviewTheme"
+79-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:65:13-58
+80            android:turnScreenOn="true" />
+80-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:72:13-40
+81
+82        <receiver
+82-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:73:9-84:20
+83            android:name="com.rutinitas.islamic.RoutineWidgetProvider"
+83-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:75:13-71
+84            android:exported="true"
+84-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:77:13-36
+85            android:label="@string/routine_widget_name"
+85-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:74:13-56
+86            android:permission="android.permission.BIND_APPWIDGET" >
+86-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:76:13-67
+87            <intent-filter>
+87-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:78:13-80:29
+88                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+88-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:79:17-83
+88-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:79:25-81
+89            </intent-filter>
+90
+91            <meta-data
+91-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:81:13-83:62
+92                android:name="android.appwidget.provider"
+92-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:82:17-58
+93                android:resource="@xml/routine_widget_info" />
+93-->/home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:83:17-60
+94        </receiver>
+95    </application>
+96
+97</manifest>

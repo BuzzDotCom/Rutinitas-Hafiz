@@ -1,0 +1,7 @@
+com.rutinitas.app-pngs-0 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/pngs/release
+com.rutinitas.app-resValues-1 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/resValues/release
+com.rutinitas.app-packageReleaseResources-2 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.rutinitas.app-packageReleaseResources-3 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.rutinitas.app-release-4 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.rutinitas.app-main-5 /home/dav/Downloads/unified/jadxfolder/app/src/main/res
+com.rutinitas.app-release-6 /home/dav/Downloads/unified/jadxfolder/app/src/release/res

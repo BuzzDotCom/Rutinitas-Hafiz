@@ -1,0 +1,29 @@
+R_DEF: Internal format may change without notice
+local
+color ic_launcher_background
+color widget_accent
+color widget_border
+color widget_secondary
+color widget_surface
+color widget_text
+drawable ic_launcher_foreground
+drawable ic_launcher_monochrome
+drawable ic_notification
+drawable routine_widget_background
+id routineWidgetBrand
+id routineWidgetRoot
+id routineWidgetText
+id routineWidgetTitle
+layout routine_widget
+mipmap ic_launcher
+string app_name
+string lockscreen_channel_description
+string lockscreen_channel_name
+string routine_widget_description
+string routine_widget_name
+style AppTheme
+style LockScreenPreviewTheme
+style RutinitasBaseTheme
+xml backup_rules
+xml data_extraction_rules
+xml routine_widget_info

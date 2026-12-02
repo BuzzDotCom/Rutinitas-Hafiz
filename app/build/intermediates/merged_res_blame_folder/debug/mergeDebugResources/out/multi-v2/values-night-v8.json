@@ -1,0 +1,38 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.rutinitas.app-mergeDebugResources-2:/values-night-v8/values-night-v8.xml",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-night/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "12",
+                        "endColumns": "12",
+                        "endOffsets": "709"
+                    },
+                    "to": {
+                        "startLines": "7",
+                        "startColumns": "4",
+                        "startOffsets": "297",
+                        "endLines": "17",
+                        "endColumns": "12",
+                        "endOffsets": "951"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-night/colors.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6",
+                        "startColumns": "4,4,4,4,4",
+                        "startOffsets": "55,103,151,202,251",
+                        "endColumns": "47,47,50,48,45",
+                        "endOffsets": "98,146,197,246,292"
+                    }
+                }
+            ]
+        }
+    ]
+}

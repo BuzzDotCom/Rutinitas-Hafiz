@@ -1,0 +1,55 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.rutinitas.app-mergeDebugResources-2:/values/values.xml",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
+                    "from": {
+                        "startLines": "2,4,13",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,131,656",
+                        "endLines": "3,12,23",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "126,651,1314"
+                    },
+                    "to": {
+                        "startLines": "13,15,24",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "781,857,1382",
+                        "endLines": "14,23,34",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "852,1377,2040"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6",
+                        "startColumns": "4,4,4,4,4",
+                        "startOffsets": "55,102,244,321,416",
+                        "endColumns": "46,141,76,94,65",
+                        "endOffsets": "97,239,316,411,477"
+                    },
+                    "to": {
+                        "startLines": "8,9,10,11,12",
+                        "startColumns": "4,4,4,4,4",
+                        "startOffsets": "354,401,543,620,715",
+                        "endColumns": "46,141,76,94,65",
+                        "endOffsets": "396,538,615,710,776"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7",
+                        "startColumns": "4,4,4,4,4,4",
+                        "startOffsets": "55,112,160,208,259,308",
+                        "endColumns": "56,47,47,50,48,45",
+                        "endOffsets": "107,155,203,254,303,349"
+                    }
+                }
+            ]
+        }
+    ]
+}

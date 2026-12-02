@@ -1,0 +1,4 @@
+com.rutinitas.test.app-androidTest-0 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/resValues/androidTest/debug
+com.rutinitas.test.app-mergeDebugAndroidTestResources-1 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/merged.dir
+com.rutinitas.test.app-mergeDebugAndroidTestResources-2 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/stripped.dir
+com.rutinitas.test.app-debugAndroidTest-3 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/merged_res/debugAndroidTest/mergeDebugAndroidTestResources

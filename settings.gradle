@@ -1,0 +1,3 @@
+rootProject.name = 'Rutinitas'
+
+include 'app'

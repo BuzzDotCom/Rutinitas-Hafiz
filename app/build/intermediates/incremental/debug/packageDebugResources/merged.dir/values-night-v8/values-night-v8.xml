@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_accent">#a8d5af</color>
+    <color name="widget_border">#3c473d</color>
+    <color name="widget_secondary">#c0c9be</color>
+    <color name="widget_surface">#20251f</color>
+    <color name="widget_text">#f2f4ef</color>
+    <style name="RutinitasBaseTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0f1612</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#6fb997</item>
+        <item name="android:statusBarColor">#0f1612</item>
+        <item name="android:navigationBarColor">#0f1612</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>
