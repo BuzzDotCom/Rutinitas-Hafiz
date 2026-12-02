@@ -3909,17 +3909,28 @@
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Layar kunci &amp; notifikasi</div>
+              <div class="surface-setting-title">Layar kunci</div>
+              <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
+              <p id="lockScreenActivationHint" class="surface-setting-status">Saat aktif, halaman rutinitas dapat ditampilkan langsung saat layar menyala di layar kunci.</p>
+              <p class="surface-setup-label">IZIN TAMPILAN LAYAR KUNCI</p>
+              <ol class="surface-setup-list">
+                <li>Aktifkan sakelar di atas untuk menyalakan tampilan layar kunci.</li>
+                <li>Izinkan <strong>Tampilkan di atas aplikasi lain</strong> jika diminta Android agar layar aktif dapat menampilkan aplikasi.</li>
+              </ol>
+              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
+            </div>
+
+            <div class="surface-setting-card">
+              <div class="surface-setting-title">Notifikasi</div>
               <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint">Tampilan otomatis mengikuti jadwal aktif. Saat malam, target hafalan Subuh muncul sebagai notifikasi.</p>
-              <p class="surface-setup-label">CARA MENAMPILKAN DI LAYAR KUNCI</p>
+              <p class="field-hint">Notifikasi aktif otomatis mengikuti jadwal yang berjalan. Saat malam, target hafalan Subuh ditampilkan sebagai notifikasi status.</p>
+              <p class="surface-setup-label">PENGATURAN NOTIFIKASI ANDROID</p>
               <ol class="surface-setup-list">
                 <li>Aktifkan sakelar di atas.</li>
                 <li>Ketuk tombol di bawah, lalu izinkan notifikasi Rutinitas.</li>
-                <li>Di setelan Android, nyalakan notifikasi layar kunci dan pilih <strong>Tampilkan konten</strong>.</li>
+                <li>Jika ingin isi notifikasi terbaca sebelum membuka kunci, nyalakan notifikasi layar kunci dan pilih <strong>Tampilkan konten</strong>.</li>
               </ol>
               <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
-              <p class="field-hint">Android tetap mengunci layar dengan PIN atau pola. Ketuk notifikasi setelah membuka kunci untuk masuk ke aplikasi.</p>
             </div>
 
             <div class="surface-setting-card">
@@ -4230,6 +4241,7 @@
 
     let appState = null;
     let routineUidCounter = 0;
+    let lockScreenSurfaceEnabled = true;
     let notificationSurfaceEnabled = true;
     let widgetSurfaceEnabled = false;
     let dirtySettingsPanels = { _meta: true, schedule: true, hifz: true, prayer: true, system: true };
@@ -9012,6 +9024,9 @@ const toFiniteNum = (v) => {
 
       toggleTimerAlarmBtn: document.getElementById('toggleTimerAlarmBtn'),
       testTimerAlarmBtn: document.getElementById('testTimerAlarmBtn'),
+      toggleLockScreenSurfaceBtn: document.getElementById('toggleLockScreenSurfaceBtn'),
+      lockScreenActivationHint: document.getElementById('lockScreenActivationHint'),
+      openOverlaySettingsBtn: document.getElementById('openOverlaySettingsBtn'),
       toggleNotificationSurfaceBtn: document.getElementById('toggleNotificationSurfaceBtn'),
       openNotificationSettingsBtn: document.getElementById('openNotificationSettingsBtn'),
       toggleWidgetSurfaceBtn: document.getElementById('toggleWidgetSurfaceBtn'),
@@ -9039,6 +9054,12 @@ const toFiniteNum = (v) => {
     function syncAndroidSurfacePreferences() {
       const bridge = window.RutinitasAndroid;
       try {
+        if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
+          lockScreenSurfaceEnabled = Boolean(bridge.isLockScreenSurfaceEnabled());
+        } else {
+          const storedLock = localStorage.getItem('rutinitas_lockscreen_surface');
+          lockScreenSurfaceEnabled = storedLock === null ? true : storedLock === 'true';
+        }
         if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
           notificationSurfaceEnabled = Boolean(bridge.isNotificationSurfaceEnabled());
         } else {
@@ -9051,11 +9072,22 @@ const toFiniteNum = (v) => {
           widgetSurfaceEnabled = localStorage.getItem('rutinitas_widget_surface') === 'true';
         }
       } catch (_) {}
+      if (dom.toggleLockScreenSurfaceBtn) {
+        dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', lockScreenSurfaceEnabled);
+        dom.toggleLockScreenSurfaceBtn.textContent = lockScreenSurfaceEnabled
+          ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
+          : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+      }
+      if (dom.lockScreenActivationHint) {
+        dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
+          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
+          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+      }
       if (dom.toggleNotificationSurfaceBtn) {
         dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
         dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
-          ? 'LAYAR KUNCI OTOMATIS · AKTIF'
-          : 'LAYAR KUNCI OTOMATIS · NONAKTIF';
+          ? 'NOTIFIKASI RUTINITAS · AKTIF'
+          : 'NOTIFIKASI RUTINITAS · NONAKTIF';
       }
       if (dom.toggleWidgetSurfaceBtn) {
         dom.toggleWidgetSurfaceBtn.classList.toggle('selected', widgetSurfaceEnabled);
@@ -9263,8 +9295,8 @@ const toFiniteNum = (v) => {
 
     function showDrawerToast(msg) {
       if (!dom.drawerFeedback) return;
-      if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden')) return;
       dom.drawerFeedback.textContent = msg;
+      if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden')) return;
       dom.drawerFeedback.classList.remove('hidden');
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
@@ -12467,7 +12499,7 @@ const toFiniteNum = (v) => {
         }
         settled = true;
         finishGpsSearch();
-        if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || appState.gpsLocation.hasFix !== true)) return;
+        if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || (appState.gpsLocation.hasFix !== true && appState.gpsLocation.label === 'Koordinat Manual'))) return;
         applyGpsCoordinates(lat, lon, 'GPS Perangkat', true);
         if (!silent) showDrawerToast('KOORDINAT GPS TERKUNCI');
       }
@@ -12759,6 +12791,34 @@ const toFiniteNum = (v) => {
       showDrawerToast(appState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF');
     });
 
+    dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
+      lockScreenSurfaceEnabled = !lockScreenSurfaceEnabled;
+      try { localStorage.setItem('rutinitas_lockscreen_surface', String(lockScreenSurfaceEnabled)); } catch (_) {}
+      const bridge = window.RutinitasAndroid;
+      if (bridge && typeof bridge.setLockScreenSurfaceEnabled === 'function') {
+        bridge.setLockScreenSurfaceEnabled(lockScreenSurfaceEnabled);
+      }
+      dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', lockScreenSurfaceEnabled);
+      dom.toggleLockScreenSurfaceBtn.textContent = lockScreenSurfaceEnabled
+        ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
+        : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+      if (dom.lockScreenActivationHint) {
+        dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
+          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
+          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+      }
+      showDrawerToast(lockScreenSurfaceEnabled ? 'TAMPIL DI LAYAR KUNCI AKTIF' : 'TAMPIL DI LAYAR KUNCI NONAKTIF');
+    });
+
+    dom.openOverlaySettingsBtn.addEventListener('click', () => {
+      const bridge = window.RutinitasAndroid;
+      if (bridge && typeof bridge.openOverlaySettings === 'function') {
+        bridge.openOverlaySettings();
+      } else {
+        showDrawerToast('BUKA SETELAN ANDROID · TAMPIL DI ATAS APLIKASI LAIN');
+      }
+    });
+
     dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
       notificationSurfaceEnabled = !notificationSurfaceEnabled;
       try { localStorage.setItem('rutinitas_notification_surface', String(notificationSurfaceEnabled)); } catch (_) {}
@@ -12768,9 +12828,9 @@ const toFiniteNum = (v) => {
       }
       dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
       dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
-        ? 'LAYAR KUNCI OTOMATIS · AKTIF'
-        : 'LAYAR KUNCI OTOMATIS · NONAKTIF';
-      showDrawerToast(notificationSurfaceEnabled ? 'LAYAR KUNCI OTOMATIS AKTIF' : 'LAYAR KUNCI OTOMATIS NONAKTIF');
+        ? 'NOTIFIKASI RUTINITAS · AKTIF'
+        : 'NOTIFIKASI RUTINITAS · NONAKTIF';
+      showDrawerToast(notificationSurfaceEnabled ? 'NOTIFIKASI RUTINITAS AKTIF' : 'NOTIFIKASI RUTINITAS NONAKTIF');
     });
 
     dom.toggleWidgetSurfaceBtn.addEventListener('click', () => {
@@ -12908,17 +12968,18 @@ const toFiniteNum = (v) => {
     }
     function maybeRefreshGpsOnBoot() {
       if (startupGpsScheduled) return;
+      const canAutoGps = appState.gpsLocation
+        && (appState.gpsLocation.hasFix === true || appState.gpsLocation.label !== 'Koordinat Manual');
       if (appState.prayerSource === 'gps'
-          && appState.gpsLocation
-          && appState.gpsLocation.hasFix === true
+          && canAutoGps
           && window.RutinitasAndroid
           && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
           && window.RutinitasAndroid.hasLocationPermission()) {
         startupGpsScheduled = true;
         setTimeout(() => {
-          if (appState.prayerSource === 'gps'
-              && appState.gpsLocation
-              && appState.gpsLocation.hasFix === true) {
+          const stillCanAutoGps = appState.gpsLocation
+            && (appState.gpsLocation.hasFix === true || appState.gpsLocation.label !== 'Koordinat Manual');
+          if (appState.prayerSource === 'gps' && stillCanAutoGps) {
             requestGpsLocation({ silent: true });
           }
         }, 500);

@@ -6,11 +6,11 @@
     <color name="widget_secondary">#536257</color>
     <color name="widget_surface">#f0f4ef</color>
     <color name="widget_text">#17231b</color>
-    <string name="app_name">Rutinitas</string>
-    <string name="lockscreen_channel_description">Menampilkan ringkasan rutinitas dan target hafalan dengan isi publik yang ringkas.</string>
+    <string name="app_name">Rutinitas Hafiz</string>
+    <string name="lockscreen_channel_description">Menampilkan ringkasan rutinitas dan target hafalan dengan isi yang ringkas.</string>
     <string name="lockscreen_channel_name">Rutinitas di layar kunci</string>
     <string name="routine_widget_description">Ringkasan rutinitas dan target hafalan.</string>
-    <string name="routine_widget_name">Rutinitas Hafalan</string>
+    <string name="routine_widget_name">Rutinitas Hafiz</string>
     <style name="AppTheme" parent="@style/RutinitasBaseTheme">
     </style>
     <style name="LockScreenPreviewTheme" parent="@android:style/Theme.Material.NoActionBar">

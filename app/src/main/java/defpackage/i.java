@@ -1,6 +1,6 @@
 package defpackage;
 
-import com.rutinitas.islamic.MainActivity;
+import com.rutinitas.hafiz.MainActivity;
 import java.net.URLConnection;
 import org.chromium.support_lib_boundary.StaticsBoundaryInterface;
 import org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface;

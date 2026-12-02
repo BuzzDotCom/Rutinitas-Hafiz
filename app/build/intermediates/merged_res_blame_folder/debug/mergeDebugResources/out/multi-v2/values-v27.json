@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.rutinitas.app-mergeDebugResources-2:/values-v27/values-v27.xml",
+            "outputFile": "com.rutinitas.hafiz.app-mergeDebugResources-2:/values-v27/values-v27.xml",
             "map": [
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",

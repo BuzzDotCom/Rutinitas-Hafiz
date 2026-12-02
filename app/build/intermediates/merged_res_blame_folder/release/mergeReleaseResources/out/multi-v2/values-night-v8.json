@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.rutinitas.app-mergeReleaseResources-2:/values-night-v8/values-night-v8.xml",
+            "outputFile": "com.rutinitas.hafiz.app-mergeReleaseResources-2:/values-night-v8/values-night-v8.xml",
             "map": [
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-night/styles.xml",

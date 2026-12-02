@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.rutinitas"
+    package="com.rutinitas.hafiz"
     platformBuildVersionCode="36"
     platformBuildVersionName="16"
     android:compileSdkVersion="36"
@@ -45,12 +45,10 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" >
         <activity
-            android:name="com.rutinitas.islamic.MainActivity"
+            android:name="com.rutinitas.hafiz.MainActivity"
             android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
             android:exported="true"
             android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
             android:windowSoftInputMode="adjustResize" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -60,7 +58,7 @@
         </activity>
 
         <service
-            android:name="com.rutinitas.islamic.ScreenWakeService"
+            android:name="com.rutinitas.hafiz.ScreenWakeService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse" >
@@ -70,17 +68,15 @@
         </service>
 
         <activity
-            android:name="com.rutinitas.islamic.LockScreenPreviewActivity"
+            android:name="com.rutinitas.hafiz.LockScreenPreviewActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:taskAffinity="com.rutinitas.lockscreen"
-            android:theme="@style/LockScreenPreviewTheme"
-            android:turnScreenOn="true" />
+            android:taskAffinity="com.rutinitas.hafiz.lockscreen"
+            android:theme="@style/LockScreenPreviewTheme" />
 
         <receiver
-            android:name="com.rutinitas.islamic.RoutineWidgetProvider"
+            android:name="com.rutinitas.hafiz.RoutineWidgetProvider"
             android:exported="true"
             android:label="@string/routine_widget_name"
             android:permission="android.permission.BIND_APPWIDGET" >

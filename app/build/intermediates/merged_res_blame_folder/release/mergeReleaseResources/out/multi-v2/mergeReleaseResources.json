@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.rutinitas.app-release-4:/values_values.arsc.flat",
+            "outputFile": "com.rutinitas.hafiz.app-release-4:/values_values.arsc.flat",
             "map": [
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
@@ -16,10 +16,10 @@
                     "to": {
                         "startLines": "13,15,24",
                         "startColumns": "4,4,4",
-                        "startOffsets": "781,857,1382",
+                        "startOffsets": "778,854,1379",
                         "endLines": "14,23,34",
                         "endColumns": "12,12,12",
-                        "endOffsets": "852,1377,2040"
+                        "endOffsets": "849,1374,2037"
                     }
                 },
                 {
@@ -27,16 +27,16 @@
                     "from": {
                         "startLines": "2,3,4,5,6",
                         "startColumns": "4,4,4,4,4",
-                        "startOffsets": "55,102,244,321,416",
-                        "endColumns": "46,141,76,94,65",
-                        "endOffsets": "97,239,316,411,477"
+                        "startOffsets": "55,108,243,320,415",
+                        "endColumns": "52,134,76,94,63",
+                        "endOffsets": "103,238,315,410,474"
                     },
                     "to": {
                         "startLines": "8,9,10,11,12",
                         "startColumns": "4,4,4,4,4",
-                        "startOffsets": "354,401,543,620,715",
-                        "endColumns": "46,141,76,94,65",
-                        "endOffsets": "396,538,615,710,776"
+                        "startOffsets": "354,407,542,619,714",
+                        "endColumns": "52,134,76,94,63",
+                        "endOffsets": "402,537,614,709,773"
                     }
                 },
                 {
@@ -52,7 +52,23 @@
             ]
         },
         {
-            "outputFile": "com.rutinitas.app-release-4:/values-night-v8_values-night-v8.arsc.flat",
+            "outputFile": "com.rutinitas.hafiz.app-release-4:/values-v27_values-v27.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "4",
+                        "endColumns": "12",
+                        "endOffsets": "192"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.rutinitas.hafiz.app-release-4:/values-night-v8_values-night-v8.arsc.flat",
             "map": [
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-night/styles.xml",
@@ -81,22 +97,6 @@
                         "startOffsets": "55,103,151,202,251",
                         "endColumns": "47,47,50,48,45",
                         "endOffsets": "98,146,197,246,292"
-                    }
-                }
-            ]
-        },
-        {
-            "outputFile": "com.rutinitas.app-release-4:/values-v27_values-v27.arsc.flat",
-            "map": [
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
-                    "from": {
-                        "startLines": "2",
-                        "startColumns": "4",
-                        "startOffsets": "55",
-                        "endLines": "4",
-                        "endColumns": "12",
-                        "endOffsets": "192"
                     }
                 }
             ]

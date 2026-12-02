@@ -1,7 +1,7 @@
-com.rutinitas.app-pngs-0 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/pngs/debug
-com.rutinitas.app-resValues-1 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/resValues/debug
-com.rutinitas.app-packageDebugResources-2 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-com.rutinitas.app-packageDebugResources-3 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-com.rutinitas.app-debug-4 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/merged_res/debug/mergeDebugResources
-com.rutinitas.app-debug-5 /home/dav/Downloads/unified/jadxfolder/app/src/debug/res
-com.rutinitas.app-main-6 /home/dav/Downloads/unified/jadxfolder/app/src/main/res
+com.rutinitas.hafiz.app-pngs-0 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/pngs/debug
+com.rutinitas.hafiz.app-resValues-1 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/resValues/debug
+com.rutinitas.hafiz.app-packageDebugResources-2 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.rutinitas.hafiz.app-packageDebugResources-3 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.rutinitas.hafiz.app-debug-4 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.rutinitas.hafiz.app-debug-5 /home/dav/Downloads/unified/jadxfolder/app/src/debug/res
+com.rutinitas.hafiz.app-main-6 /home/dav/Downloads/unified/jadxfolder/app/src/main/res

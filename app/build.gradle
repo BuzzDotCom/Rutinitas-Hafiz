@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-	namespace "com.rutinitas"
+	namespace "com.rutinitas.hafiz"
     compileSdkVersion 36
 
     defaultConfig {
-        applicationId 'com.rutinitas'
+        applicationId 'com.rutinitas.hafiz'
         minSdkVersion 24
         //noinspection ExpiringTargetSdkVersion,ExpiredTargetSdkVersion
         targetSdkVersion 36

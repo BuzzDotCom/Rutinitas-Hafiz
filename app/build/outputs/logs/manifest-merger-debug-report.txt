@@ -5,7 +5,7 @@ INJECTED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifes
 INJECTED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:2:1-86:12
 INJECTED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:2:1-86:12
 	package
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:7:5-28
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:7:5-34
 		INJECTED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml
 	android:compileSdkVersionCodename
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:6:5-43
@@ -111,7 +111,7 @@ ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.x
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:40:9-65
 	android:usesCleartextTraffic
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:37:9-45
-activity#com.rutinitas.islamic.MainActivity
+activity#com.rutinitas.hafiz.MainActivity
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:42:9-54:20
 	android:turnScreenOn
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:49:13-40
@@ -126,7 +126,7 @@ ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.x
 	android:configChanges
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:46:13-90
 	android:name
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:43:13-62
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:43:13-60
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:50:13-53:29
 action#android.intent.action.MAIN
@@ -137,7 +137,7 @@ category#android.intent.category.LAUNCHER
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:52:17-76
 	android:name
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:52:27-74
-service#com.rutinitas.islamic.ScreenWakeService
+service#com.rutinitas.hafiz.ScreenWakeService
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:55:9-63:19
 	android:enabled
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:57:13-35
@@ -146,14 +146,14 @@ ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.x
 	android:foregroundServiceType
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:59:13-55
 	android:name
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:56:13-67
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:56:13-65
 property#android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:60:13-62:88
 	android:value
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:62:17-86
 	android:name
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:61:17-76
-activity#com.rutinitas.islamic.LockScreenPreviewActivity
+activity#com.rutinitas.hafiz.LockScreenPreviewActivity
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:64:9-72:42
 	android:turnScreenOn
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:72:13-40
@@ -168,10 +168,10 @@ ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.x
 	android:theme
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:65:13-58
 	android:taskAffinity
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:68:13-60
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:68:13-66
 	android:name
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:66:13-75
-receiver#com.rutinitas.islamic.RoutineWidgetProvider
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:66:13-73
+receiver#com.rutinitas.hafiz.RoutineWidgetProvider
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:73:9-84:20
 	android:label
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:74:13-56
@@ -180,7 +180,7 @@ ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.x
 	android:permission
 		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:76:13-67
 	android:name
-		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:75:13-71
+		ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:75:13-69
 intent-filter#action:name:android.appwidget.action.APPWIDGET_UPDATE
 ADDED from /home/dav/Downloads/unified/jadxfolder/app/src/main/AndroidManifest.xml:78:13-80:29
 action#android.appwidget.action.APPWIDGET_UPDATE

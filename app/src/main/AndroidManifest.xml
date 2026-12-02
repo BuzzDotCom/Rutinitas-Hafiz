@@ -4,7 +4,7 @@
     android:versionName="1.0.16"
     android:compileSdkVersion="36"
     android:compileSdkVersionCodename="16"
-    package="com.rutinitas"
+    package="com.rutinitas.hafiz"
     platformBuildVersionCode="36"
     platformBuildVersionName="16">
     <uses-sdk
@@ -40,20 +40,18 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true">
         <activity
-            android:name="com.rutinitas.islamic.MainActivity"
+            android:name="com.rutinitas.hafiz.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
-            android:windowSoftInputMode="adjustResize"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
         <service
-            android:name="com.rutinitas.islamic.ScreenWakeService"
+            android:name="com.rutinitas.hafiz.ScreenWakeService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse">
@@ -63,16 +61,14 @@
         </service>
         <activity
             android:theme="@style/LockScreenPreviewTheme"
-            android:name="com.rutinitas.islamic.LockScreenPreviewActivity"
+            android:name="com.rutinitas.hafiz.LockScreenPreviewActivity"
             android:exported="false"
-            android:taskAffinity="com.rutinitas.lockscreen"
+            android:taskAffinity="com.rutinitas.hafiz.lockscreen"
             android:excludeFromRecents="true"
-            android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"/>
+            android:launchMode="singleTop"/>
         <receiver
             android:label="@string/routine_widget_name"
-            android:name="com.rutinitas.islamic.RoutineWidgetProvider"
+            android:name="com.rutinitas.hafiz.RoutineWidgetProvider"
             android:permission="android.permission.BIND_APPWIDGET"
             android:exported="true">
             <intent-filter>

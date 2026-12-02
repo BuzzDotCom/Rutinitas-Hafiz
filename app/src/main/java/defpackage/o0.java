@@ -3,7 +3,7 @@ package defpackage;
 import android.net.Uri;
 import android.util.Log;
 import android.webkit.WebResourceResponse;
-import com.rutinitas.islamic.MainActivity;
+import com.rutinitas.hafiz.MainActivity;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.AbstractMap;
