@@ -1,26 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#15745a</color>
-    <color name="widget_accent">#347651</color>
-    <color name="widget_border">#d7e1d7</color>
-    <color name="widget_secondary">#536257</color>
-    <color name="widget_surface">#f0f4ef</color>
-    <color name="widget_text">#17231b</color>
     <string name="app_name">Rutinitas Hafiz</string>
     <string name="lockscreen_channel_description">Menampilkan ringkasan rutinitas dan target hafalan dengan isi yang ringkas.</string>
     <string name="lockscreen_channel_name">Rutinitas di layar kunci</string>
-    <string name="routine_widget_description">Ringkasan rutinitas dan target hafalan.</string>
-    <string name="routine_widget_name">Rutinitas Hafiz</string>
     <style name="AppTheme" parent="@style/RutinitasBaseTheme">
-    </style>
-    <style name="LockScreenPreviewTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#121316</item>
-        <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#6c8cff</item>
-        <item name="android:statusBarColor">#121316</item>
-        <item name="android:navigationBarColor">#121316</item>
-        <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="RutinitasBaseTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#f5f7f3</item>

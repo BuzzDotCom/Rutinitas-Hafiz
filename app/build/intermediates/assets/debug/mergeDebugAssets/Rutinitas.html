@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" href="rutinitas-mark.svg">
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Rutinitas%22%2C%22short_name%22%3A%22Rutinitas%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F5F7F3%22%2C%22theme_color%22%3A%22%23F5F7F3%22%2C%22orientation%22%3A%22portrait%22%7D">
 
-  <title>Rutinitas</title>
+  <title>Rutinitas Hafiz</title>
 
   <style>
     @font-face {
@@ -3346,6 +3346,31 @@
       color: var(--accent-text);
     }
 
+    /* [NON-HIFZ-MODE] Redupkan bagian Hafalan yang tidak berlaku saat Mode Bacaan (Non-Hifz) aktif */
+    .is-section-disabled {
+      opacity: 0.52;
+    }
+
+    .is-section-disabled .hv-table-box {
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      color: var(--disabled-text);
+    }
+
+    .hifz-accordion-trigger:disabled {
+      opacity: 1;
+      color: var(--disabled-text);
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .hifz-accordion-trigger:disabled .hifz-accordion-title,
+    .hifz-accordion-trigger:disabled .hifz-accordion-sub {
+      color: var(--disabled-text);
+    }
+
     </style>
 </head>
 <body>
@@ -3411,9 +3436,6 @@
             </div>
           </div>
           <p id="subStepNote" class="substep-note hidden"></p>
-          <button id="sabqiFreezeInlineBtn" type="button" class="sabqi-freeze-inline-btn hidden">
-            BELUM LANCAR? STOP SABAQ HARI INI
-          </button>
         </div>
       </div>
 
@@ -3466,16 +3488,23 @@
       MULAI LANGKAH 1 (30 MENIT)
     </button>
 
-    <!-- Evaluasi Sebelum Tidur 21:15 -->
+    <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil & Langkah 2 Sabqi saat timer berjalan) -->
+    <div id="dawnStepChoiceGroup" class="gate-group hidden">
+      <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
+        MANZIL LANCAR
+      </button>
+      <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
+        ULANGI MANZIL BESOK
+      </button>
+    </div>
+
+    <!-- Evaluasi Sebelum Tidur 21:15 (Khusus Evaluasi Sabaq) -->
     <div id="gateActionGroup" class="gate-group hidden">
       <button id="gatePassBtn" type="button" class="btn-gate-pass">
-        LULUS → LANJUT KE HARI 2
+        SABAQ LANCAR
       </button>
-      <button id="gateFreezeSabaqBtn" type="button" class="btn-gate-freeze">
-        STOP SABAQ → PUTAR MANZIL SAJA
-      </button>
-      <button id="gateFailBtn" type="button" class="btn-gate-fail">
-        GAGAL → ULANGI HARI 1 BESOK
+      <button id="gateFailBtn" type="button" class="btn-gate-freeze">
+        ULANGI SABAQ BESOK
       </button>
     </div>
 
@@ -3587,8 +3616,17 @@
         <section class="protocol-cat-panel hidden" data-cat-panel="hifz">
           <div class="cat-section-kicker">02 · Pengaturan Hafalan</div>
 
+          <!-- 0. Sakelar Mode Bacaan (Non-Hifz) vs Mode Hafalan (Hifz) -->
+          <div id="hifzModeSection">
+            <label class="field-label">Mode Program Harian</label>
+            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE HAFALAN (HIFZ) · NONAKTIF (BACA SAJA)</button>
+            <p id="hifzModeHint" class="field-hint">
+              Mode Bacaan aktif: setiap Subuh hanya membaca Al-Qur'an sesuai Target Bacaan, tanpa Sabqi, Manzil, atau evaluasi hafalan.
+            </p>
+          </div>
+
           <!-- 1. Daftar Hafalan (Sabqi & Manzil) -->
-          <div id="hifzCorpusSection">
+          <div id="hifzCorpusSection" class="settings-section-block">
             <label class="field-label">Daftar Hafalan</label>
             <div class="grid-2" style="margin-bottom:0.6rem;">
               <button type="button" id="btnShowSabqiList" class="opt-btn selected">DAFTAR SABQI</button>
@@ -3600,11 +3638,11 @@
             </p>
           </div>
 
-          <!-- 2. Hafalan Baru (Sabaq) — Dropdown -->
+          <!-- 2. Hafalan Baru (Sabaq) / Target Bacaan (Mode Non-Hifz) — Dropdown -->
           <div id="sabaqAccordionSection" class="settings-section-block hifz-accordion">
             <button type="button" id="sabaqDropdownToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="sabaqDropdownBody">
               <span class="hifz-accordion-head">
-                <span class="hifz-accordion-title">Hafalan Baru (Sabaq)</span>
+                <span id="sabaqAccordionTitle" class="hifz-accordion-title">Target Bacaan</span>
                 <span id="sabaqDropdownSummary" class="hifz-accordion-sub">1/2 Hal. · Hal. 1</span>
               </span>
               <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -3612,11 +3650,11 @@
 
             <div id="sabaqDropdownBody" class="hifz-accordion-body hidden">
               <div id="detachedSabaqSection">
-                <label class="field-label">Target Hafalan Baru</label>
+                <label id="detachedSabaqTitle" class="field-label">Target Bacaan Harian</label>
                 <div class="sabaq-target-card">
                   <div class="sabaq-target-field">
                     <label for="selSabaqMode" class="input-row-label">Target per hari</label>
-                    <select id="selSabaqMode" class="dark-select" aria-label="Mode Target Hafalan Baru">
+                    <select id="selSabaqMode" class="dark-select" aria-label="Mode Target Harian">
                       <option value="quarter_page">1/4 Halaman per Hari</option>
                       <option value="half_page">1/2 Halaman per Hari</option>
                       <option value="one_page">1 Halaman per Hari</option>
@@ -3625,7 +3663,7 @@
                     </select>
                   </div>
                   <div class="sabaq-target-field">
-                    <label for="selSabaqTargetJuz" class="input-row-label">Cakupan hafalan</label>
+                    <label id="lblSabaqTargetJuz" for="selSabaqTargetJuz" class="input-row-label">Cakupan bacaan</label>
                     <select id="selSabaqTargetJuz" class="dark-select" aria-label="Pilih target hafalan">
                       <option value="0">Seluruh mushaf</option>
                       <option value="1">Juz 1</option><option value="2">Juz 2</option><option value="3">Juz 3</option>
@@ -3909,26 +3947,31 @@
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Layar kunci &amp; notifikasi</div>
-              <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint">Tampilan otomatis mengikuti jadwal aktif. Saat malam, target hafalan Subuh muncul sebagai notifikasi.</p>
-              <p class="surface-setup-label">CARA MENAMPILKAN DI LAYAR KUNCI</p>
+              <div class="surface-setting-title">Layar kunci</div>
+              <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
+              <p id="lockScreenActivationHint" class="surface-setting-status">Saat aktif, halaman rutinitas dapat ditampilkan langsung saat layar menyala di layar kunci.</p>
+              <p class="surface-setup-label">IZIN TAMPILAN LAYAR KUNCI</p>
               <ol class="surface-setup-list">
-                <li>Aktifkan sakelar di atas.</li>
-                <li>Ketuk tombol di bawah, lalu izinkan notifikasi Rutinitas.</li>
-                <li>Di setelan Android, nyalakan notifikasi layar kunci dan pilih <strong>Tampilkan konten</strong>.</li>
+                <li>Aktifkan sakelar di atas untuk menyalakan tampilan layar kunci.</li>
+                <li>Izinkan <strong>Tampilkan di atas aplikasi lain</strong> jika diminta Android agar layar aktif dapat menampilkan aplikasi.</li>
               </ol>
-              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
-              <p class="field-hint">Android tetap mengunci layar dengan PIN atau pola. Ketuk notifikasi setelah membuka kunci untuk masuk ke aplikasi.</p>
+              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Widget layar utama</div>
-              <button id="toggleWidgetSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="widgetActivationHint" class="surface-setting-status">Widget menampilkan aktivitas terbaru di layar utama.</p>
-              <button id="addHomeWidgetBtn" type="button" class="opt-btn-sm surface-setting-action">TAMBAHKAN WIDGET KE LAYAR UTAMA</button>
-              <p class="field-hint">Setelah muncul konfirmasi Android, pilih Tambahkan. Jika launcher tidak mendukung tombol ini: tekan lama area kosong di layar utama → Widget → Rutinitas.</p>
+              <div class="surface-setting-title">Notifikasi</div>
+              <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
+              <p class="field-hint">Notifikasi aktif otomatis mengikuti jadwal yang berjalan. Saat malam, target hafalan Subuh ditampilkan sebagai notifikasi status.</p>
+              <p class="surface-setup-label">PENGATURAN NOTIFIKASI ANDROID</p>
+              <ol class="surface-setup-list">
+                <li>Aktifkan sakelar di atas.</li>
+                <li>Ketuk tombol di bawah, lalu izinkan notifikasi Rutinitas.</li>
+                <li>Jika ingin isi notifikasi terbaca sebelum membuka kunci, nyalakan notifikasi layar kunci dan pilih <strong>Tampilkan konten</strong>.</li>
+              </ol>
+              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
+
+
 
             <div>
               <label class="field-label">Alarm Selesai Timer</label>
@@ -4230,8 +4273,9 @@
 
     let appState = null;
     let routineUidCounter = 0;
+    // [LOCKSCREEN-DEFAULT-OFF] Default false saat instalasi baru agar user tidak langsung diminta izin overlay/wake
+    let lockScreenSurfaceEnabled = false;
     let notificationSurfaceEnabled = true;
-    let widgetSurfaceEnabled = false;
     let dirtySettingsPanels = { _meta: true, schedule: true, hifz: true, prayer: true, system: true };
     let lastSyncedScheduleKey = '';
     let lastSyncedMetaDate = '';
@@ -5890,6 +5934,25 @@ const toFiniteNum = (v) => {
       return `${String(item.mode || '')}|${Number(item.approxPage)}|${String(item.unitShort || '').trim().replace(/\s+/gu, ' ')}`;
     }
 
+    // [BUG-SABQI-SWITCH] Petakan item Sabqi ke rentang baris 1..15 agar pergantian mode di halaman yang sama
+    // tidak menghapus item Sabqi parsial yang sudah diselesaikan (mis. quarter_page slot 1 -> half_page slot 0, atau ayah -> one_page).
+    function getSabqiItemLineSpan(item) {
+      if (!item || !item.unitShort) return { startLine: 1, endLine: 15 };
+      const txt = String(item.unitShort);
+      if (item.mode === 'quarter_page') {
+        const slot = /\(Baris 1[–-]4\b|\(K1\b/i.test(txt) ? 0
+          : (/\(Baris 5[–-]8\b|\(K2\b/i.test(txt) ? 1
+            : (/\(Baris 9[–-]12\b|\(K3\b/i.test(txt) ? 2 : 3));
+        return { startLine: [1, 5, 9, 13][slot], endLine: [4, 8, 12, 15][slot] };
+      }
+      if (item.mode === 'half_page') {
+        const isTop = /\bAtas\b|\(Baris\s*1[–-]8\b/i.test(txt);
+        return { startLine: isTop ? 1 : 9, endLine: isTop ? 8 : 15 };
+      }
+      if (item.mode === 'ayah') return { startLine: 1, endLine: 14 };
+      return { startLine: 1, endLine: 15 };
+    }
+
     function getValidSabqiHistory(sabqiHistory, currentSabaqState) {
       const normalized = normalizeSabaqState(currentSabaqState);
       const history = Array.isArray(sabqiHistory) ? sabqiHistory.slice(-7) : [];
@@ -5914,7 +5977,16 @@ const toFiniteNum = (v) => {
           }
           return true;
         }
-        return normalized.subSlot > 0;
+        if (normalized.mode === 'one_page' || normalized.mode === 'multi_page') {
+          return item.mode === 'ayah' || item.mode === 'quarter_page' || item.mode === 'half_page';
+        }
+        if (item.mode === 'one_page' || item.mode === 'multi_page') return false;
+        if (item.mode === 'ayah') return true;
+        const curEndLine = normalized.mode === 'quarter_page'
+          ? [4, 8, 12, 15][normalized.subSlot]
+          : (normalized.subSlot === 0 ? 8 : 15);
+        const span = getSabqiItemLineSpan(item);
+        return span.endLine < curEndLine;
       });
     }
 
@@ -6103,12 +6175,40 @@ const toFiniteNum = (v) => {
       const targetScope = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
       const gradCeiling = getUnclampedGraduatedNewPage(sabqiHistory, resolvedDesc, targetScope);
       const oldestPage = getOldestSabqiPage(sabqiHistory, memorizedFrontier, targetScope.rangeStartPage);
+      // [FIX-PARTIAL-GRAD] Jika paruh awal halaman (mis. Baris 1-8) bergraduasi 1 per 1 dari Sabqi saat Sabaq
+      // berada pada bagian lanjutan halaman yang sama (subSlot > 0 / ayat lanjutan), tetap tampilkan paruh awal tsb
+      // di Manzil tanpa membocorkannya saat Sabaq berada di awal halaman (subSlot === 0).
+      const isConservedPartialBehindSabaq = (ps, sabaqNorm) => {
+        if (!ps || !sabaqNorm) return false;
+        if (sabaqNorm.sabaqCompleted || sabaqNorm.targetCompleted) return true;
+        if (ps.page < sabaqNorm.currentPage) return true;
+        if (ps.page > sabaqNorm.currentPage) return false;
+        if (sabaqNorm.mode === 'ayah') {
+          if (ps.to && ps.to.s && ps.to.a) {
+            return sabaqNorm.surahNum > ps.to.s || (sabaqNorm.surahNum === ps.to.s && sabaqNorm.startAyah > ps.to.a);
+          }
+          const endLn = getPartialEndLine(ps);
+          const curLn = findMushafAyahLine(ps.page, sabaqNorm.surahNum, sabaqNorm.startAyah, true);
+          if (curLn !== null) return curLn > endLn;
+          const onPg = getAyahsOnPage(ps.page);
+          const idx = onPg.findIndex((x) => x.s === sabaqNorm.surahNum && x.a === sabaqNorm.startAyah);
+          if (idx > 0 && onPg.length > 0) return (Math.floor((idx / onPg.length) * 15) + 1) > endLn;
+          return false;
+        }
+        if (sabaqNorm.mode === 'half_page') return sabaqNorm.subSlot === 1 && getPartialEndLine(ps) <= 8;
+        if (sabaqNorm.mode === 'quarter_page') {
+          const curStartLn = [1, 5, 9, 13][sabaqNorm.subSlot] || 1;
+          return getPartialEndLine(ps) < curStartLn;
+        }
+        return false;
+      };
       const conservedMap = (appState && appState.conservedPartialSpans) || {};
       const conservedPages = Object.keys(conservedMap)
         .map(Number)
         .filter((pg) => Number.isFinite(pg) && pg >= targetScope.rangeStartPage
-          && pg <= Math.min(targetScope.rangeEndPage, gradCeiling)
-          && (oldestPage === null || pg < oldestPage))
+          && (oldestPage === null || pg < oldestPage)
+          && (pg <= Math.min(targetScope.rangeEndPage, gradCeiling)|| (pg <= targetScope.rangeEndPage && pg === rawFrontier
+              && isConservedPartialBehindSabaq(conservedMap[pg], targetScope))))
         .sort((a, b) => a - b);
       const partialList = conservedPages.map((pg) => conservedMap[pg]);
       const existingPages = new Set(partialList.map((r) => r && r.page).filter(Boolean));
@@ -7043,7 +7143,8 @@ const toFiniteNum = (v) => {
     }
 
     function getDawnHifzWindow(prayerTimes) {
-      const durationMins = 90;
+      // [NON-HIFZ-MODE] Mode Bacaan hanya memakai blok 30 menit di Subuh; Mode Hafalan memakai 90 menit (3 langkah).
+      const durationMins = (appState && appState.hifzEnabled) ? 90 : 30;
       const src = (appState && appState.prayerSource) || 'fixed';
       if (src === 'fixed') {
         const startMins = toMinutes('05:00');
@@ -7072,19 +7173,59 @@ const toFiniteNum = (v) => {
     }
 
     function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhead = 0, isPreview = false) {
+      const isHifzActive = Boolean(appState && appState.hifzEnabled);
+      const dawnWin = getDawnHifzWindow(prayerTimes);
+      const sabaqState = normalizeSabaqState(appState.sabaq);
+      const sabaqDesc = describeCurrentSabaqUnit(sabaqState);
+      const targetNote = getSabaqTargetNote(sabaqState);
+      const paceWarn = getSabaqPaceWarning(sabaqState).trim();
+
+      if (!isHifzActive) {
+        // [NON-HIFZ-MODE] Mode Bacaan: 1 sesi bacaan Subuh tanpa Manzil, Sabqi, audit Minggu, atau freeze.
+        const sabaqCumRanges = getSabaqCumRanges(sabaqState);
+        const sabaqHl = getSabaqHighlight(sabaqState);
+        const readingCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
+        return {
+          phase: 3,
+          isReadingOnly: true,
+          windowStart: dawnWin.windowStart,
+          windowEnd: dawnWin.windowEnd,
+          targetShort: sabaqDesc.unitShort,
+          targetStart: sabaqDesc.startText,
+          targetStartSub: sabaqDesc.startSub,
+          targetFinish: sabaqDesc.finishText,
+          targetFinishSub: sabaqDesc.finishSub,
+          maxDays: 1,
+          displayDay: 1,
+          totalSteps: 1,
+          maghribPart: null,
+          steps: [
+            {
+              label: 'BACAAN AL-QURAN HARIAN',
+              duration: formatStepDur(30),
+              durationMins: 30,
+              target: sabaqDesc.unitFull,
+              startText: sabaqDesc.startText,
+              startSub: sabaqDesc.startSub,
+              finishText: sabaqDesc.finishText,
+              finishSub: sabaqDesc.finishSub,
+              cue: readingCue,
+              cumRanges: sabaqCumRanges,
+              lineRanges: sabaqHl.lineRanges,
+              ayahCumRanges: sabaqHl.ayahCumRanges
+            }
+          ]
+        };
+      }
+
       const p = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
       const d = Math.max(1, (Number(day) || 1) + (Number(manzilAhead) || 0));
       const isSunday = dateObj.getDay() === 0;
       const isFrozen = Boolean(appState.sabaqFrozen) && (!isPreview || Boolean(appState.sabaqFrozenForNextDay));
-      const dawnWin = getDawnHifzWindow(prayerTimes);
 
-      const sabaqState = normalizeSabaqState(appState.sabaq);
-      const sabaqDesc = describeCurrentSabaqUnit(sabaqState);
       const sabqiText = formatRolling7DaySabqi(appState.sabqiHistory, sabaqState);
       const sabqiInfo = getSabqiRangeSummary(appState.sabqiHistory, sabaqState);
       const sunAuditOnly = isSunday && !sabaqState.sundayNewSabaq;
-      const targetNote = getSabaqTargetNote(sabaqState);
-      const paceWarn = getSabaqPaceWarning(sabaqState).trim();
 
       if (p === 3) {
         const lvCtx = getLVManzilContext();
@@ -7271,6 +7412,8 @@ const toFiniteNum = (v) => {
           rxTargetFinishSub = sabqiInfo.finishSub;
         }
 
+        const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
+        const validSabqiCount = getValidSabqiHistory(appState.sabqiHistory, sabaqState).length;
         const totalSteps = skipStelv ? 2 : 3;
         const mDur = skipStelv ? 45 : 30;
         const sDur = skipStelv ? 45 : 30;
@@ -7289,7 +7432,8 @@ const toFiniteNum = (v) => {
             cue: dawnCue,
             cumRanges: dawnCumRanges,
             lineRanges: dawnLineRanges,
-            ayahCumRanges: dawnAyahCumRanges
+            ayahCumRanges: dawnAyahCumRanges,
+            hasManzilTarget
           },
           {
             label: '2. SABQI (7 HARI TERAKHIR)',
@@ -7304,7 +7448,7 @@ const toFiniteNum = (v) => {
             cumRanges: sabqiCumRanges,
             lineRanges: sabqiHl.lineRanges,
             ayahCumRanges: sabqiHl.ayahCumRanges,
-            showInlineFreezeBtn: true
+            hasSabqiTarget: validSabqiCount > 0
           }
         ];
         if (!skipStelv) {
@@ -7404,6 +7548,8 @@ const toFiniteNum = (v) => {
             ? [hv.j1PartialNote, `Maghrib · ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages)}.`].filter(Boolean).join(' ')
             : (hv.j1PartialNote || ''));
 
+      const hasManzilTargetHv = hv.count > 0;
+      const validSabqiCountHv = getValidSabqiHistory(appState.sabqiHistory, sabaqState).length;
       const steps = [
         {
           label: `1. MANZIL (${formatManzilTargetHeader(hasMaghrib ? hv.dawnPart.label : hv.juzLabel, hasMaghrib ? hv.dawnPart.pages : hv.pagesLabel).toUpperCase()})`,
@@ -7417,7 +7563,8 @@ const toFiniteNum = (v) => {
           cue: manzilStepCue,
           cumRanges: manzilCumRanges,
           lineRanges: manzilLineRanges,
-          ayahCumRanges: manzilAyahCumRanges
+          ayahCumRanges: manzilAyahCumRanges,
+          hasManzilTarget: hasManzilTargetHv
         },
         {
           label: '2. SABQI',
@@ -7432,7 +7579,7 @@ const toFiniteNum = (v) => {
           cumRanges: sabqiCumRanges,
           lineRanges: sabqiHl.lineRanges,
           ayahCumRanges: sabqiHl.ayahCumRanges,
-          showInlineFreezeBtn: true
+          hasSabqiTarget: validSabqiCountHv > 0
         }
       ];
       if (!skipStelv) {
@@ -7531,21 +7678,90 @@ const toFiniteNum = (v) => {
       return state;
     }
 
+    // [FIX-ROLLOVER-STOPPED] Menjalankan transisi Manzil (jika lulus) & graduasi Sabqi 1-per-1 (jika lulus)
+    // dengan aman pada objek state tertentu, termasuk saat dipanggil sebelum appState selesai diinisialisasi.
+    function applyStoppedDayProgression(targetState) {
+      if (!targetState) return;
+      const prevGlobal = appState;
+      appState = targetState;
+      try {
+        const prevPhase = resolveAutoHifzPhase(targetState.sabaq, targetState.sabqiHistory);
+        const prevHistLen = Array.isArray(targetState.sabqiHistory) ? targetState.sabqiHistory.length : 0;
+        let autoGraduatedJuz = null;
+        if (!targetState.sabqiFailedToday && prevHistLen > 0) {
+          evictOldestSabqiItem();
+          autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevHistLen);
+        }
+        targetState.hifzPhase = resolveAutoHifzPhase(targetState.sabaq, targetState.sabqiHistory);
+        if (!targetState.manzilFailedToday) {
+          targetState.phaseDay += 1;
+          if (targetState.hifzPhase === 4) {
+            if (prevPhase === 3) {
+              targetState.hvNextJuz = null;
+              normalizeHighVolumeCursor();
+            } else {
+              advanceHighVolumeManzilCursor();
+            }
+          } else {
+            if (autoGraduatedJuz !== null) {
+              targetState.lvManzilPage = alignLVManzilCursor(getLVManzilContext(), targetState.lvManzilPage);
+            }
+            advanceLowVolumeManzilCursor();
+          }
+        } else if (targetState.hifzPhase === 4 && prevPhase === 3) {
+          targetState.hvNextJuz = null;
+          normalizeHighVolumeCursor();
+        }
+      } finally {
+        appState = prevGlobal;
+      }
+    }
+
     function rolloverIfNewDay(state, now = new Date()) {
       const todayStr = getLocalDateString(now);
       if (state.completedDate !== todayStr) {
         const hadStartedYesterday = (Array.isArray(state.completedBlocksToday) && state.completedBlocksToday.length > 0)|| (Number(state.primarySubStep) > 0)|| (state.blockTimers && Object.keys(state.blockTimers).length > 0);
         const prevGate = state.gateResultToday;
+        const wasGateCompleted = Array.isArray(state.completedBlocksToday) && state.completedBlocksToday.includes('presleep_gate');
+        const finishedDawn = Array.isArray(state.completedBlocksToday) && state.completedBlocksToday.includes('primary_hifz');
+        const wasExplicitlyStopped = Boolean(state.manzilFailedToday || state.sabqiFailedToday || state.sabaqManualFrozen);
+        const autoFinalizeStoppedDay = Boolean(
+          state.hifzEnabled && prevGate === null && finishedDawn && !wasGateCompleted && wasExplicitlyStopped
+        );
+        if (autoFinalizeStoppedDay) {
+          applyStoppedDayProgression(state);
+        }
         const wasFailedYesterday = prevGate === 'failed';
-        const missedGateYesterday = hadStartedYesterday && (prevGate === null || prevGate === 'unlogged_prev' || prevGate === 'failed_prev');
+        const missedGateYesterday = !autoFinalizeStoppedDay && hadStartedYesterday && (prevGate === null || prevGate === 'unlogged_prev' || prevGate === 'failed_prev');
         const carriedWarning = !hadStartedYesterday && (prevGate === 'unlogged_prev' || prevGate === 'failed_prev') ? prevGate : null;
         state.completedDate = todayStr;
         state.completedBlocksToday = [];
         state.blockTimers = {};
         state.primarySubStep = 0;
-        if (state.sabaqFrozen && !state.sabaqFrozenForNextDay) state.sabaqFrozen = false;
-        state.sabaqFrozenForNextDay = false;
-        state.gateResultToday = wasFailedYesterday ? 'failed_prev' : (missedGateYesterday ? 'unlogged_prev' : carriedWarning);
+        // [FIX-FREEZE-SOURCE] Pembekuan dari Pengaturan (sabaqManualFrozen) bertahan sampai dimatikan;
+        // pembekuan akibat gagal Manzil/Sabqi fajar otomatis terbuka esok pagi agar Langkah 1-2 diuji ulang;
+        // sedangkan sisa sabaqFrozenForNextDay tanpa sabaqManualFrozen berlaku 1 hari saja lalu terbuka lusa.
+        if (state.sabaqManualFrozen) {
+          state.sabaqFrozen = true;
+          state.sabaqFrozenExternal = true;
+          state.sabaqFrozenForNextDay = true;
+        } else if (state.sabaqFrozen && !state.sabaqFrozenForNextDay) {
+          state.sabaqFrozen = false;
+          state.sabaqFrozenExternal = false;
+          state.sabaqFrozenForNextDay = false;
+        } else if (state.sabaqFrozen) {
+          state.sabaqFrozenExternal = true;
+          state.sabaqFrozenForNextDay = false;
+        } else {
+          state.sabaqFrozenExternal = false;
+          state.sabaqFrozenForNextDay = false;
+        }
+        state.manzilFailedToday = false;
+        state.sabqiFailedToday = false;
+        // [NON-HIFZ-MODE] Tidak memunculkan peringatan evaluasi terlewat saat Mode Bacaan (Non-Hifz) aktif.
+        state.gateResultToday = state.hifzEnabled
+          ? (wasFailedYesterday ? 'failed_prev' : (missedGateYesterday ? 'unlogged_prev' : carriedWarning))
+          : null;
         state.undoStack = [];
         reconcileGateLogged(state, now);
         return true;
@@ -7563,6 +7779,8 @@ const toFiniteNum = (v) => {
       const defRoutines = cloneDefaultCustomRoutines();
       return {
         schemaVersion: SCHEMA_VERSION,
+        // [NON-HIFZ-MODE] Default false saat instalasi baru sehingga setiap Subuh hanya membaca Al-Qur'an.
+        hifzEnabled: false,
         hifzPhase: 3,
         phaseDay: 1,
         sabaq: initialSabaq,
@@ -7571,6 +7789,10 @@ const toFiniteNum = (v) => {
         priorJuzList: [],
         sabaqFrozen: false,
         sabaqFrozenForNextDay: false,
+        sabaqFrozenExternal: false,
+        sabaqManualFrozen: false,
+        manzilFailedToday: false,
+        sabqiFailedToday: false,
         lvPace: 10,
         lvMaghribEnabled: false,
         HighVolumeJuzPerDay: 1,
@@ -7607,6 +7829,7 @@ const toFiniteNum = (v) => {
       const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
 
       state.schemaVersion = SCHEMA_VERSION;
+      state.hifzEnabled = Boolean(state.hifzEnabled);
       state.sabaq = normalizeSabaqState(state.sabaq);
 
       const validModes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
@@ -7688,8 +7911,23 @@ const toFiniteNum = (v) => {
         state.gateResultToday = null;
       }
       const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+      state.manzilFailedToday = Boolean(state.manzilFailedToday);
+      state.sabqiFailedToday = Boolean(state.sabqiFailedToday);
+      state.sabaqManualFrozen = Boolean(state.sabaqManualFrozen);
       state.sabaqFrozen = Boolean(state.sabaqFrozen);
       state.sabaqFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
+      if (state.sabaqManualFrozen) {
+        state.sabaqFrozen = true;
+        state.sabaqFrozenExternal = true;
+        state.sabaqFrozenForNextDay = true;
+      } else if (state.manzilFailedToday || state.sabqiFailedToday) {
+        state.sabaqFrozen = true;
+        state.sabaqFrozenExternal = typeof state.sabaqFrozenExternal === 'boolean' ? state.sabaqFrozenExternal : false;
+      } else {
+        state.sabaqFrozenExternal = typeof state.sabaqFrozenExternal === 'boolean'
+          ? state.sabaqFrozenExternal
+          : Boolean(state.sabaqFrozen);
+      }
       if (typeof state.completedDate !== 'string' || !dateRe.test(state.completedDate)) state.completedDate = getLocalDateString();
       if (typeof state.gateAdvancedDate !== 'string' || !dateRe.test(state.gateAdvancedDate)) state.gateAdvancedDate = null;
       state.timerAlarmEnabled = state.timerAlarmEnabled !== false;
@@ -7983,7 +8221,9 @@ const toFiniteNum = (v) => {
       }
 
       const nowMins = now.getHours() * 60 + now.getMinutes();
-      const winRec = appState.blockTimers && appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
+      const winRec = appState.blockTimers && (
+        appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]|| (!appState.hifzEnabled && appState.blockTimers.primary_hifz)
+      );
       const stepIdx = Math.min(appState.primarySubStep, hifz.totalSteps - 1);
       const remStepsMins = hifz.steps.slice(stepIdx).reduce((sum, s) => sum + (s.durationMins || 30), 0);
       const futureStepsMins = hifz.steps.slice(stepIdx + 1).reduce((sum, s) => sum + (s.durationMins || 30), 0);
@@ -8022,14 +8262,17 @@ const toFiniteNum = (v) => {
       const nowMins = isPreview ? 0 : (dateObj.getHours() * 60 + dateObj.getMinutes());
       const completedSet = sameCompletedDate ? new Set(appState.completedBlocksToday || []) : new Set();
 
+      const isHifzActive = Boolean(appState && appState.hifzEnabled);
       const prayerTimes = getActivePrayerTimes(dateObj);
       const activePhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
       appState.hifzPhase = activePhase;
       const hifz = getHifzPrescription(activePhase, appState.phaseDay, dateObj, prayerTimes, manzilAhead, isPreview);
       const magWin = getMaghribManzilWindow(prayerTimes);
-      const gateCeilingMins = toMinutes('21:15');
+      // [NON-HIFZ-MODE] Tanpa gerbang evaluasi 21:15, batas harian mengikuti waktu tidur 22:00.
+      const gateCeilingMins = isHifzActive ? toMinutes('21:15') : toMinutes('22:00');
+      const dawnDurMins = isHifzActive ? 90 : 30;
       const plannedHifzStartMins = toMinutes(hifz.windowStart);
-      const plannedHifzEndMins = plannedHifzStartMins + 90;
+      const plannedHifzEndMins = plannedHifzStartMins + dawnDurMins;
       const liveHifz = getLivePrimaryHifzWindow(plannedHifzStartMins, plannedHifzEndMins, dateObj, isLiveSchedule, completedSet, hifz);
 
       const primaryHifzBlock = {
@@ -8044,10 +8287,10 @@ const toFiniteNum = (v) => {
         startMins: liveHifz.startMins,
         endMins: liveHifz.endMins,
         windowMins: liveHifz.endMins - liveHifz.startMins,
-        origWindowMins: 90,
-        durationMins: 90,
-        origDurationMins: 90,
-        effectiveDurationMins: 90,
+        origWindowMins: dawnDurMins,
+        durationMins: dawnDurMins,
+        origDurationMins: dawnDurMins,
+        effectiveDurationMins: dawnDurMins,
         shiftMins: liveHifz.shiftMins,
         compressedFromMins: null,
         isDeferred: false,
@@ -8055,9 +8298,16 @@ const toFiniteNum = (v) => {
         isFlexible: true,
         startGated: true,
         conflictPolicy: 'strict',
-        title: 'Hafalan Al-Quran Subuh',
-        protocol: 'Selesaikan Manzil, Sabqi & Sabaq secara berurutan (90 menit). Tanpa distraksi ponsel sebelum tuntas.',
-        isPrimaryHifz: true
+        title: isHifzActive ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
+        protocol: isHifzActive
+          ? 'Selesaikan Manzil, Sabqi & Sabaq secara berurutan (90 menit). Tanpa distraksi ponsel sebelum tuntas.'
+          : 'Baca target Al-Qur\'an hari ini dengan tartil dan fokus.',
+        hifzTarget: isHifzActive ? null : hifz.targetShort,
+        hifzTargetStart: isHifzActive ? null : (hifz.targetStart || null),
+        hifzTargetStartSub: isHifzActive ? null : (hifz.targetStartSub || null),
+        hifzTargetFinish: isHifzActive ? null : (hifz.targetFinish || null),
+        hifzTargetFinishSub: isHifzActive ? null : (hifz.targetFinishSub || null),
+        isPrimaryHifz: isHifzActive
       };
 
       const resolvedMap = { primary_hifz: primaryHifzBlock };
@@ -8066,7 +8316,7 @@ const toFiniteNum = (v) => {
       const deferredBlocks = [];
 
       let maghribBlock = null;
-      if ((activePhase === 3 || activePhase === 4) && hifz.maghribPart) {
+      if (isHifzActive && (activePhase === 3 || activePhase === 4) && hifz.maghribPart) {
         const magBlockId = activePhase === 4 ? 'hv_maghrib_manzil' : 'lv_maghrib_manzil';
         const magStartMins = magWin.startMins;
         const magDur = magWin.durationMins;
@@ -8711,7 +8961,8 @@ const toFiniteNum = (v) => {
       const lastDayEndMins = nonDeferredEnds.length ? Math.max(...nonDeferredEnds) : 0;
       const slackBeforeGateMins = Math.max(0, gateCeilingMins - lastDayEndMins);
 
-      return { prayerTimes, hifz, blocks: [...dayBlocks, presleepGate, sleepBlock], conflicts, nonDeferredConflicts, skippedBlocks, deferredBlocks, slackBeforeGateMins, compressionRatio, trimmedPct };
+      const finalBlocks = isHifzActive ? [...dayBlocks, presleepGate, sleepBlock] : [...dayBlocks, sleepBlock];
+      return { prayerTimes, hifz, blocks: finalBlocks, conflicts, nonDeferredConflicts, skippedBlocks, deferredBlocks, slackBeforeGateMins, compressionRatio, trimmedPct };
     }
 
     /**
@@ -8759,6 +9010,7 @@ const toFiniteNum = (v) => {
 
     function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null) {
       if (!now || typeof now.getTime !== 'function' || Number.isNaN(now.getTime())) now = new Date(Date.now());
+      const isHifzActive = Boolean(appState && appState.hifzEnabled);
       const schedule = scheduleOverride || buildDailySchedule(now);
       const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
       const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -8779,7 +9031,7 @@ const toFiniteNum = (v) => {
           const tomorrow = new Date(now);
           tomorrow.setDate(tomorrow.getDate() + 1);
           const gateDone = completed.has('presleep_gate');
-          previewSched = buildDailySchedule(tomorrow, gateDone ? 0 : 1, true);
+          previewSched = buildDailySchedule(tomorrow, (isHifzActive && !gateDone && !appState.manzilFailedToday) ? 1 : 0, true);
           wakeMins = computeWakeBoundary(previewSched);
         }
         const wakeHHMM = minutesToHHMM(wakeMins);
@@ -8789,16 +9041,16 @@ const toFiniteNum = (v) => {
         return { block: sleepBlk, status: 'ACTIVE', targetSecs: Math.max(0, target), timerRunning: true, previewSchedule: previewSched };
       }
 
-      if (nowMins >= toMinutes('21:15') && nowMins < toMinutes('22:00')) {
+      if (isHifzActive && nowMins >= toMinutes('21:15') && nowMins < toMinutes('22:00')) {
         const gateBlk = schedule.blocks.find((b) => b.id === 'presleep_gate');
         if (!completed.has('presleep_gate') && gateBlk) {
           return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (22 * 3600) - nowSecs), timerRunning: true };
         }
       }
 
-      const dayBlocks = schedule.blocks.slice(0, -2);
+      const dayBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
       const activeStrict = dayBlocks.find((b) => {
-        if (completed.has(b.id) || b.isPrimaryHifz || b.isDeferred || b.conflictPolicy !== 'strict') return false;
+        if (completed.has(b.id) || b.isPrimaryHifz || b.id === 'primary_hifz' || b.isDeferred || b.conflictPolicy !== 'strict') return false;
         const s = typeof b.startMins === 'number' ? b.startMins : toMinutes(b.start);
         const e = typeof b.endMins === 'number' ? b.endMins : toMinutes(b.end);
         return nowMins >= s && nowMins < e;
@@ -8812,15 +9064,16 @@ const toFiniteNum = (v) => {
         return { block: activeStrict, status: 'ACTIVE', targetSecs: Math.max(0, (endMins * 60) - nowSecs), timerRunning: true, preemptedFlex: true };
       }
 
+      const dayCeilingMins = isHifzActive ? toMinutes('21:15') : toMinutes('22:00');
       for (let i = 0; i < dayBlocks.length; i++) {
         const b = dayBlocks[i];
         if (completed.has(b.id) || b.isDeferred) continue;
         const startMins = typeof b.startMins === 'number' ? b.startMins : toMinutes(b.start);
         const endMins = typeof b.endMins === 'number' ? b.endMins : toMinutes(b.end);
 
-        if (b.isPrimaryHifz || (b.startGated && b.conflictPolicy === 'shift')) {
+        if (b.isPrimaryHifz || b.id === 'primary_hifz' || (b.startGated && b.conflictPolicy === 'shift')) {
           if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
-          if (nowMins < toMinutes('21:15')) {
+          if (nowMins < dayCeilingMins) {
             const ft = getFlexTimerStatus(b, now, schedule.hifz);
             return { block: b, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running };
           }
@@ -8836,8 +9089,8 @@ const toFiniteNum = (v) => {
         }
       }
 
-      const gateBlk = schedule.blocks.find((b) => b.id === 'presleep_gate');
-      if (!completed.has('presleep_gate') && gateBlk && nowMins < toMinutes('22:00')) {
+      const gateBlk = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
+      if (gateBlk && !completed.has('presleep_gate') && nowMins < toMinutes('22:00')) {
         const gateStartSecs = toMinutes('21:15') * 60;
         if (nowSecs < gateStartSecs) return { block: gateBlk, status: 'UPCOMING', targetSecs: gateStartSecs - nowSecs, timerRunning: false };
         return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (22 * 3600) - nowSecs), timerRunning: true };
@@ -8846,7 +9099,7 @@ const toFiniteNum = (v) => {
       const tomorrow = new Date(now);
       tomorrow.setDate(tomorrow.getDate() + 1);
       const gateDone = completed.has('presleep_gate');
-      const tomorrowSchedule = buildDailySchedule(tomorrow, gateDone ? 0 : 1, true);
+      const tomorrowSchedule = buildDailySchedule(tomorrow, (gateDone || appState.manzilFailedToday) ? 0 : 1, true);
       const nextMorningBlock = tomorrowSchedule.blocks[0];
       const secsUntilMidnight = (24 * 3600) - nowSecs;
       const startNextSecs = (typeof nextMorningBlock.startMins === 'number' ? nextMorningBlock.startMins : toMinutes(nextMorningBlock.start)) * 60;
@@ -8887,7 +9140,6 @@ const toFiniteNum = (v) => {
       stepBars: [document.getElementById('stepBar0'), document.getElementById('stepBar1'), document.getElementById('stepBar2')],
       subStepLabel: document.getElementById('subStepLabel'),
       subStepTime: document.getElementById('subStepTime'),
-      sabqiFreezeInlineBtn: document.getElementById('sabqiFreezeInlineBtn'),
       subStepStartFinish: document.getElementById('subStepStartFinish'),
       subStepStartVal: document.getElementById('subStepStartVal'),
       subStepStartSub: document.getElementById('subStepStartSub'),
@@ -8914,9 +9166,11 @@ const toFiniteNum = (v) => {
       windowSubtimerVal: document.getElementById('windowSubtimerVal'),
 
       primaryActionBtn: document.getElementById('primaryActionBtn'),
+      dawnStepChoiceGroup: document.getElementById('dawnStepChoiceGroup'),
+      dawnStepPassBtn: document.getElementById('dawnStepPassBtn'),
+      dawnStepRepeatBtn: document.getElementById('dawnStepRepeatBtn'),
       gateActionGroup: document.getElementById('gateActionGroup'),
       gatePassBtn: document.getElementById('gatePassBtn'),
-      gateFreezeSabaqBtn: document.getElementById('gateFreezeSabaqBtn'),
       gateFailBtn: document.getElementById('gateFailBtn'),
       undoBtn: document.getElementById('undoBtn'),
       openScheduleSheetBtn: document.getElementById('openScheduleSheetBtn'),
@@ -9012,11 +9266,11 @@ const toFiniteNum = (v) => {
 
       toggleTimerAlarmBtn: document.getElementById('toggleTimerAlarmBtn'),
       testTimerAlarmBtn: document.getElementById('testTimerAlarmBtn'),
+      toggleLockScreenSurfaceBtn: document.getElementById('toggleLockScreenSurfaceBtn'),
+      lockScreenActivationHint: document.getElementById('lockScreenActivationHint'),
+      openOverlaySettingsBtn: document.getElementById('openOverlaySettingsBtn'),
       toggleNotificationSurfaceBtn: document.getElementById('toggleNotificationSurfaceBtn'),
       openNotificationSettingsBtn: document.getElementById('openNotificationSettingsBtn'),
-      toggleWidgetSurfaceBtn: document.getElementById('toggleWidgetSurfaceBtn'),
-      addHomeWidgetBtn: document.getElementById('addHomeWidgetBtn'),
-      widgetActivationHint: document.getElementById('widgetActivationHint'),
       exportScheduleBtn: document.getElementById('exportScheduleBtn'),
       importScheduleBtn: document.getElementById('importScheduleBtn'),
       importScheduleFileInput: document.getElementById('importScheduleFileInput'),
@@ -9039,34 +9293,36 @@ const toFiniteNum = (v) => {
     function syncAndroidSurfacePreferences() {
       const bridge = window.RutinitasAndroid;
       try {
+        // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
+        if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
+          lockScreenSurfaceEnabled = Boolean(bridge.isLockScreenSurfaceEnabled());
+        } else {
+          const storedLock = localStorage.getItem('rutinitas_lockscreen_surface');
+          lockScreenSurfaceEnabled = storedLock === 'true';
+        }
         if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
           notificationSurfaceEnabled = Boolean(bridge.isNotificationSurfaceEnabled());
         } else {
           const stored = localStorage.getItem('rutinitas_notification_surface');
           notificationSurfaceEnabled = stored === null ? true : stored === 'true';
         }
-        if (bridge && typeof bridge.isWidgetSurfaceEnabled === 'function') {
-          widgetSurfaceEnabled = Boolean(bridge.isWidgetSurfaceEnabled());
-        } else {
-          widgetSurfaceEnabled = localStorage.getItem('rutinitas_widget_surface') === 'true';
-        }
       } catch (_) {}
+      if (dom.toggleLockScreenSurfaceBtn) {
+        dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', lockScreenSurfaceEnabled);
+        dom.toggleLockScreenSurfaceBtn.textContent = lockScreenSurfaceEnabled
+          ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
+          : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+      }
+      if (dom.lockScreenActivationHint) {
+        dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
+          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
+          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+      }
       if (dom.toggleNotificationSurfaceBtn) {
         dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
         dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
-          ? 'LAYAR KUNCI OTOMATIS · AKTIF'
-          : 'LAYAR KUNCI OTOMATIS · NONAKTIF';
-      }
-      if (dom.toggleWidgetSurfaceBtn) {
-        dom.toggleWidgetSurfaceBtn.classList.toggle('selected', widgetSurfaceEnabled);
-        dom.toggleWidgetSurfaceBtn.textContent = widgetSurfaceEnabled
-          ? 'WIDGET · AKTIF'
-          : 'WIDGET · NONAKTIF';
-      }
-      if (dom.widgetActivationHint) {
-        dom.widgetActivationHint.textContent = widgetSurfaceEnabled
-          ? 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.'
-          : 'Widget belum aktif. Aktifkan di sini, lalu tambahkan ke layar utama.';
+          ? 'NOTIFIKASI RUTINITAS · AKTIF'
+          : 'NOTIFIKASI RUTINITAS · NONAKTIF';
       }
     }
 
@@ -9263,8 +9519,8 @@ const toFiniteNum = (v) => {
 
     function showDrawerToast(msg) {
       if (!dom.drawerFeedback) return;
-      if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden')) return;
       dom.drawerFeedback.textContent = msg;
+      if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden')) return;
       dom.drawerFeedback.classList.remove('hidden');
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
@@ -9360,14 +9616,15 @@ const toFiniteNum = (v) => {
         dom.blockWindow.textContent = `${block.start} – ${block.end}${compSuffix}${shiftSuffix}`;
       }
 
-      const gateState = appState.gateResultToday;
-      const isSabaqFrozenNow = Boolean(appState.sabaqFrozen);
+      const isHifzActive = Boolean(appState && appState.hifzEnabled);
+      const gateState = isHifzActive ? appState.gateResultToday : null;
+      const isSabaqFrozenNow = isHifzActive && Boolean(appState.sabaqFrozen);
       const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
 
       if (gateState === 'failed' || gateState === 'failed_prev') {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-        dom.freezeReasonText.textContent = 'EVALUASI GAGAL · HARI DIKUNCI';
-        dom.freezeDayText.textContent = `ULANGI HARI ${schedule.hifz.displayDay}`;
+        dom.freezeReasonText.textContent = 'SABAQ KEMARIN BELUM LANCAR · ULANGI HARI INI';
+        dom.freezeDayText.textContent = 'ULANGI SABAQ';
       } else if (gateState === 'unlogged_prev') {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         dom.freezeReasonText.textContent = 'KEMARIN BELUM DICATAT · TAHAN HARI';
@@ -9375,8 +9632,20 @@ const toFiniteNum = (v) => {
       } else if (isSabaqFrozenNow) {
         dom.freezeBanner.classList.remove('hidden');
         dom.freezeBanner.classList.add('is-sabaq-only');
-        dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN · MANZIL TETAP BERPUTAR';
-        dom.freezeDayText.textContent = 'PERBAIKI SABQI';
+        if (appState.manzilFailedToday && appState.sabqiFailedToday) {
+          dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK · SABAQ HARI INI STOP';
+          dom.freezeDayText.textContent = 'REMEDIAL PENUH';
+        } else if (appState.manzilFailedToday) {
+          dom.freezeReasonText.textContent = 'MANZIL DIULANG BESOK · SABAQ HARI INI STOP';
+          const dawnDone = Array.isArray(appState.completedBlocksToday) && appState.completedBlocksToday.includes('primary_hifz');
+          dom.freezeDayText.textContent = dawnDone ? 'GRADUASI SABQI' : 'LANJUT SABQI';
+        } else if (appState.sabqiFailedToday) {
+          dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK · SABAQ HARI INI STOP';
+          dom.freezeDayText.textContent = 'PERBAIKI SABQI';
+        } else {
+          dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN · MANZIL TETAP BERPUTAR';
+          dom.freezeDayText.textContent = 'PERBAIKI SABQI';
+        }
       } else if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         const cnt = schedule.deferredBlocks.length;
@@ -9407,7 +9676,7 @@ const toFiniteNum = (v) => {
 
       dom.blockTitle.textContent = isTomorrow ? `Besok · ${block.title}` : block.title;
 
-      const showStepperPreview = block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz));
+      const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
       if (showStepperPreview) {
         dom.hifzStepperContainer.classList.remove('hidden');
         dom.standardDetailContainer.classList.add('hidden');
@@ -9430,26 +9699,12 @@ const toFiniteNum = (v) => {
         });
 
         const stepData = activeHifz.steps[shownStepIdx];
-        const canFreezeInline = !isPreviewingNext && Boolean(stepData.showInlineFreezeBtn);
         dom.subStepLabel.textContent = isPreviewingNext
           ? `${stepData.label} · PRATINJAU ${shownStepIdx + 1}/${activeHifz.totalSteps}`
           : stepData.label;
         dom.subStepTime.textContent = isPreviewingNext ? 'KETUK PRATINJAU' : stepData.duration;
 
         dom.substepCard.classList.toggle('is-preview-tap', isPreviewingNext && activeHifz.totalSteps > 1);
-
-        if (canFreezeInline) {
-          dom.sabqiFreezeInlineBtn.classList.remove('hidden');
-          if (appState.sabaqFrozen) {
-            dom.sabqiFreezeInlineBtn.classList.add('is-frozen');
-            dom.sabqiFreezeInlineBtn.textContent = 'SABAQ DIHENTIKAN · KETUK UNTUK LANJUT';
-          } else {
-            dom.sabqiFreezeInlineBtn.classList.remove('is-frozen');
-            dom.sabqiFreezeInlineBtn.textContent = 'BELUM LANCAR? STOP SABAQ HARI INI';
-          }
-        } else {
-          dom.sabqiFreezeInlineBtn.classList.add('hidden');
-        }
 
         const hasStepBounds = Boolean(stepData.startText && stepData.finishText);
         if (hasStepBounds) {
@@ -9475,32 +9730,125 @@ const toFiniteNum = (v) => {
         if (dom.subStepStartFinish) dom.subStepStartFinish.classList.add('hidden');
         if (dom.subStepNote) dom.subStepNote.classList.add('hidden');
         dom.standardDetailContainer.classList.remove('hidden');
-        const isStdPreview = !isActive || isTomorrow;
+        const isStdPreview = !isActive || isTomorrow || isSleepLock;
         dom.hifzPrescriptionBox.classList.toggle('is-preview-box', isStdPreview);
-        dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !block.hifzTarget);
-        dom.blockProtocol.textContent = block.protocol;
 
-        if (block.hifzTarget) {
-          const hasRxBounds = Boolean(block.hifzTargetStart && block.hifzTargetFinish);
+        if (block.id === 'presleep_gate' && isActive) {
+          // [FIX-GATE-DISPLAY] Gerbang 21:15 menampilkan alasan berhentinya Sabaq (jika Manzil/Sabqi gagal
+          // atau dihentikan dari Pengaturan), atau menampilkan target Sabaq hari ini untuk dinilai SABAQ LANCAR / ULANGI SABAQ BESOK.
+          const curGateSabaq = normalizeSabaqState(appState.sabaq);
+          const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
+          const validSabqiCount = getValidSabqiHistory(appState.sabqiHistory, curGateSabaq).length;
+          const sunAuditOnly = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
+          const manzilFailed = Boolean(appState.manzilFailedToday);
+          const sabqiFailed = Boolean(appState.sabqiFailedToday);
+          const manualFrozen = Boolean(appState.sabaqManualFrozen);
+          const frozenNow = Boolean(appState.sabaqFrozen);
+          const sabaqStopped = manzilFailed || sabqiFailed || frozenNow;
+
           dom.hifzPrescriptionBox.classList.remove('hidden');
-          dom.prescriptionKicker.textContent = (block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
-            ? 'TARGET MANZIL MAGHRIB'
-            : 'TARGET HAFALAN';
-          dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(block.hifzTarget);
-          dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
-          if (hasRxBounds) {
-            dom.rxStartVal.textContent = block.hifzTargetStart;
-            if (dom.rxStartSub) dom.rxStartSub.textContent = block.hifzTargetStartSub || '';
-            dom.rxFinishVal.textContent = block.hifzTargetFinish;
-            if (dom.rxFinishSub) dom.rxFinishSub.textContent = block.hifzTargetFinishSub || '';
-            dom.rxStartFinish.classList.remove('hidden');
-          } else {
+          dom.blockProtocol.classList.toggle('is-preview-box', false);
+
+          if (sabaqStopped) {
             dom.rxStartFinish.classList.add('hidden');
+            dom.hifzPrescriptionText.classList.remove('hidden');
+            dom.prescriptionKicker.textContent = 'HAFALAN BARU DIHENTIKAN';
+            if (manzilFailed && sabqiFailed) {
+              dom.hifzPrescriptionText.textContent = manualFrozen
+                ? 'Hafalan baru dihentikan dari Pengaturan, serta Manzil dan Sabqi hari ini belum lancar (keduanya diulang besok).'
+                : 'Hafalan baru dihentikan karena Manzil dan Sabqi hari ini belum lancar (keduanya diulang besok).';
+            } else if (manzilFailed) {
+              dom.hifzPrescriptionText.textContent = manualFrozen
+                ? 'Hafalan baru dihentikan dari Pengaturan, dan Manzil hari ini belum lancar (diulang besok).'
+                : 'Hafalan baru dihentikan karena Manzil hari ini belum lancar (diulang besok).';
+            } else if (sabqiFailed) {
+              dom.hifzPrescriptionText.textContent = manualFrozen
+                ? 'Hafalan baru dihentikan dari Pengaturan, dan Sabqi hari ini belum lancar (diulang besok).'
+                : 'Hafalan baru dihentikan karena Sabqi hari ini belum lancar (diulang besok).';
+            } else {
+              dom.hifzPrescriptionText.textContent = 'Hafalan baru dihentikan dari Pengaturan.';
+            }
+
+            if (!manzilFailed && !sabqiFailed) {
+              dom.blockProtocol.textContent = validSabqiCount > 0
+                ? 'Manzil tetap berputar ke hari berikutnya dan Sabqi bergraduasi 1 item ke Manzil. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
+                : 'Manzil tetap berputar ke hari berikutnya. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.';
+            } else if (manzilFailed && !sabqiFailed) {
+              dom.blockProtocol.textContent = validSabqiCount > 0
+                ? 'Manzil mengulang target hari ini besok, sedangkan Sabqi tetap bergraduasi 1 item ke Manzil.'
+                : 'Manzil mengulang target hari ini besok.';
+            } else if (!manzilFailed && sabqiFailed) {
+              dom.blockProtocol.textContent = 'Manzil berputar ke hari berikutnya besok, dan Sabqi diulang terlebih dahulu sebelum menambah hafalan baru.';
+            } else {
+              dom.blockProtocol.textContent = 'Manzil dan Sabqi mengulang target hari ini besok sebelum menambah hafalan baru.';
+            }
+          } else if (curGateDesc.isCompleted) {
+            dom.rxStartFinish.classList.add('hidden');
+            dom.hifzPrescriptionText.classList.remove('hidden');
+            dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET HAFALAN SELESAI';
+            dom.hifzPrescriptionText.textContent = validSabqiCount > 0
+              ? 'Tidak ada hafalan baru. Menutup hari ini memajukan Manzil dan meluluskan 1 item Sabqi ke Manzil.'
+              : 'Semua target hafalan dan Sabqi sudah lulus ke Manzil.';
+            dom.blockProtocol.textContent = 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
+          } else if (sunAuditOnly) {
+            dom.rxStartFinish.classList.add('hidden');
+            dom.hifzPrescriptionText.classList.remove('hidden');
+            dom.prescriptionKicker.textContent = 'EVALUASI PEKANAN MINGGU';
+            dom.hifzPrescriptionText.textContent = 'Hari Minggu: Evaluasi pekanan Sabqi (tidak ada penambahan hafalan baru hari ini).';
+            dom.blockProtocol.textContent = 'Manzil tetap berputar ke hari berikutnya besok.';
+          } else {
+            const hasGateRxBounds = Boolean(curGateDesc.startText && curGateDesc.finishText);
+            dom.prescriptionKicker.textContent = 'EVALUASI HAFALAN BARU (SABAQ)';
+            dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(curGateDesc.unitFull || curGateDesc.unitShort);
+            dom.hifzPrescriptionText.classList.toggle('hidden', hasGateRxBounds);
+            if (hasGateRxBounds) {
+              dom.rxStartVal.textContent = curGateDesc.startText;
+              if (dom.rxStartSub) dom.rxStartSub.textContent = curGateDesc.startSub || '';
+              dom.rxFinishVal.textContent = curGateDesc.finishText;
+              if (dom.rxFinishSub) dom.rxFinishSub.textContent = curGateDesc.finishSub || '';
+              dom.rxStartFinish.classList.remove('hidden');
+            } else {
+              dom.rxStartFinish.classList.add('hidden');
+            }
+            dom.blockProtocol.textContent = 'Evaluasi kelancaran Sabaq hari ini sebelum tidur (Manzil & Sabqi sudah dinilai saat Subuh).';
           }
         } else {
-          dom.hifzPrescriptionBox.classList.add('hidden');
-          dom.hifzPrescriptionText.classList.remove('hidden');
-          dom.rxStartFinish.classList.add('hidden');
+          const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
+          const effTarget = sleepReadPreview ? activeHifz.targetShort : block.hifzTarget;
+          const effTargetStart = sleepReadPreview ? activeHifz.targetStart : block.hifzTargetStart;
+          const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
+          const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
+          const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
+
+          dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
+          dom.blockProtocol.textContent = block.protocol;
+
+          if (effTarget) {
+            const hasRxBounds = Boolean(effTargetStart && effTargetFinish);
+            dom.hifzPrescriptionBox.classList.remove('hidden');
+            dom.prescriptionKicker.textContent = sleepReadPreview
+              ? 'PRATINJAU TARGET BACAAN BESOK'
+              : (!isHifzActive
+                  ? 'TARGET BACAAN'
+                  : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
+                      ? 'TARGET MANZIL MAGHRIB'
+                      : 'TARGET HAFALAN'));
+            dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
+            dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
+            if (hasRxBounds) {
+              dom.rxStartVal.textContent = effTargetStart;
+              if (dom.rxStartSub) dom.rxStartSub.textContent = effTargetStartSub || '';
+              dom.rxFinishVal.textContent = effTargetFinish;
+              if (dom.rxFinishSub) dom.rxFinishSub.textContent = effTargetFinishSub || '';
+              dom.rxStartFinish.classList.remove('hidden');
+            } else {
+              dom.rxStartFinish.classList.add('hidden');
+            }
+          } else {
+            dom.hifzPrescriptionBox.classList.add('hidden');
+            dom.hifzPrescriptionText.classList.remove('hidden');
+            dom.rxStartFinish.classList.add('hidden');
+          }
         }
       }
 
@@ -9562,15 +9910,66 @@ const toFiniteNum = (v) => {
         dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       }
 
+      const curSabaqGate = normalizeSabaqState(appState.sabaq);
+      const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
+      const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
+      const sabaqStoppedAtGate = Boolean(appState.manzilFailedToday || appState.sabqiFailedToday || appState.sabaqFrozen);
+      const safeDawnStepIdx = activeHifz ? Math.min(appState.primarySubStep, activeHifz.totalSteps - 1) : 0;
+      const isDawnChoiceStep = Boolean(
+        block.isPrimaryHifz
+        && isActive
+        && !isSleepLock
+        && selection.timerRunning
+        && safeDawnStepIdx < 2
+        && activeHifz
+        && activeHifz.steps[safeDawnStepIdx]
+      );
+
       if (block.id === 'presleep_gate' && isActive) {
+        if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add('hidden');
+        if (sabaqStoppedAtGate) {
+          // Saat Sabaq berhenti karena Manzil/Sabqi gagal atau Pengaturan, gerbang hanya menampilkan
+          // alasan berhenti + satu tombol tutup hari (tanpa pilihan lulus/ulangi Sabaq).
+          dom.gateActionGroup.classList.add('hidden');
+          dom.primaryActionBtn.classList.remove('hidden', 'is-preview-inspect');
+          dom.primaryActionBtn.disabled = false;
+          dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
+        } else {
+          dom.primaryActionBtn.classList.add('hidden');
+          dom.gateActionGroup.classList.remove('hidden');
+          if (curSabaqDescGate.isCompleted) {
+            dom.gatePassBtn.textContent = 'TANDAI SELESAI';
+            dom.gateFailBtn.classList.add('hidden');
+          } else if (sunAuditGate) {
+            dom.gatePassBtn.textContent = 'SELESAIKAN AUDIT MINGGU';
+            dom.gateFailBtn.classList.add('hidden');
+          } else {
+            dom.gatePassBtn.textContent = 'SABAQ LANCAR';
+            dom.gateFailBtn.classList.remove('hidden');
+            dom.gateFailBtn.textContent = 'ULANGI SABAQ BESOK';
+          }
+        }
+      } else if (isDawnChoiceStep) {
+        // [FIX-DAWN-CHOICE] Menggantikan 'SELESAIKAN LANGKAH 1/2' dengan 2 pilihan langsung.
+        dom.gateActionGroup.classList.add('hidden');
         dom.primaryActionBtn.classList.add('hidden');
-        dom.gateActionGroup.classList.remove('hidden');
-        const nextDay = schedule.hifz.displayDay + 1;
-        dom.gatePassBtn.textContent = `LULUS → LANJUT KE HARI ${nextDay}`;
-        dom.gateFreezeSabaqBtn.classList.remove('hidden');
-        dom.gateFreezeSabaqBtn.textContent = `STOP SABAQ → PUTAR MANZIL SAJA (HARI ${nextDay})`;
-        dom.gateFailBtn.textContent = `GAGAL → ULANGI HARI ${schedule.hifz.displayDay} BESOK`;
+        if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove('hidden');
+        const stepObj = activeHifz.steps[safeDawnStepIdx];
+        if (safeDawnStepIdx === 0) {
+          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'MANZIL LANCAR';
+          if (dom.dawnStepRepeatBtn) {
+            dom.dawnStepRepeatBtn.textContent = 'ULANGI MANZIL BESOK';
+            dom.dawnStepRepeatBtn.classList.toggle('hidden', !Boolean(stepObj.hasManzilTarget));
+          }
+        } else {
+          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'SABQI LANCAR';
+          if (dom.dawnStepRepeatBtn) {
+            dom.dawnStepRepeatBtn.textContent = 'ULANGI SABQI BESOK';
+            dom.dawnStepRepeatBtn.classList.toggle('hidden', !Boolean(stepObj.hasSabqiTarget));
+          }
+        }
       } else {
+        if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add('hidden');
         dom.gateActionGroup.classList.add('hidden');
         dom.primaryActionBtn.classList.remove('hidden');
         dom.primaryActionBtn.classList.remove('is-preview-inspect');
@@ -9619,7 +10018,7 @@ const toFiniteNum = (v) => {
       }
 
       if (dom.scheduleHandleSummary) {
-        const dayOnly = schedule.blocks.slice(0, -1);
+        const dayOnly = schedule.blocks.filter((b) => b.id !== 'sleep_block');
         const doneCnt = dayOnly.filter((b) => b.isCompleted).length;
         const nextPending = dayOnly.find((b) => !b.isCompleted && (!isActive || b.id !== block.id) && b.startMins > curMins)|| dayOnly.find((b) => !b.isCompleted && b.startMins > curMins);
         let nextTag = '';
@@ -9639,18 +10038,20 @@ const toFiniteNum = (v) => {
       if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
         const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
         const nextPrayerLabel = `${nextPrayer.name} ${nextPrayer.time}`;
-        const hifzTargetText = (block.isPrimaryHifz || (isSleepLock && activeHifz))
+        const hifzTargetText = isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))
           ? (dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains('hidden')
               ? `Mulai ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ''} → Selesai ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ''}`
               : String((dom.subStepNote && dom.subStepNote.textContent) || '').replace(/\s*\n\s*/gu, ' · ').trim())
-          : '';
+          : ((!isHifzActive && (block.id === 'primary_hifz' || (isSleepLock && activeHifz)) && dom.rxStartFinish && !dom.rxStartFinish.classList.contains('hidden'))
+              ? `Mulai ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ''} → Selesai ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ''}`
+              : '');
         const lockScreenText = hifzTargetText
           ? hifzTargetText
           : selection.timerRunning
           ? (selection.targetSecs > 0 ? `Timer berjalan · ${nextPrayerLabel}` : `Timer selesai · ${nextPrayerLabel}`)
           : `Sampai ${block.end} · ${nextPrayerLabel}`;
         const lockScreenTitle = isSleepLock && activeHifz
-          ? 'Hafalan Subuh'
+          ? (isHifzActive ? 'Hafalan Subuh' : 'Bacaan Subuh')
           : String(dom.blockTitle.textContent || 'Rutinitas').trim();
         const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
         const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
@@ -9671,16 +10072,7 @@ const toFiniteNum = (v) => {
             lockScreenTimerRunning
           );
         }
-        if (typeof androidBridge.updateHomeWidget === 'function') {
-          const targetText = hifzTargetText
-            ? `Hari ini · ${hifzTargetText}`
-            : lockScreenText;
-          const widgetFingerprint = `${lockScreenTitle}|${targetText}`;
-          if (window.__rutinitasAndroidWidgetFingerprint !== widgetFingerprint) {
-            window.__rutinitasAndroidWidgetFingerprint = widgetFingerprint;
-            androidBridge.updateHomeWidget(lockScreenTitle, targetText);
-          }
-        }
+
       }
 
       lastRenderContext = {
@@ -9960,7 +10352,7 @@ const toFiniteNum = (v) => {
 
     function getAfterBlockParentInfo(blockId, visited = new Set()) {
       const builtInNames = {
-        primary_hifz: 'Hafalan Al-Quran Subuh',
+        primary_hifz: (appState && appState.hifzEnabled) ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
         hv_maghrib_manzil: 'Manzil Maghrib',
         lv_maghrib_manzil: 'Manzil Maghrib'
       };
@@ -10200,6 +10592,10 @@ const toFiniteNum = (v) => {
 
       const afterSel = document.getElementById('selUnifiedAfterBlock');
       if (afterSel) {
+        const primaryOpt = afterSel.querySelector('option[value="primary_hifz"]');
+        if (primaryOpt) {
+          primaryOpt.textContent = (appState && appState.hifzEnabled) ? 'SETELAH HAFALAN SUBUH' : 'SETELAH BACAAN SUBUH';
+        }
         Array.from(afterSel.querySelectorAll('option[data-dynamic-after="1"]')).forEach((o) => { if (o.parentNode) o.parentNode.removeChild(o); });
         (appState.customRoutines || []).forEach((cr) => {
           const normCr = normalizeCustomRoutine(cr);
@@ -10417,7 +10813,7 @@ const toFiniteNum = (v) => {
       const effAnchor = b.anchor || (srcObj && srcObj.anchor) || null;
       let leftSubNote = '';
       if (layer === 'hifz' && !isGate) {
-        leftSubNote = 'Jadwal Hafalan';
+        leftSubNote = (appState && appState.hifzEnabled) ? 'Jadwal Hafalan' : 'Jadwal Bacaan';
       } else if (scheduleTypeKey === 'after_block' && effAnchor) {
         leftSubNote = formatAnchorHuman(effAnchor, prayerTimes);
       }
@@ -10495,8 +10891,10 @@ const toFiniteNum = (v) => {
         return mObj;
       });
 
-      const dayActiveBlocks = schedule.blocks.slice(0, -2);
-      const gateBlock = schedule.blocks.find((b) => b.id === 'presleep_gate');
+      const isHifzActive = Boolean(appState && appState.hifzEnabled);
+      const ceilingMins = isHifzActive ? 1275 : 1320;
+      const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
+      const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
       const trackEl = document.getElementById('dayBlockTrack');
       const vizLabelEl = document.getElementById('vizDayLabel');
       const vizBadgeEl = document.getElementById('vizLoadBadge');
@@ -10505,7 +10903,7 @@ const toFiniteNum = (v) => {
       if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? ' (HARI INI)' : ''} · 04:30–22:00`;
 
       const isHifzLoadBlock = (b) => b.layer === 'hifz' || Boolean(b.includeHifzTarget);
-      const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < 1275);
+      const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
       const totalHifz = activePreGateBlocks.filter(isHifzLoadBlock).reduce((s, b) => s + (b.effectiveDurationMins || 0), 0);
       const totalCustom = activePreGateBlocks.filter((b) => !isHifzLoadBlock(b)).reduce((s, b) => s + (b.effectiveDurationMins || 0), 0);
 
@@ -10532,9 +10930,9 @@ const toFiniteNum = (v) => {
       if (vizBreakEl) {
         vizBreakEl.textContent = '';
         const metricParts = [
-          `HAFALAN ${Math.round(totalHifz)} MENIT`,
+          `${isHifzActive ? 'HAFALAN' : 'BACAAN'} ${Math.round(totalHifz)} MENIT`,
           `AKTIVITAS ${Math.round(totalCustom)} MENIT`,
-          `JEDA 21:15: ${schedule.slackBeforeGateMins} MENIT`
+          `${isHifzActive ? 'JEDA 21:15' : 'JEDA TIDUR 22:00'}: ${schedule.slackBeforeGateMins} MENIT`
         ];
         metricParts.forEach((txt, idx) => {
           if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
@@ -10569,8 +10967,8 @@ const toFiniteNum = (v) => {
             : (b.includeHifzTarget ? 'is-custom is-custom-hifz' : 'is-custom');
           addSeg(b.startMins, b.endMins, segCls, '');
         });
-        mutedDisabledCustom.filter((m) => m.startMins < 1275).forEach((m) => addSeg(m.startMins, m.endMins, 'is-custom is-disabled', 'NONAKTIF'));
-        addSeg(1275, 1320, 'is-gate', 'EVALUASI');
+        mutedDisabledCustom.filter((m) => m.startMins < ceilingMins).forEach((m) => addSeg(m.startMins, m.endMins, 'is-custom is-disabled', 'NONAKTIF'));
+        if (isHifzActive) addSeg(1275, 1320, 'is-gate', 'EVALUASI');
 
         if (isToday) {
           const now = new Date();
@@ -10610,29 +11008,31 @@ const toFiniteNum = (v) => {
         ...schedule.skippedBlocks.map((s) => ({ kind: 'skipped', start: toMinutes(s.origStart), data: s }))
       ].sort((a, b) => a.start - b.start);
 
-      combinedItems.push({
-        kind: 'gate',
-        start: 1275,
-        data: {
-          ...(gateBlock || {}),
-          id: 'presleep_gate',
-          layer: 'hifz',
-          title: 'Evaluasi Sebelum Tidur & Kunci Tidur',
-          origStart: '21:15',
-          origEnd: '22:00',
-          start: '21:15',
-          end: '22:00',
-          windowMins: 45,
-          origWindowMins: 45,
-          effectiveDurationMins: 45,
-          shiftMins: 0,
-          compressedFromMins: null,
-          isDeferred: false,
-          isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
-          conflictPolicy: 'strict',
-          isFlexible: false
-        }
-      });
+      if (isHifzActive) {
+        combinedItems.push({
+          kind: 'gate',
+          start: 1275,
+          data: {
+            ...(gateBlock || {}),
+            id: 'presleep_gate',
+            layer: 'hifz',
+            title: 'Evaluasi Sebelum Tidur & Kunci Tidur',
+            origStart: '21:15',
+            origEnd: '22:00',
+            start: '21:15',
+            end: '22:00',
+            windowMins: 45,
+            origWindowMins: 45,
+            effectiveDurationMins: 45,
+            shiftMins: 0,
+            compressedFromMins: null,
+            isDeferred: false,
+            isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
+            conflictPolicy: 'strict',
+            isFlexible: false
+          }
+        });
+      }
 
       combinedItems.forEach((item) => {
         const b = item.data;
@@ -10916,13 +11316,19 @@ const toFiniteNum = (v) => {
       };
     }
 
+    const isHifzActive = Boolean(appState && appState.hifzEnabled);
+
     if (needMeta && schedule) {
       const dayNames = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
       const monthNames = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
-      const pMeta = schedule.hifz.phase;
-      const catShortMeta = pMeta === 4 ? '> 7 JUZ' : '< 7 JUZ';
-      const hvTag = pMeta === 4 ? ` · ${hvPace()} JUZ/HARI` : '';
-      dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · ${catShortMeta} · HARI ${schedule.hifz.displayDay}/${schedule.hifz.maxDays}${hvTag}`;
+      if (isHifzActive) {
+        const pMeta = schedule.hifz.phase;
+        const catShortMeta = pMeta === 4 ? '> 7 JUZ' : '< 7 JUZ';
+        const hvTag = pMeta === 4 ? ` · ${hvPace()} JUZ/HARI` : '';
+        dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · ${catShortMeta} · HARI ${schedule.hifz.displayDay}/${schedule.hifz.maxDays}${hvTag}`;
+      } else {
+        dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · MODE BACAAN`;
+      }
       dirtySettingsPanels._meta = false;
       lastSyncedMetaDate = todayDateStr;
     }
@@ -10931,6 +11337,30 @@ const toFiniteNum = (v) => {
       const p = schedule.hifz.phase;
       const catShort = p === 4 ? '> 7 JUZ' : '< 7 JUZ';
       const s = normalizeSabaqState(appState.sabaq);
+
+      const hifzModeBtn = document.getElementById('hifzModeToggleBtn');
+      const hifzModeHintEl = document.getElementById('hifzModeHint');
+      const hifzCorpusSec = document.getElementById('hifzCorpusSection');
+      const sabaqAccTitle = document.getElementById('sabaqAccordionTitle');
+      const detachedSabaqTitle = document.getElementById('detachedSabaqTitle');
+      const lblSabaqTargetJuz = document.getElementById('lblSabaqTargetJuz');
+      const manzilAccSec = document.getElementById('manzilAccordionSection');
+
+      if (hifzModeBtn) {
+        hifzModeBtn.classList.toggle('selected', isHifzActive);
+        hifzModeBtn.setAttribute('aria-pressed', isHifzActive ? 'true' : 'false');
+        hifzModeBtn.textContent = isHifzActive
+          ? 'MODE HAFALAN (HIFZ) · AKTIF'
+          : 'MODE HAFALAN (HIFZ) · NONAKTIF (BACA SAJA)';
+      }
+      if (hifzModeHintEl) {
+        hifzModeHintEl.textContent = isHifzActive
+          ? 'Mode Hafalan aktif: jadwal Subuh mencakup Manzil, Sabqi 7 hari, Sabaq baru, dan Evaluasi 21:15.'
+          : 'Mode Bacaan aktif: setiap Subuh hanya membaca Al-Qur\'an sesuai Target Bacaan, tanpa Sabqi, Manzil, atau evaluasi hafalan.';
+      }
+      if (sabaqAccTitle) sabaqAccTitle.textContent = isHifzActive ? 'Hafalan Baru (Sabaq)' : 'Target Bacaan';
+      if (detachedSabaqTitle) detachedSabaqTitle.textContent = isHifzActive ? 'Target Hafalan Baru' : 'Target Bacaan Harian';
+      if (lblSabaqTargetJuz) lblSabaqTargetJuz.textContent = isHifzActive ? 'Cakupan hafalan' : 'Cakupan bacaan';
     
       if (dom.selSabaqTargetJuz) dom.selSabaqTargetJuz.value = String(s.targetJuz);
       if (dom.inpSabaqRangeStart && document.activeElement !== dom.inpSabaqRangeStart) dom.inpSabaqRangeStart.value = String(s.rangeStartPage);
@@ -10955,18 +11385,29 @@ const toFiniteNum = (v) => {
           ? 'Khatam'
           : (s.targetCompleted ? 'Target selesai' : (s.mode === 'ayah' ? `${getSurahByNumber(s.surahNum).name} ${s.surahNum}:${s.startAyah}` : `Hal. ${s.currentPage}`));
         const scopeLabel = s.targetJuz > 0 ? `Juz ${s.targetJuz} · ` : '';
-        dom.sabaqDropdownSummary.textContent = `${scopeLabel}${modeLabels[s.mode] || 'Sabaq'} · ${posLabel}${appState.sabaqFrozen ? ' · Ditahan' : ''}`;
+        const frozenTag = (isHifzActive && appState.sabaqFrozen) ? ' · Ditahan' : '';
+        dom.sabaqDropdownSummary.textContent = `${scopeLabel}${modeLabels[s.mode] || 'Sabaq'} · ${posLabel}${frozenTag}`;
       }
       if (dom.manzilDropdownSummary) {
         const paceLabel = p === 4 ? `${hvPace()} Juz/Hari` : `${getActiveLVPace()} Hal/Hari`;
-        dom.manzilDropdownSummary.textContent = `${catShort} · Hari ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} · ${paceLabel}`;
+        dom.manzilDropdownSummary.textContent = isHifzActive
+          ? `${catShort} · Hari ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} · ${paceLabel}`
+          : 'Nonaktif · Mode Bacaan';
       }
 
       dom.phaseDescHint.textContent = p === 4
         ? 'Hafalan > 7 Juz: muraja\'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).'
         : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace()} halaman/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
 
-      renderHifzCorpusList(schedule);
+      if (hifzCorpusSec) hifzCorpusSec.classList.toggle('is-section-disabled', !isHifzActive);
+      dom.btnShowSabqiList.disabled = !isHifzActive;
+      dom.btnShowManzilList.disabled = !isHifzActive;
+      if (isHifzActive) {
+        renderHifzCorpusList(schedule);
+      } else {
+        dom.hifzCorpusListBox.innerHTML = '<div class="field-hint" style="margin-top:0;">Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan (Non-Hafalan).</div>';
+        if (dom.hifzCorpusHint) dom.hifzCorpusHint.textContent = 'Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.';
+      }
 
       if (p === 4) {
         const hvc = getHVContext();
@@ -11005,18 +11446,40 @@ const toFiniteNum = (v) => {
         document.querySelectorAll('.sslot-opt').forEach((btn) => btn.classList.toggle('selected', Number(btn.getAttribute('data-sslot')) === s.subSlot));
       }
 
-      dom.toggleSundaySabaqBtn.classList.toggle('selected', s.sundayNewSabaq);
-      dom.toggleSundaySabaqBtn.textContent = s.sundayNewSabaq ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA';
+      dom.toggleSundaySabaqBtn.disabled = !isHifzActive;
+      dom.toggleSundaySabaqBtn.classList.toggle('selected', isHifzActive && s.sundayNewSabaq);
+      dom.toggleSundaySabaqBtn.textContent = !isHifzActive
+        ? 'MINGGU: BACAAN HARIAN AKTIF'
+        : (s.sundayNewSabaq ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
 
       const isSabaqFrozen = Boolean(appState.sabaqFrozen);
+      const lockedByDawnFail = isHifzActive && Boolean(appState.manzilFailedToday || appState.sabqiFailedToday);
+      if (dom.sabaqFreezeSection) dom.sabaqFreezeSection.classList.toggle('is-section-disabled', !isHifzActive);
       if (dom.sabaqFreezeToggleBtn) {
-        dom.sabaqFreezeToggleBtn.classList.toggle('selected', !isSabaqFrozen);
-        dom.sabaqFreezeToggleBtn.textContent = isSabaqFrozen ? 'TAHAN HAFALAN BARU' : 'TAMBAH HAFALAN BARU';
-        dom.sabaqFreezeToggleBtn.setAttribute('aria-pressed', isSabaqFrozen ? 'false' : 'true');
+        dom.sabaqFreezeToggleBtn.disabled = !isHifzActive || lockedByDawnFail;
+        dom.sabaqFreezeToggleBtn.classList.toggle('selected', isHifzActive && !isSabaqFrozen);
+        dom.sabaqFreezeToggleBtn.textContent = !isHifzActive
+          ? 'STOP HAFALAN (NONAKTIF)'
+          : (isSabaqFrozen ? 'TAHAN HAFALAN BARU' : 'TAMBAH HAFALAN BARU');
+        dom.sabaqFreezeToggleBtn.setAttribute('aria-pressed', (isHifzActive && !isSabaqFrozen) ? 'true' : 'false');
       }
-      dom.sabaqProgressHint.textContent = isSabaqFrozen
-        ? 'DIHENTIKAN: Sabaq & Sabqi Anda ditahan di tempat untuk perbaikan sementara Manzil tetap berputar.'
-        : 'AKTIF: Sabaq maju & 1 item Sabqi terlama lulus ke Manzil saat evaluasi lulus.';
+      dom.sabaqProgressHint.textContent = !isHifzActive
+        ? 'Tidak tersedia pada Mode Bacaan (Non-Hafalan).'
+        : (lockedByDawnFail
+            ? 'DIHENTIKAN HARI INI: Manzil atau Sabqi belum lancar (diulang besok). Gunakan Batalkan Aksi Terakhir di Beranda jika salah ketuk.'
+            : (isSabaqFrozen
+                ? 'DIHENTIKAN: Hafalan baru (Sabaq) dihentikan dari Pengaturan. Manzil tetap berputar & Sabqi bergraduasi 1 item ke Manzil.'
+                : 'AKTIF: Sabaq maju & 1 item Sabqi terlama lulus ke Manzil saat evaluasi lulus.'));
+
+      if (!isHifzActive && manzilAccordionOpen) setHifzAccordion('manzil', false);
+      if (manzilAccSec) manzilAccSec.classList.toggle('is-section-disabled', !isHifzActive);
+      if (dom.manzilDropdownToggleBtn) dom.manzilDropdownToggleBtn.disabled = !isHifzActive;
+      if (dom.priorJuzDropdownBtn) dom.priorJuzDropdownBtn.disabled = !isHifzActive;
+      if (dom.decDayBtn) dom.decDayBtn.disabled = !isHifzActive;
+      if (dom.incDayBtn) dom.incDayBtn.disabled = !isHifzActive;
+      if (dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.disabled = !isHifzActive;
+      if (dom.lvMaghribToggle) dom.lvMaghribToggle.disabled = !isHifzActive;
+      if (dom.hvMaghribToggle) dom.hvMaghribToggle.disabled = !isHifzActive;
 
       dom.LowVolumeControlsSection.classList.toggle('hidden', p !== 3);
       if (p === 3) {
@@ -11031,7 +11494,7 @@ const toFiniteNum = (v) => {
         document.querySelectorAll('.lvpace-opt').forEach((btn) => {
           const val = Number(btn.getAttribute('data-lvpace'));
           btn.classList.toggle('selected', val === lvPace);
-          if (val === 20) btn.disabled = !lvMagOn;
+          btn.disabled = !isHifzActive || (val === 20 && !lvMagOn);
         });
       }
 
@@ -11049,7 +11512,10 @@ const toFiniteNum = (v) => {
           : (maghribOn
             ? `Membagi 1 Juz pada Shubuh & Maghrib.`
             : 'Shubuh: 1 Juz.');
-        document.querySelectorAll('.hvpace-opt').forEach((btn) => btn.classList.toggle('selected', Number(btn.getAttribute('data-hvpace')) === pace));
+        document.querySelectorAll('.hvpace-opt').forEach((btn) => {
+          btn.classList.toggle('selected', Number(btn.getAttribute('data-hvpace')) === pace);
+          btn.disabled = !isHifzActive;
+        });
       }
 
       [dom.settingsPhaseDayInput, dom.inpSabaqRangeStart, dom.inpSabaqRangeEnd, dom.inpSabaqPage, dom.inpSabaqPagesPerDay, dom.inpSabaqStartAyah, dom.inpSabaqEndAyah, dom.inpSabaqAyahsPerDay, dom.inpSabaqApproxPage]
@@ -11135,13 +11601,50 @@ const toFiniteNum = (v) => {
      * 10. EVENT LISTENERS, GESTUR BOTTOM SHEET & INITIALIZATION
      * ============================================================================
      */
+    function resyncRunningDawnTimers() {
+      const now = new Date();
+      const updatedHifz = getHifzPrescription(
+        resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory),
+        appState.phaseDay,
+        now,
+        getActivePrayerTimes(now)
+      );
+      if (appState.blockTimers && appState.blockTimers.primary_hifz_step_0) {
+        const newStep0Secs = (updatedHifz.steps[0]?.durationMins || 30) * 60;
+        const rec0 = appState.blockTimers.primary_hifz_step_0;
+        rec0.durSecs = newStep0Secs;
+        if (Math.floor((now.getTime() - rec0.startedAtMs) / 1000) < newStep0Secs) {
+          rec0.alarmFired = false;
+          firedAlarmKeys.delete(`primary_hifz_step_0_${rec0.startedAtMs}`);
+        }
+      }
+      if (appState.blockTimers && appState.blockTimers.primary_hifz_step_1) {
+        const newStep1Secs = (updatedHifz.steps[1]?.durationMins || 30) * 60;
+        const rec1 = appState.blockTimers.primary_hifz_step_1;
+        rec1.durSecs = newStep1Secs;
+        if (Math.floor((now.getTime() - rec1.startedAtMs) / 1000) < newStep1Secs) {
+          rec1.alarmFired = false;
+          firedAlarmKeys.delete(`primary_hifz_step_1_${rec1.startedAtMs}`);
+        }
+      }
+    }
+
+    // [FIX-SETTINGS-FREEZE] Sakelar Pengaturan 'Stop Hafalan Baru' bertahan sampai dimatikan,
+    // namun terkunci apabila hari ini Manzil atau Sabqi gagal saat Subuh.
     function applySabqiFreezeToggle(targetState) {
+      if (appState.manzilFailedToday || appState.sabqiFailedToday) {
+        showDrawerToast('TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK');
+        return;
+      }
       const prevFrozen = Boolean(appState.sabaqFrozen);
       const prevFrozenForNextDay = Boolean(appState.sabaqFrozenForNextDay);
+      const prevFrozenExternal = Boolean(appState.sabaqFrozenExternal);
+      const prevManualFrozen = Boolean(appState.sabaqManualFrozen);
+      const prevManzilFailed = Boolean(appState.manzilFailedToday);
+      const prevSabqiFailed = Boolean(appState.sabqiFailedToday);
       const prevSubStep = appState.primarySubStep;
-      const persistAcrossDays = typeof targetState === 'boolean';
-      const nextVal = persistAcrossDays ? targetState : !prevFrozen;
-      if (nextVal === prevFrozen) return;
+      const nextVal = typeof targetState === 'boolean' ? targetState : !prevFrozen;
+      if (nextVal === prevFrozen && nextVal === prevManualFrozen) return;
 
       let prevStep2Timer = null;
       const hadStep0Timer = Boolean(appState.blockTimers && appState.blockTimers.primary_hifz_step_0);
@@ -11149,8 +11652,14 @@ const toFiniteNum = (v) => {
       const hadStep1Timer = Boolean(appState.blockTimers && appState.blockTimers.primary_hifz_step_1);
       const prevStep1Timer = hadStep1Timer ? { ...appState.blockTimers.primary_hifz_step_1 } : null;
 
+      appState.sabaqManualFrozen = nextVal;
+      appState.sabaqFrozenExternal = nextVal;
       appState.sabaqFrozen = nextVal;
-      appState.sabaqFrozenForNextDay = nextVal ? persistAcrossDays : false;
+      appState.sabaqFrozenForNextDay = nextVal;
+      if (!nextVal) {
+        appState.manzilFailedToday = false;
+        appState.sabqiFailedToday = false;
+      }
 
       if (appState.primarySubStep >= 2 && nextVal) {
         appState.primarySubStep = 1;
@@ -11159,33 +11668,14 @@ const toFiniteNum = (v) => {
       }
 
       if ((hadStep0Timer && appState.blockTimers.primary_hifz_step_0) || (hadStep1Timer && appState.blockTimers.primary_hifz_step_1)) {
-        const now = new Date();
-        const updatedHifz = getHifzPrescription(resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory), appState.phaseDay, now, getActivePrayerTimes(now));
-        if (hadStep0Timer && appState.blockTimers.primary_hifz_step_0) {
-          const newStep0Secs = (updatedHifz.steps[0]?.durationMins || 30) * 60;
-          const rec0 = appState.blockTimers.primary_hifz_step_0;
-          rec0.durSecs = newStep0Secs;
-          if (Math.floor((now.getTime() - rec0.startedAtMs) / 1000) < newStep0Secs) {
-            rec0.alarmFired = false;
-            firedAlarmKeys.delete(`primary_hifz_step_0_${rec0.startedAtMs}`);
-          }
-        }
-        if (hadStep1Timer && appState.blockTimers.primary_hifz_step_1) {
-          const newStep2Secs = (updatedHifz.steps[1]?.durationMins || 30) * 60;
-          const rec = appState.blockTimers.primary_hifz_step_1;
-          rec.durSecs = newStep2Secs;
-          const elapsedSecs = Math.floor((now.getTime() - rec.startedAtMs) / 1000);
-          if (elapsedSecs < newStep2Secs) {
-            rec.alarmFired = false;
-            firedAlarmKeys.delete(`primary_hifz_step_1_${rec.startedAtMs}`);
-          }
-        }
+        resyncRunningDawnTimers();
       }
 
       pushUndoAction({
         type: 'sabqi_freeze',
         label: nextVal ? 'STOP SABAQ' : 'BUKA SABAQ',
-        prevFrozen, prevFrozenForNextDay, prevSubStep, hadStep0Timer, prevStep0Timer, hadStep1Timer, prevStep1Timer, prevStep2Timer
+        prevFrozen, prevFrozenForNextDay, prevFrozenExternal, prevManualFrozen, prevManzilFailed, prevSabqiFailed,
+        prevSubStep, hadStep0Timer, prevStep0Timer, hadStep1Timer, prevStep1Timer, prevStep2Timer
       });
 
       saveState(appState);
@@ -11194,10 +11684,122 @@ const toFiniteNum = (v) => {
       showDrawerToast(nextVal ? 'SABAQ DIHENTIKAN (MANZIL AKTIF)' : 'SABAQ DILANJUTKAN');
     }
 
-    dom.sabqiFreezeInlineBtn.addEventListener('click', () => applySabqiFreezeToggle());
+    // [FIX-DAWN-CHOICE-HANDLERS] Tombol pilihan langsung Langkah 1 (MANZIL LANCAR / ULANGI MANZIL BESOK)
+    // dan Langkah 2 (SABQI LANCAR / ULANGI SABQI BESOK) pada zona ibu jari bawah.
+    function handleDawnStepPass() {
+      unlockAudioContext();
+      const now = new Date();
+      const schedule = buildDailySchedule(now);
+      const selection = getCurrentOrNextBlock(now, schedule);
+      const block = selection.block;
+      if (!block || !block.isPrimaryHifz || selection.status !== 'ACTIVE' || !selection.timerRunning) return;
+
+      const prevSubStep = appState.primarySubStep;
+      if (prevSubStep >= 2) return;
+      const stepKey = `primary_hifz_step_${prevSubStep}`;
+      const prevStepTimer = appState.blockTimers[stepKey] ? { ...appState.blockTimers[stepKey] } : null;
+      delete appState.blockTimers[stepKey];
+
+      if (prevSubStep === 0) {
+        const prevManzilFailed = Boolean(appState.manzilFailedToday);
+        appState.manzilFailedToday = false;
+        appState.primarySubStep = 1;
+        pushUndoAction({
+          type: 'substep',
+          label: 'MANZIL LANCAR',
+          prevSubStep, prevManzilFailed, timerKey: stepKey, timerRec: prevStepTimer
+        });
+      } else {
+        const prevSabqiFailed = Boolean(appState.sabqiFailedToday);
+        appState.sabqiFailedToday = false;
+        if (schedule.hifz.totalSteps > 2) {
+          appState.primarySubStep = 2;
+          pushUndoAction({
+            type: 'substep',
+            label: 'SABQI LANCAR',
+            prevSubStep, prevSabqiFailed, timerKey: stepKey, timerRec: prevStepTimer
+          });
+        } else {
+          const prevWinTimer = appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+          clearPrimaryHifzTimers();
+          if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
+          pushUndoAction({
+            type: 'substep_complete',
+            label: 'SABQI LANCAR',
+            prevSubStep, prevSabqiFailed, blockId: 'primary_hifz',
+            timerKey: stepKey, timerRec: prevStepTimer, windowRec: prevWinTimer
+          });
+        }
+      }
+
+      saveState(appState);
+      syncSettingsDrawerUI();
+      render();
+    }
+
+    function handleDawnStepRepeat() {
+      unlockAudioContext();
+      const now = new Date();
+      const schedule = buildDailySchedule(now);
+      const selection = getCurrentOrNextBlock(now, schedule);
+      const block = selection.block;
+      if (!block || !block.isPrimaryHifz || selection.status !== 'ACTIVE' || !selection.timerRunning) return;
+
+      const prevSubStep = appState.primarySubStep;
+      if (prevSubStep >= 2) return;
+
+      const prevFrozen = Boolean(appState.sabaqFrozen);
+      const prevFrozenForNextDay = Boolean(appState.sabaqFrozenForNextDay);
+      const prevFrozenExternal = Boolean(appState.sabaqFrozenExternal);
+      const prevManualFrozen = Boolean(appState.sabaqManualFrozen);
+      const prevManzilFailed = Boolean(appState.manzilFailedToday);
+      const prevSabqiFailed = Boolean(appState.sabqiFailedToday);
+      const stepKey = `primary_hifz_step_${prevSubStep}`;
+      const prevStepTimer = appState.blockTimers[stepKey] ? { ...appState.blockTimers[stepKey] } : null;
+      const prevStep2Timer = (appState.blockTimers && appState.blockTimers.primary_hifz_step_2)
+        ? { ...appState.blockTimers.primary_hifz_step_2 }
+        : null;
+
+      delete appState.blockTimers[stepKey];
+      delete appState.blockTimers.primary_hifz_step_2;
+
+      if (prevSubStep === 0) {
+        appState.manzilFailedToday = true;
+        appState.sabaqFrozen = true;
+        if (!appState.sabaqManualFrozen && !appState.sabaqFrozenExternal) appState.sabaqFrozenForNextDay = false;
+        appState.primarySubStep = 1;
+        pushUndoAction({
+          type: 'manzil_freeze',
+          label: 'ULANGI MANZIL BESOK',
+          prevFrozen, prevFrozenForNextDay, prevFrozenExternal, prevManualFrozen,
+          prevManzilFailed, prevSabqiFailed, prevSubStep,
+          timerKey: stepKey, timerRec: prevStepTimer, prevStep2Timer
+        });
+      } else {
+        const prevWinTimer = appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+        appState.sabqiFailedToday = true;
+        appState.sabaqFrozen = true;
+        if (!appState.sabaqManualFrozen && !appState.sabaqFrozenExternal) appState.sabaqFrozenForNextDay = false;
+        clearPrimaryHifzTimers();
+        if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
+        pushUndoAction({
+          type: 'sabqi_repeat_complete',
+          label: 'ULANGI SABQI BESOK',
+          prevFrozen, prevFrozenForNextDay, prevFrozenExternal, prevManualFrozen,
+          prevManzilFailed, prevSabqiFailed, prevSubStep,
+          blockId: 'primary_hifz', timerKey: stepKey, timerRec: prevStepTimer, prevStep2Timer, windowRec: prevWinTimer
+        });
+      }
+
+      saveState(appState);
+      syncSettingsDrawerUI();
+      render();
+    }
+
+    if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDawnStepPass);
+    if (dom.dawnStepRepeatBtn) dom.dawnStepRepeatBtn.addEventListener('click', handleDawnStepRepeat);
 
     dom.substepCard.addEventListener('click', (e) => {
-      if (e.target && e.target.closest('#sabqiFreezeInlineBtn')) return;
       const now = new Date();
       const selection = getCurrentOrNextBlock(now);
       const isPreviewable = selection.status !== 'ACTIVE' || (selection.block && selection.block.id === 'sleep_block');
@@ -11254,6 +11856,11 @@ const toFiniteNum = (v) => {
         return;
       }
 
+      if (block.id === 'presleep_gate') {
+        handleGateDecision('stopped_done');
+        return;
+      }
+
       if ((block.isPrimaryHifz || block.startGated) && !selection.timerRunning) {
         const tKey = getBlockTimerKey(block);
         const durSecs = getBlockDurationSecs(block, schedule.hifz);
@@ -11271,30 +11878,131 @@ const toFiniteNum = (v) => {
       }
 
       if (block.isPrimaryHifz) {
+        if (appState.primarySubStep < 2 && appState.primarySubStep < schedule.hifz.totalSteps - 1) {
+          handleDawnStepPass();
+          return;
+        }
         const prevSubStep = appState.primarySubStep;
         const stepKey = `primary_hifz_step_${prevSubStep}`;
         const prevStepTimer = appState.blockTimers[stepKey] ? { ...appState.blockTimers[stepKey] } : null;
         delete appState.blockTimers[stepKey];
 
-        if (appState.primarySubStep < schedule.hifz.totalSteps - 1) {
-          appState.primarySubStep += 1;
-          pushUndoAction({ type: 'substep', label: `LANGKAH ${prevSubStep + 1}`, prevSubStep, timerKey: stepKey, timerRec: prevStepTimer });
-        } else {
-          const prevWinTimer = appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
-          clearPrimaryHifzTimers();
-          if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
-          pushUndoAction({ type: 'substep_complete', label: 'HAFALAN SELESAI', prevSubStep, blockId: 'primary_hifz', timerKey: stepKey, timerRec: prevStepTimer, windowRec: prevWinTimer });
-        }
+        const prevWinTimer = appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+        clearPrimaryHifzTimers();
+        if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
+        pushUndoAction({ type: 'substep_complete', label: 'HAFALAN SELESAI', prevSubStep, blockId: 'primary_hifz', timerKey: stepKey, timerRec: prevStepTimer, windowRec: prevWinTimer });
       } else {
         const prevTimer = appState.blockTimers[block.id] ? { ...appState.blockTimers[block.id] } : null;
         delete appState.blockTimers[block.id];
         if (!appState.completedBlocksToday.includes(block.id)) appState.completedBlocksToday.push(block.id);
-        pushUndoAction({ type: 'block', label: 'SELESAI', blockId: block.id, timerRec: prevTimer });
+        // [NON-HIFZ-MODE] Saat Mode Bacaan aktif, menyelesaikan blok Subuh memajukan Target Bacaan dan menyimpan prevSabaq untuk undo.
+        let prevSabaqSnap = null;
+        if (block.id === 'primary_hifz' && !appState.hifzEnabled) {
+          const curSabaq = normalizeSabaqState(appState.sabaq);
+          const curDesc = describeCurrentSabaqUnit(curSabaq);
+          if (!curDesc.isCompleted) {
+            prevSabaqSnap = curSabaq;
+            appState.sabaq = normalizeSabaqState(curDesc.nextState());
+          }
+        }
+        pushUndoAction({
+          type: 'block',
+          label: (block.id === 'primary_hifz' && !appState.hifzEnabled) ? 'BACAAN SELESAI' : 'SELESAI',
+          blockId: block.id,
+          timerRec: prevTimer,
+          prevSabaq: prevSabaqSnap
+        });
       }
 
       saveState(appState);
       render();
     });
+
+    function conserveEvictedSabqiSpan(evicted, remainingHist) {
+      if (!evicted || !appState) return;
+      if (!appState.conservedPartialSpans || typeof appState.conservedPartialSpans !== 'object') {
+        appState.conservedPartialSpans = {};
+      }
+      const evPg = Number(evicted.approxPage);
+      const evText = String(evicted.unitShort || '');
+      if (!Number.isFinite(evPg) || evPg < 1) return;
+
+      const remCoversPage = (pg) => remainingHist.some((x) => {
+        const sp = getSabqiItemPageSpan(x);
+        return pg >= sp.startPage && pg <= sp.endPage;
+      });
+      const finishesPage = /\bBawah\b|\(Baris 13[–-]15\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$/i.test(evText)|| /\(1 halaman\)|\(\d+ halaman\)/i.test(evText);
+
+      if (evicted.mode === 'multi_page') {
+        const span = getSabqiItemPageSpan(evicted);
+        for (let p = span.startPage; p <= span.endPage; p += 1) {
+          if (!remCoversPage(p)) delete appState.conservedPartialSpans[p];
+        }
+      } else if (!remCoversPage(evPg)) {
+        if (finishesPage) {
+          delete appState.conservedPartialSpans[evPg];
+        } else {
+          let lines = null;
+          if (/\bAtas\b/i.test(evText)) lines = '1–8';
+          else if (/\(Baris 1[–-]4\b|\(K1\b/i.test(evText)) lines = '1–4';
+          else if (/\(Baris 5[–-]8\b|\(K2\b/i.test(evText)) lines = '1–8';
+          else if (/\(Baris 9[–-]12\b|\(K3\b/i.test(evText)) lines = '1–12';
+          if (lines) appState.conservedPartialSpans[evPg] = { page: evPg, from: null, to: null, label: `Baris ${lines}` };
+        }
+      }
+      if (evicted.mode === 'ayah') {
+        const ayahMatches = Array.from(evText.matchAll(/(\d+):(\d+)(?:[–-](\d+))?/g));
+        if (ayahMatches.length) {
+          const mLast = ayahMatches[ayahMatches.length - 1];
+          const to = { s: Number(mLast[1]), a: Number(mLast[3] || mLast[2]) };
+          const endPg = estimatePageForSurahAyah(to.s, to.a);
+          const sObj = getSurahByNumber(to.s);
+          const nextAyah = to.a < sObj.ayahs ? { s: to.s, a: to.a + 1 } : (to.s < 114 ? { s: to.s + 1, a: 1 } : null);
+          const tBounds = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
+          if (endPg <= tBounds.rangeEndPage && !remCoversPage(endPg)) {
+            if (!nextAyah || estimatePageForSurahAyah(nextAyah.s, nextAyah.a) > endPg) {
+              delete appState.conservedPartialSpans[endPg];
+            } else {
+              let from = to;
+              let probe = stepAyahBack(to.s, to.a);
+              while (probe && estimatePageForSurahAyah(probe.s, probe.a) >= endPg
+                  && (probe.s > tBounds.targetStartSurahNum || (probe.s === tBounds.targetStartSurahNum && probe.a >= tBounds.targetStartAyah))) {
+                from = probe;
+                probe = stepAyahBack(probe.s, probe.a);
+              }
+              appState.conservedPartialSpans[endPg] = { page: endPg, from, to, label: formatAyahSpanLabel(from, to) };
+            }
+          }
+        }
+      }
+    }
+
+    function evictOldestSabqiItem() {
+      const hist = Array.isArray(appState.sabqiHistory) ? appState.sabqiHistory : [];
+      if (hist.length === 0) return;
+      const evicted = hist[0];
+      const remaining = hist.slice(1);
+      conserveEvictedSabqiSpan(evicted, remaining);
+      appState.sabqiHistory = remaining;
+    }
+
+    function finalizeTargetJuzGraduationIfDrained(prevHistLen) {
+      let autoGraduatedJuz = null;
+      const sabaqAfter = normalizeSabaqState(appState.sabaq);
+      if (sabaqAfter.targetCompleted && !sabaqAfter.sabaqCompleted && sabaqAfter.targetJuz > 0
+          && prevHistLen > 0 && Array.isArray(appState.sabqiHistory) && appState.sabqiHistory.length === 0) {
+        const nextPrior = new Set(parsePriorJuzList(appState.priorJuzList));
+        nextPrior.add(sabaqAfter.targetJuz);
+        appState.priorJuzList = Array.from(nextPrior).sort((a, b) => a - b);
+        autoGraduatedJuz = sabaqAfter.targetJuz;
+        if (appState.conservedPartialSpans) {
+          for (let p = sabaqAfter.rangeStartPage; p <= sabaqAfter.rangeEndPage; p += 1) {
+            delete appState.conservedPartialSpans[p];
+          }
+        }
+      }
+      return autoGraduatedJuz;
+    }
 
     function handleGateDecision(decisionType) {
       const now = new Date();
@@ -11308,6 +12016,10 @@ const toFiniteNum = (v) => {
       const prevPriorJuzList = [...(appState.priorJuzList || [])];
       const prevFrozen = Boolean(appState.sabaqFrozen);
       const prevFrozenForNextDay = Boolean(appState.sabaqFrozenForNextDay);
+      const prevFrozenExternal = Boolean(appState.sabaqFrozenExternal);
+      const prevManualFrozen = Boolean(appState.sabaqManualFrozen);
+      const prevManzilFailed = Boolean(appState.manzilFailedToday);
+      const prevSabqiFailed = Boolean(appState.sabqiFailedToday);
       const prevGateResult = appState.gateResultToday;
       const prevGateAdvancedDate = appState.gateAdvancedDate;
       const prevHVNextJuz = appState.hvNextJuz;
@@ -11316,17 +12028,33 @@ const toFiniteNum = (v) => {
 
       if (!alreadyCompletedGate) appState.completedBlocksToday.push('presleep_gate');
 
+      const advanceManzilCursorForNextDay = (autoGraduatedJuz) => {
+        if (appState.hifzPhase === 4) {
+          if (prevPhase === 3) {
+            appState.hvNextJuz = null;
+            normalizeHighVolumeCursor();
+          } else {
+            advanceHighVolumeManzilCursor();
+          }
+        } else {
+          if (autoGraduatedJuz !== null) {
+            appState.lvManzilPage = alignLVManzilCursor(getLVManzilContext(), appState.lvManzilPage);
+          }
+          advanceLowVolumeManzilCursor();
+        }
+      };
+
+      const prevHistLen = Array.isArray(appState.sabqiHistory) ? appState.sabqiHistory.length : 0;
+
       if (decisionType === 'passed') {
         appState.gateResultToday = 'passed';
         appState.gateAdvancedDate = getLocalDateString(now);
         appState.phaseDay += 1;
-        let autoGraduatedJuz = null;
 
         if (!appState.sabaqFrozen) {
           const curSabaq = normalizeSabaqState(appState.sabaq);
           const sunAuditOnly = isSunday && !curSabaq.sundayNewSabaq;
           const curDesc = describeCurrentSabaqUnit(curSabaq);
-          const prevHistLen = Array.isArray(appState.sabqiHistory) ? appState.sabqiHistory.length : 0;
 
           if (!sunAuditOnly && !curDesc.isCompleted) {
             if (!appState.conservedPartialSpans || typeof appState.conservedPartialSpans !== 'object') appState.conservedPartialSpans = {};
@@ -11347,98 +12075,61 @@ const toFiniteNum = (v) => {
             }
             const nextHist = [...(appState.sabqiHistory || []), { unitShort: curDesc.unitShort, approxPage: curDesc.approxPage, mode: curDesc.mode }];
             const trimmedHist = nextHist.slice(-7);
-            if (nextHist.length > 7) {
-              const evicted = nextHist[0];
-              const evPg = Number(evicted && evicted.approxPage);
-              const evText = String((evicted && evicted.unitShort) || '');
-              if (Number.isFinite(evPg) && evPg >= 1) {
-                if (!trimmedHist.some((x) => Number(x && x.approxPage) === evPg)) {
-                  let lines = null;
-                  if (/\bAtas\b/i.test(evText)) lines = '1–8';
-                  else if (/\(Baris 1[–-]4\b|\(K1\b/i.test(evText)) lines = '1–4';
-                  else if (/\(Baris 5[–-]8\b|\(K2\b/i.test(evText)) lines = '1–8';
-                  else if (/\(Baris 9[–-]12\b|\(K3\b/i.test(evText)) lines = '1–12';
-                  if (lines) appState.conservedPartialSpans[evPg] = { page: evPg, from: null, to: null, label: `Baris ${lines}` };
-                }
-                if (evicted && evicted.mode === 'ayah') {
-                  const ayahMatches = Array.from(evText.matchAll(/(\d+):(\d+)(?:[–-](\d+))?/g));
-                  if (ayahMatches.length) {
-                    const mLast = ayahMatches[ayahMatches.length - 1];
-                    const to = { s: Number(mLast[1]), a: Number(mLast[3] || mLast[2]) };
-                    const endPg = estimatePageForSurahAyah(to.s, to.a);
-                    const sObj = getSurahByNumber(to.s);
-                    const nextAyah = to.a < sObj.ayahs ? { s: to.s, a: to.a + 1 } : (to.s < 114 ? { s: to.s + 1, a: 1 } : null);
-                    const tBounds = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
-                    if (endPg <= tBounds.rangeEndPage && nextAyah && estimatePageForSurahAyah(nextAyah.s, nextAyah.a) <= endPg
-                        && !trimmedHist.some((x) => Number(x && x.approxPage) === endPg)) {
-                      let from = to;
-                      let probe = stepAyahBack(to.s, to.a);
-                      while (probe && estimatePageForSurahAyah(probe.s, probe.a) >= endPg
-                          && (probe.s > tBounds.targetStartSurahNum || (probe.s === tBounds.targetStartSurahNum && probe.a >= tBounds.targetStartAyah))) {
-                        from = probe;
-                        probe = stepAyahBack(probe.s, probe.a);
-                      }
-                      appState.conservedPartialSpans[endPg] = { page: endPg, from, to, label: formatAyahSpanLabel(from, to) };
-                    }
-                  }
-                }
-              }
-            }
+            if (nextHist.length > 7) conserveEvictedSabqiSpan(nextHist[0], trimmedHist);
             appState.sabqiHistory = trimmedHist;
             appState.sabaq = normalizeSabaqState(curDesc.nextState());
           } else if (curDesc.isCompleted && prevHistLen > 0) {
-            appState.sabqiHistory = appState.sabqiHistory.slice(1);
+            evictOldestSabqiItem();
           }
-
-          const sabaqAfter = normalizeSabaqState(appState.sabaq);
-          if (sabaqAfter.targetCompleted && !sabaqAfter.sabaqCompleted && sabaqAfter.targetJuz > 0
-              && prevHistLen > 0 && Array.isArray(appState.sabqiHistory) && appState.sabqiHistory.length === 0) {
-            const nextPrior = new Set(parsePriorJuzList(appState.priorJuzList));
-            nextPrior.add(sabaqAfter.targetJuz);
-            appState.priorJuzList = Array.from(nextPrior).sort((a, b) => a - b);
-            autoGraduatedJuz = sabaqAfter.targetJuz;
-            if (appState.conservedPartialSpans) {
-              for (let p = sabaqAfter.rangeStartPage; p <= sabaqAfter.rangeEndPage; p += 1) {
-                delete appState.conservedPartialSpans[p];
-              }
-            }
-          }
+        } else if (prevHistLen > 0) {
+          evictOldestSabqiItem();
         }
 
-        const nextAutoPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
-        appState.hifzPhase = nextAutoPhase;
-        if (nextAutoPhase === 4) {
-          if (prevPhase === 3) {
-            appState.hvNextJuz = null;
-            normalizeHighVolumeCursor();
-          } else {
-            advanceHighVolumeManzilCursor();
-          }
-        } else {
-          if (autoGraduatedJuz !== null) {
-            appState.lvManzilPage = alignLVManzilCursor(getLVManzilContext(), appState.lvManzilPage);
-          }
-          advanceLowVolumeManzilCursor();
-        }
-        appState.sabaqFrozen = false;
-        appState.sabaqFrozenForNextDay = false;
-      } else if (decisionType === 'sabaq_frozen') {
-        appState.gateResultToday = 'sabaq_frozen';
+        const autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevHistLen);
+        appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+        advanceManzilCursorForNextDay(autoGraduatedJuz);
+        appState.sabaqFrozen = Boolean(appState.sabaqManualFrozen);
+        appState.sabaqFrozenForNextDay = Boolean(appState.sabaqManualFrozen);
+        appState.sabaqFrozenExternal = Boolean(appState.sabaqManualFrozen);
+        appState.manzilFailedToday = false;
+        appState.sabqiFailedToday = false;
+      } else if (decisionType === 'sabaq_repeat') {
+        // [FIX-GATE-SABAQ-REPEAT] Gerbang 21:15 khusus menilai Sabaq:
+        // saat ULANGI SABAQ BESOK dipilih, target Sabaq tetap (tidak masuk Sabqi), antrean Sabqi dijaga,
+        // dan Manzil tetap maju karena sudah lulus saat Subuh.
+        appState.gateResultToday = 'failed';
         appState.gateAdvancedDate = getLocalDateString(now);
-        appState.sabaqFrozen = true;
-        appState.sabaqFrozenForNextDay = true;
         appState.phaseDay += 1;
-        if (prevPhase === 4) advanceHighVolumeManzilCursor();
-        else advanceLowVolumeManzilCursor();
+        appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+        advanceManzilCursorForNextDay(null);
+        appState.manzilFailedToday = false;
+        appState.sabqiFailedToday = false;
+      } else if (decisionType === 'stopped_done') {
+        // [FIX-GATE-STOPPED-DONE] Menutup hari yang Sabaq-nya dihentikan di fajar atau Pengaturan:
+        // terapkan transisi Manzil (maju bila lancar, ulang bila gagal) & graduasi Sabqi 1-per-1 (bila lancar).
+        applyStoppedDayProgression(appState);
+        appState.gateAdvancedDate = getLocalDateString(now);
+        appState.gateResultToday = appState.sabaqManualFrozen ? 'sabaq_frozen' : 'passed';
+        appState.manzilFailedToday = false;
+        appState.sabqiFailedToday = false;
+        appState.sabaqFrozen = Boolean(appState.sabaqManualFrozen);
+        appState.sabaqFrozenExternal = Boolean(appState.sabaqManualFrozen);
+        appState.sabaqFrozenForNextDay = Boolean(appState.sabaqManualFrozen);
       } else {
         appState.gateResultToday = 'failed';
       }
 
-      const gateLabels = { passed: 'EVALUASI LULUS', sabaq_frozen: 'EVALUASI STOP', failed: 'EVALUASI GAGAL' };
+      const gateLabels = {
+        passed: 'SABAQ LANCAR',
+        sabaq_repeat: 'ULANGI SABAQ BESOK',
+        stopped_done: 'TUTUP HARI (SABAQ STOP)',
+        failed: 'ULANGI SABAQ BESOK'
+      };
       pushUndoAction({
         type: 'gate', label: gateLabels[decisionType] || 'EVALUASI',
         prevPhase, prevSubStep, prevDay, prevSabaq, prevHistory, prevConservedSpans, prevPriorJuzList,
-        prevFrozen, prevFrozenForNextDay, prevGateResult, prevGateAdvancedDate, prevHVNextJuz, prevLVManzilPage,
+        prevFrozen, prevFrozenForNextDay, prevFrozenExternal, prevManualFrozen, prevManzilFailed, prevSabqiFailed,
+        prevGateResult, prevGateAdvancedDate, prevHVNextJuz, prevLVManzilPage,
         addedBlock: !alreadyCompletedGate
       });
 
@@ -11448,8 +12139,7 @@ const toFiniteNum = (v) => {
     }
 
     dom.gatePassBtn.addEventListener('click', () => handleGateDecision('passed'));
-    dom.gateFreezeSabaqBtn.addEventListener('click', () => handleGateDecision('sabaq_frozen'));
-    dom.gateFailBtn.addEventListener('click', () => handleGateDecision('failed'));
+    dom.gateFailBtn.addEventListener('click', () => handleGateDecision('sabaq_repeat'));
 
     dom.undoBtn.addEventListener('click', () => {
       if (!Array.isArray(appState.undoStack) || appState.undoStack.length === 0) return;
@@ -11464,17 +12154,21 @@ const toFiniteNum = (v) => {
         if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
       } else if (act.type === 'substep') {
         appState.primarySubStep = act.prevSubStep;
+        if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
+        if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
         if (act.timerRec && act.timerKey) appState.blockTimers[act.timerKey] = act.timerRec;
         const hasStartTimerInStack = appState.undoStack.some((item) => item.type === 'start_timer' && item.startedWindow);
         if (act.prevSubStep === 0 && !hasStartTimerInStack) delete appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
       } else if (act.type === 'substep_complete') {
         appState.primarySubStep = act.prevSubStep;
+        if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
         appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
         if (act.timerRec && act.timerKey) appState.blockTimers[act.timerKey] = act.timerRec;
         if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
       } else if (act.type === 'block') {
         appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
         if (act.timerRec) appState.blockTimers[act.blockId] = act.timerRec;
+        if (act.prevSabaq) appState.sabaq = normalizeSabaqState(act.prevSabaq);
       } else if (act.type === 'gate') {
         if (act.prevPhase !== undefined) appState.hifzPhase = act.prevPhase;
         if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
@@ -11485,20 +12179,32 @@ const toFiniteNum = (v) => {
         if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
         if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
         if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+        if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
+        if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
+        if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
+        if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
         appState.gateResultToday = act.prevGateResult !== undefined ? act.prevGateResult : null;
         appState.gateAdvancedDate = act.prevGateAdvancedDate !== undefined ? act.prevGateAdvancedDate : null;
         if (act.prevHVNextJuz !== undefined) appState.hvNextJuz = act.prevHVNextJuz;
         if (act.prevLVManzilPage !== undefined) appState.lvManzilPage = act.prevLVManzilPage;
         if (act.addedBlock) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== 'presleep_gate');
-      } else if (act.type === 'sabqi_freeze') {
+      } else if (act.type === 'sabqi_freeze' || act.type === 'manzil_freeze' || act.type === 'sabqi_repeat_complete') {
+        if (act.blockId) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
         if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
         if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+        if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
+        if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
+        if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
+        if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
         if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
+        if (act.timerKey && act.timerRec) appState.blockTimers[act.timerKey] = act.timerRec;
+        if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
         if (act.prevStep0Timer) appState.blockTimers.primary_hifz_step_0 = act.prevStep0Timer;
         else if (act.hadStep0Timer === false) delete appState.blockTimers.primary_hifz_step_0;
         if (act.prevStep1Timer) appState.blockTimers.primary_hifz_step_1 = act.prevStep1Timer;
         else if (act.hadStep1Timer === false) delete appState.blockTimers.primary_hifz_step_1;
         if (act.prevStep2Timer) appState.blockTimers.primary_hifz_step_2 = act.prevStep2Timer;
+        else if (act.type === 'manzil_freeze') delete appState.blockTimers.primary_hifz_step_2;
       }
 
       saveState(appState);
@@ -11968,6 +12674,15 @@ const toFiniteNum = (v) => {
         appState.conservedPartialSpans = {};
       } else if (rebuildSabqi) {
         appState.sabqiHistory = buildBackfilledSabqiHistory(merged, 7);
+        // [BUG-CONSERVED-JUMP] Bersihkan sisa parsial pada halaman >= posisi lompatan manual.
+        if (appState.conservedPartialSpans && typeof appState.conservedPartialSpans === 'object') {
+          Object.keys(appState.conservedPartialSpans).forEach((k) => {
+            const pg = Number(k);
+            if (Number.isFinite(pg) && pg >= merged.currentPage) {
+              delete appState.conservedPartialSpans[k];
+            }
+          });
+        }
       } else {
         appState.sabqiHistory = getValidSabqiHistory(appState.sabqiHistory, merged);
       }
@@ -12256,6 +12971,31 @@ const toFiniteNum = (v) => {
       updateDetachedSabaq({ sundayNewSabaq: nextSun }, false, nextSun ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
     });
 
+    const hifzModeToggleBtnEl = document.getElementById('hifzModeToggleBtn');
+    if (hifzModeToggleBtnEl) {
+      hifzModeToggleBtnEl.addEventListener('click', () => {
+        const nextEnabled = !appState.hifzEnabled;
+        appState.hifzEnabled = nextEnabled;
+        appState.primarySubStep = 0;
+        clearPrimaryHifzTimers();
+        if (appState.blockTimers && appState.blockTimers.primary_hifz) delete appState.blockTimers.primary_hifz;
+        if (!nextEnabled) {
+          appState.gateResultToday = null;
+          appState.sabaqFrozen = false;
+          appState.sabaqFrozenForNextDay = false;
+          appState.sabaqFrozenExternal = false;
+          appState.sabaqManualFrozen = false;
+          appState.manzilFailedToday = false;
+          appState.sabqiFailedToday = false;
+        }
+        appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+        saveState(appState);
+        syncSettingsDrawerUI();
+        render();
+        showDrawerToast(nextEnabled ? 'MODE HAFALAN (HIFZ) DIAKTIFKAN' : 'MODE BACAAN (NON-HAFALAN) DIAKTIFKAN');
+      });
+    }
+
     if (dom.sabaqFreezeToggleBtn) {
       dom.sabaqFreezeToggleBtn.addEventListener('click', () => applySabqiFreezeToggle(!appState.sabaqFrozen));
     }
@@ -12467,6 +13207,7 @@ const toFiniteNum = (v) => {
         }
         settled = true;
         finishGpsSearch();
+        // [FIX-GPS-BOOT] Pertahankan penjaga hasFix === true agar pilihan Default Bandung & Koordinat Manual tidak tertimpa saat boot
         if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || appState.gpsLocation.hasFix !== true)) return;
         applyGpsCoordinates(lat, lon, 'GPS Perangkat', true);
         if (!silent) showDrawerToast('KOORDINAT GPS TERKUNCI');
@@ -12631,12 +13372,14 @@ const toFiniteNum = (v) => {
         routineProfiles: appState.routineProfiles,
         customRoutines: appState.customRoutines,
         hifzProgress: {
+          hifzEnabled: Boolean(appState.hifzEnabled),
           phaseDay: appState.phaseDay,
           sabaq: appState.sabaq,
           sabqiHistory: appState.sabqiHistory,
           conservedPartialSpans: appState.conservedPartialSpans || {},
           priorJuzList: parsePriorJuzList(appState.priorJuzList),
           sabaqFrozen: appState.sabaqFrozen,
+          sabaqManualFrozen: Boolean(appState.sabaqManualFrozen),
           lvPace: getActiveLVPace(),
           lvMaghribEnabled: Boolean(appState.lvMaghribEnabled),
           HighVolumeJuzPerDay: appState.HighVolumeJuzPerDay,
@@ -12698,6 +13441,7 @@ const toFiniteNum = (v) => {
 
           if (parsed.hifzProgress && typeof parsed.hifzProgress === 'object') {
             const hp = parsed.hifzProgress;
+            if (typeof hp.hifzEnabled === 'boolean') appState.hifzEnabled = hp.hifzEnabled;
             if (Number.isFinite(Number(hp.phaseDay))) appState.phaseDay = Math.max(1, Math.round(Number(hp.phaseDay)));
             if (hp.sabaq) appState.sabaq = normalizeSabaqState(hp.sabaq);
             appState.sabqiHistory = Array.isArray(hp.sabqiHistory) ? hp.sabqiHistory.slice(-7) : [];
@@ -12705,6 +13449,11 @@ const toFiniteNum = (v) => {
               ? hp.conservedPartialSpans
               : {};
             appState.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
+            if (typeof hp.sabaqManualFrozen === 'boolean') {
+              appState.sabaqManualFrozen = hp.sabaqManualFrozen;
+            } else if (typeof hp.sabaqFrozen === 'boolean') {
+              appState.sabaqManualFrozen = hp.sabaqFrozen;
+            }
             if (typeof hp.sabaqFrozen === 'boolean') appState.sabaqFrozen = hp.sabaqFrozen;
             if (typeof hp.lvMaghribEnabled === 'boolean') appState.lvMaghribEnabled = hp.lvMaghribEnabled;
             if (hp.lvPace === 10 || hp.lvPace === 20) appState.lvPace = (appState.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
@@ -12734,6 +13483,8 @@ const toFiniteNum = (v) => {
           appState.gateResultToday = null;
           appState.gateAdvancedDate = null;
           appState.sabaqFrozenForNextDay = false;
+          appState.manzilFailedToday = false;
+          appState.sabqiFailedToday = false;
           appState.undoStack = [];
           firedAlarmKeys.clear();
           syncWakeLock(false);
@@ -12759,6 +13510,34 @@ const toFiniteNum = (v) => {
       showDrawerToast(appState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF');
     });
 
+    dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
+      lockScreenSurfaceEnabled = !lockScreenSurfaceEnabled;
+      try { localStorage.setItem('rutinitas_lockscreen_surface', String(lockScreenSurfaceEnabled)); } catch (_) {}
+      const bridge = window.RutinitasAndroid;
+      if (bridge && typeof bridge.setLockScreenSurfaceEnabled === 'function') {
+        bridge.setLockScreenSurfaceEnabled(lockScreenSurfaceEnabled);
+      }
+      dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', lockScreenSurfaceEnabled);
+      dom.toggleLockScreenSurfaceBtn.textContent = lockScreenSurfaceEnabled
+        ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
+        : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+      if (dom.lockScreenActivationHint) {
+        dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
+          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
+          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+      }
+      showDrawerToast(lockScreenSurfaceEnabled ? 'TAMPIL DI LAYAR KUNCI AKTIF' : 'TAMPIL DI LAYAR KUNCI NONAKTIF');
+    });
+
+    dom.openOverlaySettingsBtn.addEventListener('click', () => {
+      const bridge = window.RutinitasAndroid;
+      if (bridge && typeof bridge.openOverlaySettings === 'function') {
+        bridge.openOverlaySettings();
+      } else {
+        showDrawerToast('BUKA SETELAN ANDROID · TAMPIL DI ATAS APLIKASI LAIN');
+      }
+    });
+
     dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
       notificationSurfaceEnabled = !notificationSurfaceEnabled;
       try { localStorage.setItem('rutinitas_notification_surface', String(notificationSurfaceEnabled)); } catch (_) {}
@@ -12768,27 +13547,11 @@ const toFiniteNum = (v) => {
       }
       dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
       dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
-        ? 'LAYAR KUNCI OTOMATIS · AKTIF'
-        : 'LAYAR KUNCI OTOMATIS · NONAKTIF';
-      showDrawerToast(notificationSurfaceEnabled ? 'LAYAR KUNCI OTOMATIS AKTIF' : 'LAYAR KUNCI OTOMATIS NONAKTIF');
+        ? 'NOTIFIKASI RUTINITAS · AKTIF'
+        : 'NOTIFIKASI RUTINITAS · NONAKTIF';
+      showDrawerToast(notificationSurfaceEnabled ? 'NOTIFIKASI RUTINITAS AKTIF' : 'NOTIFIKASI RUTINITAS NONAKTIF');
     });
 
-    dom.toggleWidgetSurfaceBtn.addEventListener('click', () => {
-      widgetSurfaceEnabled = !widgetSurfaceEnabled;
-      try { localStorage.setItem('rutinitas_widget_surface', String(widgetSurfaceEnabled)); } catch (_) {}
-      const bridge = window.RutinitasAndroid;
-      if (bridge && typeof bridge.setWidgetSurfaceEnabled === 'function') {
-        bridge.setWidgetSurfaceEnabled(widgetSurfaceEnabled);
-      }
-      dom.toggleWidgetSurfaceBtn.classList.toggle('selected', widgetSurfaceEnabled);
-      dom.toggleWidgetSurfaceBtn.textContent = widgetSurfaceEnabled
-        ? 'WIDGET · AKTIF'
-        : 'WIDGET · NONAKTIF';
-      dom.widgetActivationHint.textContent = widgetSurfaceEnabled
-        ? 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.'
-        : 'Widget belum aktif. Aktifkan di sini, lalu tambahkan ke layar utama.';
-      showDrawerToast(widgetSurfaceEnabled ? 'WIDGET LAYAR UTAMA AKTIF' : 'WIDGET LAYAR UTAMA NONAKTIF');
-    });
 
     dom.openNotificationSettingsBtn.addEventListener('click', () => {
       const bridge = window.RutinitasAndroid;
@@ -12796,24 +13559,6 @@ const toFiniteNum = (v) => {
         bridge.openNotificationSettings();
       } else {
         showDrawerToast('BUKA SETELAN ANDROID · APLIKASI · NOTIFIKASI');
-      }
-    });
-
-    dom.addHomeWidgetBtn.addEventListener('click', () => {
-      if (!widgetSurfaceEnabled) {
-        widgetSurfaceEnabled = true;
-        try { localStorage.setItem('rutinitas_widget_surface', 'true'); } catch (_) {}
-        const bridge = window.RutinitasAndroid;
-        if (bridge && typeof bridge.setWidgetSurfaceEnabled === 'function') bridge.setWidgetSurfaceEnabled(true);
-        dom.toggleWidgetSurfaceBtn.classList.add('selected');
-        dom.toggleWidgetSurfaceBtn.textContent = 'WIDGET · AKTIF';
-        dom.widgetActivationHint.textContent = 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.';
-      }
-      const bridge = window.RutinitasAndroid;
-      if (bridge && typeof bridge.requestAddHomeWidget === 'function') {
-        bridge.requestAddHomeWidget();
-      } else {
-        showDrawerToast('LAYAR UTAMA · TEKAN LAMA · WIDGET · RUTINITAS');
       }
     });
 
@@ -12853,11 +13598,17 @@ const toFiniteNum = (v) => {
             if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
             if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
             if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+            if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
+            if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
             if (act.prevHVNextJuz !== undefined) appState.hvNextJuz = act.prevHVNextJuz;
             if (act.prevLVManzilPage !== undefined) appState.lvManzilPage = act.prevLVManzilPage;
-          } else if (act && act.type === 'sabqi_freeze') {
+          } else if (act && (act.type === 'sabqi_freeze' || act.type === 'manzil_freeze' || act.type === 'sabqi_repeat_complete')) {
             if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
             if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+            if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
+            if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
+          } else if (act && act.type === 'block' && act.prevSabaq) {
+            appState.sabaq = normalizeSabaqState(act.prevSabaq);
           }
         }
       }
@@ -12866,6 +13617,8 @@ const toFiniteNum = (v) => {
       appState.primarySubStep = 0;
       appState.gateResultToday = null;
       appState.gateAdvancedDate = null;
+      appState.manzilFailedToday = false;
+      appState.sabqiFailedToday = false;
       appState.undoStack = [];
       firedAlarmKeys.clear();
       syncWakeLock(false);
@@ -12908,6 +13661,7 @@ const toFiniteNum = (v) => {
     }
     function maybeRefreshGpsOnBoot() {
       if (startupGpsScheduled) return;
+      // [FIX-GPS-BOOT] Hanya refresh GPS otomatis saat boot jika user pernah mengunci GPS (hasFix === true)
       if (appState.prayerSource === 'gps'
           && appState.gpsLocation
           && appState.gpsLocation.hasFix === true
@@ -12951,6 +13705,19 @@ const toFiniteNum = (v) => {
       setState: (patch) => {
         _captureHostProtos(patch);
         Object.assign(appState, patch);
+        if (patch && Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozen')
+            && !Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozenExternal')
+            && !patch.manzilFailedToday && !patch.sabqiFailedToday) {
+          appState.sabaqFrozenExternal = Boolean(patch.sabaqFrozen);
+          if (!Object.prototype.hasOwnProperty.call(patch, 'sabaqManualFrozen') && patch.sabaqFrozenForNextDay !== false) {
+            appState.sabaqManualFrozen = Boolean(patch.sabaqFrozen);
+          }
+          if (!patch.sabaqFrozen) {
+            appState.sabaqManualFrozen = false;
+            appState.manzilFailedToday = false;
+            appState.sabqiFailedToday = false;
+          }
+        }
         appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
         if (patch && patch.customRoutines && !patch.routineProfiles) syncActiveRoutineProfileStore(appState);
         markSettingsPanelsDirty();
@@ -13178,6 +13945,24 @@ const toFiniteNum = (v) => {
         });
       };
 
+      if (!appState || !appState.hifzEnabled) {
+        // [NON-HIFZ-MODE] Pembaca Al-Qur'an menyorot Target Bacaan hari ini tanpa Manzil atau Sabqi.
+        const sabaqNorm = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
+        const sabaqHl = getSabaqHighlight(sabaqNorm);
+        const sabaqCum = getSabaqCumRanges(sabaqNorm);
+        const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan');
+        if (resRead) return resRead;
+        const approxPg = Math.max(1, Math.min(604, Number(describeCurrentSabaqUnit(sabaqNorm).approxPage) || 1));
+        return _alignProtos({
+          ranges: [],
+          lineRanges: [],
+          ayahCumRanges: [],
+          targetPage: approxPg,
+          firstRef: getPageEdgeAyah(approxPg, 'start'),
+          badge: 'Target Bacaan'
+        });
+      }
+
       if (block && (block.isPrimaryHifz || (isSleepLock && activeHifz))) {
         const idx = isActiveNow
           ? Math.min(appState.primarySubStep, activeHifz.totalSteps - 1)
@@ -13262,12 +14047,16 @@ const toFiniteNum = (v) => {
         saveQuranPrefs();
       }
       const page = quranCurrentPage || estimatePageForSurahAyah(surahNum, ayahNum);
+      // [PAGE-SIDE] Konvensi mushaf Madinah (RTL): halaman ganjil berada di sisi Kanan, halaman genap di sisi Kiri.
+      const pageSide = page % 2 === 1 ? 'Kanan' : 'Kiri';
       const juz = getJuzNumberForSurahAyah(surahNum, ayahNum);
       const activeBadge = quranActiveHighlight && quranActiveHighlight.badge ? `Aktif: ${quranActiveHighlight.badge}` : '';
       if (quranReaderDom.headerPrimary) {
         quranReaderDom.headerPrimary.textContent = `Hal. ${page} · ${surah.name} ${surahNum}:${ayahNum}`;
       }
-      quranReaderDom.location.textContent = activeBadge ? `Juz ${juz} · ${activeBadge}` : `Juz ${juz}`;
+      quranReaderDom.location.textContent = activeBadge
+        ? `Juz ${juz} · ${pageSide} · ${activeBadge}`
+        : `Juz ${juz} · ${pageSide}`;
     }
 
     function quranArabicDigits(value) {

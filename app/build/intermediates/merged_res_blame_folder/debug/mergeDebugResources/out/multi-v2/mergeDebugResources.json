@@ -6,73 +6,6 @@
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
                     "from": {
-                        "startLines": "2,4,13",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "55,131,656",
-                        "endLines": "3,12,23",
-                        "endColumns": "12,12,12",
-                        "endOffsets": "126,651,1314"
-                    },
-                    "to": {
-                        "startLines": "13,15,24",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "781,857,1382",
-                        "endLines": "14,23,34",
-                        "endColumns": "12,12,12",
-                        "endOffsets": "852,1377,2040"
-                    }
-                },
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
-                    "from": {
-                        "startLines": "2,3,4,5,6",
-                        "startColumns": "4,4,4,4,4",
-                        "startOffsets": "55,102,244,321,416",
-                        "endColumns": "46,141,76,94,65",
-                        "endOffsets": "97,239,316,411,477"
-                    },
-                    "to": {
-                        "startLines": "8,9,10,11,12",
-                        "startColumns": "4,4,4,4,4",
-                        "startOffsets": "354,401,543,620,715",
-                        "endColumns": "46,141,76,94,65",
-                        "endOffsets": "396,538,615,710,776"
-                    }
-                },
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
-                    "from": {
-                        "startLines": "2,3,4,5,6,7",
-                        "startColumns": "4,4,4,4,4,4",
-                        "startOffsets": "55,112,160,208,259,308",
-                        "endColumns": "56,47,47,50,48,45",
-                        "endOffsets": "107,155,203,254,303,349"
-                    }
-                }
-            ]
-        },
-        {
-            "outputFile": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-debug-4:/values-v27_values-v27.arsc.flat",
-            "map": [
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
-                    "from": {
-                        "startLines": "2",
-                        "startColumns": "4",
-                        "startOffsets": "55",
-                        "endLines": "4",
-                        "endColumns": "12",
-                        "endOffsets": "192"
-                    }
-                }
-            ]
-        },
-        {
-            "outputFile": "com.rutinitas.hafiz.app-debug-4:/values_values.arsc.flat",
-            "map": [
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
-                    "from": {
                         "startLines": "-1,-1,-1",
                         "startColumns": "-1,-1,-1",
                         "startOffsets": "-1,-1,-1"
@@ -116,6 +49,94 @@
                         "startOffsets": "55,112,160,208,259,308",
                         "endColumns": "56,47,47,50,48,45",
                         "endOffsets": "107,155,203,254,303,349"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.rutinitas.hafiz.app-debug-4:/values-night-v8_values-night-v8.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-night/styles.xml",
+                    "from": {
+                        "startLines": "-1",
+                        "startColumns": "-1",
+                        "startOffsets": "-1"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "12",
+                        "endColumns": "12",
+                        "endOffsets": "709"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-debug-4:/values-v27_values-v27.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "4",
+                        "endColumns": "12",
+                        "endOffsets": "192"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.rutinitas.hafiz.app-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
+                    "from": {
+                        "startLines": "-1,-1",
+                        "startColumns": "-1,-1",
+                        "startOffsets": "-1,-1"
+                    },
+                    "to": {
+                        "startLines": "6,8",
+                        "startColumns": "4,4",
+                        "startOffsets": "377,453",
+                        "endLines": "7,18",
+                        "endColumns": "12,12",
+                        "endOffsets": "448,1111"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "-1,-1,-1",
+                        "startColumns": "-1,-1,-1",
+                        "startOffsets": "-1,-1,-1"
+                    },
+                    "to": {
+                        "startLines": "3,4,5",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "112,165,300",
+                        "endColumns": "52,134,76",
+                        "endOffsets": "160,295,372"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
+                    "from": {
+                        "startLines": "-1",
+                        "startColumns": "-1",
+                        "startOffsets": "-1"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "56",
+                        "endOffsets": "107"
                     }
                 }
             ]

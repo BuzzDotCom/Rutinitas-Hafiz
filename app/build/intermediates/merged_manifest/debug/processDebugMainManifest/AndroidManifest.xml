@@ -43,6 +43,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:testOnly="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" >
         <activity
@@ -50,8 +51,6 @@
             android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
             android:exported="true"
             android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
             android:windowSoftInputMode="adjustResize" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -69,30 +68,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Displays Islamic routine screen when the device wakes" />
         </service>
-
-        <activity
-            android:name="com.rutinitas.hafiz.LockScreenPreviewActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:taskAffinity="com.rutinitas.hafiz.lockscreen"
-            android:theme="@style/LockScreenPreviewTheme"
-            android:turnScreenOn="true" />
-
-        <receiver
-            android:name="com.rutinitas.hafiz.RoutineWidgetProvider"
-            android:exported="true"
-            android:label="@string/routine_widget_name"
-            android:permission="android.permission.BIND_APPWIDGET" >
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/routine_widget_info" />
-        </receiver>
     </application>
 
 </manifest>
