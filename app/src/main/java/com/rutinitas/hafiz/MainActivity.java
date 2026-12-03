@@ -98,7 +98,8 @@ public final class MainActivity extends Activity {
     }
 
     private void initLockScreenWake() {
-        boolean lockEnabled = getSurfacePrefs().getBoolean("lockscreen_enabled", true);
+        // [LOCKSCREEN-DEFAULT-OFF] Default false on fresh install so users are not spammed by overlay prompts/wake service
+        boolean lockEnabled = getSurfacePrefs().getBoolean("lockscreen_enabled", false);
         applyLockScreenSetting(lockEnabled, lockEnabled);
     }
 
@@ -176,7 +177,8 @@ public final class MainActivity extends Activity {
             return;
         }
         this.lastNotificationSignature = str;
-        PendingIntent activity = PendingIntent.getActivity(this, 2401, new Intent(this, (Class<?>) LockScreenPreviewActivity.class).addFlags(268468224).putExtra("com.rutinitas.hafiz.extra.LOCKSCREEN_TITLE", this.lockScreenTitle).putExtra("com.rutinitas.hafiz.extra.LOCKSCREEN_TEXT", this.lockScreenText), 201326592);
+
+        PendingIntent activity = PendingIntent.getActivity(this, 2401, new Intent(this, (Class<?>) MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         long jCurrentTimeMillis = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 26) {
             builder = new Notification.Builder(this, "active_routine_v2");
@@ -345,7 +347,8 @@ public final class MainActivity extends Activity {
     @Override // android.app.Activity
     public final void onResume() {
         super.onResume();
-        applyLockScreenSetting(getSurfacePrefs().getBoolean("lockscreen_enabled", true), false);
+        // [LOCKSCREEN-DEFAULT-OFF] Match default false on fresh install
+        applyLockScreenSetting(getSurfacePrefs().getBoolean("lockscreen_enabled", false), false);
         boolean z = Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0;
         NotificationManager notificationManager = (NotificationManager) getSystemService(NotificationManager.class);
         if (this.isLockScreenActive && this.lockScreenTitle != null && getSurfacePrefs().getBoolean("notification_enabled", true) && z && notificationManager != null && notificationManager.areNotificationsEnabled()) {

@@ -11,7 +11,8 @@ public class ScreenWakeReceiver extends BroadcastReceiver {
         if (intent == null || !"android.intent.action.SCREEN_ON".equals(intent.getAction())) {
             return;
         }
-        if (!context.getSharedPreferences("routine_surfaces", 0).getBoolean("lockscreen_enabled", true)) {
+        // [LOCKSCREEN-DEFAULT-OFF] Default false on fresh install
+        if (!context.getSharedPreferences("routine_surfaces", 0).getBoolean("lockscreen_enabled", false)) {
             return;
         }
         Intent intent2 = new Intent(context, (Class<?>) MainActivity.class);

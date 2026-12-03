@@ -3,6 +3,4 @@
     <string name="app_name">Rutinitas Hafiz</string>
     <string name="lockscreen_channel_description">Menampilkan ringkasan rutinitas dan target hafalan dengan isi yang ringkas.</string>
     <string name="lockscreen_channel_name">Rutinitas di layar kunci</string>
-    <string name="routine_widget_description">Ringkasan rutinitas dan target hafalan.</string>
-    <string name="routine_widget_name">Rutinitas Hafiz</string>
 </resources>

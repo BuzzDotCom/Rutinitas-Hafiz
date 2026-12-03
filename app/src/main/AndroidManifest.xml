@@ -59,24 +59,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Displays Islamic routine screen when the device wakes"/>
         </service>
-        <activity
-            android:theme="@style/LockScreenPreviewTheme"
-            android:name="com.rutinitas.hafiz.LockScreenPreviewActivity"
-            android:exported="false"
-            android:taskAffinity="com.rutinitas.hafiz.lockscreen"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"/>
-        <receiver
-            android:label="@string/routine_widget_name"
-            android:name="com.rutinitas.hafiz.RoutineWidgetProvider"
-            android:permission="android.permission.BIND_APPWIDGET"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/routine_widget_info"/>
-        </receiver>
+
     </application>
 </manifest>

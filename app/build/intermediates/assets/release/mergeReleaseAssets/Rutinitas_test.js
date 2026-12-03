@@ -925,9 +925,11 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   assert.strictEqual(htmlIds.includes('inpPriorJuz'), false);
   assert.strictEqual(htmlIds.includes('sabaqActiveBtn'), false);
   assert.strictEqual(htmlIds.includes('sabaqFrozenBtn'), false);
+
   for (const remId of [
     'quranBookmarkBtn', 'quranFontDownBtn', 'quranFontUpBtn',
-    'quranBottomPageBar', 'quranBottomPrevPageBtn', 'quranBottomPageLabel', 'quranBottomNextPageBtn'
+    'quranBottomPageBar', 'quranBottomPrevPageBtn', 'quranBottomPageLabel', 'quranBottomNextPageBtn',
+    'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint'
   ]) {
     assert.strictEqual(htmlIds.includes(remId), false, `Elemen terhapus #${remId} masih ada di HTML`);
   }
@@ -986,8 +988,10 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   assert.strictEqual(h.document.documentElement.getAttribute('data-theme'), 'dark');
   h.setInput('themePreferenceSelect', 'light');
   assert.strictEqual(h.document.documentElement.getAttribute('data-theme'), 'light');
+  // [LOCKSCREEN-SPLIT / REMOVE-WIDGET] Verify Layar Kunci and Notifikasi toggles
+  h.click('toggleLockScreenSurfaceBtn');
+  assert.strictEqual(h.el('toggleLockScreenSurfaceBtn').textContent, 'TAMPIL DI LAYAR KUNCI · AKTIF');
   h.click('toggleNotificationSurfaceBtn');
-  h.click('toggleWidgetSurfaceBtn');
 
   h.setInput('selPrayerSource', 'manual');
   h.setInput('inpSubuh', '04:18');
@@ -2175,11 +2179,10 @@ test('17. Rollover tengah malam (7 kondisi + rekonsiliasi gateAdvancedDate) & ro
 });
 
 test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas teks panjang & bridge RutinitasAndroid Mulai/Selesai', () => {
+
   const lockCalls = [];
-  const widgetCalls = [];
   const mockBridge = {
     updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running }),
-    updateHomeWidget: (t, txt) => widgetCalls.push({ t, txt }),
     isSystemDarkMode: () => false,
     setSystemTheme: () => {}
   };
@@ -2215,7 +2218,6 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
   assert.strictEqual(hUp.el('subStepFinishVal').textContent, 'Hal. 21 Baris 15');
   assert.strictEqual(hUp.el('subStepNote').classList.contains('hidden'), true);
   assert.ok(lockCalls.some((c) => c.txt.includes('Mulai Hal. 1 Baris 1') && c.txt.includes('Selesai Hal. 21 Baris 15')));
-  assert.ok(widgetCalls.some((c) => c.txt.includes('Hari ini · Mulai Hal. 1 Baris 1')));
 
   const startMs = new Date('2026-11-16T05:00:00+07:00').getTime();
   const hOv = createAppHarness({
@@ -3529,6 +3531,8 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
         schemaVersion: 10,
         completedDate: '2026-11-16',
         prayerSource: 'gps',
+        // [FIX-TEST38] Seed hasFix: true to model an existing locked GPS fix (preserving Default Bandung/manual guard)
+        gpsLocation: { lat: -6.9175, lon: 107.6191, label: 'GPS Perangkat', tzOffsetHours: 7, hasFix: true },
         themePreference: 'system'
       }
     },
@@ -3541,24 +3545,28 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
       isSystemDarkMode: () => false,
       setSystemTheme: (dark) => bridgeCalls.push(['theme', dark]),
       saveJson: (fn, body) => bridgeCalls.push(['saveJson', fn, body.length > 0]),
+      isLockScreenSurfaceEnabled: () => false,
+      setLockScreenSurfaceEnabled: (enabled) => bridgeCalls.push(['lockscreen', enabled]),
+      openOverlaySettings: () => bridgeCalls.push(['overlay']),
       openNotificationSettings: () => bridgeCalls.push(['notif']),
-      requestAddHomeWidget: () => bridgeCalls.push(['widget']),
       openDeviceDateTimeSettings: () => bridgeCalls.push(['datetime']),
-      updateLockScreen: () => {},
-      updateHomeWidget: () => {}
+      updateLockScreen: () => {}
     }
   });
   h.flushTimeouts(500);
   assert.strictEqual(gpsCalls, 1);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(h.el('toggleLockScreenSurfaceBtn').textContent, 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
+  h.click('toggleLockScreenSurfaceBtn');
+  h.click('openOverlaySettingsBtn');
   h.click('openDeviceDateTimeSettingsBtn');
   h.click('openNotificationSettingsBtn');
-  h.click('addHomeWidgetBtn');
   h.click('exportScheduleBtn');
+  assert.ok(bridgeCalls.some((c) => c[0] === 'lockscreen' && c[1] === true));
+  assert.ok(bridgeCalls.some((c) => c[0] === 'overlay'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'datetime'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'notif'));
-  assert.ok(bridgeCalls.some((c) => c[0] === 'widget'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'saveJson' && c[2] === true));
 
   const hWeb = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', prefersDarkMode: false });
@@ -4998,10 +5006,11 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
   const rxP3Lead = h.engine.getPrescription(3, 1, h.now());
   assert.strictEqual(rxP3Lead.steps[0].startText, 'Hal. 1 Baris 1');
 
+  // [FIX-TEST49] Exclude Juz 8 from priorJuzList because page 146 belongs to Juz 8 (pages 142-161); [2..7,9] keeps >141 pages for Phase 4
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-11-16',
-    priorJuzList: [2, 3, 4, 5, 6, 7, 8, 9],
+    priorJuzList: [2, 3, 4, 5, 6, 7, 9],
     hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 153 },
     sabqiHistory: [

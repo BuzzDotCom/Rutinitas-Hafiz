@@ -1,9 +1,7 @@
 package com.rutinitas.hafiz.bridge;
 
 import android.app.NotificationManager;
-import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -14,7 +12,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.rutinitas.hafiz.MainActivity;
-import com.rutinitas.hafiz.RoutineWidgetProvider;
+
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
@@ -34,7 +32,8 @@ public final class RutinitasJsBridge {
     @JavascriptInterface
     public boolean isLockScreenSurfaceEnabled() {
         int i = MainActivity.r;
-        return this.a.getSurfacePrefs().getBoolean("lockscreen_enabled", true);
+        // [LOCKSCREEN-DEFAULT-OFF] Default false on fresh install
+        return this.a.getSurfacePrefs().getBoolean("lockscreen_enabled", false);
     }
 
     @JavascriptInterface
@@ -71,11 +70,7 @@ public final class RutinitasJsBridge {
         return (this.a.getResources().getConfiguration().uiMode & 48) == 32;
     }
 
-    @JavascriptInterface
-    public boolean isWidgetSurfaceEnabled() {
-        int i = MainActivity.r;
-        return this.a.getSurfacePrefs().getBoolean("widget_enabled", false);
-    }
+
 
     @JavascriptInterface
     public void openDeviceDateTimeSettings() {
@@ -111,27 +106,7 @@ public final class RutinitasJsBridge {
         });
     }
 
-    @JavascriptInterface
-    public void requestAddHomeWidget() {
-        MainActivity mainActivity = this.a;
-        mainActivity.runOnUiThread(() -> {
-            if (Build.VERSION.SDK_INT >= 26) {
-                AppWidgetManager appWidgetManager = (AppWidgetManager) mainActivity.getSystemService(AppWidgetManager.class);
-                ComponentName componentName = new ComponentName(mainActivity, RoutineWidgetProvider.class);
-                if (appWidgetManager != null && appWidgetManager.isRequestPinAppWidgetSupported()) {
-                    Toast.makeText(mainActivity,
-                            appWidgetManager.requestPinAppWidget(componentName, null, null)
-                                    ? "Konfirmasi penambahan widget dari layar Android."
-                                    : "Tekan lama area kosong di layar utama, lalu pilih Widget → Rutinitas Hafiz.",
-                            Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(mainActivity, "Tekan lama area kosong di layar utama, lalu pilih Widget → Rutinitas Hafiz.", Toast.LENGTH_LONG).show();
-                }
-            } else {
-                Toast.makeText(mainActivity, "Tekan lama area kosong di layar utama, lalu pilih Widget → Rutinitas Hafiz.", Toast.LENGTH_LONG).show();
-            }
-        });
-    }
+
 
     @JavascriptInterface
     public void saveJson(String str, String str2) {
@@ -214,26 +189,7 @@ public final class RutinitasJsBridge {
         });
     }
 
-    @JavascriptInterface
-    public void setWidgetSurfaceEnabled(boolean z) {
-        this.a.runOnUiThread(() -> {
-            MainActivity mainActivity = this.a;
-            mainActivity.getSurfacePrefs().edit().putBoolean("widget_enabled", z).apply();
-            RoutineWidgetProvider.a(mainActivity);
-        });
-    }
 
-    @JavascriptInterface
-    public void updateHomeWidget(String str, String str2) {
-        this.a.runOnUiThread(() -> {
-            MainActivity mainActivity = this.a;
-            mainActivity.getSurfacePrefs().edit()
-                    .putString("widget_title", MainActivity.truncateText(str, "Rutinitas Hafiz", 64))
-                    .putString("widget_text", MainActivity.truncateText(str2, "Buka untuk melihat rutinitas hari ini.", 140))
-                    .apply();
-            RoutineWidgetProvider.a(mainActivity);
-        });
-    }
 
     @JavascriptInterface
     public void updateLockScreen(final String str, final String str2, final int i, final boolean z, final boolean z2) {

@@ -6,6 +6,57 @@
                 {
                     "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
                     "from": {
+                        "startLines": "-1,-1",
+                        "startColumns": "-1,-1",
+                        "startOffsets": "-1,-1"
+                    },
+                    "to": {
+                        "startLines": "6,8",
+                        "startColumns": "4,4",
+                        "startOffsets": "377,453",
+                        "endLines": "7,18",
+                        "endColumns": "12,12",
+                        "endOffsets": "448,1111"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "-1,-1,-1",
+                        "startColumns": "-1,-1,-1",
+                        "startOffsets": "-1,-1,-1"
+                    },
+                    "to": {
+                        "startLines": "3,4,5",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "112,165,300",
+                        "endColumns": "52,134,76",
+                        "endOffsets": "160,295,372"
+                    }
+                },
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
+                    "from": {
+                        "startLines": "-1",
+                        "startColumns": "-1",
+                        "startOffsets": "-1"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "56",
+                        "endOffsets": "107"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-mergeReleaseResources-2:/values/values.xml",
+            "map": [
+                {
+                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
+                    "from": {
                         "startLines": "2,4,13",
                         "startColumns": "4,4,4",
                         "startOffsets": "55,131,656",

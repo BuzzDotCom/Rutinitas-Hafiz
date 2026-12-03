@@ -1,46 +1,46 @@
 [
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/layout_routine_widget.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/layout/routine_widget.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/drawable_routine_widget_background.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/drawable/routine_widget_background.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/mipmap-anydpi-v26/ic_launcher.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/mipmap_ic_launcher.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/mipmap/ic_launcher.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/xml_backup_rules.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/xml/backup_rules.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/drawable_ic_notification.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/drawable/ic_notification.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/mipmap-anydpi-v33_ic_launcher.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/mipmap-anydpi-v33/ic_launcher.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/mipmap-anydpi-v26/ic_launcher.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/drawable_routine_widget_background.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/drawable/routine_widget_background.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/mipmap-anydpi-v33_ic_launcher.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/mipmap-anydpi-v33/ic_launcher.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/xml_routine_widget_info.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/xml/routine_widget_info.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/xml_routine_widget_info.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/xml/routine_widget_info.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/xml_data_extraction_rules.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/xml/data_extraction_rules.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/drawable_ic_launcher_monochrome.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/drawable/ic_launcher_monochrome.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/drawable_ic_launcher_monochrome.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/drawable/ic_launcher_monochrome.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/layout_routine_widget.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/layout/routine_widget.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/drawable_ic_launcher_foreground.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/drawable/ic_launcher_foreground.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/xml_backup_rules.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/xml/backup_rules.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/mipmap_ic_launcher.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/mipmap/ic_launcher.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/drawable/ic_launcher_foreground.xml"
     },
     {
-        "merged": "com.rutinitas.hafiz.app-release-4:/drawable_ic_notification.xml.flat",
-        "source": "com.rutinitas.hafiz.app-main-5:/drawable/ic_notification.xml"
+        "merged": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-release-4:/xml_data_extraction_rules.xml.flat",
+        "source": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-main-5:/xml/data_extraction_rules.xml"
     }
 ]

@@ -3933,13 +3933,7 @@
               <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
 
-            <div class="surface-setting-card">
-              <div class="surface-setting-title">Widget layar utama</div>
-              <button id="toggleWidgetSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="widgetActivationHint" class="surface-setting-status">Widget menampilkan aktivitas terbaru di layar utama.</p>
-              <button id="addHomeWidgetBtn" type="button" class="opt-btn-sm surface-setting-action">TAMBAHKAN WIDGET KE LAYAR UTAMA</button>
-              <p class="field-hint">Setelah muncul konfirmasi Android, pilih Tambahkan. Jika launcher tidak mendukung tombol ini: tekan lama area kosong di layar utama → Widget → Rutinitas.</p>
-            </div>
+
 
             <div>
               <label class="field-label">Alarm Selesai Timer</label>
@@ -4241,9 +4235,9 @@
 
     let appState = null;
     let routineUidCounter = 0;
-    let lockScreenSurfaceEnabled = true;
+    // [LOCKSCREEN-DEFAULT-OFF] Default false saat instalasi baru agar user tidak langsung diminta izin overlay/wake
+    let lockScreenSurfaceEnabled = false;
     let notificationSurfaceEnabled = true;
-    let widgetSurfaceEnabled = false;
     let dirtySettingsPanels = { _meta: true, schedule: true, hifz: true, prayer: true, system: true };
     let lastSyncedScheduleKey = '';
     let lastSyncedMetaDate = '';
@@ -9029,9 +9023,6 @@ const toFiniteNum = (v) => {
       openOverlaySettingsBtn: document.getElementById('openOverlaySettingsBtn'),
       toggleNotificationSurfaceBtn: document.getElementById('toggleNotificationSurfaceBtn'),
       openNotificationSettingsBtn: document.getElementById('openNotificationSettingsBtn'),
-      toggleWidgetSurfaceBtn: document.getElementById('toggleWidgetSurfaceBtn'),
-      addHomeWidgetBtn: document.getElementById('addHomeWidgetBtn'),
-      widgetActivationHint: document.getElementById('widgetActivationHint'),
       exportScheduleBtn: document.getElementById('exportScheduleBtn'),
       importScheduleBtn: document.getElementById('importScheduleBtn'),
       importScheduleFileInput: document.getElementById('importScheduleFileInput'),
@@ -9054,22 +9045,18 @@ const toFiniteNum = (v) => {
     function syncAndroidSurfacePreferences() {
       const bridge = window.RutinitasAndroid;
       try {
+        // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
         if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
           lockScreenSurfaceEnabled = Boolean(bridge.isLockScreenSurfaceEnabled());
         } else {
           const storedLock = localStorage.getItem('rutinitas_lockscreen_surface');
-          lockScreenSurfaceEnabled = storedLock === null ? true : storedLock === 'true';
+          lockScreenSurfaceEnabled = storedLock === 'true';
         }
         if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
           notificationSurfaceEnabled = Boolean(bridge.isNotificationSurfaceEnabled());
         } else {
           const stored = localStorage.getItem('rutinitas_notification_surface');
           notificationSurfaceEnabled = stored === null ? true : stored === 'true';
-        }
-        if (bridge && typeof bridge.isWidgetSurfaceEnabled === 'function') {
-          widgetSurfaceEnabled = Boolean(bridge.isWidgetSurfaceEnabled());
-        } else {
-          widgetSurfaceEnabled = localStorage.getItem('rutinitas_widget_surface') === 'true';
         }
       } catch (_) {}
       if (dom.toggleLockScreenSurfaceBtn) {
@@ -9088,17 +9075,6 @@ const toFiniteNum = (v) => {
         dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
           ? 'NOTIFIKASI RUTINITAS · AKTIF'
           : 'NOTIFIKASI RUTINITAS · NONAKTIF';
-      }
-      if (dom.toggleWidgetSurfaceBtn) {
-        dom.toggleWidgetSurfaceBtn.classList.toggle('selected', widgetSurfaceEnabled);
-        dom.toggleWidgetSurfaceBtn.textContent = widgetSurfaceEnabled
-          ? 'WIDGET · AKTIF'
-          : 'WIDGET · NONAKTIF';
-      }
-      if (dom.widgetActivationHint) {
-        dom.widgetActivationHint.textContent = widgetSurfaceEnabled
-          ? 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.'
-          : 'Widget belum aktif. Aktifkan di sini, lalu tambahkan ke layar utama.';
       }
     }
 
@@ -9703,16 +9679,7 @@ const toFiniteNum = (v) => {
             lockScreenTimerRunning
           );
         }
-        if (typeof androidBridge.updateHomeWidget === 'function') {
-          const targetText = hifzTargetText
-            ? `Hari ini · ${hifzTargetText}`
-            : lockScreenText;
-          const widgetFingerprint = `${lockScreenTitle}|${targetText}`;
-          if (window.__rutinitasAndroidWidgetFingerprint !== widgetFingerprint) {
-            window.__rutinitasAndroidWidgetFingerprint = widgetFingerprint;
-            androidBridge.updateHomeWidget(lockScreenTitle, targetText);
-          }
-        }
+
       }
 
       lastRenderContext = {
@@ -12499,7 +12466,8 @@ const toFiniteNum = (v) => {
         }
         settled = true;
         finishGpsSearch();
-        if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || (appState.gpsLocation.hasFix !== true && appState.gpsLocation.label === 'Koordinat Manual'))) return;
+        // [FIX-GPS-BOOT] Pertahankan penjaga hasFix === true agar pilihan Default Bandung & Koordinat Manual tidak tertimpa saat boot
+        if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || appState.gpsLocation.hasFix !== true)) return;
         applyGpsCoordinates(lat, lon, 'GPS Perangkat', true);
         if (!silent) showDrawerToast('KOORDINAT GPS TERKUNCI');
       }
@@ -12833,22 +12801,6 @@ const toFiniteNum = (v) => {
       showDrawerToast(notificationSurfaceEnabled ? 'NOTIFIKASI RUTINITAS AKTIF' : 'NOTIFIKASI RUTINITAS NONAKTIF');
     });
 
-    dom.toggleWidgetSurfaceBtn.addEventListener('click', () => {
-      widgetSurfaceEnabled = !widgetSurfaceEnabled;
-      try { localStorage.setItem('rutinitas_widget_surface', String(widgetSurfaceEnabled)); } catch (_) {}
-      const bridge = window.RutinitasAndroid;
-      if (bridge && typeof bridge.setWidgetSurfaceEnabled === 'function') {
-        bridge.setWidgetSurfaceEnabled(widgetSurfaceEnabled);
-      }
-      dom.toggleWidgetSurfaceBtn.classList.toggle('selected', widgetSurfaceEnabled);
-      dom.toggleWidgetSurfaceBtn.textContent = widgetSurfaceEnabled
-        ? 'WIDGET · AKTIF'
-        : 'WIDGET · NONAKTIF';
-      dom.widgetActivationHint.textContent = widgetSurfaceEnabled
-        ? 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.'
-        : 'Widget belum aktif. Aktifkan di sini, lalu tambahkan ke layar utama.';
-      showDrawerToast(widgetSurfaceEnabled ? 'WIDGET LAYAR UTAMA AKTIF' : 'WIDGET LAYAR UTAMA NONAKTIF');
-    });
 
     dom.openNotificationSettingsBtn.addEventListener('click', () => {
       const bridge = window.RutinitasAndroid;
@@ -12856,24 +12808,6 @@ const toFiniteNum = (v) => {
         bridge.openNotificationSettings();
       } else {
         showDrawerToast('BUKA SETELAN ANDROID · APLIKASI · NOTIFIKASI');
-      }
-    });
-
-    dom.addHomeWidgetBtn.addEventListener('click', () => {
-      if (!widgetSurfaceEnabled) {
-        widgetSurfaceEnabled = true;
-        try { localStorage.setItem('rutinitas_widget_surface', 'true'); } catch (_) {}
-        const bridge = window.RutinitasAndroid;
-        if (bridge && typeof bridge.setWidgetSurfaceEnabled === 'function') bridge.setWidgetSurfaceEnabled(true);
-        dom.toggleWidgetSurfaceBtn.classList.add('selected');
-        dom.toggleWidgetSurfaceBtn.textContent = 'WIDGET · AKTIF';
-        dom.widgetActivationHint.textContent = 'Data widget aktif. Tambahkan widget ke layar utama agar rutinitas terlihat.';
-      }
-      const bridge = window.RutinitasAndroid;
-      if (bridge && typeof bridge.requestAddHomeWidget === 'function') {
-        bridge.requestAddHomeWidget();
-      } else {
-        showDrawerToast('LAYAR UTAMA · TEKAN LAMA · WIDGET · RUTINITAS');
       }
     });
 
@@ -12968,18 +12902,18 @@ const toFiniteNum = (v) => {
     }
     function maybeRefreshGpsOnBoot() {
       if (startupGpsScheduled) return;
-      const canAutoGps = appState.gpsLocation
-        && (appState.gpsLocation.hasFix === true || appState.gpsLocation.label !== 'Koordinat Manual');
+      // [FIX-GPS-BOOT] Hanya refresh GPS otomatis saat boot jika user pernah mengunci GPS (hasFix === true)
       if (appState.prayerSource === 'gps'
-          && canAutoGps
+          && appState.gpsLocation
+          && appState.gpsLocation.hasFix === true
           && window.RutinitasAndroid
           && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
           && window.RutinitasAndroid.hasLocationPermission()) {
         startupGpsScheduled = true;
         setTimeout(() => {
-          const stillCanAutoGps = appState.gpsLocation
-            && (appState.gpsLocation.hasFix === true || appState.gpsLocation.label !== 'Koordinat Manual');
-          if (appState.prayerSource === 'gps' && stillCanAutoGps) {
+          if (appState.prayerSource === 'gps'
+              && appState.gpsLocation
+              && appState.gpsLocation.hasFix === true) {
             requestGpsLocation({ silent: true });
           }
         }, 500);
