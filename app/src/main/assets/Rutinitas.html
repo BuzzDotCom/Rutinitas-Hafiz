@@ -9696,28 +9696,28 @@ const toFiniteNum = (v) => {
 
       if (gateState === 'failed' || gateState === 'failed_prev') {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-        dom.freezeReasonText.textContent = 'SABAQ KEMARIN BELUM LANCAR · ULANGI HARI INI';
+        dom.freezeReasonText.textContent = 'SABAQ KEMARIN BELUM LANCAR';
         dom.freezeDayText.textContent = 'ULANGI SABAQ';
       } else if (gateState === 'unlogged_prev') {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         dom.freezeReasonText.textContent = 'KEMARIN BELUM DICATAT · TAHAN HARI';
-        dom.freezeDayText.textContent = 'ISI EVALUASI 21:15';
+        dom.freezeDayText.textContent = 'ISI EVALUASI!';
       } else if (isSabaqFrozenNow) {
         dom.freezeBanner.classList.remove('hidden');
         dom.freezeBanner.classList.add('is-sabaq-only');
         if (appState.manzilFailedToday && appState.sabqiFailedToday) {
-          dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK · SABAQ HARI INI STOP';
-          dom.freezeDayText.textContent = 'REMEDIAL PENUH';
+          dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK';
+          dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
         } else if (appState.manzilFailedToday) {
-          dom.freezeReasonText.textContent = 'MANZIL DIULANG BESOK · SABAQ HARI INI STOP';
+          dom.freezeReasonText.textContent = 'MANZIL DIULANG BESOK';
           const dawnDone = Array.isArray(appState.completedBlocksToday) && appState.completedBlocksToday.includes('primary_hifz');
-          dom.freezeDayText.textContent = dawnDone ? 'GRADUASI SABQI' : 'LANJUT SABQI';
+          dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
         } else if (appState.sabqiFailedToday) {
-          dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK · SABAQ HARI INI STOP';
-          dom.freezeDayText.textContent = 'PERBAIKI SABQI';
+          dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK';
+          dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
         } else {
           dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN';
-          dom.freezeDayText.textContent = 'PERBAIKI SABQI';
+          dom.freezeDayText.textContent = 'UBAH DI PENGATURAN';
         }
       } else if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
@@ -9827,34 +9827,13 @@ const toFiniteNum = (v) => {
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = 'HAFALAN BARU DIHENTIKAN';
-            const stopReasons = [];
-            if (manualFrozen) stopReasons.push('dihentikan dari Pengaturan');
-            if (manzilFailed) {
-              stopReasons.push('Manzil hari ini belum lancar (diulang besok)');
-            } else if (mGateStatus.missingDawnManzil && mGateStatus.missingMaghribManzil) {
-              stopReasons.push('Manzil Subuh dan Manzil Maghrib belum ditandai MANZIL SELESAI');
-            } else if (mGateStatus.missingDawnManzil) {
-              stopReasons.push('Manzil Subuh belum ditandai MANZIL SELESAI');
-            } else if (mGateStatus.missingMaghribManzil) {
-              stopReasons.push('Manzil Maghrib belum ditandai MANZIL SELESAI');
-            }
-            if (sabqiFailed) stopReasons.push('Sabqi hari ini belum lancar (diulang besok)');
-
-            if (stopReasons.length === 1 && manualFrozen) {
-              dom.hifzPrescriptionText.textContent = 'Hafalan baru dihentikan dari Pengaturan.';
-            } else if (stopReasons.length === 1) {
-              dom.hifzPrescriptionText.textContent = `Hafalan baru dihentikan karena ${stopReasons[0]}.`;
-            } else if (stopReasons.length >= 2) {
-              dom.hifzPrescriptionText.textContent = `Hafalan baru dihentikan: ${stopReasons.join('; ')}.`;
-            } else {
-              dom.hifzPrescriptionText.textContent = 'Hafalan baru dihentikan hari ini.';
-            }
-
+            
+            dom.blockProtocol.textContent = '';
             const sabqiDone = !sabqiFailed && Boolean(appState.sabqiDawnPassedToday || appState.completedBlocksToday.includes('primary_hifz'));
             // [FIX-GATE-NO-MANZIL-MSG] Hindari menulis "Manzil maju" bila hari ini belum ada target Manzil (Hari 1-7).
             const hasAnyManzilToday = mGateStatus.hasDawnManzil || mGateStatus.hasMaghribManzil;
             if (!mGateStatus.manzilNotPassed && !sabqiFailed) {
-              dom.blockProtocol.textContent = (sabqiDone && validSabqiCount > 0)
+              dom.hifzPrescriptionText.textContent = (sabqiDone && validSabqiCount > 0)
                 ? (hasAnyManzilToday
                     ? 'Manzil dan Sabqi maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
                     : 'Sabqi maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.')
@@ -9862,15 +9841,15 @@ const toFiniteNum = (v) => {
                     ? 'Manzil maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
                     : 'Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.');
             } else if (mGateStatus.manzilNotPassed && !sabqiFailed) {
-              dom.blockProtocol.textContent = (sabqiDone && validSabqiCount > 0)
+              dom.hifzPrescriptionText.textContent = (sabqiDone && validSabqiCount > 0)
                 ? 'Manzil diulang besok, sedangkan Sabqi maju.'
                 : 'Manzil diulang besok.';
             } else if (!mGateStatus.manzilNotPassed && sabqiFailed) {
-              dom.blockProtocol.textContent = hasAnyManzilToday
+              dom.hifzPrescriptionText.textContent = hasAnyManzilToday
                 ? 'Manzil maju, sedangkan Sabqi diulang besok.'
                 : 'Sabqi diulang besok.';
             } else {
-              dom.blockProtocol.textContent = 'Manzil dan Sabqi diulang besok.';
+              dom.hifzPrescriptionText.textContent = 'Manzil dan Sabqi diulang besok.';
             }
           } else if (curGateDesc.isCompleted) {
             dom.rxStartFinish.classList.add('hidden');
@@ -9900,7 +9879,7 @@ const toFiniteNum = (v) => {
             } else {
               dom.rxStartFinish.classList.add('hidden');
             }
-            dom.blockProtocol.textContent = 'Evaluasi kelancaran Sabaq hari ini sebelum tidur (Manzil & Sabqi sudah dinilai saat Subuh).';
+            dom.blockProtocol.textContent = 'Evaluasi kelancaran Sabaq hari ini sebelum tidur.';
           }
         } else {
           const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
