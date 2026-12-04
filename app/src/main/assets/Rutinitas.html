@@ -3353,7 +3353,7 @@
       color: var(--accent-text);
     }
 
-    /* [NON-HIFZ-MODE] Redupkan bagian Hafalan yang tidak berlaku saat Mode Bacaan (Non-Hifz) aktif */
+    /* [NON-HIFZ-MODE] Redupkan bagian Hafalan yang tidak berlaku saat Mode Bacaan aktif */
     .is-section-disabled {
       opacity: 0.52;
     }
@@ -3498,7 +3498,7 @@
     <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil & Langkah 2 Sabqi saat timer berjalan) -->
     <div id="dawnStepChoiceGroup" class="gate-group hidden">
       <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
-        MANZIL LANCAR
+        MANZIL SELESAI
       </button>
       <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
         ULANGI MANZIL BESOK
@@ -3508,7 +3508,7 @@
     <!-- Evaluasi Sebelum Tidur 21:15 (Khusus Evaluasi Sabaq) -->
     <div id="gateActionGroup" class="gate-group hidden">
       <button id="gatePassBtn" type="button" class="btn-gate-pass">
-        SABAQ LANCAR
+        SABAQ SELESAI
       </button>
       <button id="gateFailBtn" type="button" class="btn-gate-freeze">
         ULANGI SABAQ BESOK
@@ -3613,7 +3613,7 @@
                 </select>
               </div>
               <p id="routineProfileHint" class="field-hint" style="margin-top:0;">
-                Mengganti preset daftar aktivitas saja. Progres hafalan, waktu shalat, dan alarm tetap sama.
+                Mengganti preset daftar aktivitas saja. Progres hafalan dan waktu shalat tetap sama.
               </p>
             </div>
           </div>
@@ -3623,13 +3623,10 @@
         <section class="protocol-cat-panel hidden" data-cat-panel="hifz">
           <div class="cat-section-kicker">02 · Pengaturan Hafalan</div>
 
-          <!-- 0. Sakelar Mode Bacaan (Non-Hifz) vs Mode Hafalan (Hifz) -->
+          <!-- 0. Sakelar Mode Bacaan dan Mode Hafalan -->
           <div id="hifzModeSection">
             <label class="field-label">Mode Program Harian</label>
-            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE HAFALAN (HIFZ) · NONAKTIF (BACA SAJA)</button>
-            <p id="hifzModeHint" class="field-hint">
-              Mode Bacaan aktif: setiap Subuh hanya membaca Al-Qur'an sesuai Target Bacaan, tanpa Sabqi, Manzil, atau evaluasi hafalan.
-            </p>
+            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE BACAAN</button>
           </div>
 
           <!-- 1. Daftar Hafalan (Sabqi & Manzil) -->
@@ -3770,10 +3767,9 @@
               </div>
 
               <div id="sabaqFreezeSection" class="settings-section-block">
-                <label class="field-label">Stop Hafalan Baru (Manzil Tetap Berputar)</label>
+                <label class="field-label">Stop Hafalan Baru</label>
                 <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
                 <p id="sabaqProgressHint" class="field-hint">
-                  Aktif: Sabaq maju &amp; 1 hafalan Sabqi terlama lulus ke Manzil jika lulus. Hentikan untuk menahan Sabaq &amp; Sabqi untuk perbaikan.
                 </p>
               </div>
             </div>
@@ -3927,7 +3923,7 @@
             </div>
 
             <p id="prayerTimingHint" class="field-hint">
-              Jadwal tetap aktif. Beralih ke Input Manual atau Lokasi GPS untuk menggeser otomatis Hafalan Subuh &amp; Manzil Maghrib.
+              Jadwal tetap. Beralih ke Input Manual atau Lokasi GPS untuk menggeser otomatis Hafalan Subuh &amp; Manzil Maghrib.
             </p>
           </div>
         </section>
@@ -3939,7 +3935,6 @@
           <div class="utility-stack">
             <div class="surface-setting-card">
               <div class="surface-setting-title">Waktu perangkat</div>
-              <p class="field-hint">Jadwal mengikuti jam, tanggal, dan zona waktu HP. Untuk mengetes hafalan Subuh saat siang, ubah jam di Setelan Android lalu kembali ke aplikasi. Tanggal tetap bisa dibiarkan seperti semula.</p>
               <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN WAKTU HP</button>
             </div>
 
@@ -3984,11 +3979,8 @@
               <label class="field-label">Alarm Selesai Timer</label>
               <div class="grid-2">
                 <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
-                <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA JAM</button>
+                <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
-              <p class="field-hint">
-                Membunyikan lonceng jam &amp; menjaga layar tetap menyala selama hitung mundur berjalan.
-              </p>
             </div>
 
             <div class="settings-section-block">
@@ -4143,9 +4135,9 @@
       <div class="editor-cat-box">
         <div class="editor-cat-title">Jika Bentrok</div>
         <select id="selUnifiedConflictPolicy" class="dark-select" aria-label="Kebijakan Bentrok">
-          <option value="shift">Geser otomatis</option>
-          <option value="skip_if_busy">Lewati saat sibuk</option>
-          <option value="strict">Tetap pada jam</option>
+          <option value="strict">Tetap</option>
+          <option value="shift">Geser</option>
+          <option value="skip_if_busy">Lewati</option>
         </select>
       </div>
 
@@ -7155,7 +7147,7 @@ const toFiniteNum = (v) => {
     }
 
     function getDawnHifzWindow(prayerTimes) {
-      // [NON-HIFZ-MODE] Mode Bacaan hanya memakai blok 30 menit di Subuh; Mode Hafalan memakai 90 menit (3 langkah).
+      // Mode Bacaan hanya memakai blok 30 menit di Subuh; Mode Hafalan memakai 90 menit (3 langkah).
       const durationMins = (appState && appState.hifzEnabled) ? 90 : 30;
       const src = (appState && appState.prayerSource) || 'fixed';
       if (src === 'fixed') {
@@ -7193,7 +7185,7 @@ const toFiniteNum = (v) => {
       const paceWarn = getSabaqPaceWarning(sabaqState).trim();
 
       if (!isHifzActive) {
-        // [NON-HIFZ-MODE] Mode Bacaan: 1 sesi bacaan Subuh tanpa Manzil, Sabqi, audit Minggu, atau freeze.
+        // Mode Bacaan: 1 sesi bacaan Subuh tanpa Manzil, Sabqi, audit Minggu, atau freeze.
         const sabaqCumRanges = getSabaqCumRanges(sabaqState);
         const sabaqHl = getSabaqHighlight(sabaqState);
         const readingCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
@@ -7710,7 +7702,7 @@ const toFiniteNum = (v) => {
       return graduated.length;
     }
 
-    // [FIX-MANDATORY-MANZIL] Memeriksa kelengkapan MANZIL LANCAR pada sesi Subuh dan sesi Maghrib (jika ada).
+    // [FIX-MANDATORY-MANZIL] Memeriksa kelengkapan MANZIL SELESAI pada sesi Subuh dan sesi Maghrib (jika ada).
     // Evaluasi Sabaq pukul 21:15 dan kemajuan kursor Manzil hanya diizinkan bila tidak ada sesi Manzil yang terlewat atau gagal.
     function getDailyManzilStatus(targetState = appState, dateObj = new Date()) {
       if (!targetState || !targetState.hifzEnabled) {
@@ -9725,7 +9717,7 @@ const toFiniteNum = (v) => {
           dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK · SABAQ HARI INI STOP';
           dom.freezeDayText.textContent = 'PERBAIKI SABQI';
         } else {
-          dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN · MANZIL TETAP BERPUTAR';
+          dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN';
           dom.freezeDayText.textContent = 'PERBAIKI SABQI';
         }
       } else if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
@@ -9816,7 +9808,7 @@ const toFiniteNum = (v) => {
         dom.hifzPrescriptionBox.classList.toggle('is-preview-box', isStdPreview);
 
         if (block.id === 'presleep_gate' && isActive) {
-          // [FIX-GATE-DISPLAY] Gerbang 21:15 mewajibkan Manzil Subuh & Maghrib ditandai MANZIL LANCAR sebelum evaluasi Sabaq.
+          // [FIX-GATE-DISPLAY] Gerbang 21:15 mewajibkan Manzil Subuh & Maghrib ditandai MANZIL SELESAI sebelum evaluasi Sabaq.
           // Jika Manzil terlewat/gagal, Sabqi gagal, atau dihentikan dari Pengaturan, tampilkan alasan penghentian spesifik.
           const curGateSabaq = normalizeSabaqState(appState.sabaq);
           const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
@@ -9841,11 +9833,11 @@ const toFiniteNum = (v) => {
             if (manzilFailed) {
               stopReasons.push('Manzil hari ini belum lancar (diulang besok)');
             } else if (mGateStatus.missingDawnManzil && mGateStatus.missingMaghribManzil) {
-              stopReasons.push('Manzil Subuh dan Manzil Maghrib belum ditandai MANZIL LANCAR');
+              stopReasons.push('Manzil Subuh dan Manzil Maghrib belum ditandai MANZIL SELESAI');
             } else if (mGateStatus.missingDawnManzil) {
-              stopReasons.push('Manzil Subuh belum ditandai MANZIL LANCAR');
+              stopReasons.push('Manzil Subuh belum ditandai MANZIL SELESAI');
             } else if (mGateStatus.missingMaghribManzil) {
-              stopReasons.push('Manzil Maghrib belum ditandai MANZIL LANCAR');
+              stopReasons.push('Manzil Maghrib belum ditandai MANZIL SELESAI');
             }
             if (sabqiFailed) stopReasons.push('Sabqi hari ini belum lancar (diulang besok)');
 
@@ -9860,33 +9852,41 @@ const toFiniteNum = (v) => {
             }
 
             const sabqiDone = !sabqiFailed && Boolean(appState.sabqiDawnPassedToday || appState.completedBlocksToday.includes('primary_hifz'));
+            // [FIX-GATE-NO-MANZIL-MSG] Hindari menulis "Manzil maju" bila hari ini belum ada target Manzil (Hari 1-7).
+            const hasAnyManzilToday = mGateStatus.hasDawnManzil || mGateStatus.hasMaghribManzil;
             if (!mGateStatus.manzilNotPassed && !sabqiFailed) {
               dom.blockProtocol.textContent = (sabqiDone && validSabqiCount > 0)
-                ? 'Manzil tetap berputar ke hari berikutnya dan Sabqi menua menuju graduasi 7 hari ke Manzil. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
-                : 'Manzil tetap berputar ke hari berikutnya. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.';
+                ? (hasAnyManzilToday
+                    ? 'Manzil dan Sabqi maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
+                    : 'Sabqi maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.')
+                : (hasAnyManzilToday
+                    ? 'Manzil maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
+                    : 'Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.');
             } else if (mGateStatus.manzilNotPassed && !sabqiFailed) {
               dom.blockProtocol.textContent = (sabqiDone && validSabqiCount > 0)
-                ? 'Manzil mengulang target hari ini besok, sedangkan Sabqi tetap menua menuju graduasi 7 hari ke Manzil.'
-                : 'Manzil mengulang target hari ini besok.';
+                ? 'Manzil diulang besok, sedangkan Sabqi maju.'
+                : 'Manzil diulang besok.';
             } else if (!mGateStatus.manzilNotPassed && sabqiFailed) {
-              dom.blockProtocol.textContent = 'Manzil berputar ke hari berikutnya besok, dan Sabqi diulang terlebih dahulu sebelum menambah hafalan baru.';
+              dom.blockProtocol.textContent = hasAnyManzilToday
+                ? 'Manzil maju, sedangkan Sabqi diulang besok.'
+                : 'Sabqi diulang besok.';
             } else {
-              dom.blockProtocol.textContent = 'Manzil dan Sabqi mengulang target hari ini besok sebelum menambah hafalan baru.';
+              dom.blockProtocol.textContent = 'Manzil dan Sabqi diulang besok.';
             }
           } else if (curGateDesc.isCompleted) {
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET HAFALAN SELESAI';
             dom.hifzPrescriptionText.textContent = validSabqiCount > 0
-              ? 'Tidak ada hafalan baru. Menutup hari ini memajukan Manzil dan meluluskan 1 item Sabqi ke Manzil.'
+              ? 'Tidak ada hafalan baru. Menutup hari ini memajukan Manzil dan sabqi.'
               : 'Semua target hafalan dan Sabqi sudah lulus ke Manzil.';
             dom.blockProtocol.textContent = 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
           } else if (sunAuditOnly) {
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = 'EVALUASI PEKANAN MINGGU';
-            dom.hifzPrescriptionText.textContent = 'Hari Minggu: Evaluasi pekanan Sabqi (tidak ada penambahan hafalan baru hari ini).';
-            dom.blockProtocol.textContent = 'Manzil tetap berputar ke hari berikutnya besok.';
+            dom.hifzPrescriptionText.textContent = 'Hari Minggu: Evaluasi pekanan Sabqi (tanpa hafalan baru).';
+            dom.blockProtocol.textContent = 'Manzil maju.';
           } else {
             const hasGateRxBounds = Boolean(curGateDesc.startText && curGateDesc.finishText);
             dom.prescriptionKicker.textContent = 'EVALUASI HAFALAN BARU (SABAQ)';
@@ -10017,7 +10017,7 @@ const toFiniteNum = (v) => {
         && activeHifz
         && activeHifz.steps[safeDawnStepIdx]
       );
-      // [FIX-MAGHRIB-MANZIL-CHOICE] Sesi Manzil Maghrib juga memakai pilihan MANZIL LANCAR / ULANGI MANZIL BESOK
+      // [FIX-MAGHRIB-MANZIL-CHOICE] Sesi Manzil Maghrib juga memakai pilihan MANZIL SELESAI / ULANGI MANZIL BESOK
       // agar Manzil hanya maju bila lulus di kedua sesi (Subuh + Maghrib).
       const isMaghribChoiceBlock = Boolean(
         isMaghribManzilBlock
@@ -10045,7 +10045,7 @@ const toFiniteNum = (v) => {
             dom.gatePassBtn.textContent = 'SELESAIKAN AUDIT MINGGU';
             dom.gateFailBtn.classList.add('hidden');
           } else {
-            dom.gatePassBtn.textContent = 'SABAQ LANCAR';
+            dom.gatePassBtn.textContent = 'SABAQ SELESAI';
             dom.gateFailBtn.classList.remove('hidden');
             dom.gateFailBtn.textContent = 'ULANGI SABAQ BESOK';
           }
@@ -10057,13 +10057,13 @@ const toFiniteNum = (v) => {
         if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove('hidden');
         if (isMaghribChoiceBlock || safeDawnStepIdx === 0) {
           const hasManzilOpt = isMaghribChoiceBlock || Boolean(activeHifz && activeHifz.steps[0] && activeHifz.steps[0].hasManzilTarget);
-          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'MANZIL LANCAR';
+          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'MANZIL SELESAI';
           if (dom.dawnStepRepeatBtn) {
             dom.dawnStepRepeatBtn.textContent = 'ULANGI MANZIL BESOK';
             dom.dawnStepRepeatBtn.classList.toggle('hidden', !hasManzilOpt);
           }
         } else {
-          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'SABQI LANCAR';
+          if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'SABQI SELESAI';
           if (dom.dawnStepRepeatBtn) {
             dom.dawnStepRepeatBtn.textContent = 'ULANGI SABQI BESOK';
             dom.dawnStepRepeatBtn.classList.toggle('hidden', !Boolean(activeHifz.steps[1].hasSabqiTarget));
@@ -10188,6 +10188,11 @@ const toFiniteNum = (v) => {
         isRunningFlex
       };
       lastRenderedMinuteKey = getRenderMinuteKey(now);
+      // [FIX-RENDER-SETTINGS-SYNC] Jika panel Pengaturan terbuka saat render() memicu rollover hari atau resetState(),
+      // sinkronkan tab aktif lewat dirtySettingsPanels agar status tombol & tanggal tidak usang.
+      if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+        syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true });
+      }
     }
 
     function getRenderMinuteKey(now) {
@@ -10657,7 +10662,7 @@ const toFiniteNum = (v) => {
 
       if (summaryEl) {
         if (unifiedEditorCommute) {
-          summaryEl.textContent = 'Perjalanan: jam tetap pada jadwal, durasi utuh, timer otomatis ikut jam, dan cek hafalan nonaktif.';
+          summaryEl.textContent = 'Perjalanan: untuk mengatur waktu perjalanan.';
         } else {
           const durDesc = unifiedEditorFlexible
             ? 'Durasi fleksibel (dapat dipangkas jika padat/terbatas).'
@@ -10666,7 +10671,7 @@ const toFiniteNum = (v) => {
             ? 'Jika bentrok akan digeser ke slot kosong.'
             : (policySel.value === 'skip_if_busy'
               ? 'Jika bentrok pada jam mulai akan dilewati hari itu.'
-              : 'Jam mulai tetap pada jadwal.');
+              : 'Jam mulai tetap meski bentrok.');
           const timerDesc = unifiedEditorStartGated
             ? 'Timer berjalan saat mengetuk MULAI.'
             : 'Timer berjalan otomatis mengikuti jam jadwal.';
@@ -10899,10 +10904,10 @@ const toFiniteNum = (v) => {
       const policyKey = isGate ? 'strict' : (b.conflictPolicy || (srcObj && srcObj.conflictPolicy) || 'shift');
       const policyMap = {
         shift: 'Geser Jika Bentrok',
-        skip_if_busy: 'Lewati saat Bentrok',
-        strict: 'Tetap pada jam'
+        skip_if_busy: 'Lewati Jika Bentrok',
+        strict: 'Tetap Meski Bentrok'
       };
-      const conflictPolicyLabel = policyMap[policyKey] || 'Tetap pada jam';
+      const conflictPolicyLabel = policyMap[policyKey] || 'Tetap Meski Bentrok';
 
       let isTrimmable = false;
       if (!b.isPrimaryHifz && !isGate) {
@@ -11312,7 +11317,7 @@ const toFiniteNum = (v) => {
           else rightKicker = isDef ? 'WAKTU BERJALAN' : 'WAKTU AKTUAL';
 
           if (shiftMins > 0) {
-            rightSub = `${b.isPrimaryHifz ? 'Geser' : 'Shift'} +${shiftMins} menit`;
+            rightSub = `${'Geser'} ${shiftMins} menit`;
           }
         } else {
           rightClasses.push('is-ontime');
@@ -11442,7 +11447,6 @@ const toFiniteNum = (v) => {
       const s = normalizeSabaqState(appState.sabaq);
 
       const hifzModeBtn = document.getElementById('hifzModeToggleBtn');
-      const hifzModeHintEl = document.getElementById('hifzModeHint');
       const hifzCorpusSec = document.getElementById('hifzCorpusSection');
       const sabaqAccTitle = document.getElementById('sabaqAccordionTitle');
       const detachedSabaqTitle = document.getElementById('detachedSabaqTitle');
@@ -11453,13 +11457,8 @@ const toFiniteNum = (v) => {
         hifzModeBtn.classList.toggle('selected', isHifzActive);
         hifzModeBtn.setAttribute('aria-pressed', isHifzActive ? 'true' : 'false');
         hifzModeBtn.textContent = isHifzActive
-          ? 'MODE HAFALAN (HIFZ) · AKTIF'
-          : 'MODE HAFALAN (HIFZ) · NONAKTIF (BACA SAJA)';
-      }
-      if (hifzModeHintEl) {
-        hifzModeHintEl.textContent = isHifzActive
-          ? 'Mode Hafalan aktif: jadwal Subuh mencakup Manzil, Sabqi 7 hari, Sabaq baru, dan Evaluasi 21:15.'
-          : 'Mode Bacaan aktif: setiap Subuh hanya membaca Al-Qur\'an sesuai Target Bacaan, tanpa Sabqi, Manzil, atau evaluasi hafalan.';
+          ? 'MODE HAFALAN'
+          : 'MODE BACAAN';
       }
       if (sabaqAccTitle) sabaqAccTitle.textContent = isHifzActive ? 'Hafalan Baru (Sabaq)' : 'Target Bacaan';
       if (detachedSabaqTitle) detachedSabaqTitle.textContent = isHifzActive ? 'Target Hafalan Baru' : 'Target Bacaan Harian';
@@ -11508,7 +11507,7 @@ const toFiniteNum = (v) => {
       if (isHifzActive) {
         renderHifzCorpusList(schedule);
       } else {
-        dom.hifzCorpusListBox.innerHTML = '<div class="field-hint" style="margin-top:0;">Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan (Non-Hafalan).</div>';
+        dom.hifzCorpusListBox.innerHTML = '<div class="field-hint" style="margin-top:0;">Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.</div>';
         if (dom.hifzCorpusHint) dom.hifzCorpusHint.textContent = 'Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.';
       }
 
@@ -11567,12 +11566,10 @@ const toFiniteNum = (v) => {
         dom.sabaqFreezeToggleBtn.setAttribute('aria-pressed', (isHifzActive && !isSabaqFrozen) ? 'true' : 'false');
       }
       dom.sabaqProgressHint.textContent = !isHifzActive
-        ? 'Tidak tersedia pada Mode Bacaan (Non-Hafalan).'
+        ? 'Tidak tersedia pada Mode Bacaan.'
         : (lockedByDawnFail
             ? 'DIHENTIKAN HARI INI: Manzil atau Sabqi belum lancar (diulang besok). Gunakan Batalkan Aksi Terakhir di Beranda jika salah ketuk.'
-            : (isSabaqFrozen
-                ? 'DIHENTIKAN: Hafalan baru (Sabaq) dihentikan dari Pengaturan. Manzil tetap berputar & Sabqi bergraduasi 1 item ke Manzil.'
-                : 'AKTIF: Sabaq maju & 1 item Sabqi terlama lulus ke Manzil saat evaluasi lulus.'));
+            : '');
 
       if (!isHifzActive && manzilAccordionOpen) setHifzAccordion('manzil', false);
       if (manzilAccSec) manzilAccSec.classList.toggle('is-section-disabled', !isHifzActive);
@@ -11621,8 +11618,10 @@ const toFiniteNum = (v) => {
         });
       }
 
+      // [FIX-SYNC-ACTIVE-INPUT] Jangan menimpa lastSyncedVal pada input yang sedang difokuskan
+      // agar auto-flush saat blur/pagehide tetap mendeteksi nilai yang belum di-commit.
       [dom.settingsPhaseDayInput, dom.inpSabaqRangeStart, dom.inpSabaqRangeEnd, dom.inpSabaqPage, dom.inpSabaqPagesPerDay, dom.inpSabaqStartAyah, dom.inpSabaqEndAyah, dom.inpSabaqAyahsPerDay, dom.inpSabaqApproxPage]
-          .forEach((el) => { if (el && el.dataset) el.dataset.lastSyncedVal = String(el.value); });
+          .forEach((el) => { if (el && el.dataset && document.activeElement !== el) el.dataset.lastSyncedVal = String(el.value); });
         dirtySettingsPanels.hifz = false;
       }
 
@@ -11784,11 +11783,11 @@ const toFiniteNum = (v) => {
       saveState(appState);
       syncSettingsDrawerUI();
       render();
-      showDrawerToast(nextVal ? 'SABAQ DIHENTIKAN (MANZIL AKTIF)' : 'SABAQ DILANJUTKAN');
+      showDrawerToast(nextVal ? 'SABAQ DITAHAN' : 'SABAQ DILANJUTKAN');
     }
 
-    // [FIX-DAWN-CHOICE-HANDLERS] Tombol pilihan langsung Langkah 1 (MANZIL LANCAR / ULANGI MANZIL BESOK),
-    // Langkah 2 (SABQI LANCAR / ULANGI SABQI BESOK), serta blok Manzil Maghrib (jika dibagi 2 sesi).
+    // [FIX-DAWN-CHOICE-HANDLERS] Tombol pilihan langsung Langkah 1 (MANZIL SELESAI / ULANGI MANZIL BESOK),
+    // Langkah 2 (SABQI SELESAI / ULANGI SABQI BESOK), serta blok Manzil Maghrib (jika dibagi 2 sesi).
     function handleDawnStepPass() {
       unlockAudioContext();
       const now = new Date();
@@ -11805,7 +11804,7 @@ const toFiniteNum = (v) => {
         if (!appState.completedBlocksToday.includes(block.id)) appState.completedBlocksToday.push(block.id);
         appState.manzilMaghribPassedToday = true;
         // Jika Manzil Subuh sudah gagal (manzilFailedToday === true), biarkan tetap true agar Manzil
-        // hanya maju bila MANZIL LANCAR dipilih pada kedua sesi (Subuh dan Maghrib).
+        // hanya maju bila MANZIL SELESAI dipilih pada kedua sesi (Subuh dan Maghrib).
         pushUndoAction({
           type: 'block',
           label: 'MANZIL MAGHRIB LANCAR',
@@ -11834,7 +11833,7 @@ const toFiniteNum = (v) => {
         appState.primarySubStep = 1;
         pushUndoAction({
           type: 'substep',
-          label: 'MANZIL LANCAR',
+          label: 'MANZIL SELESAI',
           prevSubStep, prevManzilFailed, prevManzilDawnPassed, timerKey: stepKey, timerRec: prevStepTimer
         });
       } else {
@@ -11846,7 +11845,7 @@ const toFiniteNum = (v) => {
           appState.primarySubStep = 2;
           pushUndoAction({
             type: 'substep',
-            label: 'SABQI LANCAR',
+            label: 'SABQI SELESAI',
             prevSubStep, prevSabqiFailed, prevSabqiDawnPassed, timerKey: stepKey, timerRec: prevStepTimer
           });
         } else {
@@ -11855,7 +11854,7 @@ const toFiniteNum = (v) => {
           if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
           pushUndoAction({
             type: 'substep_complete',
-            label: 'SABQI LANCAR',
+            label: 'SABQI SELESAI',
             prevSubStep, prevSabqiFailed, prevSabqiDawnPassed, blockId: 'primary_hifz',
             timerKey: stepKey, timerRec: prevStepTimer, windowRec: prevWinTimer
           });
@@ -12182,7 +12181,7 @@ const toFiniteNum = (v) => {
 
       if (!alreadyCompletedGate) appState.completedBlocksToday.push('presleep_gate');
 
-      // Penjaga keras aturan wajib MANZIL LANCAR: jika sesi Manzil yang ada belum ditandai lulus,
+      // Penjaga keras aturan wajib MANZIL SELESAI: jika sesi Manzil yang ada belum ditandai lulus,
       // hentikan evaluasi Sabaq menjadi stopped_done agar tidak bisa memajukan Sabaq atau Manzil secara paksa.
       const mGateStatus = getDailyManzilStatus(appState, now);
       let effectiveDecision = decisionType;
@@ -12301,7 +12300,7 @@ const toFiniteNum = (v) => {
       }
 
       const gateLabels = {
-        passed: 'SABAQ LANCAR',
+        passed: 'SABAQ SELESAI',
         sabaq_repeat: 'ULANGI SABAQ BESOK',
         stopped_done: 'TUTUP HARI (SABAQ STOP)',
         failed: 'ULANGI SABAQ BESOK'
@@ -13187,7 +13186,7 @@ const toFiniteNum = (v) => {
         saveState(appState);
         syncSettingsDrawerUI();
         render();
-        showDrawerToast(nextEnabled ? 'MODE HAFALAN (HIFZ) DIAKTIFKAN' : 'MODE BACAAN (NON-HAFALAN) DIAKTIFKAN');
+        showDrawerToast(nextEnabled ? 'MODE HAFALAN': 'MODE BACAAN');
       });
     }
 
@@ -14190,7 +14189,7 @@ const toFiniteNum = (v) => {
         }));
       };
 
-      const buildTarget = (obj, badge) => {
+      const buildTarget = (obj, badge, sourceKey = '') => {
         if (!obj) return null;
         const ranges = Array.isArray(obj.cumRanges) ? obj.cumRanges : [];
         const rawLineRanges = Array.isArray(obj.lineRanges) ? obj.lineRanges : [];
@@ -14232,10 +14231,59 @@ const toFiniteNum = (v) => {
           lineRanges,
           ayahCumRanges,
           spans,
+          otherSpans: [],
           targetPage,
           firstRef,
-          badge
+          badge,
+          sourceKey
         });
+      };
+
+      // [FIX-TARGET-PICKER-ALL-TODAY] Sertakan semua target hari ini lainnya (status Tidak disorot) di targetPicker
+      // agar pengguna dapat melompat ke Manzil, Manzil Maghrib, Sabqi, atau Sabaq kapan saja tanpa mengubah sorotan aktif.
+      const attachOtherTodayTargets = (result, hifzCtx) => {
+        if (!result) return result;
+        if (!appState || !appState.hifzEnabled || !hifzCtx || hifzCtx.isReadingOnly) {
+          result.otherSpans = _alignProtos([]);
+          return result;
+        }
+        const activeKey = result.sourceKey || '';
+        const hasMaghrib = Boolean(hifzCtx.maghribPart);
+        const candidates = [];
+        if (hifzCtx.steps && hifzCtx.steps[0]) {
+          candidates.push({ key: 'manzil', badge: hasMaghrib ? 'Manzil Subuh' : 'Manzil', obj: hifzCtx.steps[0] });
+        }
+        if (hifzCtx.maghribPart) {
+          candidates.push({ key: 'manzil_maghrib', badge: 'Manzil Maghrib', obj: hifzCtx.maghribPart });
+        }
+        if (hifzCtx.steps && hifzCtx.steps[1]) {
+          candidates.push({ key: 'sabqi', badge: 'Sabqi', obj: hifzCtx.steps[1] });
+        }
+        if (hifzCtx.steps && hifzCtx.steps.length >= 3 && hifzCtx.steps[2]) {
+          const isAudit = String(hifzCtx.steps[2].label || '').includes('AUDIT');
+          if (!isAudit) {
+            candidates.push({ key: 'sabaq', badge: 'Sabaq', obj: hifzCtx.steps[2] });
+          }
+        }
+        const otherSpans = [];
+        candidates.forEach((cand) => {
+          if (cand.key === activeKey) return;
+          if (activeKey === 'audit_sabqi' && cand.key === 'sabqi') return;
+          const built = buildTarget(cand.obj, cand.badge, cand.key);
+          if (!built || !Array.isArray(built.spans) || !built.spans.length) return;
+          built.spans.forEach((sp) => {
+            otherSpans.push({
+              page: sp.page,
+              ref: sp.ref,
+              startCum: sp.startCum,
+              label: sp.label,
+              badge: cand.badge,
+              sourceKey: cand.key
+            });
+          });
+        });
+        result.otherSpans = _alignProtos(otherSpans);
+        return result;
       };
 
       if (!appState || !appState.hifzEnabled) {
@@ -14243,16 +14291,19 @@ const toFiniteNum = (v) => {
         const sabaqNorm = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
         const sabaqHl = getSabaqHighlight(sabaqNorm);
         const sabaqCum = getSabaqCumRanges(sabaqNorm);
-        const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan');
+        const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan', 'reading');
         if (resRead) return resRead;
         const approxPg = Math.max(1, Math.min(604, Number(describeCurrentSabaqUnit(sabaqNorm).approxPage) || 1));
         return _alignProtos({
           ranges: [],
           lineRanges: [],
           ayahCumRanges: [],
+          spans: [],
+          otherSpans: [],
           targetPage: approxPg,
           firstRef: getPageEdgeAyah(approxPg, 'start'),
-          badge: 'Target Bacaan'
+          badge: 'Target Bacaan',
+          sourceKey: 'reading'
         });
       }
 
@@ -14261,73 +14312,102 @@ const toFiniteNum = (v) => {
           ? Math.min(appState.primarySubStep, activeHifz.totalSteps - 1)
           : (previewSubStep % activeHifz.totalSteps);
         const stepObj = activeHifz.steps[idx];
+        const isAuditStep = idx === 2 && String((stepObj && stepObj.label) || '').includes('AUDIT');
         const names = [
           'Manzil',
           'Sabqi',
-          (now.getDay() === 0 && !normalizeSabaqState(appState.sabaq).sundayNewSabaq) ? 'Audit Sabqi' : 'Sabaq'
+          isAuditStep ? 'Audit Sabqi' : 'Sabaq'
         ];
-        const res = buildTarget(stepObj, names[idx] || 'Hafalan');
-        if (res) return res;
+        const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
+        const res = buildTarget(stepObj, names[idx] || 'Hafalan', keys[idx] || 'manzil');
+        if (res) return attachOtherTodayTargets(res, activeHifz);
         const sabaqNorm = normalizeSabaqState(appState.sabaq);
         const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm).approxPage : sabaqNorm.currentPage;
         const clampedFb = Math.max(1, Math.min(604, Number(fbPage) || 1));
-        return _alignProtos({
+        return attachOtherTodayTargets(_alignProtos({
           ranges: [],
           lineRanges: [],
           ayahCumRanges: [],
+          spans: [],
+          otherSpans: [],
           targetPage: clampedFb,
           firstRef: getPageEdgeAyah(clampedFb, 'start'),
-          badge: `${names[idx] || 'Hafalan'} (kosong)`
-        });
+          badge: `${names[idx] || 'Hafalan'} (kosong)`,
+          sourceKey: keys[idx] || 'manzil'
+        }), activeHifz);
       }
 
       if (block && (block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil') && activeHifz.maghribPart) {
-        const res = buildTarget(activeHifz.maghribPart, 'Manzil Maghrib');
-        if (res) return res;
+        const res = buildTarget(activeHifz.maghribPart, 'Manzil Maghrib', 'manzil_maghrib');
+        if (res) return attachOtherTodayTargets(res, activeHifz);
       }
 
       if (block && block.includeHifzTarget) {
         if (!appState.sabaqFrozen && activeHifz.steps.length >= 3) {
-          const step2Label = String(activeHifz.steps[2].label || '').includes('AUDIT') ? 'Audit Sabqi' : 'Sabaq';
-          const resSabaq = buildTarget(activeHifz.steps[2], step2Label);
-          if (resSabaq) return resSabaq;
+          const isAudit = String(activeHifz.steps[2].label || '').includes('AUDIT');
+          const resSabaq = buildTarget(activeHifz.steps[2], isAudit ? 'Audit Sabqi' : 'Sabaq', isAudit ? 'audit_sabqi' : 'sabaq');
+          if (resSabaq) return attachOtherTodayTargets(resSabaq, activeHifz);
         }
-        const resSabqi = buildTarget(activeHifz.steps[1], 'Sabqi');
-        if (resSabqi) return resSabqi;
-        const resManzil = buildTarget(activeHifz.steps[0], 'Manzil');
-        if (resManzil) return resManzil;
+        const resSabqi = buildTarget(activeHifz.steps[1], 'Sabqi', 'sabqi');
+        if (resSabqi) return attachOtherTodayTargets(resSabqi, activeHifz);
+        const resManzil = buildTarget(activeHifz.steps[0], 'Manzil', 'manzil');
+        if (resManzil) return attachOtherTodayTargets(resManzil, activeHifz);
+      }
+
+      if (block && block.id === 'presleep_gate' && isActiveNow) {
+        const curGateSabaq = normalizeSabaqState(appState.sabaq);
+        const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
+        const sunAuditGate = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
+        const mGateStatus = getDailyManzilStatus(appState, now);
+        const sabaqStoppedAtGate = Boolean(mGateStatus.manzilNotPassed || appState.sabqiFailedToday || appState.sabaqFrozen);
+        if (!sabaqStoppedAtGate && !curGateDesc.isCompleted && schedule.hifz.steps.length >= 3) {
+          const gateBadge = sunAuditGate ? 'Audit Sabqi' : 'Sabaq';
+          const gateKey = sunAuditGate ? 'audit_sabqi' : 'sabaq';
+          const resGate = buildTarget(schedule.hifz.steps[2], gateBadge, gateKey);
+          if (resGate) return attachOtherTodayTargets(resGate, schedule.hifz);
+        }
+      }
+
+      // [FIX-NO-PROMPT-DEFAULT-SABAQ] Ketika tidak ada target Hifz yang ditampilkan ke pengguna di Beranda
+      // (mis. aktivitas jeda di antara Subuh & Manzil Maghrib, atau presleep_gate masih UPCOMING),
+      // default sorotan pembaca diarahkan ke Sabaq (jika ada), bukan melompat ke Manzil Maghrib.
+      const sabaqNormDay = normalizeSabaqState(appState.sabaq);
+      const sunAuditDay = now.getDay() === 0 && !sabaqNormDay.sundayNewSabaq;
+      if (!appState.sabaqFrozen && !sunAuditDay && schedule.hifz.steps.length >= 3) {
+        const resSabaqDefault = buildTarget(schedule.hifz.steps[2], 'Sabaq', 'sabaq');
+        if (resSabaqDefault) return attachOtherTodayTargets(resSabaqDefault, schedule.hifz);
       }
 
       const completed = new Set(appState.completedBlocksToday || []);
       if (!completed.has('primary_hifz')) {
         const idx = Math.min(appState.primarySubStep, schedule.hifz.totalSteps - 1);
-        const names = ['Manzil', 'Sabqi', 'Sabaq'];
-        const res = buildTarget(schedule.hifz.steps[idx], names[idx] || 'Hafalan');
-        if (res) return res;
+        const isAuditStep = idx === 2 && String((schedule.hifz.steps[idx] && schedule.hifz.steps[idx].label) || '').includes('AUDIT');
+        const names = ['Manzil', 'Sabqi', isAuditStep ? 'Audit Sabqi' : 'Sabaq'];
+        const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
+        const res = buildTarget(schedule.hifz.steps[idx], names[idx] || 'Hafalan', keys[idx] || 'manzil');
+        if (res) return attachOtherTodayTargets(res, schedule.hifz);
       }
       if (schedule.hifz.maghribPart && !completed.has('lv_maghrib_manzil') && !completed.has('hv_maghrib_manzil')) {
-        const resMag = buildTarget(schedule.hifz.maghribPart, 'Manzil Maghrib');
-        if (resMag) return resMag;
+        const resMag = buildTarget(schedule.hifz.maghribPart, 'Manzil Maghrib', 'manzil_maghrib');
+        if (resMag) return attachOtherTodayTargets(resMag, schedule.hifz);
       }
-      if (!appState.sabaqFrozen && schedule.hifz.steps.length >= 3) {
-        const resSabaq = buildTarget(schedule.hifz.steps[2], 'Sabaq');
-        if (resSabaq) return resSabaq;
-      }
-      const resSabqi = buildTarget(schedule.hifz.steps[1], 'Sabqi');
-      if (resSabqi) return resSabqi;
-      const resManzil = buildTarget(schedule.hifz.steps[0], 'Manzil');
-      if (resManzil) return resManzil;
+      const resSabqi = buildTarget(schedule.hifz.steps[1], 'Sabqi', 'sabqi');
+      if (resSabqi) return attachOtherTodayTargets(resSabqi, schedule.hifz);
+      const resManzil = buildTarget(schedule.hifz.steps[0], 'Manzil', 'manzil');
+      if (resManzil) return attachOtherTodayTargets(resManzil, schedule.hifz);
 
-      const sabaqFallback = normalizeSabaqState(appState.sabaq);
-      const fallbackPg = Math.max(1, Math.min(604, Number(sabaqFallback.currentPage) || 1));
-      return _alignProtos({
+      const fallbackPg = Math.max(1, Math.min(604, Number(sabaqNormDay.currentPage) || 1));
+      return attachOtherTodayTargets(_alignProtos({
         ranges: [],
         lineRanges: [],
         ayahCumRanges: [],
+        spans: [],
+        otherSpans: [],
         targetPage: fallbackPg,
         firstRef: getPageEdgeAyah(fallbackPg, 'start'),
-        badge: ''
-      });
+        badge: '',
+        sourceKey: ''
+      }), schedule.hifz);
     }
 
     function getQuranTargetFingerprint(hl) {
@@ -14385,26 +14465,44 @@ const toFiniteNum = (v) => {
       const sel = quranReaderDom.targetPicker;
       if (!sel) return;
       const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
+      const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
       const badge = (quranActiveHighlight && quranActiveHighlight.badge) ? quranActiveHighlight.badge : 'Target';
+      const hasAnyOption = spans.length > 0 || otherSpans.length > 0;
       sel.innerHTML = '';
       const placeholder = document.createElement('option');
       placeholder.value = '';
       if (placeholder.dataset) placeholder.dataset.placeholder = '1';
       else placeholder.setAttribute('data-placeholder', '1');
-      if (spans.length === 0) {
+      if (!hasAnyOption) {
         placeholder.textContent = 'Belum ada rentang target aktif';
         sel.appendChild(placeholder);
         sel.value = '';
         sel.disabled = true;
       } else {
-        placeholder.textContent = spans.length > 1
-          ? `Loncat kepada target · ${badge} (${spans.length} bagian)`
-          : `Loncat kepada target · ${badge}`;
+        if (spans.length > 0) {
+          placeholder.textContent = spans.length > 1
+            ? `Loncat kepada target · ${badge} (${spans.length} bagian)`
+            : `Loncat kepada target · ${badge}`;
+        } else {
+          placeholder.textContent = 'Loncat kepada target hari ini';
+        }
         sel.appendChild(placeholder);
         spans.forEach((sp, idx) => {
           const opt = document.createElement('option');
           opt.value = String(idx);
-          opt.textContent = sp.label;
+          if (opt.dataset) opt.dataset.targetKind = 'active';
+          else opt.setAttribute('data-target-kind', 'active');
+          opt.textContent = otherSpans.length > 0
+            ? `${badge} (Disorot) · ${sp.label}`
+            : sp.label;
+          sel.appendChild(opt);
+        });
+        otherSpans.forEach((sp, idx) => {
+          const opt = document.createElement('option');
+          opt.value = `other_${idx}`;
+          if (opt.dataset) opt.dataset.targetKind = 'other';
+          else opt.setAttribute('data-target-kind', 'other');
+          opt.textContent = `${sp.badge} (Tidak disorot) · ${sp.label}`;
           sel.appendChild(opt);
         });
         sel.value = '';
@@ -14783,6 +14881,8 @@ const toFiniteNum = (v) => {
             fitQuranMushafLines();
             quranLastFitWidth = curW;
           }
+          // [FIX-TARGET-PICKER-FASTPATH] Pastikan daftar otherSpans tetap diperbarui walau target aktif sama.
+          syncQuranTargetPicker(isPageInTargetHighlight(quranCurrentPage, quranActiveHighlight));
           setQuranCurrentRef(quranCurrentRef, false);
           return;
         }
@@ -14915,11 +15015,16 @@ const toFiniteNum = (v) => {
       if (quranReaderDom.targetPicker) {
         quranReaderDom.targetPicker.addEventListener('change', () => {
           if (!quranMushafData) return;
-          const rawIdx = quranReaderDom.targetPicker.value;
-          if (rawIdx === '') return;
-          const idx = Number(rawIdx);
-          const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
-          const picked = spans[idx];
+          const rawVal = quranReaderDom.targetPicker.value;
+          if (rawVal === '') return;
+          let picked = null;
+          if (/^\d+$/.test(rawVal)) {
+            const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
+            picked = spans[Number(rawVal)] || null;
+          } else if (rawVal.startsWith('other_')) {
+            const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
+            picked = otherSpans[Number(rawVal.slice(6))] || null;
+          }
           if (picked) renderQuranPage(picked.page, picked.ref || null);
           quranReaderDom.targetPicker.value = '';
           if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(quranReaderDom.searchModal || document);
