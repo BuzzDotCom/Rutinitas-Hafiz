@@ -4071,31 +4071,31 @@
       </div>
 
       <div class="input-row">
-        <label for="selUnifiedAnchor" class="input-row-label">Jangkar Waktu</label>
-        <select id="selUnifiedAnchor" class="dark-select" style="width:12.5rem;flex-shrink:0;" aria-label="Jangkar Waktu">
-          <option value="fixed">Waktu Tetap</option>
+        <label for="selUnifiedAnchor" class="input-row-label">Waktu</label>
+        <select id="selUnifiedAnchor" class="dark-select" style="width:12.5rem;flex-shrink:0;" aria-label="Waktu">
+          <option value="fixed">Jadwal Jam</option>
           <option value="prayer">Shalat +/− Menit</option>
           <option value="after_block">Setelah Aktivitas</option>
         </select>
         <div class="grid-3 sr-only">
-          <button type="button" data-uanchor="fixed" class="opt-btn-sm uanchor-opt selected">WAKTU TETAP</button>
+          <button type="button" data-uanchor="fixed" class="opt-btn-sm uanchor-opt selected">Jadwal Jam</button>
           <button type="button" data-uanchor="prayer" class="opt-btn-sm uanchor-opt">SHALAT +/− MENIT</button>
           <button type="button" data-uanchor="after_block" class="opt-btn-sm uanchor-opt">SETELAH AKTIVITAS</button>
         </div>
       </div>
 
       <div id="uAnchorFixedRow" class="input-row">
-        <span class="input-row-label">Waktu Mulai (24 Jam)</span>
+        <span class="input-row-label">Waktu Mulai</span>
         <input type="time" id="inpUnifiedFixedTime" class="prayer-time-input" style="width:6.5rem;" value="09:00">
       </div>
 
       <div id="uAnchorPrayerRow" class="grid-2 hidden">
         <select id="selUnifiedPrayer" class="dark-select" aria-label="Jangkar Shalat">
-          <option value="subuh">SETELAH SUBUH</option>
-          <option value="dzuhur" selected>SETELAH DZUHUR</option>
-          <option value="ashar">SETELAH ASHAR</option>
-          <option value="maghrib">SETELAH MAGHRIB</option>
-          <option value="isya">SETELAH ISYA</option>
+          <option value="subuh">SAAT SUBUH</option>
+          <option value="dzuhur" selected>SAAT DZUHUR</option>
+          <option value="ashar">SAAT ASHAR</option>
+          <option value="maghrib">SAAT MAGHRIB</option>
+          <option value="isya">SAAT ISYA</option>
         </select>
         <div class="input-row">
           <span class="input-row-label">Geser (Menit)</span>
@@ -4120,7 +4120,6 @@
           <button type="button" id="toggleUnifiedHifzBtn" class="opt-btn-sm" aria-pressed="false">Hafalan</button>
           <button type="button" id="toggleUnifiedCommuteBtn" class="opt-btn-sm" aria-pressed="false">Perjalanan</button>
         </div>
-        <p class="field-hint field-hint-tight">Hafalan: tampilkan target hari ini · Perjalanan: kunci jadwal ketat tanpa timer manual</p>
       </div>
 
       <div class="editor-cat-box">
@@ -10875,12 +10874,12 @@ const toFiniteNum = (v) => {
       const prayerSrc = (appState && appState.prayerSource) || 'fixed';
       const isGate = b.id === 'presleep_gate';
 
-      let scheduleType = 'Waktu Tetap';
+      let scheduleType = 'Jadwal Jam';
       let scheduleTypeKey = 'fixed';
       if (!isGate) {
         if (layer === 'hifz') {
           if (prayerSrc === 'fixed') {
-            scheduleType = 'Waktu Tetap';
+            scheduleType = 'Jadwal Jam';
             scheduleTypeKey = 'fixed';
           } else {
             scheduleType = 'Pada Waktu Shalat';
@@ -10895,7 +10894,7 @@ const toFiniteNum = (v) => {
             scheduleType = 'Pada Waktu Shalat';
             scheduleTypeKey = 'prayer';
           } else {
-            scheduleType = 'Waktu Tetap';
+            scheduleType = 'Jadwal Jam';
             scheduleTypeKey = 'fixed';
           }
         }
@@ -13778,7 +13777,7 @@ const toFiniteNum = (v) => {
 
     dom.testTimerAlarmBtn.addEventListener('click', () => {
       playTimerClockChime(true);
-      showDrawerToast('LONCENG JAM DIPUTAR');
+      showDrawerToast('ALARM DIBUNYIKAN');
     });
 
     dom.resetTodayBtn.addEventListener('click', () => {

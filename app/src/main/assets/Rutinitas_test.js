@@ -5784,6 +5784,8 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   // 9. Manzil terpecah Subuh + Maghrib: blok Maghrib menampilkan MANZIL SELESAI / ULANGI MANZIL BESOK;
   // gagal di Maghrib saja menghentikan Sabaq & menahan kursor Manzil; gagal di Subuh tetap menahan Manzil meski Maghrib lancar
   h.setNow('2026-11-25T05:10:00+07:00');
+  // [FIX-TEST54-STEP9] Kosongkan customRoutines agar DEFAULT_CUSTOM_ROUTINES (daily_dzuhur_hifz, shift + startGated)
+  // yang belum diselesaikan di siang hari tidak bergeser ke 18:35 dan menggeser lv_maghrib_manzil.
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-11-25',
@@ -5792,7 +5794,8 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     lvMaghribEnabled: true,
     lvPace: 20,
     lvManzilPage: 22,
-    sabaq: { mode: 'one_page', currentPage: 42 }
+    sabaq: { mode: 'one_page', currentPage: 42 },
+    customRoutines: []
   });
   h.click('primaryActionBtn');
   h.click('dawnStepPassBtn');
@@ -6088,20 +6091,37 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // 7. Matriks 240 skenario: 5 mode Sabaq x 2 Fase x 2 Maghrib x 2 Freeze x 2 Minggu x 3 jam jeda non-Hifz
+  // [FIX-TEST55-WINDOW-CLAMP] normalizeScheduleBlock membatasi windowMins maksimum 480 menit (8 jam),
+  // sehingga rentang 08:00-20:00 dipecah menjadi dua blok berurutan (08:00-16:00 dan 16:00-20:00).
   const allModes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
-  const nonHifzRoutine = [{
-    id: 'blok_jeda',
-    title: 'Aktivitas Jeda',
-    anchor: { type: 'fixed', time: '08:00' },
-    windowMins: 680,
-    durationMins: 680,
-    isFlexible: false,
-    startGated: false,
-    includeHifzTarget: false,
-    conflictPolicy: 'strict',
-    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-    enabled: true
-  }];
+  const nonHifzRoutine = [
+    {
+      id: 'blok_jeda_1',
+      title: 'Aktivitas Jeda Siang',
+      anchor: { type: 'fixed', time: '08:00' },
+      windowMins: 480,
+      durationMins: 480,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: false,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    },
+    {
+      id: 'blok_jeda_2',
+      title: 'Aktivitas Jeda Sore',
+      anchor: { type: 'fixed', time: '16:00' },
+      windowMins: 240,
+      durationMins: 240,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: false,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  ];
   let matrixChecks = 0;
   for (const mode of allModes) {
     for (const phaseFlag of [3, 4]) {
@@ -6133,6 +6153,8 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
                 customRoutines: nonHifzRoutine
               });
               h.setNow(`${isoDay}T${hh}:00+07:00`);
+              const selNow = h.engine.getSelection(h.now());
+              assert.strictEqual(selNow.block.id, hh === '18:35' ? 'blok_jeda_2' : 'blok_jeda_1');
               const tgt = h.ctx.getActiveQuranHifzTarget(h.now());
               const hasSabaqToday = !frozen && !sunAudit;
               if (hasSabaqToday) {
@@ -6193,7 +6215,9 @@ test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sab
           HighVolumeMaghribOn: isHv && magOn,
           hvNextJuz: 1,
           sabaq: { mode: 'one_page', currentPage: isHv ? 162 : 43, sundayNewSabaq: true },
-          sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }]
+          sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }],
+          // [FIX-TEST56-NO-DZUHUR] Isolasi skenario Maghrib dari DEFAULT_CUSTOM_ROUTINES (daily_dzuhur_hifz).
+          customRoutines: []
         }
       }
     });
@@ -6232,8 +6256,20 @@ test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sab
     } else {
       assert.strictEqual(st.lvManzilPage === 1, !expManAdv, `lvManzilPage salah pada kasus indeks ${ci}`);
     }
-    assert.strictEqual(st.sabqiHistory.length === 0, expSabAged, `sabqiHistory salah pada kasus indeks ${ci}`);
     const startPage = isHv ? 162 : 43;
+    // [FIX-TEST56-SABQI-EXPECT] Saat Sabqi menua keluar (expSabAged) sekaligus Sabaq lulus (expSabaqAdv),
+    // halaman Sabaq baru langsung masuk antrean Sabqi dengan sabqiDays: 0 (length === 1, bukan 0).
+    if (expSabAged && expSabaqAdv) {
+      assert.strictEqual(st.sabqiHistory.length, 1, `sabqiHistory length salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].approxPage, startPage, `sabqiHistory page salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].sabqiDays, 0, `sabqiDays salah pada kasus indeks ${ci}`);
+    } else if (expSabAged && !expSabaqAdv) {
+      assert.strictEqual(st.sabqiHistory.length, 0, `sabqiHistory harus kosong pada kasus indeks ${ci}`);
+    } else {
+      assert.strictEqual(st.sabqiHistory.length, 1, `sabqiHistory harus tertahan pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].approxPage, startPage - 1, `sabqiHistory tertahan page salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].sabqiDays, 6, `sabqiDays tertahan salah pada kasus indeks ${ci}`);
+    }
     assert.strictEqual(st.sabaq.currentPage === startPage + 1, expSabaqAdv, `sabaq.currentPage salah pada kasus indeks ${ci}`);
   }
 
