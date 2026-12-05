@@ -4973,6 +4973,53 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
   assert.deepStrictEqual(h.el('selSabaqQuarterSlot').options.map((o) => o.textContent), ['Baris 3–4', 'Baris 5', 'Baris 6–7', 'Baris 8']);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
+  // Uji regresi format 15-baris lama pada Hal. 1 & 2 agar tidak dianggap tamat 1 halaman
+  assert.deepStrictEqual(
+    h.ctx.parseSabqiPageLineSpan({ mode: 'half_page', approxPage: 1, unitShort: 'Halaman 1 Atas (Baris 1–8)' }),
+    { startLine: 2, endLine: 5 }
+  );
+  assert.deepStrictEqual(
+    h.ctx.parseSabqiPageLineSpan({ mode: 'quarter_page', approxPage: 2, unitShort: 'Halaman 2 (Baris 5–8)' }),
+    { startLine: 5, endLine: 5 }
+  );
+
+  // Progresi konservasi 15 hari quarter_page Hal. 1 -> Hal. 2 -> Hal. 3:
+  // tiap seperempat Hal. 1 & 2 bertahap masuk Manzil sebagai parsial (2-3, 2-5, 2-7 -> penuh 1; 3-4, 3-5, 3-7 -> penuh 2)
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [],
+    sabaq: { mode: 'quarter_page', currentPage: 1, subSlot: 0, sundayNewSabaq: true },
+    sabqiHistory: []
+  });
+  const base46Ms = new Date('2026-11-16T21:20:00+07:00').getTime();
+  const expectedPartialTrace = {
+    7: [{ page: 1, label: 'Baris 2–3' }],
+    8: [{ page: 1, label: 'Baris 2–5' }],
+    9: [{ page: 1, label: 'Baris 2–7' }],
+    10: [],
+    11: [{ page: 2, label: 'Baris 3–4' }],
+    12: [{ page: 2, label: 'Baris 3–5' }],
+    13: [{ page: 2, label: 'Baris 3–7' }],
+    14: []
+  };
+  for (let d = 0; d < 15; d += 1) {
+    h.setNow(base46Ms + d * 86400000);
+    passManzilAndSabqiForTest(h);
+    h.click('gatePassBtn');
+    if (Object.prototype.hasOwnProperty.call(expectedPartialTrace, d)) {
+      const lv = h.ctx.getLVManzilContext();
+      assert.deepStrictEqual(
+        Array.from(lv.partials).map((p) => ({ page: p.page, label: p.label })),
+        expectedPartialTrace[d],
+        `Konservasi Hal. 1-2 salah pada hari indeks ${d}`
+      );
+      if (d >= 10 && d < 14) assert.deepStrictEqual(Array.from(lv.pool), [1]);
+      if (d === 14) assert.deepStrictEqual(Array.from(lv.pool), [1, 2]);
+    }
+  }
+
   // 4. Uji mode Ayat (Sabaq 2:150 saja, 1 ayat) -> menyorot kata 2:150 pada baris 8 & 9 tanpa menyorot 2:149 atau 2:151
   h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, ayahsPerDay: 1, currentPage: 23 } });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -8012,11 +8059,15 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   const skipTueRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row.is-skipped')[0];
   assert.strictEqual(skipTueRow.querySelector('.rt-pill.is-actual .rt-pill-kicker').textContent, 'STATUS JADWAL');
 
-  // Tab Shalat mode manual menyembunyikan 5 pil baca-saja
+  // Tab Shalat mode manual menyembunyikan 5 pil baca-saja, lalu cek BERIKUTNYA pada manual (04:44) dan fixed (04:45)
   hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
   assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), false);
   hBanner.setInput('selPrayerSource', 'manual');
   assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), true);
+  hBanner.setNow('2026-11-16T04:44:00+07:00');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 04:45 → 06:15');
+  hBanner.setInput('selPrayerSource', 'fixed');
+  assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), false);
   hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Cek status TERKUNCI (22:05), BERIKUTNYA (04:45), BESOK (21:30 setelah gate), & presleep_gate tanpa #blockProtocol berulang

@@ -5109,11 +5109,11 @@ const toFiniteNum = (v) => {
         const ayahNums = getMushafAyahLineNums(lines);
         const firstAyahLine = ayahNums.length ? ayahNums[0] : 1;
         const lastAyahLine = ayahNums.length ? ayahNums[ayahNums.length - 1] : totalLines;
-        return { totalLines, firstAyahLine, lastAyahLine, ayahNums };
+        return _alignProtos({ totalLines, firstAyahLine, lastAyahLine, ayahNums });
       }
-      if (pg === 1) return { totalLines: 8, firstAyahLine: 2, lastAyahLine: 8, ayahNums: [2, 3, 4, 5, 6, 7, 8] };
-      if (pg === 2) return { totalLines: 8, firstAyahLine: 3, lastAyahLine: 8, ayahNums: [3, 4, 5, 6, 7, 8] };
-      return { totalLines: 15, firstAyahLine: 1, lastAyahLine: 15, ayahNums: null };
+      if (pg === 1) return _alignProtos({ totalLines: 8, firstAyahLine: 2, lastAyahLine: 8, ayahNums: [2, 3, 4, 5, 6, 7, 8] });
+      if (pg === 2) return _alignProtos({ totalLines: 8, firstAyahLine: 3, lastAyahLine: 8, ayahNums: [3, 4, 5, 6, 7, 8] });
+      return _alignProtos({ totalLines: 15, firstAyahLine: 1, lastAyahLine: 15, ayahNums: null });
     }
 
     function getPageDivisionLineRange(page, mode, slot = 0) {
@@ -5124,22 +5124,22 @@ const toFiniteNum = (v) => {
           const k = bounds.ayahNums.length;
           const i1 = Math.ceil((sIdx * k) / 4);
           const i2 = Math.max(i1, Math.ceil(((sIdx + 1) * k) / 4) - 1);
-          return { startLine: bounds.ayahNums[i1], endLine: bounds.ayahNums[Math.min(k - 1, i2)] };
+          return _alignProtos({ startLine: bounds.ayahNums[i1], endLine: bounds.ayahNums[Math.min(k - 1, i2)] });
         }
-        return { startLine: [1, 5, 9, 13][sIdx], endLine: [4, 8, 12, 15][sIdx] };
+        return _alignProtos({ startLine: [1, 5, 9, 13][sIdx], endLine: [4, 8, 12, 15][sIdx] });
       }
       if (mode === 'half_page') {
         const isTop = Number(slot) === 0;
         if (bounds.ayahNums && bounds.ayahNums.length >= 2) {
           const k = bounds.ayahNums.length;
           const mid = Math.ceil(k / 2);
-          return isTop
+          return _alignProtos(isTop
             ? { startLine: bounds.ayahNums[0], endLine: bounds.ayahNums[mid - 1] }
-            : { startLine: bounds.ayahNums[mid], endLine: bounds.ayahNums[k - 1] };
+            : { startLine: bounds.ayahNums[mid], endLine: bounds.ayahNums[k - 1] });
         }
-        return isTop ? { startLine: 1, endLine: 8 } : { startLine: 9, endLine: 15 };
+        return _alignProtos(isTop ? { startLine: 1, endLine: 8 } : { startLine: 9, endLine: 15 });
       }
-      return { startLine: 1, endLine: bounds.totalLines };
+      return _alignProtos({ startLine: 1, endLine: bounds.totalLines });
     }
 
     function formatBarisSpanText(startLine, endLine) {
@@ -5385,11 +5385,30 @@ const toFiniteNum = (v) => {
       const pg = Math.max(1, Math.min(604, Math.round(Number(item && item.approxPage) || 1)));
       const bounds = getPageLineBounds(pg);
       const txt = String((item && item.unitShort) || '');
+      // [FIX-PG1-PG2-LEGACY-PARSE] Item Sabqi format 15-baris lama pada Hal. 1 & 2 (Atas 1-8, Bawah 9-15, 1-4/5-8/9-12/13-15)
+      // tidak bertabrakan dengan label 8-baris baru dan dipetakan ke slot 8-baris aktual agar tidak dianggap tamat 1 halaman.
+      if (bounds.totalLines < 15) {
+        if (item && item.mode === 'half_page') {
+          if (/\bAtas\b/i.test(txt) && (!/\(Baris/i.test(txt) || /\(Baris\s*1[–-]8\)/i.test(txt))) {
+            return getPageDivisionLineRange(pg, 'half_page', 0);
+          }
+          if (/\bBawah\b/i.test(txt) && (!/\(Baris/i.test(txt) || /\(Baris\s*9[–-]15\)/i.test(txt))) {
+            return getPageDivisionLineRange(pg, 'half_page', 1);
+          }
+        }
+        if (item && item.mode === 'quarter_page') {
+          if (/\(Baris\s*1[–-]4\)|\(K1\b/i.test(txt)) return getPageDivisionLineRange(pg, 'quarter_page', 0);
+          if (/\(Baris\s*5[–-]8\)|\(K2\b/i.test(txt)) return getPageDivisionLineRange(pg, 'quarter_page', 1);
+          if (/\(Baris\s*9[–-]12\)|\(K3\b/i.test(txt)) return getPageDivisionLineRange(pg, 'quarter_page', 2);
+          if (/\(Baris\s*13[–-]15\)|\(K4\b/i.test(txt)) return getPageDivisionLineRange(pg, 'quarter_page', 3);
+        }
+      }
+      // [FIX-ALIGN-PROTOS] Selaraskan prototipe objek agar perbandingan deepStrictEqual lintas VM di Node test lulus.
       const mExplicit = txt.match(/\(Baris\s*(\d+)(?:[–-](\d+))?\)/i);
       if (mExplicit) {
         const sLn = Math.max(1, Math.min(bounds.totalLines, Number(mExplicit[1])));
         const eLn = Math.max(sLn, Math.min(bounds.totalLines, Number(mExplicit[2] || mExplicit[1])));
-        return { startLine: sLn, endLine: eLn };
+        return _alignProtos({ startLine: sLn, endLine: eLn });
       }
       if (item && item.mode === 'half_page') {
         const isTop = /\bAtas\b/i.test(txt);
@@ -5400,9 +5419,9 @@ const toFiniteNum = (v) => {
         return getPageDivisionLineRange(pg, 'quarter_page', slot);
       }
       if (item && item.mode === 'ayah') {
-        return { startLine: bounds.firstAyahLine, endLine: Math.max(bounds.firstAyahLine, bounds.totalLines - 1) };
+        return _alignProtos({ startLine: bounds.firstAyahLine, endLine: Math.max(bounds.firstAyahLine, bounds.totalLines - 1) });
       }
-      return { startLine: 1, endLine: bounds.totalLines };
+      return _alignProtos({ startLine: 1, endLine: bounds.totalLines });
     }
 
     function getSabqiItemCumRanges(item) {
@@ -6221,7 +6240,8 @@ const toFiniteNum = (v) => {
           const startedAtTop = /\bAtas\b|\(K1\b/i.test(firstText)
             || (first.mode !== 'ayah' && firstSpan.startLine <= bounds.firstAyahLine)
             || startedAtAyahTop;
-          const finishedBottom = /\bBawah\b|\(K4\b/i.test(lastText) || lastSpan.endLine >= bounds.totalLines;
+          // [FIX-ATAS-NEVER-FULL] Jangan pernah menganggap item berlabel "Atas" menamatkan bagian bawah halaman.
+          const finishedBottom = /\bBawah\b|\(K4\b/i.test(lastText) || (!/\bAtas\b/i.test(lastText) && lastSpan.endLine >= bounds.totalLines);
           if (finishedBottom) {
             if (startedAtTop || Boolean(map[pg])) delete map[pg];
           } else if (startedAtTop || Boolean(map[pg])) {
@@ -6324,7 +6344,7 @@ const toFiniteNum = (v) => {
             && (pg === oldestPage || pg <= gradCeiling))
       )).sort((a, b) => a - b);
 
-      if (!candidatePages.length) return partialList;
+      if (!candidatePages.length) return _alignProtos(partialList);
       const maxSabqiPg = sabqiHistory.reduce((mx, x) => Math.max(mx, Number(x && x.approxPage) || 0), 0);
       const tBounds = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
 
@@ -6367,7 +6387,7 @@ const toFiniteNum = (v) => {
         partialList.push({ page: pg, from, to, label: formatAyahSpanLabel(from, to) });
         existingPages.add(pg);
       });
-      return partialList.sort((a, b) => a.page - b.page);
+      return _alignProtos(partialList.sort((a, b) => a.page - b.page));
     }
 
     function getPartialPageSpan(sabqiHistory, sabaqDesc) {
@@ -6617,7 +6637,7 @@ const toFiniteNum = (v) => {
         .filter((ps) => ps && ps.page >= sabaq.rangeStartPage && ps.page <= sabaq.rangeEndPage);
       const priorList = parsePriorJuzList(appState.priorJuzList);
       const partial = partials[0] || null;
-      return {
+      return _alignProtos({
         maxGrad,
         gradFullPages,
         partial,
@@ -6626,7 +6646,7 @@ const toFiniteNum = (v) => {
         rangeStartPage: sabaq.rangeStartPage,
         rangeEndPage: sabaq.rangeEndPage,
         pool: buildLVManzilPool(gradFullPages, priorList, sabaq.rangeStartPage, sabaq.rangeEndPage)
-      };
+      });
     }
 
     function getMemorizedPageSet(sabaqInput, graduatedPageOrList, priorJuzList = []) {
@@ -12403,7 +12423,7 @@ const toFiniteNum = (v) => {
       const evLineSpan = (evicted.mode === 'quarter_page' || evicted.mode === 'half_page') ? parseSabqiPageLineSpan(evicted) : null;
       const finishesPage = /\bBawah\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$/i.test(evText)
         || /\(1 halaman\)|\(\d+ halaman\)/i.test(evText)
-        || Boolean(evLineSpan && evLineSpan.endLine >= evBounds.totalLines);
+        || Boolean(evLineSpan && !/\bAtas\b/i.test(evText) && evLineSpan.endLine >= evBounds.totalLines);
 
       if (evicted.mode === 'multi_page') {
         const span = getSabqiItemPageSpan(evicted);
@@ -12561,7 +12581,7 @@ const toFiniteNum = (v) => {
                 ? parseSabqiPageLineSpan({ mode: curDesc.mode, approxPage: completedPg, unitShort: completedUnit }).endLine
                 : 0;
               const clearFullUnit = /\bBawah\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$|\(1 halaman\)|\(\d+ halaman\)/i.test(completedUnit)
-                || compSpanEnd >= compBounds.totalLines
+                || (!/\bAtas\b/i.test(completedUnit) && compSpanEnd >= compBounds.totalLines)
                 || isCompletedEnd;
               const nextPg = Number(nextSabaqPreview.currentPage);
               if (isCompletedEnd || nextPg === completedPg) {
