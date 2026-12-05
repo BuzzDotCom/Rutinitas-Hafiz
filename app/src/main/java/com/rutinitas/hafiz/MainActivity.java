@@ -127,6 +127,7 @@ public final class MainActivity extends Activity {
         this.webView.getSettings().setSupportZoom(false);
         this.webView.getSettings().setBuiltInZoomControls(false);
         this.webView.getSettings().setDisplayZoomControls(false);
+        this.webView.getSettings().setTextZoom(100);
         this.webView.getSettings().setMixedContentMode(1);
         GeolocationPermissions geolocationPermissions = GeolocationPermissions.getInstance();
         geolocationPermissions.clear("https://appassets.androidplatform.net");
