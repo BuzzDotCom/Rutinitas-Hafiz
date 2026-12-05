@@ -1,12 +1,12 @@
-#Fri Dec 04 00:14:43 WIB 2026
-base.0=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
-base.1=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/1/classes.dex
-base.2=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/11/classes.dex
-base.3=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/12/classes.dex
-base.4=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/13/classes.dex
-base.5=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex
-base.6=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/3/classes.dex
-base.7=/home/dav/Downloads/unified/jadxfolder/app/build/intermediates/dex/debug/mergeProjectDexDebug/9/classes.dex
+#Sat Dec 05 17:44:55 WIB 2026
+base.0=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
+base.1=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/1/classes.dex
+base.2=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/11/classes.dex
+base.3=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/12/classes.dex
+base.4=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/13/classes.dex
+base.5=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex
+base.6=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/3/classes.dex
+base.7=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/9/classes.dex
 path.0=0/classes.dex
 path.1=1/classes.dex
 path.2=11/classes.dex

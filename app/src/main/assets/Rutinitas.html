@@ -6925,6 +6925,18 @@ const toFiniteNum = (v) => {
         j.onlyPartialPage ? [] : expandPageRuns(j.pages),
         getPartialsOf(j)
       );
+      // [FIX-P4-PARTIAL-CUE] Kumpulkan halaman parsial yang batas akhirnya tersembunyi oleh kotak MULAI–SELESAI
+      // (parsial awal, internal, atau multi-parsial) agar pengguna tidak mengira seluruh halaman penuh dibaca pada mode 1 Juz/hari.
+      const buildHiddenPartialsCue = (juzNum, fullPgList, psList) => {
+        if (!Array.isArray(psList) || !psList.length) return '';
+        if (!fullPgList.length && psList.length === 1) return '';
+        if (psList.length === 1 && fullPgList.length >= 1 && psList[0].page === fullPgList[fullPgList.length - 1] + 1) return '';
+        const hiddenList = !fullPgList.length
+          ? psList.slice(0, -1)
+          : (psList[psList.length - 1].page === fullPgList[fullPgList.length - 1] + 1 ? psList.slice(0, -1) : psList);
+        if (!hiddenList.length) return '';
+        return `Termasuk Juz ${juzNum} ${hiddenList.map((x) => `Hal. ${x.page} (${x.label})`).join(' & ')}.`;
+      };
       const splitSingleJuz = (j) => {
         const ps = getPartialsOf(j);
         if (j.onlyPartialPage) {
@@ -6951,22 +6963,8 @@ const toFiniteNum = (v) => {
           const mS = formatPageLineBoundary(mPs[0].page, 1, true);
           const mF = formatPageLineBoundary(mPs[mPs.length - 1].page, getPartialEndLine(mPs[mPs.length - 1]), false);
           return {
-            dawnPart: {
-              label: `Juz ${j.juz} · halaman ${dList}`,
-              pages: `Halaman ${dList}`,
-              ayahRange: dPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '),
-              startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary,
-              cumRanges: getPagesAndPartialsCumRanges([], dPs),
-              ...getPagesAndPartialsHighlight([], dPs)
-            },
-            maghribPart: {
-              label: `Juz ${j.juz} · halaman ${mList}`,
-              pages: `Halaman ${mList}`,
-              ayahRange: mPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '),
-              startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary,
-              cumRanges: getPagesAndPartialsCumRanges([], mPs),
-              ...getPagesAndPartialsHighlight([], mPs)
-            }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: dPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], dPs), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], dPs), ...getPagesAndPartialsHighlight([], dPs) },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: mPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], mPs), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], mPs), ...getPagesAndPartialsHighlight([], mPs) }
           };
         }
         const fullPages = expandPageRuns(j.pages);
@@ -6978,8 +6976,8 @@ const toFiniteNum = (v) => {
             const mS = formatPageLineBoundary(p, 9, true);
             const mF = formatPageLineBoundary(p, 15, false);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} Atas`, ayahRange: `${j.start} → Tengah halaman ${p}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, 1, p, 8), lineRanges: makePageLineRanges(p, 1, p, 8), ayahCumRanges: [] },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} → ${j.end}`, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, 9, p, 15), lineRanges: makePageLineRanges(p, 9, p, 15), ayahCumRanges: [] }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} Atas`, ayahRange: `${j.start} → Tengah halaman ${p}`, partialCue: '', startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, 1, p, 8), lineRanges: makePageLineRanges(p, 1, p, 8), ayahCumRanges: [] },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} → ${j.end}`, partialCue: '', startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, 9, p, 15), lineRanges: makePageLineRanges(p, 9, p, 15), ayahCumRanges: [] }
             };
           }
           const lead = ps.filter((x) => x.page < p);
@@ -6991,8 +6989,8 @@ const toFiniteNum = (v) => {
             const mS = formatPageLineBoundary(p, 1, true);
             const mF = formatPageLineBoundary(p, 15, false);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], lead), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
             };
           }
           if (trail.length && !lead.length) {
@@ -7002,8 +7000,8 @@ const toFiniteNum = (v) => {
             const mS = formatPageLineBoundary(trail[0].page, 1, true);
             const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], trail), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
             };
           }
           const leadList = lead.map((x) => x.page).join(' & ');
@@ -7013,8 +7011,8 @@ const toFiniteNum = (v) => {
           const mS = formatPageLineBoundary(trail[0].page, 1, true);
           const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
           return {
-            dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-            maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, partialCue: buildHiddenPartialsCue(j.juz, [p], lead), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], trail), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
           };
         }
         const splitAt = Math.ceil(fullPages.length / 2);
@@ -7051,8 +7049,8 @@ const toFiniteNum = (v) => {
           ? `${magAyahBase} + ${magPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}`
           : magAyahBase;
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: buildHiddenPartialsCue(j.juz, dawnPages, dawnPs), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: buildHiddenPartialsCue(j.juz, magPages, magPs), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
         };
       };
 
@@ -7070,7 +7068,8 @@ const toFiniteNum = (v) => {
             pagesLabel: pagesText(j1), ayahRange: ayahText(j1),
             startText: bStart.primary, startSub: bStart.secondary,
             finishText: bFinish.primary, finishSub: bFinish.secondary,
-            j1PartialNote: '',
+            j1PartialNote: buildHiddenPartialsCue(j1.juz, expandPageRuns(j1.pages), getPartialsOf(j1)),
+            dawnPartialNote: split.dawnPart.partialCue || '',
             cumRanges: fullCumRangesOfJuz(j1),
             ...fullHighlightOfJuz(j1),
             dawnPart: split.dawnPart, maghribPart: split.maghribPart
@@ -7086,9 +7085,11 @@ const toFiniteNum = (v) => {
         const b2S = startBoundOfJuz(j2);
         const b2F = finishBoundOfJuz(j2);
         const j1Ps = getPartialsOf(j1);
+        const j2Ps = getPartialsOf(j2);
         const j1PartialNote = j1Ps.length
           ? `Termasuk Juz ${j1.juz} ${j1Ps.map((x) => `Hal. ${x.page} (${x.label})`).join(' & ')}.`
           : '';
+        const j2PartialNote = buildHiddenPartialsCue(j2.juz, expandPageRuns(j2.pages), j2Ps);
         const dawnRanges = fullCumRangesOfJuz(j1);
         const magRanges = fullCumRangesOfJuz(j2);
         const dawnHl = fullHighlightOfJuz(j1);
@@ -7103,8 +7104,8 @@ const toFiniteNum = (v) => {
           cumRanges: mergeCumRanges([...dawnRanges, ...magRanges]),
           lineRanges: [...dawnHl.lineRanges, ...magHl.lineRanges],
           ayahCumRanges: mergeCumRanges([...dawnHl.ayahCumRanges, ...magHl.ayahCumRanges]),
-          dawnPart: { label: juzName(j1), pages: pagesText(j1), ayahRange: ayahText(j1), startText: b1S.primary, startSub: b1S.secondary, finishText: b1F.primary, finishSub: b1F.secondary, cumRanges: dawnRanges, ...dawnHl },
-          maghribPart: { label: juzName(j2), pages: pagesText(j2), ayahRange: ayahText(j2), startText: b2S.primary, startSub: b2S.secondary, finishText: b2F.primary, finishSub: b2F.secondary, cumRanges: magRanges, ...magHl }
+          dawnPart: { label: juzName(j1), pages: pagesText(j1), ayahRange: ayahText(j1), partialCue: j1PartialNote, startText: b1S.primary, startSub: b1S.secondary, finishText: b1F.primary, finishSub: b1F.secondary, cumRanges: dawnRanges, ...dawnHl },
+          maghribPart: { label: juzName(j2), pages: pagesText(j2), ayahRange: ayahText(j2), partialCue: j2PartialNote, startText: b2S.primary, startSub: b2S.secondary, finishText: b2F.primary, finishSub: b2F.secondary, cumRanges: magRanges, ...magHl }
         };
       }
 
@@ -7118,7 +7119,8 @@ const toFiniteNum = (v) => {
         pagesLabel: pagesText(j), ayahRange: ayahText(j),
         startText: bStart.primary, startSub: bStart.secondary,
         finishText: bFinish.primary, finishSub: bFinish.secondary,
-        j1PartialNote: '',
+        j1PartialNote: buildHiddenPartialsCue(j.juz, expandPageRuns(j.pages), getPartialsOf(j)),
+        dawnPartialNote: split.dawnPart.partialCue || '',
         cumRanges: fullCumRangesOfJuz(j),
         ...fullHighlightOfJuz(j),
         dawnPart: split.dawnPart, maghribPart: split.maghribPart
@@ -7356,7 +7358,9 @@ const toFiniteNum = (v) => {
 
           const dawnLeadAttach = (dawnAttached.length && dawnAttached[0].page < dawnPages[0] && !lvCtx.pool.includes(dawnAttached[0].page)) ? dawnAttached[0] : null;
           const magLeadAttach = (magAttached.length && magAttached[0].page < magPages[0] && !lvCtx.pool.includes(magAttached[0].page)) ? magAttached[0] : null;
-          const dawnExtrasNonLead = dawnExtras.filter((ps) => ps !== dawnLeadAttach);
+          // [FIX-LEAD-PARTIAL-CUE] Jangan membuang dawnLeadAttach / leadAttached dari catatan cue karena batas akhir halaman parsial awal
+          // (mis. Baris 1–8) tidak terlihat di kotak MULAI (selalu Baris 1) maupun SELESAI; hanya tailAttached yang batas akhirnya sudah tampil di SELESAI.
+          const magHiddenPartials = magAttached.filter((ps) => ps !== magEndAttach);
           const dS = formatPageLineBoundary(dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0], 1, true);
           const dF = dawnEndAttach
             ? formatPageLineBoundary(dawnEndAttach.page, getPartialEndLine(dawnEndAttach), false)
@@ -7379,6 +7383,9 @@ const toFiniteNum = (v) => {
             label: `Halaman ${magRun}${magPartialNote}`,
             pages: `Halaman ${magRun}${magShortNote}`,
             ayahRange: `${magPages.length} halaman setelah Maghrib${magPartialNote}`,
+            partialCue: magHiddenPartials.length
+              ? `Termasuk ${magHiddenPartials.map((ps) => `halaman ${ps.page} (${ps.label})`).join(' & ')}.`
+              : '',
             startText: mS.primary,
             startSub: mS.secondary,
             finishText: mF.primary,
@@ -7386,14 +7393,14 @@ const toFiniteNum = (v) => {
             cumRanges: getPagesAndPartialsCumRanges(magPages, magAttached),
             ...getPagesAndPartialsHighlight(magPages, magAttached)
           };
-          dawnCue = dawnExtrasNonLead.length
-            ? `Subuh${formatPartialsNote(dawnExtrasNonLead, true)} · Maghrib · ${maghribPart.label}.`
+          dawnCue = dawnExtras.length
+            ? `Subuh${formatPartialsNote(dawnExtras, true)} · Maghrib · ${maghribPart.label}.`
             : `Maghrib · ${maghribPart.label}.`;
         } else {
           const leadAttached = (sliceAttached.length && sliceAttached[0].page < slice.pages[0] && !lvCtx.pool.includes(sliceAttached[0].page)) ? sliceAttached[0] : null;
           const fullStart = formatPageLineBoundary(leadAttached ? leadAttached.page : slice.pages[0], 1, true);
           const tailAttached = sliceAttached.find((ps) => ps.page === slice.pages[slice.pages.length - 1] + 1 && !lvCtx.pool.includes(ps.page));
-          const nonTailExtras = sliceAttached.filter((ps) => ps !== tailAttached && ps !== leadAttached);
+          const nonTailExtras = sliceAttached.filter((ps) => ps !== tailAttached);
           const fullFinish = tailAttached
             ? formatPageLineBoundary(tailAttached.page, getPartialEndLine(tailAttached), false)
             : formatPageLineBoundary(slice.pages[slice.pages.length - 1], 15, false);
@@ -7593,11 +7600,16 @@ const toFiniteNum = (v) => {
       const manzilCumRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.cumRanges || []) : (hv.cumRanges || []));
       const manzilLineRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.lineRanges || []) : (hv.lineRanges || []));
       const manzilAyahCumRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.ayahCumRanges || []) : (hv.ayahCumRanges || []));
+      // [FIX-P4-DAWN-PARTIAL-CUE] Saat mode 1 Juz dipecah Subuh+Maghrib, pakai dawnPartialNote (meski kosong)
+      // agar parsial yang hanya ada di porsi Maghrib tidak tampil pada kartu Subuh.
+      const hvPartialCue = hasMaghrib
+        ? (hv.dawnPartialNote !== undefined ? hv.dawnPartialNote : (hv.j1PartialNote || ''))
+        : (hv.j1PartialNote || '');
       const manzilStepCue = hv.count === 0
         ? 'Belum ada Juz di Manzil · Selesaikan Sabqi 7 hari atau isi Juz Hafalan Lama.'
         : (hasMaghrib
-            ? [hv.j1PartialNote, `Maghrib · ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages)}.`].filter(Boolean).join(' ')
-            : (hv.j1PartialNote || ''));
+            ? [hvPartialCue, `Maghrib · ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages)}.`].filter(Boolean).join(' ')
+            : hvPartialCue);
 
       const hasManzilTargetHv = hv.count > 0;
       const validSabqiCountHv = getValidSabqiHistory(appState.sabqiHistory, sabaqState).length;
@@ -8495,7 +8507,8 @@ const toFiniteNum = (v) => {
           startGated: true,
           conflictPolicy: 'shift',
           title: `Manzil Maghrib · ${hifz.maghribPart.label}`,
-          protocol: 'Manzil Maghrib.',
+          // [FIX-MAGHRIB-PARTIAL-PROTOCOL] Tampilkan batas parsial yang tersembunyi oleh kotak Mulai–Selesai langsung pada protokol Maghrib.
+          protocol: hifz.maghribPart.partialCue ? `Manzil Maghrib · ${hifz.maghribPart.partialCue}` : 'Manzil Maghrib.',
           hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
           hifzTargetStart: hifz.maghribPart.startText || null,
           hifzTargetStartSub: hifz.maghribPart.startSub || null,

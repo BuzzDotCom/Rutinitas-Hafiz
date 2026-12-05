@@ -4,7 +4,7 @@
             "outputFile": "com.rutinitas.hafiz.app-mergeDebugResources-2:/values-v27/values-v27.xml",
             "map": [
                 {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values-v27/styles.xml",
+                    "source": "/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/res/values-v27/styles.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",
