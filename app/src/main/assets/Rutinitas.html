@@ -294,6 +294,17 @@
       font-weight: 600;
     }
 
+    /* [UI-STATUS-STRIP] Pita status waktu tetap di bawah garis header agar tidak terdorong ke tengah layar */
+    .shell-status-strip {
+      width: 100%;
+      max-width: var(--shell-max);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0.65rem 0 0.15rem;
+      flex-shrink: 0;
+    }
+
     /* Layar Utama Fokus Tunggal */
     .shell-main {
       width: 100%;
@@ -303,7 +314,7 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      padding-top: 1.25rem;
+      padding-top: 0.85rem;
       padding-bottom: 1.25rem;
     }
 
@@ -317,14 +328,6 @@
     }
 
     .shell-main::-webkit-scrollbar { width: 0px; }
-
-    .meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 0.75rem;
-    }
 
     .state-badge {
       display: inline-flex;
@@ -369,17 +372,6 @@
       50% { opacity: 0.78; }
     }
 
-    .block-window {
-      font-family: var(--font-sans);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.74rem;
-      font-weight: 500;
-      line-height: 1.4;
-      text-align: right;
-      color: var(--text-muted);
-      min-width: 0;
-    }
-
     .freeze-banner {
       padding: 0.7rem 0.95rem;
       border-radius: var(--radius-md);
@@ -398,6 +390,25 @@
     .freeze-banner.is-sabaq-only {
       background-color: var(--bg-subtle);
       border-color: var(--border-mid);
+    }
+
+    /* [UI-SCHED-BANNER] Spanduk peringatan jadwal interaktif terpisah di bawah #freezeBanner */
+    .freeze-banner.is-schedule-warn {
+      width: 100%;
+      text-align: left;
+      background-color: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .freeze-banner.is-schedule-warn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent);
+    }
+
+    .freeze-banner.is-schedule-warn .freeze-day-text {
+      color: var(--accent-text);
     }
 
     .freeze-reason-text {
@@ -3417,45 +3428,47 @@
     </div>
   </header>
 
+  <!-- LENCANA RENTANG WAKTU AKTIVITAS SAAT INI (TETAP DI BAWAH GARIS HEADER) -->
+  <div class="shell-status-strip">
+    <div id="stateBadge" class="state-badge">
+      <span id="stateDot" class="state-dot"></span>
+      <span id="stateLabel">AKTIF · 05:00 → 05:30</span>
+    </div>
+  </div>
+
   <!-- LAYAR UTAMA TUGAS TUNGGAL -->
   <main class="shell-main">
-    <div class="shell-main-inner">
+  <div class="shell-main-inner">
 
-      <!-- Lencana Status & Rentang Waktu Aktivitas -->
-      <div class="meta-row">
-        <div id="stateBadge" class="state-badge">
-          <span id="stateDot" class="state-dot"></span>
-          <span id="stateLabel">AKTIF SEKARANG</span>
-        </div>
-        <div id="blockWindow" class="block-window">
-          LANGKAH 1/3 · 30 MENIT · RENTANG 90 MENIT
-        </div>
+    <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Penyimpanan -->
+    <div id="freezeBanner" class="freeze-banner hidden">
+      <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
+      <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
+    </div>
+
+    <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
+    <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
+      <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
+      <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
+    </button>
+
+    <!-- Judul Aktivitas Tunggal -->
+    <h1 id="blockTitle" class="block-title">
+      Hafalan Al-Quran Subuh
+    </h1>
+
+    <!-- Penahap Berurutan Hafalan (Hanya Ditampilkan Saat aktivitas Hafalan Utama) -->
+    <div id="hifzStepperContainer" class="stepper-wrap hidden">
+      <div id="stepperBars" class="stepper-bars">
+        <div id="stepBar0" class="step-bar active"></div>
+        <div id="stepBar1" class="step-bar"></div>
+        <div id="stepBar2" class="step-bar"></div>
       </div>
 
-      <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Pemadatan / Penyimpanan -->
-      <div id="freezeBanner" class="freeze-banner hidden">
-        <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
-        <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
-      </div>
-
-      <!-- Judul Aktivitas Tunggal -->
-      <h1 id="blockTitle" class="block-title">
-        Hafalan Al-Quran Subuh
-      </h1>
-
-      <!-- Penahap Berurutan Hafalan (Hanya Ditampilkan Saat aktivitas Hafalan Utama) -->
-      <div id="hifzStepperContainer" class="stepper-wrap hidden">
-        <div id="stepperBars" class="stepper-bars">
-          <div id="stepBar0" class="step-bar active"></div>
-          <div id="stepBar1" class="step-bar"></div>
-          <div id="stepBar2" class="step-bar"></div>
+      <div id="substepCard" class="substep-card">
+        <div class="substep-header">
+          <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
         </div>
-
-        <div id="substepCard" class="substep-card">
-          <div class="substep-header">
-            <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
-            <span id="subStepTime" class="substep-time">30 MENIT</span>
-          </div>
           <div id="subStepStartFinish" class="sf-grid hidden">
             <div class="sf-pill">
               <span class="sf-kicker">MULAI</span>
@@ -3680,7 +3693,6 @@
 
             <div id="sabaqDropdownBody" class="hifz-accordion-body hidden">
               <div id="detachedSabaqSection">
-                <label id="detachedSabaqTitle" class="field-label">Target Bacaan Harian</label>
                 <div class="sabaq-target-card">
                   <div class="sabaq-target-field">
                     <label for="selSabaqMode" class="input-row-label">Target per hari</label>
@@ -3888,7 +3900,7 @@
               <button type="button" data-psrc="gps" class="opt-btn psrc-opt">LOKASI GPS</button>
             </div>
 
-            <div class="grid-5" style="margin-top:0.5rem;">
+            <div id="prayerReadOnlyPills" class="grid-5" style="margin-top:0.5rem;">
               <div class="prayer-pill"><div class="prayer-cell-lbl">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:45</div></div>
               <div class="prayer-pill"><div class="prayer-cell-lbl">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">12:00</div></div>
               <div class="prayer-pill"><div class="prayer-cell-lbl">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:15</div></div>
@@ -3907,10 +3919,7 @@
             </div>
 
             <div id="gpsPrayerPanel" class="prayer-subbox hidden">
-              <div class="grid-2">
-                <button type="button" id="detectGpsBtn" class="opt-btn">DETEKSI GPS</button>
-                <button type="button" id="presetBandungBtn" class="opt-btn">DEFAULT BANDUNG</button>
-              </div>
+              <button type="button" id="detectGpsBtn" class="opt-btn full-width">DETEKSI GPS</button>
               <div class="grid-2">
                 <div class="input-row"><span class="input-row-label">LINTANG</span><input type="number" id="inpGpsLat" class="num-input" step="0.0001" min="-90" max="90" value="-6.9175"></div>
                 <div class="input-row"><span class="input-row-label">BUJUR</span><input type="number" id="inpGpsLon" class="num-input" step="0.0001" min="-180" max="180" value="107.6191"></div>
@@ -3924,7 +3933,7 @@
                 <option value="egypt">OTORITAS MESIR (19.5° / 17.5°)</option>
               </select>
               <div id="gpsCoordsText" class="field-hint" style="margin-top:0;">
-                Koordinat: -6.9175, 107.6191 (Default Bandung · UTC+7 · Offline)
+                Status: Bandung · UTC+7 · Offline
               </div>
             </div>
 
@@ -3977,25 +3986,14 @@
             <div class="surface-setting-card">
               <div class="surface-setting-title">Layar kunci</div>
               <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="lockScreenActivationHint" class="surface-setting-status">Saat aktif, halaman rutinitas dapat ditampilkan langsung saat layar menyala di layar kunci.</p>
-              <p class="surface-setup-label">IZIN TAMPILAN LAYAR KUNCI</p>
-              <ol class="surface-setup-list">
-                <li>Aktifkan sakelar di atas untuk menyalakan tampilan layar kunci.</li>
-                <li>Izinkan <strong>Tampilkan di atas aplikasi lain</strong> jika diminta Android agar layar aktif dapat menampilkan aplikasi.</li>
-              </ol>
+              <p id="lockScreenActivationHint" class="surface-setting-status">Aktif: tampil langsung saat layar kunci menyala. Butuh izin <strong>Tampilkan di atas aplikasi lain</strong> di Android.</p>
               <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
             </div>
 
             <div class="surface-setting-card">
               <div class="surface-setting-title">Notifikasi</div>
               <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint">Notifikasi aktif otomatis mengikuti jadwal yang berjalan. Saat malam, target hafalan Subuh ditampilkan sebagai notifikasi status.</p>
-              <p class="surface-setup-label">PENGATURAN NOTIFIKASI ANDROID</p>
-              <ol class="surface-setup-list">
-                <li>Aktifkan sakelar di atas.</li>
-                <li>Ketuk tombol di bawah, lalu izinkan notifikasi Rutinitas.</li>
-                <li>Jika ingin isi notifikasi terbaca sebelum membuka kunci, nyalakan notifikasi layar kunci dan pilih <strong>Tampilkan konten</strong>.</li>
-              </ol>
+              <p class="field-hint">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih <strong>Tampilkan konten</strong> di setelan layar kunci Android bila perlu.</p>
               <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
 
@@ -5101,21 +5099,77 @@ const toFiniteNum = (v) => {
         .sort((a, b) => a - b);
     }
 
+    // [FIX-PG1-PG2-8LINES] Halaman 1 dan 2 pada Mushaf Madinah hanya berisi 8 baris (termasuk judul surah & Basmallah):
+    // Hal. 1: baris 1 judul Surah, baris 2..8 ayat Al-Fatihah; Hal. 2: baris 1 judul Surah, baris 2 Basmallah, baris 3..8 ayat 2:1..2:5.
+    function getPageLineBounds(page) {
+      const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+      const lines = getMushafPageLines(pg);
+      if (lines && lines.length > 0 && lines.length < 15) {
+        const totalLines = Math.max(...lines.map((l) => Number(l.n) || 0), lines.length);
+        const ayahNums = getMushafAyahLineNums(lines);
+        const firstAyahLine = ayahNums.length ? ayahNums[0] : 1;
+        const lastAyahLine = ayahNums.length ? ayahNums[ayahNums.length - 1] : totalLines;
+        return { totalLines, firstAyahLine, lastAyahLine, ayahNums };
+      }
+      if (pg === 1) return { totalLines: 8, firstAyahLine: 2, lastAyahLine: 8, ayahNums: [2, 3, 4, 5, 6, 7, 8] };
+      if (pg === 2) return { totalLines: 8, firstAyahLine: 3, lastAyahLine: 8, ayahNums: [3, 4, 5, 6, 7, 8] };
+      return { totalLines: 15, firstAyahLine: 1, lastAyahLine: 15, ayahNums: null };
+    }
+
+    function getPageDivisionLineRange(page, mode, slot = 0) {
+      const bounds = getPageLineBounds(page);
+      if (mode === 'quarter_page') {
+        const sIdx = Math.max(0, Math.min(3, Math.round(Number(slot) || 0)));
+        if (bounds.ayahNums && bounds.ayahNums.length >= 4) {
+          const k = bounds.ayahNums.length;
+          const i1 = Math.ceil((sIdx * k) / 4);
+          const i2 = Math.max(i1, Math.ceil(((sIdx + 1) * k) / 4) - 1);
+          return { startLine: bounds.ayahNums[i1], endLine: bounds.ayahNums[Math.min(k - 1, i2)] };
+        }
+        return { startLine: [1, 5, 9, 13][sIdx], endLine: [4, 8, 12, 15][sIdx] };
+      }
+      if (mode === 'half_page') {
+        const isTop = Number(slot) === 0;
+        if (bounds.ayahNums && bounds.ayahNums.length >= 2) {
+          const k = bounds.ayahNums.length;
+          const mid = Math.ceil(k / 2);
+          return isTop
+            ? { startLine: bounds.ayahNums[0], endLine: bounds.ayahNums[mid - 1] }
+            : { startLine: bounds.ayahNums[mid], endLine: bounds.ayahNums[k - 1] };
+        }
+        return isTop ? { startLine: 1, endLine: 8 } : { startLine: 9, endLine: 15 };
+      }
+      return { startLine: 1, endLine: bounds.totalLines };
+    }
+
+    function formatBarisSpanText(startLine, endLine) {
+      return startLine === endLine ? `Baris ${startLine}` : `Baris ${startLine}–${endLine}`;
+    }
+
     function resolveMushafLineRangeForPage(pg, startLine, endLine, linesOverride = null) {
       const lines = linesOverride || getMushafPageLines(pg);
-      const sLn = Math.max(1, Math.min(15, Math.round(Number(startLine) || 1)));
-      const eLn = Math.max(sLn, Math.min(15, Math.round(Number(endLine) || 15)));
-      if (!lines) return { startActual: sLn, endActual: eLn };
+      const sRaw = Math.max(1, Math.round(Number(startLine) || 1));
+      const eRaw = Math.max(sRaw, Math.round(Number(endLine) || 15));
+      if (!lines) return { startActual: sRaw, endActual: eRaw };
       if (lines.length >= 15) {
         const maxN = Math.max(...lines.map((line) => Number(line.n) || 0), 15);
-        return { startActual: Math.min(maxN, sLn), endActual: Math.min(maxN, eLn) };
+        return { startActual: Math.min(maxN, sRaw), endActual: Math.min(maxN, eRaw) };
       }
+      // Pada halaman < 15 baris (Hal. 1 & 2 = 8 baris), gunakan nomor baris fisik aktual (bukan penskalaan /15).
+      const totalLines = Math.max(...lines.map((line) => Number(line.n) || 0), lines.length);
       const ayahNums = getMushafAyahLineNums(lines);
-      const k = ayahNums.length;
-      if (!k) return { startActual: sLn, endActual: eLn };
-      const i1 = sLn <= 1 ? 0 : Math.min(k - 1, Math.floor(((sLn - 1) * k) / 15));
-      const i2 = eLn >= 15 ? k - 1 : Math.min(k - 1, Math.max(i1, Math.floor((eLn * k) / 15) - 1));
-      return { startActual: ayahNums[i1], endActual: ayahNums[i2] };
+      if (!ayahNums.length) return { startActual: Math.min(totalLines, sRaw), endActual: Math.min(totalLines, eRaw) };
+      const sLn = Math.min(totalLines, sRaw);
+      const eLn = Math.max(sLn, Math.min(totalLines, eRaw));
+      let startActual = ayahNums.find((n) => n >= sLn);
+      if (startActual === undefined) startActual = ayahNums[ayahNums.length - 1];
+      let endActual = null;
+      for (let i = ayahNums.length - 1; i >= 0; i -= 1) {
+        if (ayahNums[i] <= eLn) { endActual = ayahNums[i]; break; }
+      }
+      if (endActual === null) endActual = ayahNums[0];
+      if (endActual < startActual) endActual = startActual;
+      return { startActual, endActual };
     }
 
     function getMushafLineBoundaryAyah(pg, ln, isStart = true) {
@@ -5158,6 +5212,7 @@ const toFiniteNum = (v) => {
       const lines = getMushafPageLines(pg);
       if (!lines) return null;
       const sorted = lines.slice().sort((a, b) => a.n - b.n);
+      const totalLines = Math.max(...sorted.map((l) => Number(l.n) || 0), sorted.length >= 15 ? 15 : sorted.length);
       let foundActual = null;
       if (isStart) {
         for (let i = 0; i < sorted.length; i += 1) {
@@ -5179,33 +5234,42 @@ const toFiniteNum = (v) => {
         }
       }
       if (foundActual === null) return null;
-      if (sorted.length >= 15) return Math.max(1, Math.min(15, foundActual));
-      const ayahNums = getMushafAyahLineNums(sorted);
-      const k = ayahNums.length;
-      const idx = ayahNums.indexOf(foundActual);
-      if (idx < 0 || !k) return Math.max(1, Math.min(15, foundActual));
-      if (isStart) return Math.max(1, Math.min(15, Math.ceil((idx * 15) / k) + 1));
-      return idx === k - 1 ? 15 : Math.max(1, Math.min(15, Math.ceil(((idx + 1) * 15) / k)));
+      return Math.max(1, Math.min(totalLines, foundActual));
     }
+
+    function mapLinePosToAyahIndex(pg, ln, isStart, ayahCount) {
+      if (ayahCount <= 0) return 0;
+      const bounds = getPageLineBounds(pg);
+      const effLn = Math.max(1, Math.min(bounds.totalLines, ln));
+      if (bounds.ayahNums && bounds.ayahNums.length) {
+        const k = bounds.ayahNums.length;
+        let posIdx = 0;
+        if (isStart) {
+          const found = bounds.ayahNums.findIndex((n) => n >= effLn);
+          posIdx = found >= 0 ? found : k - 1;
+          return Math.min(ayahCount - 1, Math.floor((posIdx / k) * ayahCount));
+        }
+        for (let i = k - 1; i >= 0; i -= 1) {
+          if (bounds.ayahNums[i] <= effLn) { posIdx = i; break; }
+        }
+        return effLn >= bounds.totalLines
+          ? ayahCount - 1
+          : Math.min(ayahCount - 1, Math.max(0, Math.ceil(((posIdx + 1) / k) * ayahCount) - 1));
+      }
+      if (isStart) return effLn <= 1 ? 0 : Math.min(ayahCount - 1, Math.floor(((effLn - 1) / bounds.totalLines) * ayahCount));
+      if (effLn >= bounds.totalLines) return ayahCount - 1;
+      return Math.min(ayahCount - 1, Math.max(0, Math.ceil((effLn / bounds.totalLines) * ayahCount) - 1));
+    }
+
     function formatPageLineBoundary(page, line, isStart = true) {
       const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
-      const ln = Math.max(1, Math.min(15, Math.round(Number(line) || (isStart ? 1 : 15))));
-      let picked = getMushafLineBoundaryAyah(pg, ln, isStart);
+      const bounds = getPageLineBounds(pg);
+      const ln = Math.max(1, Math.min(15, Math.round(Number(line) || (isStart ? 1 : bounds.totalLines))));
+      const effLn = Math.min(bounds.totalLines, ln);
+      let picked = getMushafLineBoundaryAyah(pg, effLn, isStart);
       if (!picked) {
         const onPage = getAyahsOnPage(pg);
-        if (onPage.length > 0) {
-          if (isStart) {
-            const idx = ln <= 1 ? 0 : Math.min(onPage.length - 1, Math.floor(((ln - 1) / 15) * onPage.length));
-            picked = onPage[idx];
-          } else if (ln >= 15) {
-            picked = onPage[onPage.length - 1];
-          } else {
-            const idx = Math.min(onPage.length - 1, Math.max(0, Math.ceil((ln / 15) * onPage.length) - 1));
-            picked = onPage[idx];
-          }
-        } else {
-          picked = { s: 1, a: 1 };
-        }
+        picked = onPage.length > 0 ? onPage[mapLinePosToAyahIndex(pg, effLn, isStart, onPage.length)] : { s: 1, a: 1 };
       }
 
       const surahName = getSurahByNumber(picked.s).name;
@@ -5230,8 +5294,10 @@ const toFiniteNum = (v) => {
     function getPageLineCumRange(startPage, startLine, endPage, endLine) {
       const p1 = Math.max(1, Math.min(604, Math.round(Number(startPage) || 1)));
       const p2 = Math.max(p1, Math.min(604, Math.round(Number(endPage) || p1)));
-      const l1 = Math.max(1, Math.min(15, Math.round(Number(startLine) || 1)));
-      const l2 = Math.max(1, Math.min(15, Math.round(Number(endLine) || 15)));
+      const b1Bounds = getPageLineBounds(p1);
+      const b2Bounds = getPageLineBounds(p2);
+      const l1 = Math.max(1, Math.min(b1Bounds.totalLines, Math.round(Number(startLine) || 1)));
+      const l2 = Math.max(1, Math.min(b2Bounds.totalLines, Math.round(Number(endLine) || b2Bounds.totalLines)));
       const b1 = getMushafLineBoundaryAyah(p1, l1, true);
       const b2 = getMushafLineBoundaryAyah(p2, l2, false);
       if (b1 && b2) {
@@ -5241,8 +5307,8 @@ const toFiniteNum = (v) => {
       }
       const n1 = MUSHAF_PAGE_AYAH_COUNTS[p1 - 1];
       const n2 = MUSHAF_PAGE_AYAH_COUNTS[p2 - 1];
-      const off1 = l1 <= 1 ? 0 : Math.min(n1 - 1, Math.floor(((l1 - 1) / 15) * n1));
-      const off2 = l2 >= 15 ? n2 - 1 : Math.min(n2 - 1, Math.max(0, Math.ceil((l2 / 15) * n2) - 1));
+      const off1 = mapLinePosToAyahIndex(p1, l1, true, n1);
+      const off2 = mapLinePosToAyahIndex(p2, l2, false, n2);
       const startCum = MUSHAF_PAGE_START_CUM[p1] + off1;
       const endCum = MUSHAF_PAGE_START_CUM[p2] + off2;
       return _alignProtos(startCum <= endCum ? [{ startCum, endCum }] : []);
@@ -5292,8 +5358,9 @@ const toFiniteNum = (v) => {
           const endCum = getCumulativeAyahIndex(ps.to.s, ps.to.a);
           if (startCum <= endCum) ayahCumRanges.push({ startCum, endCum });
         } else {
+          const startLn = getPartialStartLine(ps);
           const endLn = getPartialEndLine(ps);
-          lineRanges.push({ page: p, startLine: 1, endLine: endLn });
+          lineRanges.push({ page: p, startLine: startLn, endLine: endLn });
         }
       });
       lineRanges.sort((a, b) => a.page - b.page || a.startLine - b.startLine || a.endLine - b.endLine);
@@ -5313,10 +5380,36 @@ const toFiniteNum = (v) => {
       return mergeCumRanges(out);
     }
 
+    // [FIX-PG1-PG2-8LINES] Baca rentang baris eksplisit "(Baris X–Y)" atau "(Baris X)" sebelum fallback ke slot default.
+    function parseSabqiPageLineSpan(item) {
+      const pg = Math.max(1, Math.min(604, Math.round(Number(item && item.approxPage) || 1)));
+      const bounds = getPageLineBounds(pg);
+      const txt = String((item && item.unitShort) || '');
+      const mExplicit = txt.match(/\(Baris\s*(\d+)(?:[–-](\d+))?\)/i);
+      if (mExplicit) {
+        const sLn = Math.max(1, Math.min(bounds.totalLines, Number(mExplicit[1])));
+        const eLn = Math.max(sLn, Math.min(bounds.totalLines, Number(mExplicit[2] || mExplicit[1])));
+        return { startLine: sLn, endLine: eLn };
+      }
+      if (item && item.mode === 'half_page') {
+        const isTop = /\bAtas\b/i.test(txt);
+        return getPageDivisionLineRange(pg, 'half_page', isTop ? 0 : 1);
+      }
+      if (item && item.mode === 'quarter_page') {
+        const slot = /\(K1\b/i.test(txt) ? 0 : (/\(K2\b/i.test(txt) ? 1 : (/\(K3\b/i.test(txt) ? 2 : 3));
+        return getPageDivisionLineRange(pg, 'quarter_page', slot);
+      }
+      if (item && item.mode === 'ayah') {
+        return { startLine: bounds.firstAyahLine, endLine: Math.max(bounds.firstAyahLine, bounds.totalLines - 1) };
+      }
+      return { startLine: 1, endLine: bounds.totalLines };
+    }
+
     function getSabqiItemCumRanges(item) {
       if (!item || !item.unitShort) return _alignProtos([]);
       const txt = String(item.unitShort);
       const pg = Math.max(1, Math.min(604, Number(item.approxPage) || 1));
+      const pgMax = getPageLineBounds(pg).totalLines;
       if (item.mode === 'ayah') {
         const matches = Array.from(txt.matchAll(/(\d+):(\d+)(?:[–-](\d+))?/g));
         if (matches.length) {
@@ -5326,25 +5419,22 @@ const toFiniteNum = (v) => {
           const endCum = getCumulativeAyahIndex(Number(last[1]), Number(last[3] || last[2]));
           return _alignProtos(startCum <= endCum ? [{ startCum, endCum }] : []);
         }
-        return _alignProtos(getPageLineCumRange(pg, 1, pg, 15));
+        return _alignProtos(getPageLineCumRange(pg, 1, pg, pgMax));
       }
       if (item.mode === 'multi_page') {
         const mRange = txt.match(/(\d+)[–-](\d+)/);
-        if (mRange) return _alignProtos(getPageLineCumRange(Number(mRange[1]), 1, Number(mRange[2]), 15));
-        return _alignProtos(getPageLineCumRange(pg, 1, pg, 15));
+        if (mRange) {
+          const p2 = Number(mRange[2]);
+          return _alignProtos(getPageLineCumRange(Number(mRange[1]), 1, p2, getPageLineBounds(p2).totalLines));
+        }
+        return _alignProtos(getPageLineCumRange(pg, 1, pg, pgMax));
       }
-      if (item.mode === 'one_page') return _alignProtos(getPageLineCumRange(pg, 1, pg, 15));
-      if (item.mode === 'half_page') {
-        const isTop = /\bAtas\b|\(Baris\s*1[–-]8\b/i.test(txt);
-        return _alignProtos(isTop ? getPageLineCumRange(pg, 1, pg, 8) : getPageLineCumRange(pg, 9, pg, 15));
+      if (item.mode === 'one_page') return _alignProtos(getPageLineCumRange(pg, 1, pg, pgMax));
+      if (item.mode === 'half_page' || item.mode === 'quarter_page') {
+        const sp = parseSabqiPageLineSpan(item);
+        return _alignProtos(getPageLineCumRange(pg, sp.startLine, pg, sp.endLine));
       }
-      if (item.mode === 'quarter_page') {
-        const slot = /\(Baris 1[–-]4\b|\(K1\b/i.test(txt) ? 0
-          : (/\(Baris 5[–-]8\b|\(K2\b/i.test(txt) ? 1
-            : (/\(Baris 9[–-]12\b|\(K3\b/i.test(txt) ? 2 : 3));
-        return _alignProtos(getPageLineCumRange(pg, [1, 5, 9, 13][slot], pg, [4, 8, 12, 15][slot]));
-      }
-      return _alignProtos(getPageLineCumRange(pg, 1, pg, 15));
+      return _alignProtos(getPageLineCumRange(pg, 1, pg, pgMax));
     }
 
 
@@ -5356,19 +5446,19 @@ const toFiniteNum = (v) => {
       list.forEach((item) => {
         if (!item) return;
         const pg = Math.max(1, Math.min(604, Math.round(Number(item.approxPage) || 1)));
+        const pgMax = getPageLineBounds(pg).totalLines;
         const txt = String(item.unitShort || '');
-        if (item.mode === 'quarter_page') {
-          const slot = /\(Baris 1[–-]4\b|\(K1\b/i.test(txt) ? 0
-            : (/\(Baris 5[–-]8\b|\(K2\b/i.test(txt) ? 1
-              : (/\(Baris 9[–-]12\b|\(K3\b/i.test(txt) ? 2 : 3));
-          lineRanges.push({ page: pg, startLine: [1, 5, 9, 13][slot], endLine: [4, 8, 12, 15][slot] });
-        } else if (item.mode === 'half_page') {
-          const isTop = /\bAtas\b|\(Baris\s*1[–-]8\b/i.test(txt);
-          lineRanges.push({ page: pg, startLine: isTop ? 1 : 9, endLine: isTop ? 8 : 15 });
+        if (item.mode === 'quarter_page' || item.mode === 'half_page') {
+          const sp = parseSabqiPageLineSpan(item);
+          lineRanges.push({ page: pg, startLine: sp.startLine, endLine: sp.endLine });
         } else if (item.mode === 'multi_page') {
           const mRange = txt.match(/(\d+)[–-](\d+)/);
-          if (mRange) makePageLineRanges(Number(mRange[1]), 1, Number(mRange[2]), 15).forEach((r) => lineRanges.push(r));
-          else lineRanges.push({ page: pg, startLine: 1, endLine: 15 });
+          if (mRange) {
+            const p2 = Number(mRange[2]);
+            makePageLineRanges(Number(mRange[1]), 1, p2, getPageLineBounds(p2).totalLines).forEach((r) => lineRanges.push(r));
+          } else {
+            lineRanges.push({ page: pg, startLine: 1, endLine: pgMax });
+          }
         } else if (item.mode === 'ayah') {
           const clean = txt.replace(/\s*\(\d+\s*Ayat\)/i, '').trim();
           const segs = Array.from(clean.matchAll(/(\d+):(\d+)(?:[–-](\d+))?/g));
@@ -5385,7 +5475,7 @@ const toFiniteNum = (v) => {
             getSabqiItemCumRanges(item).forEach((r) => ayahCumRanges.push(r));
           }
         } else {
-          lineRanges.push({ page: pg, startLine: 1, endLine: 15 });
+          lineRanges.push({ page: pg, startLine: 1, endLine: pgMax });
         }
       });
       lineRanges.sort((a, b) => a.page - b.page || a.startLine - b.startLine || a.endLine - b.endLine);
@@ -5410,8 +5500,9 @@ const toFiniteNum = (v) => {
       const l2 = Math.max(1, Math.min(15, Math.round(Number(endLine) || 15)));
       const out = [];
       for (let p = p1; p <= p2; p += 1) {
-        const sLn = p === p1 ? l1 : 1;
-        const eLn = p === p2 ? l2 : 15;
+        const pMax = getPageLineBounds(p).totalLines;
+        const sLn = p === p1 ? Math.min(pMax, l1) : 1;
+        const eLn = p === p2 ? Math.min(pMax, l2) : pMax;
         if (sLn <= eLn) out.push({ page: p, startLine: sLn, endLine: eLn });
       }
       return _alignProtos(out);
@@ -5423,26 +5514,19 @@ const toFiniteNum = (v) => {
     function getSabaqHighlight(sabaqInput) {
       const s = normalizeSabaqState(sabaqInput);
       if (s.sabaqCompleted || s.targetCompleted) return _alignProtos({ lineRanges: [], ayahCumRanges: [] });
-      if (s.mode === 'quarter_page') {
-        const qStarts = [1, 5, 9, 13];
-        const qEnds = [4, 8, 12, 15];
+      if (s.mode === 'quarter_page' || s.mode === 'half_page') {
+        const div = getPageDivisionLineRange(s.currentPage, s.mode, s.subSlot);
         return _alignProtos({
-          lineRanges: [{ page: s.currentPage, startLine: qStarts[s.subSlot], endLine: qEnds[s.subSlot] }],
-          ayahCumRanges: []
-        });
-      }
-      if (s.mode === 'half_page') {
-        return _alignProtos({
-          lineRanges: [{ page: s.currentPage, startLine: s.subSlot === 0 ? 1 : 9, endLine: s.subSlot === 0 ? 8 : 15 }],
+          lineRanges: [{ page: s.currentPage, startLine: div.startLine, endLine: div.endLine }],
           ayahCumRanges: []
         });
       }
       if (s.mode === 'one_page') {
-        return _alignProtos({ lineRanges: [{ page: s.currentPage, startLine: 1, endLine: 15 }], ayahCumRanges: [] });
+        return _alignProtos({ lineRanges: [{ page: s.currentPage, startLine: 1, endLine: getPageLineBounds(s.currentPage).totalLines }], ayahCumRanges: [] });
       }
       if (s.mode === 'multi_page') {
         const endPg = Math.min(s.rangeEndPage, s.currentPage + s.pagesPerDay - 1);
-        return _alignProtos({ lineRanges: makePageLineRanges(s.currentPage, 1, endPg, 15), ayahCumRanges: [] });
+        return _alignProtos({ lineRanges: makePageLineRanges(s.currentPage, 1, endPg, getPageLineBounds(endPg).totalLines), ayahCumRanges: [] });
       }
       return _alignProtos({ lineRanges: [], ayahCumRanges: getSabaqCumRanges(s) });
     }
@@ -5452,20 +5536,16 @@ const toFiniteNum = (v) => {
     function getSabaqCumRanges(sabaqInput) {
       const s = normalizeSabaqState(sabaqInput);
       if (s.sabaqCompleted || s.targetCompleted) return _alignProtos([]);
-      if (s.mode === 'quarter_page') {
-        const qStarts = [1, 5, 9, 13];
-        const qEnds = [4, 8, 12, 15];
-        return _alignProtos(getPageLineCumRange(s.currentPage, qStarts[s.subSlot], s.currentPage, qEnds[s.subSlot]));
+      if (s.mode === 'quarter_page' || s.mode === 'half_page') {
+        const div = getPageDivisionLineRange(s.currentPage, s.mode, s.subSlot);
+        return _alignProtos(getPageLineCumRange(s.currentPage, div.startLine, s.currentPage, div.endLine));
       }
-      if (s.mode === 'half_page') {
-        return _alignProtos(s.subSlot === 0
-          ? getPageLineCumRange(s.currentPage, 1, s.currentPage, 8)
-          : getPageLineCumRange(s.currentPage, 9, s.currentPage, 15));
+      if (s.mode === 'one_page') {
+        return _alignProtos(getPageLineCumRange(s.currentPage, 1, s.currentPage, getPageLineBounds(s.currentPage).totalLines));
       }
-      if (s.mode === 'one_page') return _alignProtos(getPageLineCumRange(s.currentPage, 1, s.currentPage, 15));
       if (s.mode === 'multi_page') {
         const endPg = Math.min(s.rangeEndPage, s.currentPage + s.pagesPerDay - 1);
-        return _alignProtos(getPageLineCumRange(s.currentPage, 1, endPg, 15));
+        return _alignProtos(getPageLineCumRange(s.currentPage, 1, endPg, getPageLineBounds(endPg).totalLines));
       }
       let rem = s.ayahsPerDay;
       let curSNum = s.surahNum;
@@ -5576,18 +5656,17 @@ const toFiniteNum = (v) => {
         : ((s.rangeStartPage !== 1 || s.rangeEndPage !== 604) ? `Target halaman ${s.rangeStartPage}–${s.rangeEndPage} · ` : '');
 
       if (s.mode === 'quarter_page') {
-        const qLabelsShort = ['Baris 1–4', 'Baris 5–8', 'Baris 9–12', 'Baris 13–15'];
-        const qStarts = [1, 5, 9, 13];
-        const qEnds = [4, 8, 12, 15];
-        const bStart = formatPageLineBoundary(s.currentPage, qStarts[s.subSlot], true);
-        const bFinish = formatPageLineBoundary(s.currentPage, qEnds[s.subSlot], false);
+        const div = getPageDivisionLineRange(s.currentPage, 'quarter_page', s.subSlot);
+        const slotLbl = formatBarisSpanText(div.startLine, div.endLine);
+        const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
+        const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
         return {
           mode: s.mode,
           isCompleted: false,
           stepTitle: '3. SABAQ 1/4 HALAMAN',
           cue: targetNote,
-          unitShort: `Halaman ${s.currentPage} (${qLabelsShort[s.subSlot]})`,
-          unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${qLabelsShort[s.subSlot]}`,
+          unitShort: `Halaman ${s.currentPage} (${slotLbl})`,
+          unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${slotLbl}`,
           startText: bStart.primary,
           startSub: bStart.secondary,
           finishText: bFinish.primary,
@@ -5609,15 +5688,17 @@ const toFiniteNum = (v) => {
 
       if (s.mode === 'half_page') {
         const isTop = s.subSlot === 0;
-        const bStart = formatPageLineBoundary(s.currentPage, isTop ? 1 : 9, true);
-        const bFinish = formatPageLineBoundary(s.currentPage, isTop ? 8 : 15, false);
+        const div = getPageDivisionLineRange(s.currentPage, 'half_page', s.subSlot);
+        const halfLbl = `${isTop ? 'Atas' : 'Bawah'} (${formatBarisSpanText(div.startLine, div.endLine)})`;
+        const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
+        const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
         return {
           mode: s.mode,
           isCompleted: false,
           stepTitle: '3. SABAQ 1/2 HALAMAN',
           cue: targetNote,
-          unitShort: `Halaman ${s.currentPage} ${isTop ? 'Atas (Baris 1–8)' : 'Bawah (Baris 9–15)'}`,
-          unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${isTop ? 'Atas (Baris 1–8)' : 'Bawah (Baris 9–15)'}`,
+          unitShort: `Halaman ${s.currentPage} ${halfLbl}`,
+          unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${halfLbl}`,
           startText: bStart.primary,
           startSub: bStart.secondary,
           finishText: bFinish.primary,
@@ -5639,7 +5720,7 @@ const toFiniteNum = (v) => {
 
       if (s.mode === 'one_page') {
         const bStart = formatPageLineBoundary(s.currentPage, 1, true);
-        const bFinish = formatPageLineBoundary(s.currentPage, 15, false);
+        const bFinish = formatPageLineBoundary(s.currentPage, getPageLineBounds(s.currentPage).totalLines, false);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5667,7 +5748,7 @@ const toFiniteNum = (v) => {
           ? `Halaman ${s.currentPage}`
           : `Halaman ${s.currentPage}–${endPg}`;
         const bStart = formatPageLineBoundary(s.currentPage, 1, true);
-        const bFinish = formatPageLineBoundary(endPg, 15, false);
+        const bFinish = formatPageLineBoundary(endPg, getPageLineBounds(endPg).totalLines, false);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5878,6 +5959,7 @@ const toFiniteNum = (v) => {
       if (!item || !item.unitShort) return null;
       const txt = String(item.unitShort);
       const pg = Number(item.approxPage) || 1;
+      const pgMax = getPageLineBounds(pg).totalLines;
       if (item.mode === 'ayah') {
         const clean = txt.replace(/\s*\(\d+\s*Ayat\)/i, '').trim();
         const parts = clean.split(/\s*\+\s*/);
@@ -5888,47 +5970,51 @@ const toFiniteNum = (v) => {
           const aNum = Number(isStart ? m[3] : (m[4] || m[3]));
           const sObj = getSurahByNumber(sNum);
           const estPg = estimatePageForSurahAyah(sNum, aNum);
+          const estBounds = getPageLineBounds(estPg);
           const juzNum = getJuzNumberForPage(estPg);
           let estLine = findMushafAyahLine(estPg, sNum, aNum, isStart);
           if (estLine === null) {
             const onPg = getAyahsOnPage(estPg);
             const idx = onPg.findIndex((x) => x.s === sNum && x.a === aNum);
-            estLine = idx >= 0 && onPg.length > 0
-              ? (isStart ? Math.max(1, Math.floor((idx / onPg.length) * 15) + 1) : Math.min(15, Math.ceil(((idx + 1) / onPg.length) * 15)))
-              : (isStart ? 1 : 15);
+            if (estBounds.ayahNums && estBounds.ayahNums.length) {
+              const k = estBounds.ayahNums.length;
+              if (idx >= 0 && onPg.length > 0) {
+                const slotIdx = isStart
+                  ? Math.min(k - 1, Math.floor((idx / onPg.length) * k))
+                  : Math.min(k - 1, Math.max(0, Math.ceil(((idx + 1) / onPg.length) * k) - 1));
+                estLine = estBounds.ayahNums[slotIdx];
+              } else {
+                estLine = isStart ? estBounds.firstAyahLine : estBounds.totalLines;
+              }
+            } else {
+              estLine = idx >= 0 && onPg.length > 0
+                ? (isStart ? Math.max(1, Math.floor((idx / onPg.length) * 15) + 1) : Math.min(15, Math.ceil(((idx + 1) / onPg.length) * 15)))
+                : (isStart ? 1 : 15);
+            }
           }
           return {
             primary: `Hal. ${estPg} Baris ${estLine}`,
             secondary: `Juz ${juzNum} · ${sObj.name} ${aNum}`
           };
         }
-        return formatPageLineBoundary(pg, isStart ? 1 : 15, isStart);
+        return formatPageLineBoundary(pg, isStart ? 1 : pgMax, isStart);
       }
       if (item.mode === 'multi_page') {
         const mRange = txt.match(/(\d+)[–-](\d+)/);
         if (mRange) {
+          const p2 = Number(mRange[2]);
           return isStart
             ? formatPageLineBoundary(Number(mRange[1]), 1, true)
-            : formatPageLineBoundary(Number(mRange[2]), 15, false);
+            : formatPageLineBoundary(p2, getPageLineBounds(p2).totalLines, false);
         }
-        return formatPageLineBoundary(pg, isStart ? 1 : 15, isStart);
+        return formatPageLineBoundary(pg, isStart ? 1 : pgMax, isStart);
       }
-      if (item.mode === 'one_page') return formatPageLineBoundary(pg, isStart ? 1 : 15, isStart);
-      if (item.mode === 'half_page') {
-        const isTop = /\bAtas\b|\(Baris\s*1[–-]8\b/i.test(txt);
-        return isStart
-          ? formatPageLineBoundary(pg, isTop ? 1 : 9, true)
-          : formatPageLineBoundary(pg, isTop ? 8 : 15, false);
+      if (item.mode === 'one_page') return formatPageLineBoundary(pg, isStart ? 1 : pgMax, isStart);
+      if (item.mode === 'half_page' || item.mode === 'quarter_page') {
+        const sp = parseSabqiPageLineSpan(item);
+        return formatPageLineBoundary(pg, isStart ? sp.startLine : sp.endLine, isStart);
       }
-      if (item.mode === 'quarter_page') {
-        const slot = /\(Baris 1[–-]4\b|\(K1\b/i.test(txt) ? 0
-          : (/\(Baris 5[–-]8\b|\(K2\b/i.test(txt) ? 1
-            : (/\(Baris 9[–-]12\b|\(K3\b/i.test(txt) ? 2 : 3));
-        return isStart
-          ? formatPageLineBoundary(pg, [1, 5, 9, 13][slot], true)
-          : formatPageLineBoundary(pg, [4, 8, 12, 15][slot], false);
-      }
-      return formatPageLineBoundary(pg, isStart ? 1 : 15, isStart);
+      return formatPageLineBoundary(pg, isStart ? 1 : pgMax, isStart);
     }
 
     function getSabqiRangeSummary(sabqiHistory, currentSabaqState) {
@@ -5963,23 +6049,11 @@ const toFiniteNum = (v) => {
       return `${String(item.mode || '')}|${Number(item.approxPage)}|${String(item.unitShort || '').trim().replace(/\s+/gu, ' ')}`;
     }
 
-    // [BUG-SABQI-SWITCH] Petakan item Sabqi ke rentang baris 1..15 agar pergantian mode di halaman yang sama
-    // tidak menghapus item Sabqi parsial yang sudah diselesaikan (mis. quarter_page slot 1 -> half_page slot 0, atau ayah -> one_page).
+    // [BUG-SABQI-SWITCH] Petakan item Sabqi ke rentang baris aktual (8 baris untuk Hal. 1-2, 15 baris untuk Hal. 3-604)
+    // agar pergantian mode di halaman yang sama tidak menghapus item Sabqi parsial yang sudah diselesaikan.
     function getSabqiItemLineSpan(item) {
       if (!item || !item.unitShort) return { startLine: 1, endLine: 15 };
-      const txt = String(item.unitShort);
-      if (item.mode === 'quarter_page') {
-        const slot = /\(Baris 1[–-]4\b|\(K1\b/i.test(txt) ? 0
-          : (/\(Baris 5[–-]8\b|\(K2\b/i.test(txt) ? 1
-            : (/\(Baris 9[–-]12\b|\(K3\b/i.test(txt) ? 2 : 3));
-        return { startLine: [1, 5, 9, 13][slot], endLine: [4, 8, 12, 15][slot] };
-      }
-      if (item.mode === 'half_page') {
-        const isTop = /\bAtas\b|\(Baris\s*1[–-]8\b/i.test(txt);
-        return { startLine: isTop ? 1 : 9, endLine: isTop ? 8 : 15 };
-      }
-      if (item.mode === 'ayah') return { startLine: 1, endLine: 14 };
-      return { startLine: 1, endLine: 15 };
+      return parseSabqiPageLineSpan(item);
     }
 
     function getValidSabqiHistory(sabqiHistory, currentSabaqState) {
@@ -6011,9 +6085,7 @@ const toFiniteNum = (v) => {
         }
         if (item.mode === 'one_page' || item.mode === 'multi_page') return false;
         if (item.mode === 'ayah') return true;
-        const curEndLine = normalized.mode === 'quarter_page'
-          ? [4, 8, 12, 15][normalized.subSlot]
-          : (normalized.subSlot === 0 ? 8 : 15);
+        const curEndLine = getPageDivisionLineRange(normalized.currentPage, normalized.mode, normalized.subSlot).endLine;
         const span = getSabqiItemLineSpan(item);
         return span.endLine < curEndLine;
       });
@@ -6138,21 +6210,24 @@ const toFiniteNum = (v) => {
         }
 
         if (last.mode === 'half_page' || last.mode === 'quarter_page') {
+          const bounds = getPageLineBounds(pg);
+          const firstSpan = parseSabqiPageLineSpan(first);
+          const lastSpan = parseSabqiPageLineSpan(last);
           const firstAyahM = first.mode === 'ayah' ? firstText.match(/(\d+):(\d+)/) : null;
           const pageStartEdge = firstAyahM ? getPageEdgeAyah(pg, 'start') : null;
           const startedAtAyahTop = Boolean(
             firstAyahM && pageStartEdge && Number(firstAyahM[1]) === pageStartEdge.s && Number(firstAyahM[2]) === pageStartEdge.a
           );
-          const startedAtTop = /\bAtas\b|\(Baris 1[–-]4\b|\(K1\b/i.test(firstText) || startedAtAyahTop;
-          const finishedBottom = /\bBawah\b|\(Baris 13[–-]15\b|\(K4\b/i.test(lastText);
+          const startedAtTop = /\bAtas\b|\(K1\b/i.test(firstText)
+            || (first.mode !== 'ayah' && firstSpan.startLine <= bounds.firstAyahLine)
+            || startedAtAyahTop;
+          const finishedBottom = /\bBawah\b|\(K4\b/i.test(lastText) || lastSpan.endLine >= bounds.totalLines;
           if (finishedBottom) {
             if (startedAtTop || Boolean(map[pg])) delete map[pg];
           } else if (startedAtTop || Boolean(map[pg])) {
-            let lines = null;
-            if (/\(Baris 9[–-]12\b|\(K3\b/i.test(lastText)) lines = '1–12';
-            else if (/\bAtas\b|\(Baris 5[–-]8\b|\(K2\b/i.test(lastText)) lines = '1–8';
-            else if (/\(Baris 1[–-]4\b|\(K1\b/i.test(lastText)) lines = '1–4';
-            if (lines) map[pg] = { page: pg, from: null, to: null, label: `Baris ${lines}` };
+            const startLn = map[pg] ? getPartialStartLine(map[pg]) : bounds.firstAyahLine;
+            const endLn = Math.min(bounds.totalLines - 1, Math.max(startLn, lastSpan.endLine));
+            map[pg] = { page: pg, from: null, to: null, label: formatBarisSpanText(startLn, endLn) };
           }
           return;
         }
@@ -6224,9 +6299,8 @@ const toFiniteNum = (v) => {
           if (idx > 0 && onPg.length > 0) return (Math.floor((idx / onPg.length) * 15) + 1) > endLn;
           return false;
         }
-        if (sabaqNorm.mode === 'half_page') return sabaqNorm.subSlot === 1 && getPartialEndLine(ps) <= 8;
-        if (sabaqNorm.mode === 'quarter_page') {
-          const curStartLn = [1, 5, 9, 13][sabaqNorm.subSlot] || 1;
+        if (sabaqNorm.mode === 'half_page' || sabaqNorm.mode === 'quarter_page') {
+          const curStartLn = getPageDivisionLineRange(ps.page, sabaqNorm.mode, sabaqNorm.subSlot).startLine;
           return getPartialEndLine(ps) < curStartLn;
         }
         return false;
@@ -6260,22 +6334,20 @@ const toFiniteNum = (v) => {
         if (!onPage.length) return;
         const earliest = onPage[0];
         if (earliest.mode !== 'ayah') {
-          const firstText = String(onPage[0].unitShort || '');
-          const lastText = String(onPage[onPage.length - 1].unitShort || '');
-          let lines = null;
-
-          if (/\bBawah\b/i.test(firstText)) lines = '1–8';
-          else if (/\(Baris 5[–-]8\b|\(K2\b/i.test(firstText)) lines = '1–4';
-          else if (/\(Baris 9[–-]12\b|\(K3\b/i.test(firstText)) lines = '1–8';
-          else if (/\(Baris 13[–-]15\b|\(K4\b/i.test(firstText)) lines = '1–12';
-          else if (memorizedFrontier > pg || maxSabqiPg > pg) {
-            if (/\bAtas\b/i.test(lastText)) lines = '1–8';
-            else if (/\(Baris 1[–-]4\b|\(K1\b/i.test(lastText)) lines = '1–4';
-            else if (/\(Baris 5[–-]8\b|\(K2\b/i.test(lastText)) lines = '1–8';
-            else if (/\(Baris 9[–-]12\b|\(K3\b/i.test(lastText)) lines = '1–12';
+          const bounds = getPageLineBounds(pg);
+          const firstSpan = parseSabqiPageLineSpan(onPage[0]);
+          const lastSpan = parseSabqiPageLineSpan(onPage[onPage.length - 1]);
+          let sLn = null;
+          let eLn = null;
+          if (firstSpan.startLine > bounds.firstAyahLine) {
+            sLn = bounds.firstAyahLine;
+            eLn = firstSpan.startLine - 1;
+          } else if ((memorizedFrontier > pg || maxSabqiPg > pg) && lastSpan.endLine < bounds.totalLines) {
+            sLn = bounds.firstAyahLine;
+            eLn = lastSpan.endLine;
           }
-          if (lines) {
-            partialList.push({ page: pg, from: null, to: null, label: `Baris ${lines}` });
+          if (sLn !== null && eLn !== null && sLn <= eLn) {
+            partialList.push({ page: pg, from: null, to: null, label: formatBarisSpanText(sLn, eLn) });
             existingPages.add(pg);
           }
           return;
@@ -6389,9 +6461,9 @@ const toFiniteNum = (v) => {
         const approxSurah = SURAHS_114.reduce((best, sObj) => (sObj.page <= cur.currentPage ? sObj : best), SURAHS_114[0]);
         patch.surahNum = approxSurah.n;
         const slots = slotsOf(cur.mode);
-        const slotStartLine = cur.mode === 'quarter_page'
-          ? [1, 5, 9, 13][Math.max(0, Math.min(3, curSlot))]
-          : (cur.mode === 'half_page' ? (curSlot === 1 ? 9 : 1) : 1);
+        const slotStartLine = slots > 1
+          ? getPageDivisionLineRange(cur.currentPage, cur.mode, curSlot).startLine
+          : 1;
         const exactPick = getMushafLineBoundaryAyah(cur.currentPage, slotStartLine, true);
         const isWithinTarget = (x) =>
           (x.s > cur.targetStartSurahNum || (x.s === cur.targetStartSurahNum && x.a >= cur.targetStartAyah))
@@ -6426,9 +6498,13 @@ const toFiniteNum = (v) => {
         if (slots > 1) {
           const exactLine = findMushafAyahLine(pg, cur.surahNum, cur.startAyah, true);
           if (exactLine !== null) {
-            patch.subSlot = newMode === 'quarter_page'
-              ? (exactLine <= 4 ? 0 : (exactLine <= 8 ? 1 : (exactLine <= 12 ? 2 : 3)))
-              : (exactLine <= 8 ? 0 : 1);
+            let matchedSlot = 0;
+            for (let sl = 0; sl < slots; sl += 1) {
+              const div = getPageDivisionLineRange(pg, newMode, sl);
+              if (exactLine <= div.endLine) { matchedSlot = sl; break; }
+              matchedSlot = sl;
+            }
+            patch.subSlot = matchedSlot;
           } else {
             const onPage = getAyahsOnPage(pg);
             const idx = onPage.findIndex((x) => x.s === cur.surahNum && x.a === cur.startAyah);
@@ -6814,21 +6890,39 @@ const toFiniteNum = (v) => {
       };
     }
 
+    function getPartialStartLine(ps) {
+      if (!ps) return 1;
+      const bounds = getPageLineBounds(ps.page || 1);
+      if (Number.isFinite(Number(ps.startLine))) return Math.max(1, Math.min(bounds.totalLines, Number(ps.startLine)));
+      const m = String(ps.label || '').match(/Baris\s*(\d+)(?:[–-](\d+))?/i);
+      if (m) return Math.max(1, Math.min(bounds.totalLines, Number(m[1])));
+      if (ps.from && ps.from.s && ps.from.a) {
+        const exactLine = findMushafAyahLine(ps.page, ps.from.s, ps.from.a, true);
+        if (exactLine !== null) return exactLine;
+      }
+      return 1;
+    }
+
     function getPartialEndLine(ps) {
       if (!ps) return 8;
-      if (Number.isFinite(Number(ps.endLine))) return Math.max(1, Math.min(15, Number(ps.endLine)));
-      const m = String(ps.label || '').match(/Baris\s*\d+[–-](\d+)/i);
-      if (m) return Math.max(1, Math.min(15, Number(m[1])));
+      const bounds = getPageLineBounds(ps.page || 1);
+      if (Number.isFinite(Number(ps.endLine))) return Math.max(1, Math.min(bounds.totalLines, Number(ps.endLine)));
+      const m = String(ps.label || '').match(/Baris\s*(\d+)(?:[–-](\d+))?/i);
+      if (m) return Math.max(1, Math.min(bounds.totalLines, Number(m[2] || m[1])));
       if (ps.to && ps.to.s && ps.to.a) {
         const exactLine = findMushafAyahLine(ps.page, ps.to.s, ps.to.a, false);
         if (exactLine !== null) return exactLine;
         const onPg = getAyahsOnPage(ps.page);
         const idx = onPg.findIndex((x) => x.s === ps.to.s && x.a === ps.to.a);
         if (idx >= 0 && onPg.length > 0) {
-          return Math.max(1, Math.min(15, Math.ceil(((idx + 1) / onPg.length) * 15)));
+          if (bounds.ayahNums && bounds.ayahNums.length) {
+            const k = bounds.ayahNums.length;
+            return bounds.ayahNums[Math.min(k - 1, Math.max(0, Math.ceil(((idx + 1) / onPg.length) * k) - 1))];
+          }
+          return Math.max(1, Math.min(bounds.totalLines, Math.ceil(((idx + 1) / onPg.length) * bounds.totalLines)));
         }
       }
-      return /Bawah/i.test(String(ps.label || '')) ? 15 : 8;
+      return /Bawah/i.test(String(ps.label || '')) ? bounds.totalLines : getPageDivisionLineRange(ps.page || 1, 'half_page', 0).endLine;
     }
 
     function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPage = 141, nextJuz = null, partialSpan = null, manzilAhead = 0, priorJuzList = [], targetRange = null, conservedMap = null, excludedSabqiPages = null) {
@@ -6884,11 +6978,12 @@ const toFiniteNum = (v) => {
         return ps.length ? `${base} + ${ps.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}` : base;
       };
       const startBoundOfJuz = (j) => {
-        if (j.onlyPartialPage) return formatPageLineBoundary(j.partialSpan.page, 1, true);
+        if (j.onlyPartialPage) return formatPageLineBoundary(j.partialSpan.page, getPartialStartLine(j.partialSpan), true);
         const nums = (String(j.pages).match(/\d+/g) || ['1']).map(Number);
         const ps = getPartialsOf(j);
-        const firstPg = (ps.length && ps[0].page < nums[0]) ? ps[0].page : nums[0];
-        return formatPageLineBoundary(firstPg || 1, 1, true);
+        const firstPg = (ps.length && ps[0].page < nums[0]) ? ps[0].page : (nums[0] || 1);
+        const firstPs = ps.find((x) => x.page === firstPg);
+        return formatPageLineBoundary(firstPg, firstPs ? getPartialStartLine(firstPs) : 1, true);
       };
       const finishBoundOfJuz = (j) => {
         const nums = (String(j.pages).match(/\d+/g) || ['1']).map(Number);
@@ -6898,7 +6993,7 @@ const toFiniteNum = (v) => {
         if (lastPs && (j.onlyPartialPage || lastPs.page >= lastPg)) {
           return formatPageLineBoundary(lastPs.page, getPartialEndLine(lastPs), false);
         }
-        return formatPageLineBoundary(lastPg, 15, false);
+        return formatPageLineBoundary(lastPg, getPageLineBounds(lastPg).totalLines, false);
       };
       const juzName = (j) => (j.isPartial ? `Juz ${j.juz} (halaman ${j.pages}${partialTail(j)})` : `Juz ${j.juz}`);
       const expandPageRuns = (pagesStr) => {
@@ -7329,7 +7424,7 @@ const toFiniteNum = (v) => {
           if (unlistedPartials.length) {
             const firstP = unlistedPartials[0];
             const lastP = unlistedPartials[unlistedPartials.length - 1];
-            const pS = formatPageLineBoundary(firstP.page, 1, true);
+            const pS = formatPageLineBoundary(firstP.page, getPartialStartLine(firstP), true);
             const pF = formatPageLineBoundary(lastP.page, getPartialEndLine(lastP), false);
             dawnStart = pS.primary;
             dawnStartSub = pS.secondary;
@@ -7365,14 +7460,16 @@ const toFiniteNum = (v) => {
           // [FIX-LEAD-PARTIAL-CUE] Jangan membuang dawnLeadAttach / leadAttached dari catatan cue karena batas akhir halaman parsial awal
           // (mis. Baris 1–8) tidak terlihat di kotak MULAI (selalu Baris 1) maupun SELESAI; hanya tailAttached yang batas akhirnya sudah tampil di SELESAI.
           const magHiddenPartials = magAttached.filter((ps) => ps !== magEndAttach);
-          const dS = formatPageLineBoundary(dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0], 1, true);
+          const dS = formatPageLineBoundary(dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0], dawnLeadAttach ? getPartialStartLine(dawnLeadAttach) : 1, true);
+          const dLastPg = dawnPages[dawnPages.length - 1];
           const dF = dawnEndAttach
             ? formatPageLineBoundary(dawnEndAttach.page, getPartialEndLine(dawnEndAttach), false)
-            : formatPageLineBoundary(dawnPages[dawnPages.length - 1], 15, false);
-          const mS = formatPageLineBoundary(magLeadAttach ? magLeadAttach.page : magPages[0], 1, true);
+            : formatPageLineBoundary(dLastPg, getPageLineBounds(dLastPg).totalLines, false);
+          const mS = formatPageLineBoundary(magLeadAttach ? magLeadAttach.page : magPages[0], magLeadAttach ? getPartialStartLine(magLeadAttach) : 1, true);
+          const mLastPg = magPages[magPages.length - 1];
           const mF = magEndAttach
             ? formatPageLineBoundary(magEndAttach.page, getPartialEndLine(magEndAttach), false)
-            : formatPageLineBoundary(magPages[magPages.length - 1], 15, false);
+            : formatPageLineBoundary(mLastPg, getPageLineBounds(mLastPg).totalLines, false);
 
           dawnStart = dS.primary;
           dawnStartSub = dS.secondary;
@@ -7402,12 +7499,13 @@ const toFiniteNum = (v) => {
             : `Maghrib · ${maghribPart.label}.`;
         } else {
           const leadAttached = (sliceAttached.length && sliceAttached[0].page < slice.pages[0] && !lvCtx.pool.includes(sliceAttached[0].page)) ? sliceAttached[0] : null;
-          const fullStart = formatPageLineBoundary(leadAttached ? leadAttached.page : slice.pages[0], 1, true);
+          const fullStart = formatPageLineBoundary(leadAttached ? leadAttached.page : slice.pages[0], leadAttached ? getPartialStartLine(leadAttached) : 1, true);
           const tailAttached = sliceAttached.find((ps) => ps.page === slice.pages[slice.pages.length - 1] + 1 && !lvCtx.pool.includes(ps.page));
           const nonTailExtras = sliceAttached.filter((ps) => ps !== tailAttached);
+          const sLastPg = slice.pages[slice.pages.length - 1];
           const fullFinish = tailAttached
             ? formatPageLineBoundary(tailAttached.page, getPartialEndLine(tailAttached), false)
-            : formatPageLineBoundary(slice.pages[slice.pages.length - 1], 15, false);
+            : formatPageLineBoundary(sLastPg, getPageLineBounds(sLastPg).totalLines, false);
           dawnStart = fullStart.primary;
           dawnStartSub = fullStart.secondary;
           dawnFinish = fullFinish.primary;
@@ -8516,8 +8614,8 @@ const toFiniteNum = (v) => {
           startGated: true,
           conflictPolicy: 'shift',
           title: `Manzil Maghrib · ${hifz.maghribPart.label}`,
-          // [FIX-MAGHRIB-PARTIAL-PROTOCOL] Tampilkan batas parsial yang tersembunyi oleh kotak Mulai–Selesai langsung pada protokol Maghrib.
-          protocol: hifz.maghribPart.partialCue ? `Manzil Maghrib · ${hifz.maghribPart.partialCue}` : 'Manzil Maghrib.',
+          // [UI-B2B] Sembunyikan protokol berulang "Manzil Maghrib." saat tidak ada catatan halaman parsial tambahan.
+          protocol: hifz.maghribPart.partialCue ? `Manzil Maghrib · ${hifz.maghribPart.partialCue}` : '',
           hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
           hifzTargetStart: hifz.maghribPart.startText || null,
           hifzTargetStartSub: hifz.maghribPart.startSub || null,
@@ -8617,8 +8715,11 @@ const toFiniteNum = (v) => {
         }
         const sMins = resolveAnchorStartMins(blk, prayerTimes, resolvedMap, liveHifz.endMins);
         const eMins = sMins + blk.windowMins;
+        const disp = getEffectiveRoutineDisplay(blk);
         const item = {
           ...blk,
+          title: disp.title,
+          protocol: disp.protocol,
           layer: 'custom',
           origStartMins: sMins,
           origEndMins: eMins,
@@ -9111,6 +9212,7 @@ const toFiniteNum = (v) => {
       const wakeHHMM = minutesToHHMM(wakeMins);
       const sleepDurationMins = (1440 - toMinutes('22:00')) + wakeMins;
 
+      // [FIX-A3-SLEEP-PROTOCOL] Bedakan protokol tidur antara Mode Hafalan dan Mode Bacaan.
       const sleepBlock = {
         id: 'sleep_block',
         layer: 'hifz',
@@ -9131,7 +9233,9 @@ const toFiniteNum = (v) => {
         isCompleted: false,
         isFlexible: false,
         title: 'Pemulihan & Tidur Terjaga',
-        protocol: 'Tidur teratur menjaga memori hafalan Al-Quran.'
+        protocol: isHifzActive
+          ? 'Tidur teratur menjaga memori hafalan Al-Quran.'
+          : 'Tidur teratur menjaga kebugaran dan fokus ibadah harian.'
       };
 
       const nonDeferredEnds = dayBlocks.filter((b) => !b.isDeferred).map((b) => b.endMins);
@@ -9200,6 +9304,13 @@ const toFiniteNum = (v) => {
           : toMinutes('04:30');
       };
 
+      // [FIX-A2-MANZIL-PREVIEW] Pratinjau Manzil besok hanya dimajukan (+1) bila Manzil hari ini memang sudah lulus
+      // dan gerbang 21:15 belum mencatat kemajuan kursor.
+      const mStatusToday = isHifzActive ? getDailyManzilStatus(appState, now) : null;
+      const canAdvancePreviewManzil = Boolean(
+        isHifzActive && !completed.has('presleep_gate') && mStatusToday && !mStatusToday.manzilNotPassed
+      );
+
       const todayWakeMins = computeWakeBoundary(schedule);
       if (nowMins >= toMinutes('22:00') || nowMins < todayWakeMins) {
         let wakeMins = todayWakeMins;
@@ -9207,8 +9318,7 @@ const toFiniteNum = (v) => {
         if (nowMins >= toMinutes('22:00')) {
           const tomorrow = new Date(now);
           tomorrow.setDate(tomorrow.getDate() + 1);
-          const gateDone = completed.has('presleep_gate');
-          previewSched = buildDailySchedule(tomorrow, (isHifzActive && !gateDone && !appState.manzilFailedToday) ? 1 : 0, true);
+          previewSched = buildDailySchedule(tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
           wakeMins = computeWakeBoundary(previewSched);
         }
         const wakeHHMM = minutesToHHMM(wakeMins);
@@ -9275,8 +9385,7 @@ const toFiniteNum = (v) => {
 
       const tomorrow = new Date(now);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      const gateDone = completed.has('presleep_gate');
-      const tomorrowSchedule = buildDailySchedule(tomorrow, (gateDone || appState.manzilFailedToday) ? 0 : 1, true);
+      const tomorrowSchedule = buildDailySchedule(tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
       const nextMorningBlock = tomorrowSchedule.blocks[0];
       const secsUntilMidnight = (24 * 3600) - nowSecs;
       const startNextSecs = (typeof nextMorningBlock.startMins === 'number' ? nextMorningBlock.startMins : toMinutes(nextMorningBlock.start)) * 60;
@@ -9305,10 +9414,12 @@ const toFiniteNum = (v) => {
       stateBadge: document.getElementById('stateBadge'),
       stateDot: document.getElementById('stateDot'),
       stateLabel: document.getElementById('stateLabel'),
-      blockWindow: document.getElementById('blockWindow'),
       freezeBanner: document.getElementById('freezeBanner'),
       freezeReasonText: document.getElementById('freezeReasonText'),
       freezeDayText: document.getElementById('freezeDayText'),
+      scheduleWarnBanner: document.getElementById('scheduleWarnBanner'),
+      scheduleWarnText: document.getElementById('scheduleWarnText'),
+      scheduleWarnActionText: document.getElementById('scheduleWarnActionText'),
       blockTitle: document.getElementById('blockTitle'),
 
       hifzStepperContainer: document.getElementById('hifzStepperContainer'),
@@ -9316,7 +9427,6 @@ const toFiniteNum = (v) => {
       substepCard: document.getElementById('substepCard'),
       stepBars: [document.getElementById('stepBar0'), document.getElementById('stepBar1'), document.getElementById('stepBar2')],
       subStepLabel: document.getElementById('subStepLabel'),
-      subStepTime: document.getElementById('subStepTime'),
       subStepStartFinish: document.getElementById('subStepStartFinish'),
       subStepStartVal: document.getElementById('subStepStartVal'),
       subStepStartSub: document.getElementById('subStepStartSub'),
@@ -9430,9 +9540,9 @@ const toFiniteNum = (v) => {
       inpAshar: document.getElementById('inpAshar'),
       inpMaghrib: document.getElementById('inpMaghrib'),
       inpIsya: document.getElementById('inpIsya'),
+      prayerReadOnlyPills: document.getElementById('prayerReadOnlyPills'),
       gpsPrayerPanel: document.getElementById('gpsPrayerPanel'),
       detectGpsBtn: document.getElementById('detectGpsBtn'),
-      presetBandungBtn: document.getElementById('presetBandungBtn'),
       inpGpsLat: document.getElementById('inpGpsLat'),
       inpGpsLon: document.getElementById('inpGpsLon'),
       applyManualCoordsBtn: document.getElementById('applyManualCoordsBtn'),
@@ -9492,8 +9602,8 @@ const toFiniteNum = (v) => {
       }
       if (dom.lockScreenActivationHint) {
         dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
-          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
-          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+          ? 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android.'
+          : 'Nonaktif: tetap di balik kunci layar Android.';
       }
       if (dom.toggleNotificationSurfaceBtn) {
         dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
@@ -9746,51 +9856,27 @@ const toFiniteNum = (v) => {
       const isSleepLock = block.id === 'sleep_block';
       const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 
+      // [UI-STATUS-STRIP] Gunakan pil status tetap di bawah garis header untuk menampilkan rentang waktu efektif aktivitas (hh:mm -> hh:mm),
+      // menggantikan teks #blockWindow yang sebelumnya menduplikasi "LANGKAH X/Y" dan "RENTANG 90 MENIT".
+      const timeSpanText = `${block.start} → ${block.end}`;
       if (isSleepLock) {
         dom.stateBadge.classList.add('is-next');
         dom.stateDot.classList.add('hidden');
-        dom.stateLabel.textContent = 'TERKUNCI';
-      } else if (isActive && isStartGatedBlock && !selection.timerRunning) {
-        dom.stateBadge.classList.remove('is-next');
-        dom.stateDot.classList.remove('hidden');
-        const readyMins = Math.round(getBlockDurationSecs(block, activeHifz) / 60);
-        dom.stateLabel.textContent = `SIAP · TIMER ${readyMins} MENIT`;
+        dom.stateLabel.textContent = `TERKUNCI · ${timeSpanText}`;
       } else if (isActive) {
         dom.stateBadge.classList.remove('is-next');
         dom.stateDot.classList.remove('hidden');
-        dom.stateLabel.textContent = block.isPrimaryHifz
-          ? `AKTIF · LANGKAH ${appState.primarySubStep + 1}/${activeHifz.totalSteps}`
-          : 'AKTIF SEKARANG';
+        dom.stateLabel.textContent = block.shiftMins > 0
+          ? `BERGESER · ${timeSpanText}`
+          : `AKTIF · ${timeSpanText}`;
       } else if (isTomorrow) {
         dom.stateBadge.classList.add('is-next');
         dom.stateDot.classList.add('hidden');
-        dom.stateLabel.textContent = 'BESOK';
+        dom.stateLabel.textContent = `BESOK · ${timeSpanText}`;
       } else {
         dom.stateBadge.classList.add('is-next');
         dom.stateDot.classList.add('hidden');
-        dom.stateLabel.textContent = 'BERIKUTNYA';
-      }
-
-      if (block.isPrimaryHifz) {
-        const safeStep = Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
-        const curStepObj = activeHifz.steps[safeStep];
-        const slipSuffix = (isActive && block.shiftMins > 0) ? ` · SELESAI ${block.end}` : '';
-        dom.blockWindow.textContent = (isTomorrow || !isActive)
-          ? `${block.start}–${block.end} · RENTANG 90 MENIT`
-          : `LANGKAH ${safeStep + 1}/${activeHifz.totalSteps} · ${curStepObj.duration} · RENTANG 90 MENIT${slipSuffix}`;
-      } else if (isStartGatedBlock && block.conflictPolicy === 'shift') {
-        const durMins = Math.round(getBlockDurationSecs(block, activeHifz) / 60);
-        if (block.compressedFromMins) dom.blockWindow.textContent = `${durMins} MENIT (DARI ${block.compressedFromMins} MENIT) · BATAS ${block.end}`;
-        else if (block.shiftMins > 0) dom.blockWindow.textContent = `${durMins} MENIT · BATAS ${block.end} · +${block.shiftMins} MENIT`;
-        else dom.blockWindow.textContent = `TIMER ${durMins} MENIT · HINGGA ${block.end}`;
-      } else if (isStartGatedBlock) {
-        const durMins = Math.round(getBlockDurationSecs(block, activeHifz) / 60);
-        const compSuffix = block.compressedFromMins ? ` (DARI ${block.compressedFromMins}M)` : '';
-        dom.blockWindow.textContent = `${block.start} – ${block.end}${compSuffix} · TIMER ${durMins} MENIT`;
-      } else {
-        const compSuffix = block.compressedFromMins ? ` (DARI ${block.compressedFromMins}M)` : '';
-        const shiftSuffix = block.shiftMins > 0 ? ` · +${block.shiftMins} MENIT` : '';
-        dom.blockWindow.textContent = `${block.start} – ${block.end}${compSuffix}${shiftSuffix}`;
+        dom.stateLabel.textContent = `BERIKUTNYA · ${timeSpanText}`;
       }
 
       const isHifzActive = Boolean(appState && appState.hifzEnabled);
@@ -9802,6 +9888,7 @@ const toFiniteNum = (v) => {
       // 1. Pisahkan gateState === 'failed' (malam yang sama -> 'SABAQ DIULANG BESOK') dari 'failed_prev' (esok pagi -> 'KEMARIN').
       // 2. Prioritaskan isSabaqFrozenNow di atas 'failed_prev'/'unlogged_prev' agar henti/ulang Manzil-Sabqi hari ini
       //    tidak tertutupi oleh spanduk kemarin.
+      // 3. Peringatan jadwal dipindahkan ke #scheduleWarnBanner agar tidak tertimpa oleh status Hifz.
       if (gateState === 'failed') {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         dom.freezeReasonText.textContent = 'SABAQ DIULANG BESOK';
@@ -9836,21 +9923,6 @@ const toFiniteNum = (v) => {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         dom.freezeReasonText.textContent = 'KEMARIN BELUM DICATAT · TAHAN HARI';
         dom.freezeDayText.textContent = 'ISI EVALUASI!';
-      } else if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
-        dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-        const cnt = schedule.deferredBlocks.length;
-        dom.freezeReasonText.textContent = `${cnt} AKTIVITAS MELEBIHI WAKTU TIDUR`;
-        dom.freezeDayText.textContent = 'CEK JADWAL';
-      } else if (schedule.trimmedPct > 0 || schedule.compressionRatio < 1) {
-        dom.freezeBanner.classList.remove('hidden');
-        dom.freezeBanner.classList.add('is-sabaq-only');
-        const cutPct = schedule.trimmedPct > 0 ? schedule.trimmedPct : Math.max(1, Math.round((1 - schedule.compressionRatio) * 100));
-        dom.freezeReasonText.textContent = `DIPANGKAS ${cutPct}%`;
-        dom.freezeDayText.textContent = 'CEK JADWAL';
-      } else if (schedule.conflicts && schedule.conflicts.length > 0) {
-        dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-        dom.freezeReasonText.textContent = `BENTROK: ${schedule.conflicts.length} JADWAL`;
-        dom.freezeDayText.textContent = 'CEK JADWAL';
       } else if (storageWarning) {
         dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
         dom.freezeReasonText.textContent = 'PENYIMPANAN PENUH · BACKUP JADWAL';
@@ -9862,6 +9934,33 @@ const toFiniteNum = (v) => {
         dom.freezeDayText.textContent = 'DOWNLOAD JSON';
       } else {
         dom.freezeBanner.classList.add('hidden');
+      }
+
+      // [UI-SCHED-BANNER] Spanduk peringatan jadwal tersendiri di bawah #freezeBanner (melebihi tidur / dipangkas / bentrok)
+      if (dom.scheduleWarnBanner && dom.scheduleWarnText && dom.scheduleWarnActionText) {
+        const schedWarnParts = [];
+        if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
+          schedWarnParts.push(`${schedule.deferredBlocks.length} AKTIVITAS MELEBIHI WAKTU TIDUR`);
+        }
+        if (schedule.trimmedPct > 0 || schedule.compressionRatio < 1) {
+          const cutPct = schedule.trimmedPct > 0 ? schedule.trimmedPct : Math.max(1, Math.round((1 - schedule.compressionRatio) * 100));
+          schedWarnParts.push(`DIPANGKAS ${cutPct}%`);
+        }
+        const nonDeferredConflictCnt = Array.isArray(schedule.nonDeferredConflicts)
+          ? schedule.nonDeferredConflicts.length
+          : ((schedule.conflicts && schedule.conflicts.length) || 0);
+        if (schedWarnParts.length === 0 && schedule.conflicts && schedule.conflicts.length > 0) {
+          schedWarnParts.push(`BENTROK: ${schedule.conflicts.length} JADWAL`);
+        } else if (schedWarnParts.length > 0 && nonDeferredConflictCnt > 0) {
+          schedWarnParts.push(`BENTROK ${nonDeferredConflictCnt}`);
+        }
+        if (schedWarnParts.length > 0) {
+          dom.scheduleWarnBanner.classList.remove('hidden');
+          dom.scheduleWarnText.textContent = schedWarnParts.join(' · ');
+          dom.scheduleWarnActionText.textContent = 'CEK JADWAL';
+        } else {
+          dom.scheduleWarnBanner.classList.add('hidden');
+        }
       }
 
       dom.blockTitle.textContent = isTomorrow ? `Besok · ${block.title}` : block.title;
@@ -9894,7 +9993,6 @@ const toFiniteNum = (v) => {
         dom.subStepLabel.textContent = isPreviewingNext
           ? `${stepData.label} · PRATINJAU ${shownStepIdx + 1}/${activeHifz.totalSteps}`
           : stepData.label;
-        dom.subStepTime.textContent = isPreviewingNext ? 'KETUK PRATINJAU' : stepData.duration;
 
         dom.substepCard.classList.toggle('is-preview-tap', isPreviewingNext && activeHifz.totalSteps > 1);
 
@@ -9912,9 +10010,13 @@ const toFiniteNum = (v) => {
           const cueStr = String(stepData.cue || '').trim();
           // [FIX-MULTIPARTIAL-NOTE] Izinkan catatan multi-parsial tanpa pool penuh ('Halaman X (...) & Halaman Y (...)') tampil di bawah sf-grid.
           const shouldShowNote = !hasStepBounds|| cueStr.includes('⚠')|| cueStr.startsWith('Target ·')|| cueStr.startsWith('Maghrib ·')|| cueStr.startsWith('Termasuk ')|| cueStr.includes('+ halaman')|| cueStr.includes('selesai')|| (cueStr.startsWith('Halaman ') && cueStr.includes(' & '));
-          const noteText = !hasStepBounds
+          const rawNoteText = !hasStepBounds
             ? (cueStr || stepData.target || 'Belum ada antrean baru')
             : cueStr;
+          // [UI-B2C] Buang prefiks berulang "Belum ada Manzil · " karena judul langkah sudah mencantumkan "(BELUM ADA)".
+          const noteText = !hasStepBounds
+            ? rawNoteText.replace(/^Belum ada (?:Juz di )?Manzil\s*·\s*/u, '')
+            : rawNoteText;
           dom.subStepNote.textContent = noteText;
           dom.subStepNote.classList.toggle('hidden', !shouldShowNote || !noteText);
         }
@@ -10016,7 +10118,8 @@ const toFiniteNum = (v) => {
             } else {
               dom.rxStartFinish.classList.add('hidden');
             }
-            dom.blockProtocol.textContent = 'Evaluasi kelancaran Sabaq hari ini sebelum tidur.';
+            // [UI-B2A] Cukup gunakan judul blok (#blockTitle) tanpa mengulang teks evaluasi di #blockProtocol.
+            dom.blockProtocol.textContent = '';
           }
         } else {
           const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
@@ -10065,6 +10168,7 @@ const toFiniteNum = (v) => {
             dom.rxStartFinish.classList.add('hidden');
           }
         }
+        dom.blockProtocol.classList.toggle('hidden', !String(dom.blockProtocol.textContent || '').trim());
       }
 
       const isReadyFlex = isActive && !isSleepLock && isStartGatedBlock && !selection.timerRunning;
@@ -10088,7 +10192,8 @@ const toFiniteNum = (v) => {
             dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
           }
         } else {
-          dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT · SIAP';
+          // [UI-B1B] Buang ' · SIAP' pada rentang 90 menit agar tidak mengulang label timer di sebelah kiri.
+          dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
           dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
         }
       } else {
@@ -10123,9 +10228,8 @@ const toFiniteNum = (v) => {
 
       if (isReadyFlex) {
         const durSecs = getBlockDurationSecs(block, activeHifz);
-        dom.timerModeLabel.textContent = block.isPrimaryHifz
-          ? `LANGKAH ${appState.primarySubStep + 1}/${activeHifz.totalSteps} · SIAP (MULAI SAAT DIKETUK)`
-          : 'MANDIRI · SIAP (MULAI SAAT DIKETUK)';
+        // [UI-B1B] Label status timer ringkas ('SIAP' / 'SISA WAKTU') tanpa mengulang nomor langkah & instruksi tombol.
+        dom.timerModeLabel.textContent = 'SIAP';
         dom.liveTimer.textContent = formatHMS(durSecs);
       } else if (isRunningFlex) {
         if (selection.targetSecs === 0) {
@@ -10136,9 +10240,7 @@ const toFiniteNum = (v) => {
             : `TIMER SELESAI · ${expiredCue}`;
           dom.liveTimer.textContent = '00:00';
         } else {
-          dom.timerModeLabel.textContent = block.isPrimaryHifz
-            ? `SISA WAKTU LANGKAH ${appState.primarySubStep + 1}/${activeHifz.totalSteps}`
-            : 'SISA WAKTU TIMER';
+          dom.timerModeLabel.textContent = 'SISA WAKTU';
           dom.liveTimer.textContent = formatHMS(selection.targetSecs);
         }
       } else {
@@ -10222,10 +10324,10 @@ const toFiniteNum = (v) => {
           }
         } else if (isReadyFlex) {
           dom.primaryActionBtn.disabled = false;
-          const mins = Math.round(getBlockDurationSecs(block, activeHifz) / 60);
+          // [UI-B1A] Hapus pengulangan durasi di tombol mulai karena angka timer sudah tertera di kotak waktu.
           dom.primaryActionBtn.textContent = block.isPrimaryHifz
-            ? `MULAI LANGKAH ${appState.primarySubStep + 1} (${mins} MENIT)`
-            : `MULAI TIMER ${mins} MENIT`;
+            ? `MULAI LANGKAH ${appState.primarySubStep + 1}`
+            : 'MULAI TIMER';
         } else if (block.isPrimaryHifz) {
           dom.primaryActionBtn.disabled = false;
           dom.primaryActionBtn.textContent = appState.primarySubStep < activeHifz.totalSteps - 1
@@ -10364,9 +10466,7 @@ const toFiniteNum = (v) => {
             ? `WAKTU LANGKAH ${appState.primarySubStep + 1}/${context.activeHifz.totalSteps} HABIS · ${actionCue}`
             : `TIMER SELESAI · ${actionCue}`;
         } else {
-          dom.timerModeLabel.textContent = context.block.isPrimaryHifz
-            ? `SISA WAKTU LANGKAH ${appState.primarySubStep + 1}/${context.activeHifz.totalSteps}`
-            : 'SISA WAKTU TIMER';
+          dom.timerModeLabel.textContent = 'SISA WAKTU';
         }
       }
 
@@ -10380,7 +10480,7 @@ const toFiniteNum = (v) => {
           dom.windowSubtimerKicker.textContent = 'SISA RENTANG 90 MENIT';
           dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
         } else {
-          dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT · SIAP';
+          dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
           dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
         }
       }
@@ -10684,6 +10784,19 @@ const toFiniteNum = (v) => {
       unifiedEditingBlockId = null;
     }
 
+    // [FIX-A4-DEFAULT-DZUHUR-MODE] Tampilkan teks Mode Bacaan untuk aktivitas bawaan daily_dzuhur_hifz bila belum diedit pengguna,
+    // tanpa mengubah data tersimpan sehingga Mode Hafalan tetap mempertahankan teks aslinya.
+    function getEffectiveRoutineDisplay(b) {
+      if (!b) return { title: '', protocol: '' };
+      if (!appState || appState.hifzEnabled || b.id !== 'daily_dzuhur_hifz') {
+        return { title: b.title, protocol: b.protocol };
+      }
+      return {
+        title: b.title === 'Dzuhur + Penguatan Hafalan Siang' ? 'Dzuhur + Bacaan Al-Quran Siang' : b.title,
+        protocol: b.protocol === 'Shalat Dzuhur, 15 menit cek hafalan.' ? 'Shalat Dzuhur, 15 menit baca Al-Quran.' : b.protocol
+      };
+    }
+
     function formatAnchorHuman(anchor, prayerTimes) {
       const a = anchor || { type: 'fixed', time: '09:00' };
       if (a.type === 'prayer') {
@@ -10699,7 +10812,7 @@ const toFiniteNum = (v) => {
           lv_maghrib_manzil: 'Manzil Maghrib'
         };
         const customParent = ((appState && appState.customRoutines) || []).find((r) => r.id === a.blockId);
-        const targetName = names[a.blockId] || (customParent ? customParent.title : a.blockId);
+        const targetName = names[a.blockId] || (customParent ? getEffectiveRoutineDisplay(customParent).title : a.blockId);
         const off = Number(a.offsetMins) || 0;
         return `Setelah ${targetName}${off > 0 ? ` +${off}m` : ''}`;
       }
@@ -11131,9 +11244,10 @@ const toFiniteNum = (v) => {
         mutedKnown.add(picked.id);
       }
       const mutedDisabledCustom = mutedOrdered.map((r) => {
+        const disp = getEffectiveRoutineDisplay(r);
         const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
         const endMins = startMins + r.windowMins;
-        const mObj = { ...r, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
+        const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
         previewMap[r.id] = mObj;
         return mObj;
       });
@@ -11373,6 +11487,13 @@ const toFiniteNum = (v) => {
           st.textContent = b.isParentSkipped ? 'DILEWATI (INDUK)' : 'DILEWATI (SIBUK)';
           headRight.appendChild(st);
         }
+        // [FIX-A6-CARD-OVERFLOW-PILL] Tandai juga kartu aktif non-deferred (mis. Subuh bergeser 20:38-22:08) yang melewati batas akhir.
+        if (!isDef && !isSkip && !isMuted && !isGate && !b.isCompleted && typeof b.endMins === 'number' && b.endMins > ceilingMins) {
+          const st = document.createElement('span');
+          st.className = 'rcat-pill is-status-warn';
+          st.textContent = 'Melebihi Waktu Tidur';
+          headRight.appendChild(st);
+        }
 
         headEl.appendChild(titleEl);
         headEl.appendChild(headRight);
@@ -11418,57 +11539,64 @@ const toFiniteNum = (v) => {
         }
         row.appendChild(catRow);
 
-        // 3. Sub-Blok Perbandingan Waktu Rencana vs Waktu Bergeser / Aktual (Ringkas Tanpa Pengulangan)
+        // 3. Sub-Blok Waktu: tampilkan 1 kotak saja bila jam tidak berubah, dan 2 kotak pembanding bila bergeser/dipangkas/status khusus
         const timeGrid = document.createElement('div');
         timeGrid.className = 'routine-time-grid';
+        const showRightCompare = isTimeChanged || isSkip || isMuted;
 
         const leftClasses = ['rt-pill', 'is-intended'];
-        if (isTimeChanged || isSkip || isMuted) leftClasses.push('is-overridden');
+        if (showRightCompare) leftClasses.push('is-overridden');
+        else leftClasses.push('is-ontime');
+
+        // [UI-B3A] Hilangkan kotak waktu kedua yang identik ketika jadwal berjalan sesuai rencana.
+        const leftKicker = showRightCompare
+          ? 'JADWAL RENCANA'
+          : (b.isCompleted ? 'JADWAL · SELESAI' : 'JADWAL');
 
         timeGrid.appendChild(buildRoutineTimePillEl(
           leftClasses,
-          'JADWAL RENCANA',
+          leftKicker,
           `${origStart}–${origEnd}`,
           clsInfo.leftSubNote,
           isGate ? 'timeline-time' : ''
         ));
 
-        const rightClasses = ['rt-pill', 'is-actual'];
-        let rightKicker = 'WAKTU BERJALAN';
-        let rightVal = `${actualStart}–${actualEnd}`;
-        let rightSub = '';
+        if (showRightCompare) {
+          const rightClasses = ['rt-pill', 'is-actual'];
+          let rightKicker = 'WAKTU BERJALAN';
+          let rightVal = `${actualStart}–${actualEnd}`;
+          let rightSub = '';
 
-        if (isSkip) {
-          rightClasses.push('is-skipped');
-          rightKicker = 'STATUS HARI INI';
-          rightVal = 'Dilewati';
-          rightSub = b.reason || 'Bentrok dengan jadwal tetap';
-        } else if (isMuted) {
-          rightClasses.push('is-muted');
-          rightKicker = 'STATUS AKTIVITAS';
-          rightVal = 'Nonaktif';
-          rightSub = 'Tidak aktif pada jadwal';
-        } else if (isTimeChanged) {
-          rightClasses.push(isDef ? 'is-deferred' : 'is-shifted');
-          if (shiftMins > 0 && compFrom) rightKicker = 'WAKTU BERGESER & DIPANGKAS';
-          else if (shiftMins > 0) rightKicker = 'WAKTU BERGESER';
-          else if (compFrom) rightKicker = 'DURASI DIPANGKAS';
-          else rightKicker = isDef ? 'WAKTU BERJALAN' : 'WAKTU AKTUAL';
+          if (isSkip) {
+            rightClasses.push('is-skipped');
+            // [UI-B3B] Gunakan 'STATUS JADWAL' ketika pengguna melihat hari selain hari ini.
+            rightKicker = isToday ? 'STATUS HARI INI' : 'STATUS JADWAL';
+            rightVal = 'Dilewati';
+            rightSub = b.reason || 'Bentrok dengan jadwal tetap';
+          } else if (isMuted) {
+            rightClasses.push('is-muted');
+            rightKicker = 'STATUS AKTIVITAS';
+            rightVal = 'Nonaktif';
+            rightSub = 'Tidak aktif pada jadwal';
+          } else {
+            rightClasses.push(isDef ? 'is-deferred' : 'is-shifted');
+            if (shiftMins > 0 && compFrom) rightKicker = 'WAKTU BERGESER & DIPANGKAS';
+            else if (shiftMins > 0) rightKicker = 'WAKTU BERGESER';
+            else if (compFrom) rightKicker = 'DURASI DIPANGKAS';
+            else rightKicker = isDef ? 'WAKTU BERJALAN' : 'WAKTU AKTUAL';
 
-          if (shiftMins > 0) {
-            rightSub = `${'Geser'} ${shiftMins} menit`;
+            if (shiftMins > 0) {
+              rightSub = `Geser ${shiftMins} menit`;
+            }
           }
-        } else {
-          rightClasses.push('is-ontime');
-          rightKicker = b.isCompleted ? 'WAKTU BERJALAN · SELESAI' : 'WAKTU BERJALAN';
-        }
 
-        timeGrid.appendChild(buildRoutineTimePillEl(
-          rightClasses,
-          rightKicker,
-          rightVal,
-          rightSub
-        ));
+          timeGrid.appendChild(buildRoutineTimePillEl(
+            rightClasses,
+            rightKicker,
+            rightVal,
+            rightSub
+          ));
+        }
         row.appendChild(timeGrid);
 
         // 4. Tombol Aksi
@@ -11588,7 +11716,6 @@ const toFiniteNum = (v) => {
       const hifzModeBtn = document.getElementById('hifzModeToggleBtn');
       const hifzCorpusSec = document.getElementById('hifzCorpusSection');
       const sabaqAccTitle = document.getElementById('sabaqAccordionTitle');
-      const detachedSabaqTitle = document.getElementById('detachedSabaqTitle');
       const lblSabaqTargetJuz = document.getElementById('lblSabaqTargetJuz');
       const manzilAccSec = document.getElementById('manzilAccordionSection');
 
@@ -11600,7 +11727,6 @@ const toFiniteNum = (v) => {
           : 'MODE BACAAN';
       }
       if (sabaqAccTitle) sabaqAccTitle.textContent = isHifzActive ? 'Hafalan Baru (Sabaq)' : 'Target Bacaan';
-      if (detachedSabaqTitle) detachedSabaqTitle.textContent = isHifzActive ? 'Target Hafalan Baru' : 'Target Bacaan Harian';
       if (lblSabaqTargetJuz) lblSabaqTargetJuz.textContent = isHifzActive ? 'Cakupan hafalan' : 'Cakupan bacaan';
     
       if (dom.selSabaqTargetJuz) dom.selSabaqTargetJuz.value = String(s.targetJuz);
@@ -11640,7 +11766,11 @@ const toFiniteNum = (v) => {
         ? 'Hafalan > 7 Juz: muraja\'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).'
         : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace()} halaman/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
 
-      if (hifzCorpusSec) hifzCorpusSec.classList.toggle('is-section-disabled', !isHifzActive);
+      // [UI-B4C] Sembunyikan seluruh bagian khusus Hafalan (Daftar Sabqi/Manzil, Minggu, Stop Sabaq, Manzil) saat Mode Bacaan aktif.
+      if (hifzCorpusSec) {
+        hifzCorpusSec.classList.toggle('is-section-disabled', !isHifzActive);
+        hifzCorpusSec.classList.toggle('hidden', !isHifzActive);
+      }
       dom.btnShowSabqiList.disabled = !isHifzActive;
       dom.btnShowManzilList.disabled = !isHifzActive;
       if (isHifzActive) {
@@ -11682,11 +11812,21 @@ const toFiniteNum = (v) => {
         if (document.activeElement !== dom.inpSabaqPage) dom.inpSabaqPage.value = String(s.currentPage);
         dom.sabaqHalfSlotRow.classList.toggle('hidden', s.mode !== 'half_page');
         dom.sabaqQuarterSlotRow.classList.toggle('hidden', s.mode !== 'quarter_page');
+        // [FIX-PG1-PG2-QUARTER-LABELS] Sesuaikan label 1/4 halaman di dropdown dengan jumlah baris aktual Hal. 1 & 2 (8 baris) vs 3-604 (15 baris).
+        const qSelEl = document.getElementById('selSabaqQuarterSlot');
+        if (qSelEl && qSelEl.options) {
+          Array.from(qSelEl.options).forEach((opt, idx) => {
+            const div = getPageDivisionLineRange(s.currentPage, 'quarter_page', idx);
+            opt.textContent = formatBarisSpanText(div.startLine, div.endLine);
+          });
+        }
         dom.sabaqMultiPageRow.classList.toggle('hidden', s.mode !== 'multi_page');
         if (s.mode === 'multi_page' && document.activeElement !== dom.inpSabaqPagesPerDay) dom.inpSabaqPagesPerDay.value = String(s.pagesPerDay);
         document.querySelectorAll('.sslot-opt').forEach((btn) => btn.classList.toggle('selected', Number(btn.getAttribute('data-sslot')) === s.subSlot));
       }
 
+      const sundayRowEl = dom.toggleSundaySabaqBtn && dom.toggleSundaySabaqBtn.parentElement;
+      if (sundayRowEl) sundayRowEl.classList.toggle('hidden', !isHifzActive);
       dom.toggleSundaySabaqBtn.disabled = !isHifzActive;
       dom.toggleSundaySabaqBtn.classList.toggle('selected', isHifzActive && s.sundayNewSabaq);
       dom.toggleSundaySabaqBtn.textContent = !isHifzActive
@@ -11700,7 +11840,10 @@ const toFiniteNum = (v) => {
       const effSetManzilFail = Boolean(appState.manzilFailedToday) && hasSetManzil;
       const effSetSabqiFail = Boolean(appState.sabqiFailedToday) && hasSetSabqi;
       const lockedByDawnFail = isHifzActive && (effSetManzilFail || effSetSabqiFail);
-      if (dom.sabaqFreezeSection) dom.sabaqFreezeSection.classList.toggle('is-section-disabled', !isHifzActive);
+      if (dom.sabaqFreezeSection) {
+        dom.sabaqFreezeSection.classList.toggle('is-section-disabled', !isHifzActive);
+        dom.sabaqFreezeSection.classList.toggle('hidden', !isHifzActive);
+      }
       if (dom.sabaqFreezeToggleBtn) {
         dom.sabaqFreezeToggleBtn.disabled = !isHifzActive || lockedByDawnFail;
         dom.sabaqFreezeToggleBtn.classList.toggle('selected', isHifzActive && !isSabaqFrozen);
@@ -11719,7 +11862,10 @@ const toFiniteNum = (v) => {
             : '');
 
       if (!isHifzActive && manzilAccordionOpen) setHifzAccordion('manzil', false);
-      if (manzilAccSec) manzilAccSec.classList.toggle('is-section-disabled', !isHifzActive);
+      if (manzilAccSec) {
+        manzilAccSec.classList.toggle('is-section-disabled', !isHifzActive);
+        manzilAccSec.classList.toggle('hidden', !isHifzActive);
+      }
       if (dom.manzilDropdownToggleBtn) dom.manzilDropdownToggleBtn.disabled = !isHifzActive;
       if (dom.priorJuzDropdownBtn) dom.priorJuzDropdownBtn.disabled = !isHifzActive;
       if (dom.decDayBtn) dom.decDayBtn.disabled = !isHifzActive;
@@ -11733,7 +11879,8 @@ const toFiniteNum = (v) => {
         const lvMagOn = Boolean(appState.lvMaghribEnabled);
         const lvPace = getActiveLVPace();
         dom.lvMaghribToggle.classList.toggle('selected', lvMagOn);
-        dom.lvMaghribToggle.textContent = lvMagOn ? 'MANZIL MAGHRIB: AKTIF (BAGI SUBUH + MAGHRIB)' : 'MANZIL MAGHRIB: NONAKTIF (SEMUA DI SUBUH)';
+        // [UI-B4B] Ringkas tombol tanpa teks AKTIF/NONAKTIF berulang; status ditunjukkan warna .selected dan #lvSlotHint.
+        dom.lvMaghribToggle.textContent = 'MANZIL MAGHRIB';
         // [FIX-SLOT-HINT-SPELLING] Samakan ejaan 'Subuh' dengan seluruh antarmuka (sebelumnya 'Shubuh').
         dom.lvSlotHint.textContent = lvMagOn
           ? `Membagi ${lvPace} halaman pada Subuh & Maghrib.`
@@ -11750,9 +11897,7 @@ const toFiniteNum = (v) => {
         const pace = hvPace();
         const maghribOn = hvHasMaghribManzil();
         dom.hvMaghribToggle.classList.toggle('selected', maghribOn);
-        dom.hvMaghribToggle.textContent = pace === 2
-          ? 'MANZIL MAGHRIB: WAJIB (2 JUZ/HARI)'
-          : (maghribOn ? 'MANZIL MAGHRIB: AKTIF (BAGI JUZ)' : 'MANZIL MAGHRIB: NONAKTIF (SUBUH SAJA)');
+        dom.hvMaghribToggle.textContent = 'MANZIL MAGHRIB';
         // [FIX-SLOT-HINT-SPELLING] Samakan ejaan 'Subuh' dengan seluruh antarmuka (sebelumnya 'Shubuh').
         dom.hvSlotHint.textContent = pace === 2
           ? '2 Juz dibagi pada Subuh dan Maghrib.'
@@ -11777,6 +11922,8 @@ const toFiniteNum = (v) => {
       document.querySelectorAll('.psrc-opt').forEach((btn) => btn.classList.toggle('selected', btn.getAttribute('data-psrc') === pSrc));
 
       const activePT = schedule.prayerTimes;
+      // [UI-B5A] Sembunyikan 5 pil jam shalat baca-saja saat mode Input Manual aktif karena 5 input di bawahnya menampilkan jam yang sama.
+      if (dom.prayerReadOnlyPills) dom.prayerReadOnlyPills.classList.toggle('hidden', pSrc === 'manual');
       dom.dispSubuh.textContent = activePT.subuh;
       dom.dispDzuhur.textContent = activePT.dzuhur;
       dom.dispAshar.textContent = activePT.ashar;
@@ -11800,7 +11947,8 @@ const toFiniteNum = (v) => {
         if (dom.inpGpsLon && document.activeElement !== dom.inpGpsLon) dom.inpGpsLon.value = Number(loc.lon).toFixed(4);
         dom.gpsMethodSelect.value = appState.gpsMethod || 'kemenag';
         const tzVal = loc.hasFix ? (-now.getTimezoneOffset() / 60) : (loc.tzOffsetHours ?? 7);
-        dom.gpsCoordsText.textContent = `Koordinat: ${Number(loc.lat).toFixed(4)}, ${Number(loc.lon).toFixed(4)} (${loc.label || 'Tersimpan'} · UTC${tzVal >= 0 ? '+' : ''}${tzVal} · Offline)`;
+        // [UI-B5B] Ringkas status GPS tanpa mengulang angka Lintang/Bujur yang sudah terisi di input di atasnya.
+        dom.gpsCoordsText.textContent = `Status: ${loc.label || 'Tersimpan'} · UTC${tzVal >= 0 ? '+' : ''}${tzVal} · Offline`;
       }
 
       // [FIX-PRAYER-HINT-MODE] Sesuaikan keterangan waktu shalat dengan Mode Bacaan vs Mode Hafalan serta aktif/tidaknya Manzil Maghrib.
@@ -12251,7 +12399,11 @@ const toFiniteNum = (v) => {
         const sp = getSabqiItemPageSpan(x);
         return pg >= sp.startPage && pg <= sp.endPage;
       });
-      const finishesPage = /\bBawah\b|\(Baris 13[–-]15\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$/i.test(evText)|| /\(1 halaman\)|\(\d+ halaman\)/i.test(evText);
+      const evBounds = getPageLineBounds(evPg);
+      const evLineSpan = (evicted.mode === 'quarter_page' || evicted.mode === 'half_page') ? parseSabqiPageLineSpan(evicted) : null;
+      const finishesPage = /\bBawah\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$/i.test(evText)
+        || /\(1 halaman\)|\(\d+ halaman\)/i.test(evText)
+        || Boolean(evLineSpan && evLineSpan.endLine >= evBounds.totalLines);
 
       if (evicted.mode === 'multi_page') {
         const span = getSabqiItemPageSpan(evicted);
@@ -12261,13 +12413,15 @@ const toFiniteNum = (v) => {
       } else if (!remCoversPage(evPg)) {
         if (finishesPage) {
           delete targetState.conservedPartialSpans[evPg];
-        } else {
-          let lines = null;
-          if (/\bAtas\b/i.test(evText)) lines = '1–8';
-          else if (/\(Baris 1[–-]4\b|\(K1\b/i.test(evText)) lines = '1–4';
-          else if (/\(Baris 5[–-]8\b|\(K2\b/i.test(evText)) lines = '1–8';
-          else if (/\(Baris 9[–-]12\b|\(K3\b/i.test(evText)) lines = '1–12';
-          if (lines) targetState.conservedPartialSpans[evPg] = { page: evPg, from: null, to: null, label: `Baris ${lines}` };
+        } else if (evLineSpan) {
+          const prevSpan = targetState.conservedPartialSpans[evPg];
+          const sLn = prevSpan ? getPartialStartLine(prevSpan) : evBounds.firstAyahLine;
+          targetState.conservedPartialSpans[evPg] = {
+            page: evPg,
+            from: null,
+            to: null,
+            label: formatBarisSpanText(sLn, Math.max(sLn, evLineSpan.endLine))
+          };
         }
       }
       if (evicted.mode === 'ayah') {
@@ -12402,7 +12556,13 @@ const toFiniteNum = (v) => {
             const nextSabaqPreview = normalizeSabaqState(curDesc.nextState());
             if (Number.isFinite(completedPg)) {
               const isCompletedEnd = nextSabaqPreview.sabaqCompleted || nextSabaqPreview.targetCompleted;
-              const clearFullUnit = /\bBawah\b|\(Baris 13[–-]15\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$|\(1 halaman\)|\(\d+ halaman\)/i.test(completedUnit) || isCompletedEnd;
+              const compBounds = getPageLineBounds(completedPg);
+              const compSpanEnd = (curDesc.mode === 'quarter_page' || curDesc.mode === 'half_page')
+                ? parseSabqiPageLineSpan({ mode: curDesc.mode, approxPage: completedPg, unitShort: completedUnit }).endLine
+                : 0;
+              const clearFullUnit = /\bBawah\b|\(K4\b|^Halaman \d+(?:[–-]\d+)?$|\(1 halaman\)|\(\d+ halaman\)/i.test(completedUnit)
+                || compSpanEnd >= compBounds.totalLines
+                || isCompletedEnd;
               const nextPg = Number(nextSabaqPreview.currentPage);
               if (isCompletedEnd || nextPg === completedPg) {
                 if (clearFullUnit) {
@@ -12652,6 +12812,11 @@ const toFiniteNum = (v) => {
       if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
       if (typeof closePriorJuzPopover === 'function') closePriorJuzPopover();
       if (!(opts && opts.skipNavSync) && typeof syncBottomNavPill === 'function') syncBottomNavPill();
+    }
+
+    // [UI-SCHED-BANNER-CLICK] Mengetuk #scheduleWarnBanner langsung membuka tab Jadwal untuk pemeriksaan cepat.
+    if (dom.scheduleWarnBanner) {
+      dom.scheduleWarnBanner.addEventListener('click', () => openSettingsDrawer('schedule'));
     }
 
     if (dom.openScheduleSheetBtn) {
@@ -13504,14 +13669,7 @@ const toFiniteNum = (v) => {
       showDrawerToast('METODE HISAB DIPERBARUI');
     });
 
-    dom.presetBandungBtn.addEventListener('click', () => {
-      cancelPendingGpsRequest();
-      appState.gpsLocation = { lat: -6.9175, lon: 107.6191, label: 'Default Bandung', tzOffsetHours: 7, hasFix: false };
-      saveState(appState);
-      syncSettingsDrawerUI({ activeOnly: true });
-      render();
-      showDrawerToast('KOORDINAT BANDUNG DITERAPKAN');
-    });
+
 
     function applyGpsCoordinates(lat, lon, label, hasFix) {
       const estimatedTz = Math.max(-12, Math.min(14, Math.round(Number(lon) / 15)));

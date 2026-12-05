@@ -6917,12 +6917,14 @@ const toFiniteNum = (v) => {
         });
         return out;
       };
+      // [FIX-P4-MULTI-PARTIAL-HL] Gunakan isOnlyPartialPages(j) agar Juz berisi >=2 halaman parsial tanpa halaman penuh
+      // tidak ikut mengekspansi nomor halaman menjadi 15 baris penuh pada cumRanges/lineRanges.
       const fullCumRangesOfJuz = (j) => getPagesAndPartialsCumRanges(
-        j.onlyPartialPage ? [] : expandPageRuns(j.pages),
+        isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages),
         getPartialsOf(j)
       );
       const fullHighlightOfJuz = (j) => getPagesAndPartialsHighlight(
-        j.onlyPartialPage ? [] : expandPageRuns(j.pages),
+        isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages),
         getPartialsOf(j)
       );
       // [FIX-P4-PARTIAL-CUE] Kumpulkan halaman parsial yang batas akhirnya tersembunyi oleh kotak MULAI–SELESAI
@@ -7068,7 +7070,8 @@ const toFiniteNum = (v) => {
             pagesLabel: pagesText(j1), ayahRange: ayahText(j1),
             startText: bStart.primary, startSub: bStart.secondary,
             finishText: bFinish.primary, finishSub: bFinish.secondary,
-            j1PartialNote: buildHiddenPartialsCue(j1.juz, expandPageRuns(j1.pages), getPartialsOf(j1)),
+            // [FIX-P4-PARTIAL-ONLY-CUE] Juz dengan 1 halaman parsial saja sudah tampil di MULAI–SELESAI tanpa catatan berulang.
+            j1PartialNote: buildHiddenPartialsCue(j1.juz, isOnlyPartialPages(j1) ? [] : expandPageRuns(j1.pages), getPartialsOf(j1)),
             dawnPartialNote: split.dawnPart.partialCue || '',
             cumRanges: fullCumRangesOfJuz(j1),
             ...fullHighlightOfJuz(j1),
@@ -7086,10 +7089,10 @@ const toFiniteNum = (v) => {
         const b2F = finishBoundOfJuz(j2);
         const j1Ps = getPartialsOf(j1);
         const j2Ps = getPartialsOf(j2);
-        const j1PartialNote = j1Ps.length
-          ? `Termasuk Juz ${j1.juz} ${j1Ps.map((x) => `Hal. ${x.page} (${x.label})`).join(' & ')}.`
-          : '';
-        const j2PartialNote = buildHiddenPartialsCue(j2.juz, expandPageRuns(j2.pages), j2Ps);
+        // [FIX-P4-2JUZ-CUE] Pada 2 Juz/hari, Subuh menampilkan batas j1 (b1S->b1F), sehingga parsial di ekor j1
+        // tidak perlu diulang jika sudah ditunjukkan oleh SELESAI; hanya parsial tersembunyi/internal yang dicantumkan.
+        const j1PartialNote = buildHiddenPartialsCue(j1.juz, isOnlyPartialPages(j1) ? [] : expandPageRuns(j1.pages), j1Ps);
+        const j2PartialNote = buildHiddenPartialsCue(j2.juz, isOnlyPartialPages(j2) ? [] : expandPageRuns(j2.pages), j2Ps);
         const dawnRanges = fullCumRangesOfJuz(j1);
         const magRanges = fullCumRangesOfJuz(j2);
         const dawnHl = fullHighlightOfJuz(j1);
@@ -7119,7 +7122,8 @@ const toFiniteNum = (v) => {
         pagesLabel: pagesText(j), ayahRange: ayahText(j),
         startText: bStart.primary, startSub: bStart.secondary,
         finishText: bFinish.primary, finishSub: bFinish.secondary,
-        j1PartialNote: buildHiddenPartialsCue(j.juz, expandPageRuns(j.pages), getPartialsOf(j)),
+        // [FIX-P4-PARTIAL-ONLY-CUE] Abaikan fullPgList bila seluruh halaman pada Juz berupa parsial.
+        j1PartialNote: buildHiddenPartialsCue(j.juz, isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages), getPartialsOf(j)),
         dawnPartialNote: split.dawnPart.partialCue || '',
         cumRanges: fullCumRangesOfJuz(j),
         ...fullHighlightOfJuz(j),
@@ -8396,7 +8400,12 @@ const toFiniteNum = (v) => {
       if (winRec && Number.isFinite(Number(winRec.startedAtMs))) {
         const startedDt = new Date(Number(winRec.startedAtMs));
         const startedMins = startedDt.getHours() * 60 + startedDt.getMinutes();
-        const stepRec = appState.blockTimers && appState.blockTimers[`primary_hifz_step_${stepIdx}`];
+        // [FIX-BACAAN-WINDOW-DRIFT] Pada Mode Bacaan, timer berjalan disimpan di blockTimers.primary_hifz (bukan primary_hifz_step_0);
+        // fallback diperlukan agar jam selesai tidak bergeser +1 menit setiap menit selama timer aktif.
+        const stepRec = appState.blockTimers && (
+          appState.blockTimers[`primary_hifz_step_${stepIdx}`]
+          || (!appState.hifzEnabled && appState.blockTimers.primary_hifz)
+        );
 
         let liveFloorEnd;
         if (stepRec && Number.isFinite(Number(stepRec.startedAtMs))) {
@@ -10016,17 +10025,25 @@ const toFiniteNum = (v) => {
           const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
           const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
           const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
+          // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
+          const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
+          const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
+          const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
 
           dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
-          dom.blockProtocol.textContent = block.protocol;
+          dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
 
           if (effTarget) {
             const hasRxBounds = Boolean(effTargetStart && effTargetFinish);
             dom.hifzPrescriptionBox.classList.remove('hidden');
             dom.prescriptionKicker.textContent = sleepReadPreview
-              ? 'PRATINJAU TARGET BACAAN BESOK'
+              ? (isReadBlockDone
+                  ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
+                  : 'PRATINJAU TARGET BACAAN BESOK')
               : (!isHifzActive
-                  ? 'TARGET BACAAN'
+                  ? (isReadBlockDone
+                      ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
+                      : 'TARGET BACAAN')
                   : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
                       ? 'TARGET MANZIL MAGHRIB'
                       : 'TARGET HAFALAN'));
@@ -11871,7 +11888,15 @@ const toFiniteNum = (v) => {
     // [FIX-SETTINGS-FREEZE] Sakelar Pengaturan 'Stop Hafalan Baru' bertahan sampai dimatikan,
     // namun terkunci apabila hari ini Manzil atau Sabqi gagal saat Subuh.
     function applySabqiFreezeToggle(targetState) {
-      if (appState.manzilFailedToday || appState.sabqiFailedToday) {
+      // [FIX-STALE-FAIL-UNLOCK] Selaraskan kunci dengan keberadaan target Manzil/Sabqi hari ini
+      // (sama dengan syncSettingsDrawerUI & #freezeBanner) agar penghapusan target tidak meninggalkan kunci usang.
+      const nowFreeze = new Date();
+      const curFreezeSched = buildDailySchedule(nowFreeze);
+      const hasManzilNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[0] && curFreezeSched.hifz.steps[0].hasManzilTarget);
+      const hasSabqiNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[1] && curFreezeSched.hifz.steps[1].hasSabqiTarget);
+      const effManzilFail = Boolean(appState.manzilFailedToday) && hasManzilNow;
+      const effSabqiFail = Boolean(appState.sabqiFailedToday) && hasSabqiNow;
+      if (effManzilFail || effSabqiFail) {
         showDrawerToast('TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK');
         return;
       }
@@ -13003,7 +13028,7 @@ const toFiniteNum = (v) => {
 
     dom.settingsPhaseDayInput.addEventListener('change', () => setManzilDayDirect(dom.settingsPhaseDayInput.value));
 
-    function updateDetachedSabaq(patch, rebuildSabqi = true, toastText = 'SABAQ DIPERBARUI', clearReview = false) {
+    function updateDetachedSabaq(patch, rebuildSabqi = true, toastText = null, clearReview = false) {
       const merged = normalizeSabaqState({ ...(appState.sabaq || getDefaultSabaqState()), ...patch });
       appState.sabaq = merged;
       if (clearReview) {
@@ -13035,14 +13060,17 @@ const toFiniteNum = (v) => {
       saveState(appState);
       syncSettingsDrawerUI();
       render();
-      if (toastText) showDrawerToast(toastText);
+      // [FIX-BACAAN-TOAST] Sesuaikan istilah toast dengan Mode Bacaan vs Mode Hafalan.
+      const resolvedToast = toastText === null ? (appState.hifzEnabled ? 'SABAQ DIPERBARUI' : 'BACAAN DIPERBARUI') : toastText;
+      if (resolvedToast) showDrawerToast(resolvedToast);
     }
 
     document.querySelectorAll('.smode-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
         const newMode = btn.getAttribute('data-smode');
         const cur = normalizeSabaqState(appState.sabaq);
-        updateDetachedSabaq(computeModeSwitchPatch(cur, newMode), false, `MODE SABAQ: ${newMode.replace('_', ' ').toUpperCase()}`);
+        const modePrefix = appState.hifzEnabled ? 'MODE SABAQ' : 'MODE BACAAN';
+        updateDetachedSabaq(computeModeSwitchPatch(cur, newMode), false, `${modePrefix}: ${newMode.replace('_', ' ').toUpperCase()}`);
       });
     });
 
@@ -13050,7 +13078,8 @@ const toFiniteNum = (v) => {
       const cur = normalizeSabaqState(appState.sabaq);
       const juz = Number(dom.selSabaqTargetJuz.value) || 0;
       const validSabqi = getValidSabqiHistory(appState.sabqiHistory, cur);
-      if (cur.targetJuz > 0 && juz !== cur.targetJuz && validSabqi.length > 0) {
+      // [FIX-BACAAN-JUZ-MODAL] Modal peringatan antrean Sabqi hanya relevan pada Mode Hafalan.
+      if (appState.hifzEnabled && cur.targetJuz > 0 && juz !== cur.targetJuz && validSabqi.length > 0) {
         openJuzSwitchConfirmModal(cur, juz, validSabqi.length);
         return;
       }
@@ -13123,6 +13152,7 @@ const toFiniteNum = (v) => {
       pg = Math.max(cur.rangeStartPage, Math.min(cur.rangeEndPage, pg));
       const changedPage = pg !== cur.currentPage;
       const edgeRef = changedPage ? getPageEdgeAyah(pg, 'start') : { s: cur.surahNum, a: cur.startAyah };
+      const pagePrefix = appState.hifzEnabled ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN';
       updateDetachedSabaq({
         currentPage: pg,
         subSlot: changedPage ? 0 : cur.subSlot,
@@ -13130,13 +13160,14 @@ const toFiniteNum = (v) => {
         startAyah: edgeRef.a,
         sabaqCompleted: false,
         targetCompleted: false
-      }, true, `HALAMAN SABAQ ${pg} DIATUR`);
+      }, true, `${pagePrefix} ${pg} DIATUR`);
     });
 
     document.querySelectorAll('.sslot-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
         const slot = Number(btn.getAttribute('data-sslot')) || 0;
-        updateDetachedSabaq({ subSlot: slot, sabaqCompleted: false, targetCompleted: false }, true, 'POSISI SABAQ DIPERBARUI');
+        const posLabel = appState.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
+        updateDetachedSabaq({ subSlot: slot, sabaqCompleted: false, targetCompleted: false }, true, posLabel);
       });
     });
 
@@ -13327,6 +13358,20 @@ const toFiniteNum = (v) => {
           appState.manzilDawnPassedToday = false;
           appState.manzilMaghribPassedToday = false;
           appState.sabqiDawnPassedToday = false;
+        } else if (!appState.manzilDawnPassedToday && !appState.sabqiDawnPassedToday
+            && !appState.manzilFailedToday && !appState.sabqiFailedToday) {
+          // [FIX-BACAAN-TO-HIFZ-UNLOCK] Jika Bacaan Subuh sudah ditandai selesai sebelum pengguna beralih ke Mode Hafalan
+          // pada hari yang sama, buka kembali sesi Subuh agar Manzil, Sabqi & Sabaq hari itu tetap dapat dijalankan.
+          if (Array.isArray(appState.completedBlocksToday)) {
+            appState.completedBlocksToday = appState.completedBlocksToday.filter(
+              (id) => id !== 'primary_hifz' && id !== 'lv_maghrib_manzil' && id !== 'hv_maghrib_manzil'
+            );
+          }
+          if (appState.blockTimers) {
+            delete appState.blockTimers.primary_hifz;
+            delete appState.blockTimers.lv_maghrib_manzil;
+            delete appState.blockTimers.hv_maghrib_manzil;
+          }
         }
         appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
         saveState(appState);
@@ -14474,6 +14519,7 @@ const toFiniteNum = (v) => {
         const sabaqNorm = normalizeSabaqState(appState.sabaq);
         const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm).approxPage : sabaqNorm.currentPage;
         const clampedFb = Math.max(1, Math.min(604, Number(fbPage) || 1));
+        // [FIX-READER-SABAQ-DONE-BADGE] Bedakan Langkah 3 yang sudah tuntas ('Sabaq (selesai)') dari Manzil/Sabqi yang kosong.
         return attachOtherTodayTargets(_alignProtos({
           ranges: [],
           lineRanges: [],
@@ -14482,7 +14528,9 @@ const toFiniteNum = (v) => {
           otherSpans: [],
           targetPage: clampedFb,
           firstRef: getPageEdgeAyah(clampedFb, 'start'),
-          badge: `${names[idx] || 'Hafalan'} (kosong)`,
+          badge: (idx === 2 && !isAuditStep && (sabaqNorm.sabaqCompleted || sabaqNorm.targetCompleted))
+            ? `${names[idx]} (selesai)`
+            : `${names[idx] || 'Hafalan'} (kosong)`,
           sourceKey: keys[idx] || 'manzil'
         }), activeHifz);
       }
