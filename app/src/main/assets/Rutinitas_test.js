@@ -6137,9 +6137,9 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [{ unitShort: 'Halaman 9', approxPage: 9, mode: 'one_page', sabqiDays: 0 }]
   });
-  // Sabqi lulus tetapi Manzil gagal -> Dzuhur TIDAK boleh menyebut "Perbaiki Sabqi" / "Ulangi Sabqi", & #freezeBanner harus memprioritaskan stop hari ini di atas failed_prev
+  // Sabqi lulus tetapi Manzil gagal -> Dzuhur hanya menyebut "Ulangi Manzil" (tidak menyeret Sabqi yang sudah lulus), & #freezeBanner memprioritaskan stop hari ini di atas failed_prev
   assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'daily_dzuhur_hifz');
-  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Ulangi Manzil + Sabqi');
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Ulangi Manzil');
   assert.strictEqual(h.el('freezeReasonText').textContent, 'MANZIL DIULANG BESOK');
   assert.strictEqual(h.el('freezeDayText').textContent, 'SABAQ DIHENTIKAN');
 
@@ -6208,15 +6208,12 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
             if (sabqiCnt === 0 && !sFail) {
               assert.strictEqual(disp.includes('Sabqi'), false, `Teks 'Sabqi' bocor saat antrean 0 pada ${disp}`);
             }
-            if (mFail && sFail) {
-              assert.strictEqual(disp, hasManzil ? 'Ulangi Manzil & Sabqi' : 'Ulangi Sabqi');
-            } else if (mFail) {
-              assert.strictEqual(disp, hasManzil ? 'Ulangi Manzil' : '');
-            } else if (sFail) {
-              assert.strictEqual(disp, 'Ulangi Sabqi');
-            } else {
-              assert.strictEqual(disp, 'Sabaq Dihentikan');
-            }
+            const effM = mFail && hasManzil;
+            const effS = sFail && sabqiCnt > 0;
+            const expectedFrozenText = (effM && effS)
+              ? 'Ulangi Manzil & Sabqi'
+              : (effM ? 'Ulangi Manzil' : (effS ? 'Ulangi Sabqi' : 'Sabaq Dihentikan'));
+            assert.strictEqual(disp, expectedFrozenText);
             frozenMatrixChecks += 1;
 
             if (manualStop) {
@@ -7629,7 +7626,27 @@ test('61. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   const rxP3EmptyMon = h.engine.getPrescription(3, 1, new Date('2026-12-07T05:10:00+07:00')); // Senin
   assert.strictEqual(rxP3EmptyMon.targetShort, 'Halaman 1');
 
-  // Pool kosong dengan 2 halaman parsial berjeda (Hal. 1 & Hal. 3) -> label parsial, #subStepNote tampil, manzilShort terisi
+  // (a) Pool kosong murni dengan 2 halaman parsial (Hal. 1 & Hal. 2, tanpa halaman penuh lulus) -> label '2 HALAMAN PARSIAL', #subStepNote tampil, manzilShort terisi
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 10 },
+    sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: {
+      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+    }
+  });
+  assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
+  const rxP3PartialOnly = h.engine.getPrescription(3, 1, h.now());
+  assert.strictEqual(rxP3PartialOnly.steps[0].label, '1. MANZIL (2 HALAMAN PARSIAL)');
+  assert.ok(rxP3PartialOnly.targetShort.includes('+ Manzil Halaman 1 & 2'));
+  assert.strictEqual(rxP3PartialOnly.targetShort.includes('Belum ada'), false);
+  assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('subStepNote').textContent, 'Halaman 1 (Baris 1–8) & Halaman 2 (Baris 1–4)');
+
+  // (b) Pool 1 halaman penuh (Hal. 2) + 2 parsial berjeda (Hal. 1 & Hal. 3) -> label tetap '1. MANZIL (1 HALAMAN)' dan #subStepNote merinci parsial
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-12-01',
@@ -7641,12 +7658,12 @@ test('61. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
       3: { page: 3, from: null, to: null, label: 'Baris 1–4' }
     }
   });
-  const rxP3PartialOnly = h.engine.getPrescription(3, 1, h.now());
-  assert.strictEqual(rxP3PartialOnly.steps[0].label, '1. MANZIL (2 HALAMAN PARSIAL)');
-  assert.ok(rxP3PartialOnly.targetShort.includes('+ Manzil Halaman 1 & 3'));
-  assert.strictEqual(rxP3PartialOnly.targetShort.includes('Belum ada'), false);
+  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2]);
+  const rxP3MixedGap = h.engine.getPrescription(3, 1, h.now());
+  assert.strictEqual(rxP3MixedGap.steps[0].label, '1. MANZIL (1 HALAMAN)');
+  assert.strictEqual(rxP3MixedGap.targetShort, 'Halaman 11 + Manzil Halaman 2 + halaman 1 & halaman 3');
   assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('subStepNote').textContent, 'Halaman 1 (Baris 1–8) & Halaman 3 (Baris 1–4)');
+  assert.strictEqual(h.el('subStepNote').textContent, 'Putar 1 halaman/hari + halaman 1 (Baris 1–8) & halaman 3 (Baris 1–4).');
 
   // Sapuan split Maghrib Phase 3: poolSize 2..25 x lvPace [10, 20] -> header Step 1 Subuh menampilkan porsi Subuh yang sebenarnya
   let splitLabelChecks = 0;
@@ -7751,7 +7768,7 @@ test('61. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   h.tick();
   assert.strictEqual(h.el('timerModeLabel').textContent, 'TIMER SELESAI · PILIH HASIL');
 
-  // 4. Stale manzilFailedToday / sabqiFailedToday di gerbang 21:15 saat target dihapus/dikosongkan
+  // 4. Stale manzilFailedToday / sabqiFailedToday di gerbang 21:15, #freezeBanner, & Pengaturan saat target dihapus/dikosongkan
   h.setNow('2026-12-01T21:20:00+07:00');
   h.engine.resetState({
     schemaVersion: 10,
@@ -7765,6 +7782,12 @@ test('61. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   });
   assert.strictEqual(h.el('hifzPrescriptionText').textContent.includes('Manzil diulang besok'), false);
   assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Sabqi maju.');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.strictEqual(h.el('sabaqProgressHint').textContent, '');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -7778,6 +7801,12 @@ test('61. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   });
   assert.strictEqual(h.el('hifzPrescriptionText').textContent.includes('Sabqi diulang besok'), false);
   assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil maju.');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.strictEqual(h.el('sabaqProgressHint').textContent, '');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // 5. Matriks #lvSlotHint, #hvSlotHint, #prayerTimingHint (2 mode program x 3 sumber shalat x 2 fase x 2 Maghrib = 24 kombinasi)
   let hintChecks = 0;

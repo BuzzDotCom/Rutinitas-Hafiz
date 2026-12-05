@@ -9787,13 +9787,19 @@ const toFiniteNum = (v) => {
       } else if (isSabaqFrozenNow) {
         dom.freezeBanner.classList.remove('hidden');
         dom.freezeBanner.classList.add('is-sabaq-only');
-        if (appState.manzilFailedToday && appState.sabqiFailedToday) {
+        // [FIX-BANNER-TARGET-EXISTENCE] Selaraskan #freezeBanner dengan Dzuhur & gerbang 21:15 agar flag gagal yang usang
+        // (misal. setelah Juz Hafalan Lama dikosongkan / rentang target dipersempit) tidak menampilkan klaim ulang untuk target kosong.
+        const hasBannerManzil = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[0] && schedule.hifz.steps[0].hasManzilTarget);
+        const hasBannerSabqi = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[1] && schedule.hifz.steps[1].hasSabqiTarget);
+        const effBannerManzilFail = Boolean(appState.manzilFailedToday) && hasBannerManzil;
+        const effBannerSabqiFail = Boolean(appState.sabqiFailedToday) && hasBannerSabqi;
+        if (effBannerManzilFail && effBannerSabqiFail) {
           dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK';
           dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
-        } else if (appState.manzilFailedToday) {
+        } else if (effBannerManzilFail) {
           dom.freezeReasonText.textContent = 'MANZIL DIULANG BESOK';
           dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
-        } else if (appState.sabqiFailedToday) {
+        } else if (effBannerSabqiFail) {
           dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK';
           dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
         } else {
@@ -11658,7 +11664,12 @@ const toFiniteNum = (v) => {
         : (s.sundayNewSabaq ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
 
       const isSabaqFrozen = Boolean(appState.sabaqFrozen);
-      const lockedByDawnFail = isHifzActive && Boolean(appState.manzilFailedToday || appState.sabqiFailedToday);
+      // [FIX-SETTINGS-FAIL-EXISTENCE] Hanya kunci sakelar & tampilkan pesan gagal apabila target Manzil/Sabqi terkait benar-benar masih ada hari ini.
+      const hasSetManzil = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[0] && schedule.hifz.steps[0].hasManzilTarget);
+      const hasSetSabqi = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[1] && schedule.hifz.steps[1].hasSabqiTarget);
+      const effSetManzilFail = Boolean(appState.manzilFailedToday) && hasSetManzil;
+      const effSetSabqiFail = Boolean(appState.sabqiFailedToday) && hasSetSabqi;
+      const lockedByDawnFail = isHifzActive && (effSetManzilFail || effSetSabqiFail);
       if (dom.sabaqFreezeSection) dom.sabaqFreezeSection.classList.toggle('is-section-disabled', !isHifzActive);
       if (dom.sabaqFreezeToggleBtn) {
         dom.sabaqFreezeToggleBtn.disabled = !isHifzActive || lockedByDawnFail;
@@ -11668,9 +11679,9 @@ const toFiniteNum = (v) => {
           : (isSabaqFrozen ? 'TAHAN HAFALAN BARU' : 'TAMBAH HAFALAN BARU');
         dom.sabaqFreezeToggleBtn.setAttribute('aria-pressed', (isHifzActive && !isSabaqFrozen) ? 'true' : 'false');
       }
-      const failSubject = (appState.manzilFailedToday && appState.sabqiFailedToday)
+      const failSubject = (effSetManzilFail && effSetSabqiFail)
         ? 'Manzil dan Sabqi'
-        : (appState.manzilFailedToday ? 'Manzil' : 'Sabqi');
+        : (effSetManzilFail ? 'Manzil' : 'Sabqi');
       dom.sabaqProgressHint.textContent = !isHifzActive
         ? 'Tidak tersedia pada Mode Bacaan.'
         : (lockedByDawnFail
