@@ -5021,7 +5021,15 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
   }
 
   // 4. Uji mode Ayat (Sabaq 2:150 saja, 1 ayat) -> menyorot kata 2:150 pada baris 8 & 9 tanpa menyorot 2:149 atau 2:151
-  h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, ayahsPerDay: 1, currentPage: 23 } });
+  // [FIX-TEST46-RESET-DAYTIME] Kembalikan waktu ke 05:10 dan bersihkan presleep_gate pasca-simulasi 15 hari
+  // agar Pembaca membuka Langkah 3 (Sabaq Hal. 23), bukan pratinjau besok Langkah 1 (Manzil Hal. 1).
+  h.setNow('2026-11-16T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    primarySubStep: 2,
+    sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, ayahsPerDay: 1, currentPage: 23 }
+  });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 4; i += 1) await Promise.resolve();
   const linesAy = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line');
