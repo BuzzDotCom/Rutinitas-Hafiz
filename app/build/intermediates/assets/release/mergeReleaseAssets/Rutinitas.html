@@ -2711,6 +2711,7 @@
       contain: layout style;
     }
 
+    /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform & opacity (GPU compositor, nol reflow max-width/padding/gap/shadow). */
     .nav-pill-btn {
       min-height: 44px;
       min-width: 44px;
@@ -2726,6 +2727,7 @@
       font-weight: 600;
       letter-spacing: -0.01em;
       touch-action: manipulation;
+      transition: transform 90ms ease-out;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -2736,9 +2738,10 @@
     }
 
     .nav-pill-btn:not(.is-active):active {
-  background-color: var(--bg-press);
-  color: var(--text-primary);
-}
+      background-color: var(--bg-press);
+      color: var(--text-primary);
+      transform: scale(0.94);
+    }
 
     .nav-pill-btn svg {
       width: 20px;
@@ -2749,6 +2752,7 @@
       stroke-width: 1.8;
       stroke-linecap: round;
       stroke-linejoin: round;
+      transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .nav-pill-label {
@@ -2756,7 +2760,9 @@
       max-width: 0;
       overflow: hidden;
       opacity: 0;
+      transform: translate3d(-4px, 0, 0);
       white-space: nowrap;
+      transition: opacity 130ms ease-out, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .nav-pill-btn.is-active {
@@ -2765,6 +2771,14 @@
       padding: 0.5rem 1.05rem;
       gap: 0.45rem;
       box-shadow: 0 2px 8px var(--accent-shadow);
+    }
+
+    .nav-pill-btn.is-active:active {
+      transform: scale(0.97);
+    }
+
+    .nav-pill-btn.is-active svg {
+      transform: scale(1.04);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -2777,7 +2791,7 @@
     .nav-pill-btn.is-active .nav-pill-label {
       max-width: 5.5rem;
       opacity: 1;
-      transform: translateX(0);
+      transform: translate3d(0, 0, 0);
     }
 
     html[data-theme="dark"] .floating-pill-nav {
@@ -2794,7 +2808,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .nav-pill-btn, .nav-pill-label {
+      .nav-pill-btn, .nav-pill-btn svg, .nav-pill-label {
         transition: none !important;
       }
     }
@@ -4473,7 +4487,7 @@
      * 1. WAKTU, NORMALISASI KANONIK, VALIDASI & PROFIL 1-3
      * ============================================================================
      */
-    // [REMOVE-FIXED-PRAYER] Opsi 'Jadwal Tetap' dihapus; 'Input Manual' menjadi default resmi jadwal shalat.
+
     const DEFAULT_MANUAL_PRAYER_TIMES = {
       subuh: '04:30',
       dzuhur: '11:50',
@@ -5998,7 +6012,8 @@ const toFiniteNum = (v) => {
     }
 
     function synthesizePreviousSabaqUnit(sabaqInput, minPageFloor = 1) {
-      const s = normalizeSabaqState({ ...sabaqInput, sabaqCompleted: false });
+      // [FIX-SYNTH-PREV-COMPLETED] Bersihkan sabaqCompleted & targetCompleted agar backfill Sabqi selalu menggambarkan unit sebenarnya.
+      const s = normalizeSabaqState({ ...sabaqInput, sabaqCompleted: false, targetCompleted: false });
 
       if (s.mode === 'quarter_page') {
         const prev = { ...s };
@@ -11364,7 +11379,6 @@ const toFiniteNum = (v) => {
 
       // [FIX-HIFZ-SCHEDULE-PILLS]
       // 1. Blok Subuh & Manzil Maghrib (layer === 'hifz', bukan presleep_gate) selalu berjangkar ke waktu shalat,
-      //    termasuk saat Sumber Shalat memakai 'Jadwal Tetap' (sehingga tidak lagi salah menampilkan 'Jadwal Jam').
       // 2. Blok Subuh (b.id === 'primary_hifz') tidak pernah dipangkas kompresor jadwal pada Mode Hafalan maupun Mode Bacaan,
       //    sehingga wajib selalu dilabeli 'Durasi Tetap' (sebelumnya Mode Bacaan salah melabelinya fleksibel karena isPrimaryHifz === false).
       // 3. Semua aktivitas bertimer manual selain gerbang 21:15 (termasuk blok Subuh & Manzil Maghrib yang startGated: true)
@@ -13528,11 +13542,23 @@ const toFiniteNum = (v) => {
       }
       const expandedCompleted = cur.targetCompleted && !cur.sabaqCompleted && end > cur.rangeEndPage;
       if (expandedCompleted) {
-        const resumePg = Math.min(end, cur.currentPage + 1);
-        const resumeRef = getPageEdgeAyah(resumePg, 'start');
-        patch.currentPage = resumePg;
-        patch.surahNum = resumeRef.s;
-        patch.startAyah = resumeRef.a;
+        // [FIX-RANGE-EXPAND-AYAH] Pada mode ayat, lanjutkan tepat 1 ayat sesudah batas akhir sebelumnya
+        // agar tidak melewatkan sisa ayat di halaman tengah maupun mengulang ayat awal halaman bersama (mis. 3:92).
+        if (cur.mode === 'ayah') {
+          const endSurahObj = getSurahByNumber(cur.targetEndSurahNum);
+          const nextAy = cur.targetEndAyah < endSurahObj.ayahs
+            ? { s: cur.targetEndSurahNum, a: cur.targetEndAyah + 1 }
+            : (cur.targetEndSurahNum < 114 ? { s: cur.targetEndSurahNum + 1, a: 1 } : { s: 114, a: 6 });
+          patch.surahNum = nextAy.s;
+          patch.startAyah = nextAy.a;
+          patch.currentPage = Math.max(cur.rangeStartPage, Math.min(end, estimatePageForSurahAyah(nextAy.s, nextAy.a)));
+        } else {
+          const resumePg = Math.min(end, cur.currentPage + 1);
+          const resumeRef = getPageEdgeAyah(resumePg, 'start');
+          patch.currentPage = resumePg;
+          patch.surahNum = resumeRef.s;
+          patch.startAyah = resumeRef.a;
+        }
         patch.subSlot = 0;
       }
       const unchangedEnd = end === cur.rangeEndPage;
@@ -13741,6 +13767,8 @@ const toFiniteNum = (v) => {
         const nextEnabled = !appState.hifzEnabled;
         appState.hifzEnabled = nextEnabled;
         appState.primarySubStep = 0;
+        // [FIX-MODE-SWITCH-UNDO] Kosongkan undoStack saat berganti Mode Bacaan <-> Mode Hafalan agar aksi mode lama tidak dapat di-undo di mode baru.
+        appState.undoStack = [];
         clearPrimaryHifzTimers();
         if (appState.blockTimers && appState.blockTimers.primary_hifz) delete appState.blockTimers.primary_hifz;
         if (!nextEnabled) {

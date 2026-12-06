@@ -8517,10 +8517,19 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   const conflictBoxCss = htmlSource.match(/\.conflict-box\s*\{[\s\S]*?\}/);
   assert.ok(conflictBoxCss && /font-family:\s*var\(--font-mono\)/i.test(conflictBoxCss[0]));
 
-  assert.strictEqual(htmlSource.includes('value="fixed"'), false);
+  // Periksa panel HTML & DOM Sumber Waktu Shalat (kebal terhadap komentar dokumentasi di <script>)
+  const prayerPanelHtml = htmlSource.match(/data-cat-panel="prayer"[\s\S]*?<\/section>/);
+  assert.ok(prayerPanelHtml && !prayerPanelHtml[0].includes('value="fixed"') && !/Jadwal\s+Tetap/i.test(prayerPanelHtml[0]));
   assert.strictEqual(htmlSource.includes('data-psrc="fixed"'), false);
-  assert.strictEqual(htmlSource.includes('Jadwal Tetap'), false);
+  assert.strictEqual(h.el('selPrayerSource').options.some((o) => o.value === 'fixed' || /Jadwal Tetap/i.test(o.textContent)), false);
+  assert.strictEqual(h.document.querySelectorAll('.psrc-opt').some((b) => b.getAttribute('data-psrc') === 'fixed' || /Jadwal Tetap/i.test(b.textContent)), false);
   assert.strictEqual(h.getState().prayerSource, 'manual');
+
+  // Audit animasi navbar ringan: hanya transform & opacity yang ditransisikan (nol reflow max-width/padding/gap/box-shadow)
+  const navBtnCss = htmlSource.match(/(?:^|\n)\s*\.nav-pill-btn\s*\{[\s\S]*?\}/);
+  assert.ok(navBtnCss && /transition:\s*transform\b/i.test(navBtnCss[0]) && !/(?:max-width|padding|gap|box-shadow)/i.test(navBtnCss[0].match(/transition:[^;]+/i)[0]));
+  const navLabelCss = htmlSource.match(/(?:^|\n)\s*\.nav-pill-label\s*\{[\s\S]*?\}/);
+  assert.ok(navLabelCss && /transition:\s*opacity\b[^;]*transform\b/i.test(navLabelCss[0]) && !/(?:max-width|padding|gap)/i.test(navLabelCss[0].match(/transition:[^;]+/i)[0]));
 
   // 4. Transisi Hifz UPCOMING (continuous kiri->kanan) -> ACTIVE Hifz Dawn (discrete 3-step) -> Non-Target (Tier 1 61m continuous kanan->kiri + fast-path hh:mm:ss->mm:ss) -> Dzuhur Hifz -> Sleep Lock
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
@@ -8774,9 +8783,10 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
       currentPage: 161,
       targetCompleted: true
     },
-    sabqiHistory: [{ unitShort: 'Halaman 161', approxPage: 161, mode: 'one_page', sabqiDays: 6 }],
+    sabqiHistory: [{ unitShort: 'Halaman 142–161', approxPage: 142, mode: 'multi_page', sabqiDays: 6 }],
     customRoutines: []
   });
+  assert.strictEqual(h.getState().hifzPhase, 3);
   h.click('gatePassBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.strictEqual(h.getState().hifzPhase, 4);
@@ -8824,6 +8834,70 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(hLegacy.getState().prayerSource, 'manual');
   assert.strictEqual(hLegacy.getState().manualPrayerTimes.subuh, '04:20');
+
+  // 5. Bug A, B, C: Perluasan rangeEndPage di mode ayah setelah targetCompleted (tengah Hal. 23 & batas bersama Juz 3 3:92),
+  // synthesizePreviousSabaqUnit dengan targetCompleted=true, dan pembersihan undoStack saat ganti Mode Bacaan <-> Hafalan
+  h.setNow('2026-11-16T05:00:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaq: {
+      mode: 'ayah',
+      surahNum: 2,
+      startAyah: 148,
+      targetStartSurahNum: 2,
+      targetStartAyah: 146,
+      targetEndSurahNum: 2,
+      targetEndAyah: 148,
+      rangeStartPage: 23,
+      rangeEndPage: 23,
+      currentPage: 23,
+      targetCompleted: true
+    }
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeEnd', '25');
+  assert.strictEqual(h.getState().sabaq.surahNum, 2);
+  assert.strictEqual(h.getState().sabaq.startAyah, 149);
+  assert.strictEqual(h.getState().sabaq.currentPage, 23);
+  assert.strictEqual(h.getState().sabaq.targetCompleted, false);
+
+  h.engine.setState({
+    sabaq: {
+      mode: 'ayah',
+      targetJuz: 3,
+      rangeStartPage: 42,
+      rangeEndPage: 61,
+      surahNum: 3,
+      startAyah: 92,
+      targetStartSurahNum: 2,
+      targetStartAyah: 253,
+      targetEndSurahNum: 3,
+      targetEndAyah: 92,
+      currentPage: 61,
+      targetCompleted: true
+    }
+  });
+  h.setInput('inpSabaqRangeEnd', '65');
+  assert.strictEqual(h.getState().sabaq.surahNum, 3);
+  assert.strictEqual(h.getState().sabaq.startAyah, 93);
+  assert.strictEqual(h.getState().sabaq.currentPage, 62);
+  assert.strictEqual(h.getState().sabaq.targetCompleted, false);
+
+  const synthPrev = h.ctx.synthesizePreviousSabaqUnit({ mode: 'one_page', currentPage: 5, targetCompleted: true }, 1);
+  assert.strictEqual(synthPrev.currentPage, 4);
+  assert.strictEqual(synthPrev.targetCompleted, false);
+  assert.strictEqual(h.ctx.describeCurrentSabaqUnit(synthPrev).unitShort, 'Halaman 4');
+
+  // Switch Mode Bacaan -> Hafalan membersihkan undoStack lintas mode
+  h.click('hifzModeToggleBtn'); // Hafalan -> Bacaan
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.click('primaryActionBtn');
+  h.click('primaryActionBtn');
+  assert.ok(h.getState().undoStack.length >= 1);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn'); // Bacaan -> Hafalan
+  assert.strictEqual(h.getState().undoStack.length, 0);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
