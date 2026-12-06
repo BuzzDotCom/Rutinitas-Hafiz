@@ -226,6 +226,7 @@
 
     .hidden { display: none !important; }
 
+    /* [UI-MONO-TIME-DURATION] Seluruh tampilan jam, rentang waktu, dan durasi memakai JetBrains Mono + tabular-nums secara konsisten. */
     .font-mono-tabular,
     .top-clock-val,
     .substep-time,
@@ -243,7 +244,10 @@
     .stepper-btn,
     .day-type-input,
     .stepper-max,
-    .hv-row-top {
+    .hv-row-top,
+    #vizDayLabel,
+    #vizLoadBreakdown,
+    #selSubuhOffset + .cselect-trigger {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
     }
@@ -267,19 +271,19 @@
       flex: 1;
     }
 
-    /* [UI-HOME-FIXED-BLOCK] Jam & shalat 1 baris ketat agar tinggi header tidak pernah berubah. */
+    /* [UI-HOME-FIXED-BLOCK] Jam & shalat 1 baris ketat memakai JetBrains Mono agar waktu shalat selaras dengan jam utama. */
     .top-clock-prayer {
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.7rem, 3.2vw, 0.78rem);
+      font-size: clamp(0.66rem, 2.95vw, 0.75rem);
       font-weight: 500;
-      letter-spacing: -0.005em;
+      letter-spacing: -0.015em;
       line-height: 1.4;
       color: var(--text-muted);
       display: flex;
       flex-wrap: nowrap;
       align-items: baseline;
-      gap: 0.25rem 0.45rem;
+      gap: 0.25rem 0.35rem;
       white-space: nowrap;
       overflow: hidden;
     }
@@ -382,11 +386,11 @@
       border-radius: 9999px;
       background-color: var(--accent-soft);
       border: 1px solid var(--accent-border);
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 600;
-      letter-spacing: 0.01em;
+      letter-spacing: 0;
       color: var(--accent-text);
       white-space: nowrap;
       max-width: 100%;
@@ -489,6 +493,7 @@
     .block-title {
       width: 100%;
       font-size: var(--title-fs);
+      font-family: var(--font-mono);
       line-height: 1.2;
       font-weight: 700;
       letter-spacing: -0.025em;
@@ -778,9 +783,9 @@
     }
 
     .timer-label {
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.66rem;
+      font-size: 0.62rem;
       font-weight: 600;
       color: var(--text-muted);
       line-height: 1.2;
@@ -797,7 +802,7 @@
     .btn-reset-timer {
       width: 100%;
       min-height: 36px;
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-secondary);
@@ -854,9 +859,9 @@
     }
 
     .window-subtimer-kicker {
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.64rem;
+      font-size: 0.6rem;
       font-weight: 600;
       color: var(--text-muted);
       line-height: 1.2;
@@ -896,6 +901,7 @@
       border: 1px solid transparent;
       background-color: var(--accent);
       color: var(--accent-ink);
+      font-family: var(--font-mono);
       font-weight: 600;
       font-size: 0.88rem;
       letter-spacing: -0.005em;
@@ -1018,7 +1024,7 @@
       justify-content: center;
       text-align: center;
       line-height: 1.35;
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-size: 0.74rem;
       font-weight: 500;
       color: var(--text-muted);
@@ -1951,6 +1957,7 @@
 
     .rt-pill.is-actual.is-shifted .rt-pill-sub,
     .rt-pill.is-actual.is-deferred .rt-pill-sub {
+      font-family: var(--font-mono);
       color: var(--accent-text);
       font-weight: 600;
     }
@@ -2043,9 +2050,9 @@
       border-radius: var(--radius-md);
       border: 1px solid var(--accent-border);
       background-color: var(--accent-soft);
-      font-family: var(--font-sans);
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
       line-height: 1.45;
       color: var(--accent-text);
@@ -3993,25 +4000,23 @@
           <div>
             <label for="selPrayerSource" class="field-label">Sumber Waktu Shalat</label>
             <select id="selPrayerSource" class="dark-select" aria-label="Sumber Waktu Shalat">
-              <option value="fixed">Jadwal Tetap</option>
               <option value="manual">Input Manual</option>
               <option value="gps">Lokasi GPS (Otomatis)</option>
             </select>
-            <div class="grid-3 sr-only">
-              <button type="button" data-psrc="fixed" class="opt-btn psrc-opt">JADWAL TETAP</button>
+            <div class="grid-2 sr-only">
               <button type="button" data-psrc="manual" class="opt-btn psrc-opt">INPUT MANUAL</button>
               <button type="button" data-psrc="gps" class="opt-btn psrc-opt">LOKASI GPS</button>
             </div>
 
-            <div id="prayerReadOnlyPills" class="grid-5" style="margin-top:0.5rem;">
-              <div class="prayer-pill"><div class="prayer-cell-lbl">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:45</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">12:00</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:15</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">18:00</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:15</div></div>
+            <div id="prayerReadOnlyPills" class="grid-5 hidden" style="margin-top:0.5rem;">
+              <div class="prayer-pill"><div class="prayer-cell-lbl">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:30</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:10</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">17:55</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:08</div></div>
             </div>
 
-            <div id="manualPrayerPanel" class="prayer-subbox hidden">
+            <div id="manualPrayerPanel" class="prayer-subbox">
               <div class="grid-5">
                 <div class="prayer-time-cell"><span class="prayer-cell-lbl">SUBUH</span><input type="time" id="inpSubuh" class="prayer-time-input" value="04:30"></div>
                 <div class="prayer-time-cell"><span class="prayer-cell-lbl">DZUHUR</span><input type="time" id="inpDzuhur" class="prayer-time-input" value="11:50"></div>
@@ -4040,7 +4045,7 @@
               </div>
             </div>
 
-            <div id="subuhOffsetSection" style="margin-top:0.85rem;" class="settings-section-block hidden">
+            <div id="subuhOffsetSection" style="margin-top:0.85rem;" class="settings-section-block">
               <div class="input-row">
                 <label for="selSubuhOffset" class="field-label" style="margin-bottom:0;">Jeda Mulai Setelah Subuh</label>
                 <select id="selSubuhOffset" class="dark-select" style="width:9.5rem;flex-shrink:0;" aria-label="Jeda Mulai Setelah Subuh">
@@ -4061,7 +4066,7 @@
             </div>
 
             <p id="prayerTimingHint" class="field-hint">
-              Jadwal tetap. Beralih ke Input Manual atau Lokasi GPS untuk menggeser otomatis Hafalan Subuh &amp; Manzil Maghrib.
+              Bacaan Subuh mulai pukul 04:45 (Subuh +15 menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.
             </p>
           </div>
         </section>
@@ -4438,12 +4443,13 @@
      * 1. WAKTU, NORMALISASI KANONIK, VALIDASI & PROFIL 1-3
      * ============================================================================
      */
-    const FIXED_PRAYER_TIMES = {
-      subuh: '04:45',
-      dzuhur: '12:00',
-      ashar: '15:15',
-      maghrib: '18:00',
-      isya: '19:15'
+    // [REMOVE-FIXED-PRAYER] Opsi 'Jadwal Tetap' dihapus; 'Input Manual' menjadi default resmi jadwal shalat.
+    const DEFAULT_MANUAL_PRAYER_TIMES = {
+      subuh: '04:30',
+      dzuhur: '11:50',
+      ashar: '15:10',
+      maghrib: '17:55',
+      isya: '19:08'
     };
 
     const PRAYER_METHODS = {
@@ -4697,23 +4703,20 @@
     }
 
     function getActivePrayerTimes(dateObj = new Date()) {
-      const src = (appState && appState.prayerSource) || 'fixed';
-      if (src === 'manual') {
-        const m = (appState && appState.manualPrayerTimes) || {};
-        return {
-          subuh: m.subuh || '04:30',
-          dzuhur: m.dzuhur || '11:50',
-          ashar: m.ashar || '15:10',
-          maghrib: m.maghrib || '17:55',
-          isya: m.isya || '19:08'
-        };
-      }
+      const src = (appState && appState.prayerSource) || 'manual';
       if (src === 'gps') {
         const loc = (appState && appState.gpsLocation) || { lat: -6.9175, lon: 107.6191, tzOffsetHours: 7, hasFix: false };
         const tz = loc.hasFix ? null : (typeof loc.tzOffsetHours === 'number' ? loc.tzOffsetHours : 7);
         return computeAstronomicalPrayerTimes(dateObj, loc.lat, loc.lon, (appState && appState.gpsMethod) || 'kemenag', tz);
       }
-      return { ...FIXED_PRAYER_TIMES };
+      const m = (appState && appState.manualPrayerTimes) || {};
+      return {
+        subuh: m.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh,
+        dzuhur: m.dzuhur || DEFAULT_MANUAL_PRAYER_TIMES.dzuhur,
+        ashar: m.ashar || DEFAULT_MANUAL_PRAYER_TIMES.ashar,
+        maghrib: m.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib,
+        isya: m.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya
+      };
     }
 
     /**
@@ -6417,9 +6420,18 @@ const toFiniteNum = (v) => {
           const endLn = getPartialEndLine(ps);
           const curLn = findMushafAyahLine(ps.page, sabaqNorm.surahNum, sabaqNorm.startAyah, true);
           if (curLn !== null) return curLn > endLn;
+          // [FIX-8LINE-AYAH-BEHIND] Gunakan getPageLineBounds agar Hal. 1 & 2 (8 baris) sebelum quran-mushaf.json termuat
+          // tidak dihitung dengan skala 15 baris yang memicu kebocoran parsial prematur ke Manzil.
+          const bounds = getPageLineBounds(ps.page);
           const onPg = getAyahsOnPage(ps.page);
           const idx = onPg.findIndex((x) => x.s === sabaqNorm.surahNum && x.a === sabaqNorm.startAyah);
-          if (idx > 0 && onPg.length > 0) return (Math.floor((idx / onPg.length) * 15) + 1) > endLn;
+          if (idx > 0 && onPg.length > 0) {
+            if (bounds.ayahNums && bounds.ayahNums.length) {
+              const k = bounds.ayahNums.length;
+              return bounds.ayahNums[Math.min(k - 1, Math.floor((idx / onPg.length) * k))] > endLn;
+            }
+            return (Math.floor((idx / onPg.length) * bounds.totalLines) + 1) > endLn;
+          }
           return false;
         }
         if (sabaqNorm.mode === 'half_page' || sabaqNorm.mode === 'quarter_page') {
@@ -7159,17 +7171,21 @@ const toFiniteNum = (v) => {
       };
       const splitSingleJuz = (j) => {
         const ps = getPartialsOf(j);
+        // [FIX-P4-SPLIT-PARTIAL-START] Gunakan getPartialStartLine (bukan hardcoded Baris 1) agar halaman awal surah
+        // (mis. Hal. 582 Baris 1-2 judul + Basmalah, ayat mulai Baris 3) tidak memecah bagian Subuh ke baris kosong tanpa ayat.
         if (j.onlyPartialPage) {
           const p = j.partialSpan.page;
-          const endLn = getPartialEndLine(j.partialSpan);
-          const midLn = Math.max(1, Math.floor(endLn / 2));
-          const dS = formatPageLineBoundary(p, 1, true);
+          const startLn = getPartialStartLine(j.partialSpan);
+          const endLn = Math.max(startLn, getPartialEndLine(j.partialSpan));
+          const midLn = Math.max(startLn, Math.floor((startLn + endLn) / 2));
+          const magStartLn = startLn < endLn ? Math.min(endLn, midLn + 1) : startLn;
+          const dS = formatPageLineBoundary(p, startLn, true);
           const dF = formatPageLineBoundary(p, midLn, false);
-          const mS = formatPageLineBoundary(p, Math.min(endLn, midLn + 1), true);
+          const mS = formatPageLineBoundary(p, magStartLn, true);
           const mF = formatPageLineBoundary(p, endLn, false);
           return {
-            dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Atas · ${j.partialSpan.label}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, 1, p, midLn), lineRanges: makePageLineRanges(p, 1, p, midLn), ayahCumRanges: [] },
-            maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Bawah · ${j.partialSpan.label}`, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, Math.min(endLn, midLn + 1), p, endLn), lineRanges: makePageLineRanges(p, Math.min(endLn, midLn + 1), p, endLn), ayahCumRanges: [] }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Atas · ${j.partialSpan.label}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, startLn, p, midLn), lineRanges: makePageLineRanges(p, startLn, p, midLn), ayahCumRanges: [] },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Bawah · ${j.partialSpan.label}`, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, magStartLn, p, endLn), lineRanges: makePageLineRanges(p, magStartLn, p, endLn), ayahCumRanges: [] }
           };
         }
         if (isOnlyPartialPages(j) && ps.length >= 2) {
@@ -7178,9 +7194,9 @@ const toFiniteNum = (v) => {
           const mPs = ps.slice(splitAt);
           const dList = dPs.map((x) => x.page).join(' & ');
           const mList = mPs.map((x) => x.page).join(' & ');
-          const dS = formatPageLineBoundary(dPs[0].page, 1, true);
+          const dS = formatPageLineBoundary(dPs[0].page, getPartialStartLine(dPs[0]), true);
           const dF = formatPageLineBoundary(dPs[dPs.length - 1].page, getPartialEndLine(dPs[dPs.length - 1]), false);
-          const mS = formatPageLineBoundary(mPs[0].page, 1, true);
+          const mS = formatPageLineBoundary(mPs[0].page, getPartialStartLine(mPs[0]), true);
           const mF = formatPageLineBoundary(mPs[mPs.length - 1].page, getPartialEndLine(mPs[mPs.length - 1]), false);
           return {
             dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: dPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], dPs), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], dPs), ...getPagesAndPartialsHighlight([], dPs) },
@@ -7204,7 +7220,7 @@ const toFiniteNum = (v) => {
           const trail = ps.filter((x) => x.page > p);
           if (lead.length && !trail.length) {
             const dList = lead.map((x) => x.page).join(' & ');
-            const dS = formatPageLineBoundary(lead[0].page, 1, true);
+            const dS = formatPageLineBoundary(lead[0].page, getPartialStartLine(lead[0]), true);
             const dF = formatPageLineBoundary(lead[lead.length - 1].page, getPartialEndLine(lead[lead.length - 1]), false);
             const mS = formatPageLineBoundary(p, 1, true);
             const mF = formatPageLineBoundary(p, 15, false);
@@ -7217,7 +7233,7 @@ const toFiniteNum = (v) => {
             const mList = trail.map((x) => x.page).join(' & ');
             const dS = formatPageLineBoundary(p, 1, true);
             const dF = formatPageLineBoundary(p, 15, false);
-            const mS = formatPageLineBoundary(trail[0].page, 1, true);
+            const mS = formatPageLineBoundary(trail[0].page, getPartialStartLine(trail[0]), true);
             const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
             return {
               dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
@@ -7226,9 +7242,9 @@ const toFiniteNum = (v) => {
           }
           const leadList = lead.map((x) => x.page).join(' & ');
           const trailList = trail.map((x) => x.page).join(' & ');
-          const dS = formatPageLineBoundary(lead[0].page, 1, true);
+          const dS = formatPageLineBoundary(lead[0].page, getPartialStartLine(lead[0]), true);
           const dF = formatPageLineBoundary(p, 15, false);
-          const mS = formatPageLineBoundary(trail[0].page, 1, true);
+          const mS = formatPageLineBoundary(trail[0].page, getPartialStartLine(trail[0]), true);
           const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
           return {
             dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, partialCue: buildHiddenPartialsCue(j.juz, [p], lead), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
@@ -7253,8 +7269,9 @@ const toFiniteNum = (v) => {
         const dawnTail = dawnPs.length ? ` + halaman ${dawnPs.map((x) => x.page).join(' & ')}` : '';
         const magTail = magPs.length ? ` + halaman ${magPs.map((x) => x.page).join(' & ')}` : '';
         const dawnEndAttach = dawnPs.find((x) => x.page === dawnPages[dawnPages.length - 1] + 1);
-        const dStartPg = (dawnPs.length && dawnPs[0].page < dawnPages[0]) ? dawnPs[0].page : dawnPages[0];
-        const dS = formatPageLineBoundary(dStartPg, 1, true);
+        const dawnLeadAttach = (dawnPs.length && dawnPs[0].page < dawnPages[0]) ? dawnPs[0] : null;
+        const dStartPg = dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0];
+        const dS = formatPageLineBoundary(dStartPg, dawnLeadAttach ? getPartialStartLine(dawnLeadAttach) : 1, true);
         const dF = dawnEndAttach
           ? formatPageLineBoundary(dawnEndAttach.page, getPartialEndLine(dawnEndAttach), false)
           : formatPageLineBoundary(dawnPages[dawnPages.length - 1], 15, false);
@@ -7398,27 +7415,16 @@ const toFiniteNum = (v) => {
     function getDawnHifzWindow(prayerTimes) {
       // Mode Bacaan hanya memakai blok 30 menit di Subuh; Mode Hafalan memakai 90 menit (3 langkah).
       const durationMins = (appState && appState.hifzEnabled) ? 90 : 30;
-      const src = (appState && appState.prayerSource) || 'fixed';
-      if (src === 'fixed') {
-        const startMins = toMinutes('05:00');
-        return { startMins, durationMins, windowStart: minutesToHHMM(startMins), windowEnd: minutesToHHMM(startMins + durationMins) };
-      }
-      const subuhMins = toMinutes(prayerTimes.subuh || '04:30');
-      const rawOff = Number(appState.subuhOffsetMins);
+      const subuhMins = toMinutes(prayerTimes.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+      const rawOff = Number(appState && appState.subuhOffsetMins);
       const offsetMins = Number.isFinite(rawOff) ? rawOff : 15;
       const startMins = subuhMins + offsetMins;
       return { startMins, durationMins, windowStart: minutesToHHMM(startMins), windowEnd: minutesToHHMM(startMins + durationMins) };
     }
 
     function getMaghribManzilWindow(prayerTimes) {
-      const src = (appState && appState.prayerSource) || 'fixed';
-      if (src === 'fixed') {
-        const startMins = toMinutes('18:30');
-        const endMins = toMinutes('19:05');
-        return { startMins, endMins, durationMins: endMins - startMins, startStr: '18:30', endStr: '19:05' };
-      }
-      const magMins = toMinutes(prayerTimes.maghrib || '18:00');
-      const isyaMins = toMinutes(prayerTimes.isya || '19:15');
+      const magMins = toMinutes(prayerTimes.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib);
+      const isyaMins = toMinutes(prayerTimes.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya);
       const startMins = magMins + 20;
       const maxBeforeIsya = Math.max(startMins + 20, isyaMins - 5);
       const endMins = Math.min(startMins + 35, maxBeforeIsya);
@@ -8181,9 +8187,9 @@ const toFiniteNum = (v) => {
         activeRoutineProfileId: 'profile_1',
         routineProfiles: getDefaultRoutineProfiles(defRoutines),
         customRoutines: defRoutines,
-        prayerSource: 'fixed',
+        prayerSource: 'manual',
         subuhOffsetMins: 15,
-        manualPrayerTimes: { subuh: '04:30', dzuhur: '11:50', ashar: '15:10', maghrib: '17:55', isya: '19:08' },
+        manualPrayerTimes: { ...DEFAULT_MANUAL_PRAYER_TIMES },
         gpsLocation: { lat: -6.9175, lon: 107.6191, label: 'Default Bandung', tzOffsetHours: 7, hasFix: false },
         gpsMethod: 'kemenag',
         completedDate: getLocalDateString(),
@@ -8259,7 +8265,7 @@ const toFiniteNum = (v) => {
         state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs: Number(activeStepTimer.startedAtMs), durSecs: PRIMARY_HIFZ_WINDOW_SECS };
       }
 
-      if (!['fixed', 'manual', 'gps'].includes(state.prayerSource)) state.prayerSource = 'fixed';
+      if (!['manual', 'gps'].includes(state.prayerSource)) state.prayerSource = 'manual';
       if (!PRAYER_METHODS[state.gpsMethod]) state.gpsMethod = 'kemenag';
       state.subuhOffsetMins = int(state.subuhOffsetMins, 0, 120, 15);
 
@@ -8586,7 +8592,7 @@ const toFiniteNum = (v) => {
     function resolveAnchorStartMins(block, prayerTimes, resolvedMap, fallbackEndMins) {
       const a = block.anchor || { type: 'fixed', time: '09:00' };
       if (a.type === 'prayer') {
-        const pTime = prayerTimes[a.prayer] || FIXED_PRAYER_TIMES[a.prayer] || '12:00';
+        const pTime = prayerTimes[a.prayer] || DEFAULT_MANUAL_PRAYER_TIMES[a.prayer] || '12:00';
         return Math.max(0, toMinutes(pTime) + (Number(a.offsetMins) || 0));
       }
       if (a.type === 'after_block') {
@@ -12050,7 +12056,7 @@ const toFiniteNum = (v) => {
       }
 
       if (needPrayer) {
-        const pSrc = appState.prayerSource || 'fixed';
+        const pSrc = appState.prayerSource === 'gps' ? 'gps' : 'manual';
       document.querySelectorAll('.psrc-opt').forEach((btn) => btn.classList.toggle('selected', btn.getAttribute('data-psrc') === pSrc));
 
       const activePT = schedule.prayerTimes;
@@ -12064,16 +12070,16 @@ const toFiniteNum = (v) => {
 
       dom.manualPrayerPanel.classList.toggle('hidden', pSrc !== 'manual');
       dom.gpsPrayerPanel.classList.toggle('hidden', pSrc !== 'gps');
-      dom.subuhOffsetSection.classList.toggle('hidden', pSrc === 'fixed');
+      dom.subuhOffsetSection.classList.remove('hidden');
 
       if (pSrc === 'manual') {
         const m = appState.manualPrayerTimes || {};
-        dom.inpSubuh.value = m.subuh || '04:30';
-        dom.inpDzuhur.value = m.dzuhur || '11:50';
-        dom.inpAshar.value = m.ashar || '15:10';
-        dom.inpMaghrib.value = m.maghrib || '17:55';
-        dom.inpIsya.value = m.isya || '19:08';
-      } else if (pSrc === 'gps') {
+        dom.inpSubuh.value = m.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh;
+        dom.inpDzuhur.value = m.dzuhur || DEFAULT_MANUAL_PRAYER_TIMES.dzuhur;
+        dom.inpAshar.value = m.ashar || DEFAULT_MANUAL_PRAYER_TIMES.ashar;
+        dom.inpMaghrib.value = m.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib;
+        dom.inpIsya.value = m.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya;
+      } else {
         const loc = appState.gpsLocation || { lat: -6.9175, lon: 107.6191, label: 'Default Bandung', tzOffsetHours: 7, hasFix: false };
         if (dom.inpGpsLat && document.activeElement !== dom.inpGpsLat) dom.inpGpsLat.value = Number(loc.lat).toFixed(4);
         if (dom.inpGpsLon && document.activeElement !== dom.inpGpsLon) dom.inpGpsLon.value = Number(loc.lon).toFixed(4);
@@ -12086,18 +12092,12 @@ const toFiniteNum = (v) => {
       // [FIX-PRAYER-HINT-MODE] Sesuaikan keterangan waktu shalat dengan Mode Bacaan vs Mode Hafalan serta aktif/tidaknya Manzil Maghrib.
       const dawnModeLabel = isHifzActive ? 'Hafalan Subuh' : 'Bacaan Subuh';
       const hasMaghribManzilHint = isHifzActive && Boolean(schedule.hifz.maghribPart);
-      if (pSrc !== 'fixed') {
-        const rawOff = Number(appState.subuhOffsetMins);
-        const curOff = Number.isFinite(rawOff) ? rawOff : 15;
-        document.querySelectorAll('.soff-opt').forEach((btn) => btn.classList.toggle('selected', Number(btn.getAttribute('data-soff')) === curOff));
-        dom.prayerTimingHint.textContent = hasMaghribManzilHint
-          ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
-          : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
-      } else {
-        dom.prayerTimingHint.textContent = hasMaghribManzilHint
-          ? `Jadwal tetap aktif. Beralih ke Input Manual atau Lokasi GPS untuk menggeser otomatis ${dawnModeLabel} & Manzil Maghrib.`
-          : `Jadwal tetap aktif. Beralih ke Input Manual atau Lokasi GPS untuk menggeser otomatis ${dawnModeLabel} dan aktivitas yang mengikuti shalat.`;
-      }
+      const rawOff = Number(appState.subuhOffsetMins);
+      const curOff = Number.isFinite(rawOff) ? rawOff : 15;
+      document.querySelectorAll('.soff-opt').forEach((btn) => btn.classList.toggle('selected', Number(btn.getAttribute('data-soff')) === curOff));
+      dom.prayerTimingHint.textContent = hasMaghribManzilHint
+        ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
+        : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
 
       dirtySettingsPanels.prayer = false;
       }
@@ -14140,7 +14140,8 @@ const toFiniteNum = (v) => {
 
           if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
             const ps = parsed.prayerSettings;
-            if (['fixed', 'manual', 'gps'].includes(ps.prayerSource)) appState.prayerSource = ps.prayerSource;
+            if (['manual', 'gps'].includes(ps.prayerSource)) appState.prayerSource = ps.prayerSource;
+            else if (ps.prayerSource === 'fixed') appState.prayerSource = 'manual';
             if (ps.manualPrayerTimes) appState.manualPrayerTimes = { ...appState.manualPrayerTimes, ...ps.manualPrayerTimes };
             if (ps.gpsLocation) appState.gpsLocation = { ...appState.gpsLocation, ...ps.gpsLocation };
             if (PRAYER_METHODS[ps.gpsMethod]) appState.gpsMethod = ps.gpsMethod;
