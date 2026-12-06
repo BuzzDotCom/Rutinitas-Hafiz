@@ -4,11 +4,14 @@
             "outputFile": "com.rutinitas.hafiz.app-mergeReleaseResources-2:/values/values.xml",
             "map": [
                 {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
+                    "source": "/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/res/values/styles.xml",
                     "from": {
-                        "startLines": "-1,-1",
-                        "startColumns": "-1,-1",
-                        "startOffsets": "-1,-1"
+                        "startLines": "2,4",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,131",
+                        "endLines": "3,14",
+                        "endColumns": "12,12",
+                        "endOffsets": "126,789"
                     },
                     "to": {
                         "startLines": "6,8",
@@ -20,11 +23,13 @@
                     }
                 },
                 {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
+                    "source": "/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/res/values/strings.xml",
                     "from": {
-                        "startLines": "-1,-1,-1",
-                        "startColumns": "-1,-1,-1",
-                        "startOffsets": "-1,-1,-1"
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,108,243",
+                        "endColumns": "52,134,76",
+                        "endOffsets": "103,238,315"
                     },
                     "to": {
                         "startLines": "3,4,5",
@@ -35,69 +40,13 @@
                     }
                 },
                 {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
+                    "source": "/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/res/values/colors.xml",
                     "from": {
-                        "startLines": "-1",
-                        "startColumns": "-1",
-                        "startOffsets": "-1"
-                    },
-                    "to": {
                         "startLines": "2",
                         "startColumns": "4",
                         "startOffsets": "55",
                         "endColumns": "56",
                         "endOffsets": "107"
-                    }
-                }
-            ]
-        },
-        {
-            "outputFile": "/home/dav/.gradle/daemon/9.6.0/com.rutinitas.hafiz.app-mergeReleaseResources-2:/values/values.xml",
-            "map": [
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/styles.xml",
-                    "from": {
-                        "startLines": "2,4,13",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "55,131,656",
-                        "endLines": "3,12,23",
-                        "endColumns": "12,12,12",
-                        "endOffsets": "126,651,1314"
-                    },
-                    "to": {
-                        "startLines": "13,15,24",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "778,854,1379",
-                        "endLines": "14,23,34",
-                        "endColumns": "12,12,12",
-                        "endOffsets": "849,1374,2037"
-                    }
-                },
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/strings.xml",
-                    "from": {
-                        "startLines": "2,3,4,5,6",
-                        "startColumns": "4,4,4,4,4",
-                        "startOffsets": "55,108,243,320,415",
-                        "endColumns": "52,134,76,94,63",
-                        "endOffsets": "103,238,315,410,474"
-                    },
-                    "to": {
-                        "startLines": "8,9,10,11,12",
-                        "startColumns": "4,4,4,4,4",
-                        "startOffsets": "354,407,542,619,714",
-                        "endColumns": "52,134,76,94,63",
-                        "endOffsets": "402,537,614,709,773"
-                    }
-                },
-                {
-                    "source": "/home/dav/Downloads/unified/jadxfolder/app/src/main/res/values/colors.xml",
-                    "from": {
-                        "startLines": "2,3,4,5,6,7",
-                        "startColumns": "4,4,4,4,4,4",
-                        "startOffsets": "55,112,160,208,259,308",
-                        "endColumns": "56,47,47,50,48,45",
-                        "endOffsets": "107,155,203,254,303,349"
                     }
                 }
             ]

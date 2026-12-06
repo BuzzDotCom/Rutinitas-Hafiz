@@ -1,7 +1,7 @@
-com.rutinitas.hafiz.app-pngs-0 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/pngs/release
-com.rutinitas.hafiz.app-resValues-1 /home/dav/Downloads/unified/jadxfolder/app/build/generated/res/resValues/release
-com.rutinitas.hafiz.app-packageReleaseResources-2 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
-com.rutinitas.hafiz.app-packageReleaseResources-3 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
-com.rutinitas.hafiz.app-release-4 /home/dav/Downloads/unified/jadxfolder/app/build/intermediates/merged_res/release/mergeReleaseResources
-com.rutinitas.hafiz.app-main-5 /home/dav/Downloads/unified/jadxfolder/app/src/main/res
-com.rutinitas.hafiz.app-release-6 /home/dav/Downloads/unified/jadxfolder/app/src/release/res
+com.rutinitas.hafiz.app-pngs-0 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/generated/res/pngs/release
+com.rutinitas.hafiz.app-resValues-1 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/generated/res/resValues/release
+com.rutinitas.hafiz.app-packageReleaseResources-2 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.rutinitas.hafiz.app-packageReleaseResources-3 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.rutinitas.hafiz.app-release-4 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.rutinitas.hafiz.app-main-5 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/res
+com.rutinitas.hafiz.app-release-6 /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/release/res

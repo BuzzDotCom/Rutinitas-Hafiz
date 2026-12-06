@@ -1,6 +1,6 @@
 <lint-module
     format="1"
-    dir="/home/dav/Downloads/unified/jadxfolder/app"
+    dir="/home/dav/Downloads/unified/Rutinitas-Hafiz/app"
     name=":app"
     type="APP"
     maven="Rutinitas:app:unspecified"

@@ -1,0 +1,8 @@
+// Penjaga keras aturan wajib MANZIL SELESAI: jika sesi Manzil yang ada belum ditandai lulus,
+      // hentikan evaluasi Sabaq menjadi stopped_done agar tidak bisa memajukan Sabaq atau Manzil secara paksa.
+      const mGateStatus = getDailyManzilStatus(appState, now);
+      let effectiveDecision = decisionType;
+      if ((effectiveDecision === 'passed' || effectiveDecision === 'sabaq_repeat')
+          && (mGateStatus.manzilNotPassed || appState.sabqiFailedToday || appState.sabaqFrozen)) {
+        effectiveDecision = 'stopped_done';
+      }

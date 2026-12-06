@@ -810,7 +810,7 @@ function createAppHarness({
   };
 }
 
-// [NON-HIFZ-MODE] Helper uji untuk skenario Mode Hafalan (hifzEnabled: true),
+// [MODE BACAAN] Helper uji untuk skenario Mode Hafalan (hifzEnabled: true),
 // sedangkan createAppHarness() menguji default instalasi baru Mode Bacaan (hifzEnabled: false).
 function wrapHifzReset(har) {
   const origReset = har.engine.resetState;
@@ -870,7 +870,7 @@ function test(name, fn) { tests.push({ name, fn }); }
 // BAGIAN I: SUITE PENGUJIAN KOMBINATORIAL, ENGINE UMUM & UI RUTINITAS (01 - 21)
 // ===========================================================================
 
-test('01. Matriks jadwal kombinatorial <7/>7 Juz x targetJuz x priorJuz x 3 Sumber Shalat x 3 Profil x Freeze x 7 Hari x 24 Jam (48.384 kasus)', () => {
+test('01. Matriks jadwal kombinatorial <7/>7 Juz x targetJuz x priorJuz x 2 Sumber Shalat x 3 Profil x Freeze x 7 Hari x 24 Jam (32.256 kasus)', () => {
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
   const hours = Array.from({ length: 24 }, (_, hr) => `${String(hr).padStart(2, '0')}:${hr === 3 ? '59' : (hr === 21 ? '14' : '15')}`);
   const hhmmRe = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -896,7 +896,7 @@ test('01. Matriks jadwal kombinatorial <7/>7 Juz x targetJuz x priorJuz x 3 Sumb
   ];
 
   for (const cfg of configs) {
-    for (const pSrc of ['fixed', 'manual', 'gps']) {
+    for (const pSrc of ['manual', 'gps']) {
       for (const profId of ['profile_1', 'profile_2', 'profile_3']) {
         for (const frozen of [false, true]) {
           h.engine.setState({
@@ -967,7 +967,7 @@ test('01. Matriks jadwal kombinatorial <7/>7 Juz x targetJuz x priorJuz x 3 Sumb
       }
     }
   }
-  assert.strictEqual(checks, 48384);
+  assert.strictEqual(checks, 32256);
 });
 
 test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tema, surface & 4 tab', () => {
@@ -986,11 +986,13 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   for (const remId of [
     'quranBookmarkBtn', 'quranFontDownBtn', 'quranFontUpBtn',
     'quranBottomPageBar', 'quranBottomPrevPageBtn', 'quranBottomPageLabel', 'quranBottomNextPageBtn',
-    'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint'
+    'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint',
+    'blockWindow', 'subStepTime', 'detachedSabaqTitle', 'presetBandungBtn'
   ]) {
     assert.strictEqual(htmlIds.includes(remId), false, `Elemen terhapus #${remId} masih ada di HTML`);
   }
   for (const reqId of [
+    'scheduleWarnBanner', 'scheduleWarnText', 'scheduleWarnActionText', 'prayerReadOnlyPills',
     'subStepStartFinish', 'subStepStartVal', 'subStepStartSub',
     'subStepFinishVal', 'subStepFinishSub', 'subStepNote',
     'rxStartFinish', 'rxStartVal', 'rxStartSub', 'rxFinishVal', 'rxFinishSub',
@@ -1023,7 +1025,7 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
 
   const optionCounts = [
     ['.cat-tab-btn', 4], ['.smode-opt', 5], ['.sslot-opt', 6],
-    ['.lvpace-opt', 2], ['.hvpace-opt', 2], ['.psrc-opt', 3], ['.soff-opt', 5],
+    ['.lvpace-opt', 2], ['.hvpace-opt', 2], ['.psrc-opt', 2], ['.soff-opt', 5],
     ['.uday-opt', 7], ['.uanchor-opt', 3], ['.ucday-opt', 7], ['.nav-pill-btn', 6]
   ];
   for (const [sel, expected] of optionCounts) {
@@ -1147,8 +1149,8 @@ test('03. Kompresor binary-search 24 iterasi, rantai & sirkular after_block, def
   const strictSched = h.engine.getSchedule(new Date('2026-11-16T04:45:00+07:00'));
   const strictPrimary = strictSched.blocks.find((b) => b.id === 'primary_hifz');
   assert.ok(strictSched.conflicts.some((c) => c.includes('tidak digeser melewati evaluasi 21:15')));
-  assert.strictEqual(strictPrimary.start, '05:00');
-  assert.strictEqual(strictPrimary.end, '06:30');
+  assert.strictEqual(strictPrimary.start, '04:45');
+  assert.strictEqual(strictPrimary.end, '06:15');
 });
 
 test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sapuan 50.900 unit & 24.356 batas sf-grid', () => {
@@ -1359,6 +1361,7 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
     sabqiHistory: []
   });
   h.setNow('2026-11-16T21:20:00+07:00');
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   h.engine.setState({ sabaq: { mode: 'one_page', currentPage: 26, subSlot: 0, sundayNewSabaq: true } });
   for (let d = 0; d < 7; d += 1) {
@@ -1431,7 +1434,13 @@ test('06. Manzil >7 Juz sapuan penuh (540 grad x 2 parsial x 2 pace x seluruh ku
   for (let d = 0; d < 6; d += 1) {
     h.setNow(startHvMs + (d * 86400000));
     seen.push(h.engine.getPrescription(4, d + 1, h.now()).hvRange.firstJuz);
-    h.engine.setState({ sabaqManualFrozen: true, sabaqFrozen: true, sabqiFailedToday: true });
+    h.engine.setState({
+      sabaqManualFrozen: true,
+      sabaqFrozen: true,
+      sabqiFailedToday: true,
+      manzilDawnPassedToday: true,
+      manzilMaghribPassedToday: true
+    });
     h.engine.render();
     h.click('primaryActionBtn');
   }
@@ -1902,8 +1911,11 @@ test('12. Solver astronomis 366 hari kabisat x 5 metode x 35 lintang x 12 zona (
     assert.strictEqual(hRetry.getState().gpsLocation.lat, -6.2088);
     assert.match(hRetry.el('drawerFeedback').textContent, /KOORDINAT TIDAK VALID/);
   }
-  hRetry.click('presetBandungBtn');
+  hRetry.el('inpGpsLat').value = '-6.9175';
+  hRetry.el('inpGpsLon').value = '107.6191';
+  hRetry.click('applyManualCoordsBtn');
   assert.strictEqual(hRetry.getState().gpsLocation.lat, -6.9175);
+  assert.strictEqual(hRetry.el('gpsCoordsText').textContent, 'Status: Koordinat Manual · UTC+7 · Offline');
 });
 
 test('13. Progresi penuh 604 hari: Otomatis <7 Juz -> >7 Juz di Hal. 142 -> Khatam 604, Target Juz & aturan Minggu', () => {
@@ -2068,6 +2080,8 @@ test('15. Manzil <7 Juz sapuan penuh tanpa & dengan priorJuz [30] (49.095 cek), 
   assert.strictEqual(rxEmpty.steps[0].startText, null);
   assert.strictEqual(rxEmpty.steps[0].finishText, null);
   assert.ok(rxEmpty.steps[0].cue.includes('Belum ada Manzil'));
+  h.engine.render();
+  assert.strictEqual(h.el('subStepNote').textContent, 'Selesaikan Sabqi 7 hari atau isi Juz Hafalan Lama.');
 
   h.engine.setState({
     phaseDay: 1,
@@ -2630,6 +2644,7 @@ test('23. [REGRESI] Penjaga kebocoran halaman parsial ke Manzil, eviksi gatePass
   });
   for (let d = 0; d < 3; d += 1) {
     hGate.setNow(`2026-11-${16 + d}T21:20:00+07:00`);
+    passManzilAndSabqiForTest(hGate);
     hGate.click('gatePassBtn');
   }
   hGate.engine.setState({ sabaq: { mode: 'one_page', currentPage: 25, subSlot: 0, sundayNewSabaq: true } });
@@ -2673,11 +2688,11 @@ test('24. [REGRESI] Siklus penuh Langkah 0->1->2, freeze inline, pelestarian ren
 
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
   h.click('dawnStepPassBtn');
   h.advanceMs(1800000);
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
   h.click('dawnStepPassBtn');
   h.advanceMs(1800000);
   h.click('primaryActionBtn');
@@ -2951,111 +2966,309 @@ test('28. Floating Pill Nav (6 tampilan), gestur swipe sheet, Pembaca Al-Quran o
   assert.strictEqual(h.el('quranReader').classList.contains('hidden'), true);
 });
 
-test('29. Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
-  let seed = 0x5EED2026;
-  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
-  const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
-
-  let h = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
-  const profs = ['profile_1', 'profile_2', 'profile_3'];
-  const modes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
-  const pSrcs = ['fixed', 'manual', 'gps'];
-  const priors = [[], [30], [29, 30], [1, 2, 3, 4, 5, 6, 7, 8]];
-
-  for (let step = 0; step < 50000; step += 1) {
-    const r = rand();
-    if (r < 0.22) h.advanceMs(randInt(15, 180) * 60 * 1000);
-    else if (r < 0.44) {
-      if (!h.el('dawnStepChoiceGroup').classList.contains('hidden')) {
-        if (rand() < 0.8 || h.el('dawnStepRepeatBtn').classList.contains('hidden')) h.click('dawnStepPassBtn');
-        else h.click('dawnStepRepeatBtn');
-      } else {
-        const btn = h.el('primaryActionBtn');
-        if (!btn.classList.contains('hidden') && !btn.disabled) h.click('primaryActionBtn');
-      }
-    } else if (r < 0.56) {
-      if (!h.el('gateActionGroup').classList.contains('hidden')) {
-        if (rand() < 0.7 || h.el('gateFailBtn').classList.contains('hidden')) h.click('gatePassBtn');
-        else h.click('gateFailBtn');
-      } else if (h.engine.getSelection(h.now()).block.id === 'presleep_gate'
-          && !h.el('primaryActionBtn').classList.contains('hidden')
-          && !h.el('primaryActionBtn').disabled) {
-        h.click('primaryActionBtn');
-      }
-    } else if (r < 0.66) {
-      if (!h.el('undoBtn').classList.contains('hidden')) h.click('undoBtn');
-    } else if (r < 0.86) {
-      const sub = rand();
-      if (sub < 0.16) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-        h.setInput('selRoutineProfile', profs[randInt(0, 2)]);
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.32) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        if ((rand() < 0.5) !== h.getState().sabaqFrozen) h.click('sabaqFreezeToggleBtn');
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.48) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        if (rand() < 0.7) {
-          h.setInput('selSabaqTargetJuz', String([0, 1, 10, 30][randInt(0, 3)]));
-        } else {
-          const rs = randInt(1, 580);
-          const re = randInt(rs, Math.min(604, rs + 25));
-          h.setInput('inpSabaqRangeStart', String(rs));
-          h.setInput('inpSabaqRangeEnd', String(re));
+test('29. [AUDIT PROGRESI LANJUTAN & AUTO-ROLLOVER CARRIED-GATE] Cold-Boot 6 Kasus + Matriks 348 Skenario (prevGate x Fase x Maghrib x Subuh x Sabqi x Stop Pengaturan), Kasus Skipped-Maghrib & 10 Hari Gagal Parsial Beruntun', () => {
+  // 1a. Verifikasi cold-boot loadState() -> rolloverIfNewDay() pada VM segar untuk 3 prevGate x 2 fase (6 harnesses)
+  let coldBootChecks = 0;
+  for (const prevGate of [null, 'unlogged_prev', 'failed_prev']) {
+    for (const phase of [3, 4]) {
+      const isHv = phase === 4;
+      const hCold = createHifzHarness({
+        fixedNowIso: '2026-11-17T05:10:00+07:00',
+        initialStorage: {
+          [STORAGE_KEY]: {
+            schemaVersion: 10,
+            completedDate: '2026-11-16',
+            completedBlocksToday: ['primary_hifz'],
+            gateResultToday: prevGate,
+            phaseDay: 1,
+            priorJuzList: isHv ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2],
+            lvManzilPage: 1,
+            hvNextJuz: 1,
+            manzilDawnPassedToday: true,
+            sabqiFailedToday: true,
+            sabaqFrozen: true,
+            sabaqFrozenForNextDay: false,
+            sabaq: { mode: 'one_page', currentPage: isHv ? 162 : 43, sundayNewSabaq: true },
+            sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }],
+            customRoutines: []
+          }
         }
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.62) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        h.click('priorJuzClearAllBtn');
-        for (const j of priors[randInt(0, priors.length - 1)]) h.click(`priorJuzCheckbox_${j}`);
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.78) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        h.setInput('selSabaqMode', modes[randInt(0, 4)]);
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.90) {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
-        h.setInput('selPrayerSource', pSrcs[randInt(0, 2)]);
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-        if (h.getState().customRoutines.length < 4) {
-          h.click('openUnifiedBlockEditorBtn');
-          h.setInput('inpUnifiedTitle', `Fuzz ${step}`);
-          h.setInput('inpUnifiedFixedTime', `${String(randInt(7, 20)).padStart(2, '0')}:00`);
-          h.setInput('inpUnifiedWindowMins', String(randInt(15, 60)));
-          h.setInput('inpUnifiedTimerMins', '15');
-          h.click('saveUnifiedBlockBtn');
-        } else {
-          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
-          h.click('resetTodayBtn');
-        }
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      }
-    } else if (r < 0.98) {
-      if (!h.el('resetTimerBtn').classList.contains('hidden')) h.click('resetTimerBtn');
-      else h.tick();
-    } else {
-      h.window.dispatchEvent({ type: 'pagehide' });
+      });
+      const stCold = hCold.getState();
+      assert.strictEqual(stCold.completedDate, '2026-11-17');
+      assert.strictEqual(stCold.gateResultToday, null);
+      assert.strictEqual(stCold.phaseDay, 2);
+      assert.strictEqual(isHv ? stCold.hvNextJuz : stCold.lvManzilPage, isHv ? 2 : 11);
+      assert.strictEqual(stCold.sabqiHistory.length, 1);
+      assert.strictEqual(stCold.sabaqFrozen, false);
+      coldBootChecks += 1;
     }
-    if (step > 0 && step % 1000 === 0) h = h.reload();
-
-    const st = h.getState();
-    assert.strictEqual(st.schemaVersion, 10);
-    assert.ok(st.hifzPhase === 3 || st.hifzPhase === 4);
-    assert.ok(Number.isInteger(st.phaseDay) && st.phaseDay >= 1);
-    assert.ok(st.primarySubStep >= 0 && st.primarySubStep <= 2);
-    assert.ok(st.sabqiHistory.length <= 7);
-    assert.ok(st.undoStack.length <= 30);
-    assert.ok(st.sabaq.rangeStartPage >= 1 && st.sabaq.rangeEndPage <= 604 && st.sabaq.rangeStartPage <= st.sabaq.rangeEndPage);
-    assert.ok(st.sabaq.currentPage >= st.sabaq.rangeStartPage && st.sabaq.currentPage <= st.sabaq.rangeEndPage);
-    assert.ok(st.sabaq.surahNum >= 1 && st.sabaq.surahNum <= 114 && st.sabaq.startAyah >= 1 && st.sabaq.startAyah <= h.ctx.getSurahByNumber(st.sabaq.surahNum).ayahs);
-
-    const sel = h.engine.getSelection(h.now());
-    assert.ok(sel && sel.block && Number.isFinite(sel.targetSecs) && sel.targetSecs >= 0);
   }
+  assert.strictEqual(coldBootChecks, 6);
+
+  // 1b. Matriks 174 kombinasi hari terhenti x 2 jalur (Jalur A: ketuk TANDAI SELESAI 21:15 vs Jalur B: langsung rollover keesokan hari) = 348 skenario.
+  // [FIX-TEST59-VM-HEAP] Gunakan 1 harness bersama via setNow + resetState alih-alih 348 vm.createContext() berurutan,
+  // karena masing-masing vm.createContext + compiledAppScript menahan ~11 MB di V8 Old Space (351x -> ~3.87 GB OOM).
+  // Urutan wajib: setNow('2026-11-16') HARUS dipanggil sebelum resetState({ completedDate: '2026-11-16' }) agar render() tidak langsung rollover.
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
+  let matrixScenarios = 0;
+  for (const prevGate of [null, 'unlogged_prev', 'failed_prev']) {
+    for (const phase of [3, 4]) {
+      for (const magOn of [false, true]) {
+        const mManOpts = magOn ? ['pass', 'fail', 'skip'] : ['none'];
+        for (const dMan of ['pass', 'fail']) {
+          for (const dSab of ['pass', 'fail']) {
+            for (const mMan of mManOpts) {
+              for (const manualStop of [false, true]) {
+                const isStopped = dMan === 'fail' || dSab === 'fail' || mMan === 'fail' || manualStop;
+                if (!isStopped) continue;
+
+                const isHv = phase === 4;
+                const runSinglePath = (useAutoRollover) => {
+                  h.setNow('2026-11-16T05:10:00+07:00');
+                  h.engine.resetState({
+                    schemaVersion: 10,
+                    completedDate: '2026-11-16',
+                    gateResultToday: prevGate,
+                    phaseDay: 1,
+                    priorJuzList: isHv ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2],
+                    lvMaghribEnabled: !isHv && magOn,
+                    lvPace: (!isHv && magOn) ? 20 : 10,
+                    lvManzilPage: 1,
+                    HighVolumeJuzPerDay: (isHv && magOn) ? 2 : 1,
+                    HighVolumeMaghribOn: isHv && magOn,
+                    hvNextJuz: 1,
+                    sabaq: { mode: 'one_page', currentPage: isHv ? 162 : 43, sundayNewSabaq: true },
+                    sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }],
+                    customRoutines: []
+                  });
+
+                  if (manualStop) {
+                    h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+                    h.click('sabaqFreezeToggleBtn');
+                    h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+                  }
+
+                  h.click('primaryActionBtn');
+                  h.click(dMan === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+                  h.click('primaryActionBtn');
+                  h.click(dSab === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+                  if (!manualStop && dMan === 'pass' && dSab === 'pass') {
+                    h.click('primaryActionBtn');
+                    h.click('primaryActionBtn');
+                  }
+
+                  if (magOn && mMan !== 'skip') {
+                    h.setNow('2026-11-16T18:35:00+07:00');
+                    h.click('primaryActionBtn');
+                    h.click(mMan === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+                  }
+
+                  if (!useAutoRollover) {
+                    h.setNow('2026-11-16T21:20:00+07:00');
+                    assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+                    assert.strictEqual(h.el('primaryActionBtn').textContent, 'TANDAI SELESAI');
+                    h.click('primaryActionBtn');
+                  }
+                  h.setNow('2026-11-17T05:10:00+07:00');
+                  return JSON.parse(JSON.stringify(h.getState()));
+                };
+
+                const stGate = runSinglePath(false);
+                const stAuto = runSinglePath(true);
+
+                const expManAdv = (dMan === 'pass') && (mMan === 'none' || mMan === 'pass');
+                const expSabAged = dSab === 'pass';
+                const startPage = isHv ? 162 : 43;
+
+                assert.strictEqual(stGate.phaseDay, stAuto.phaseDay);
+                assert.strictEqual(stGate.lvManzilPage, stAuto.lvManzilPage);
+                assert.strictEqual(stGate.hvNextJuz, stAuto.hvNextJuz);
+                assert.deepStrictEqual(stGate.sabqiHistory, stAuto.sabqiHistory);
+                assert.strictEqual(stGate.sabaq.currentPage, stAuto.sabaq.currentPage);
+                assert.strictEqual(stGate.gateResultToday, null);
+                assert.strictEqual(stAuto.gateResultToday, null);
+                assert.strictEqual(stGate.sabaqFrozen, manualStop);
+                assert.strictEqual(stAuto.sabaqFrozen, manualStop);
+
+                assert.strictEqual(stAuto.phaseDay, expManAdv ? 2 : 1);
+                if (isHv) {
+                  assert.strictEqual(stAuto.hvNextJuz, expManAdv ? (magOn ? 3 : 2) : 1);
+                } else {
+                  assert.strictEqual(stAuto.lvManzilPage, expManAdv ? (magOn ? 21 : 11) : 1);
+                }
+                assert.strictEqual(stAuto.sabqiHistory.length, expSabAged ? 0 : 1);
+                assert.strictEqual(stAuto.sabaq.currentPage, startPage);
+                matrixScenarios += 2;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.strictEqual(matrixScenarios, 348);
+
+  // 2. Kasus non-stopped skipped-Maghrib (Subuh lulus penuh termasuk Sabaq, Maghrib dilewati tanpa log, Pengaturan tidak stop):
+  // Jalur B (tanpa ketuk 21:15) wajib menandai 'unlogged_prev' tanpa memajukan Manzil/Sabqi; Jalur A menahan Manzil tetapi menua Sabqi
+  for (const useAuto of [false, true]) {
+    const hSkip = createHifzHarness({
+      fixedNowIso: '2026-11-16T05:10:00+07:00',
+      initialStorage: {
+        [STORAGE_KEY]: {
+          schemaVersion: 10,
+          completedDate: '2026-11-16',
+          phaseDay: 1,
+          priorJuzList: [1, 2],
+          lvMaghribEnabled: true,
+          lvPace: 20,
+          lvManzilPage: 1,
+          sabaq: { mode: 'one_page', currentPage: 43, sundayNewSabaq: true },
+          sabqiHistory: [{ unitShort: 'Halaman 42', approxPage: 42, mode: 'one_page', sabqiDays: 6 }],
+          customRoutines: []
+        }
+      }
+    });
+    hSkip.click('primaryActionBtn');
+    hSkip.click('dawnStepPassBtn');
+    hSkip.click('primaryActionBtn');
+    hSkip.click('dawnStepPassBtn');
+    hSkip.click('primaryActionBtn');
+    hSkip.click('primaryActionBtn');
+    if (!useAuto) {
+      hSkip.setNow('2026-11-16T21:20:00+07:00');
+      hSkip.click('primaryActionBtn');
+    }
+    hSkip.setNow('2026-11-17T05:10:00+07:00');
+    const st = hSkip.getState();
+    assert.strictEqual(st.lvManzilPage, 1);
+    assert.strictEqual(st.phaseDay, 1);
+    assert.strictEqual(st.sabaq.currentPage, 43);
+    if (useAuto) {
+      assert.strictEqual(st.gateResultToday, 'unlogged_prev');
+      assert.strictEqual(st.sabqiHistory.length, 1);
+    } else {
+      assert.strictEqual(st.gateResultToday, null);
+      assert.strictEqual(st.sabqiHistory.length, 0);
+    }
+  }
+
+  // 3. Simulasi 10 hari berturut-turut dengan kegagalan berulang (quarter_page + parsial + failed_prev + unlogged_prev):
+  // memastikan item baru tidak pernah lulus prematur <7 hari & konservasi parsial terjaga ketat
+  const hSeq = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        phaseDay: 1,
+        priorJuzList: [],
+        lvManzilPage: 1,
+        sabaq: { mode: 'quarter_page', currentPage: 15, subSlot: 0, sundayNewSabaq: true },
+        sabqiHistory: [
+          { unitShort: 'Halaman 13', approxPage: 13, mode: 'one_page', sabqiDays: 5 },
+          { unitShort: 'Halaman 14', approxPage: 14, mode: 'one_page', sabqiDays: 4 }
+        ],
+        customRoutines: []
+      }
+    }
+  });
+  const day0Ms = new Date('2026-11-16T05:10:00+07:00').getTime();
+  // Pola: lulus Q1, gagal Sabaq (failed_prev), auto-rollover Sabqi gagal setelah failed_prev, lulus Q2, gagal Manzil (auto-rollover), lulus Q3, dll.
+  const plan = ['sabaq_pass', 'sabaq_fail', 'sabqi_fail_auto', 'sabaq_pass', 'manzil_fail_auto', 'sabaq_pass', 'sabaq_fail', 'sabaq_pass', 'sabaq_fail', 'sabaq_pass'];
+  for (let i = 0; i < plan.length; i += 1) {
+    const curMs = day0Ms + i * 86400000;
+    hSeq.setNow(curMs);
+    const act = plan[i];
+    if (act === 'manzil_fail_auto') {
+      hSeq.click('primaryActionBtn');
+      hSeq.click('dawnStepRepeatBtn');
+      hSeq.click('primaryActionBtn');
+      hSeq.click('dawnStepPassBtn');
+      continue;
+    }
+    if (act === 'sabqi_fail_auto') {
+      hSeq.click('primaryActionBtn');
+      hSeq.click('dawnStepPassBtn');
+      hSeq.click('primaryActionBtn');
+      hSeq.click('dawnStepRepeatBtn');
+      continue;
+    }
+    hSeq.click('primaryActionBtn');
+    hSeq.click('dawnStepPassBtn');
+    hSeq.click('primaryActionBtn');
+    hSeq.click('dawnStepPassBtn');
+    hSeq.click('primaryActionBtn');
+    hSeq.click('primaryActionBtn');
+    hSeq.setNow(curMs + 16 * 3600000 + 10 * 60000);
+    hSeq.click(act === 'sabaq_pass' ? 'gatePassBtn' : 'gateFailBtn');
+  }
+  hSeq.setNow(day0Ms + plan.length * 86400000);
+  const finalSt = hSeq.getState();
+  // Pada akhir 10 hari: 5 hari sabaq_pass menyelesaikan Hal. 15 seluruhnya (Q1..Q4) + Hal. 16 Q1 (Baris 1-4); Hal. 13, 14 & 15Q1 lulus; sisa 4 item (15Q2..16Q1) di Sabqi
+  assert.strictEqual(finalSt.sabaq.currentPage, 16);
+  assert.strictEqual(finalSt.sabaq.subSlot, 1);
+  assert.strictEqual(finalSt.sabqiHistory.length, 4);
+  assert.strictEqual(finalSt.conservedPartialSpans[15], undefined);
+  assert.ok(finalSt.sabqiHistory.every((x) => x.sabqiDays >= 0 && x.sabqiDays <= 6));
+  const finalPool = hSeq.ctx.getLVManzilContext().pool;
+  assert.ok(finalPool.includes(13) && finalPool.includes(14));
+  assert.strictEqual(finalPool.includes(15), false);
+
+  // 4. Matriks 12 skenario Sabqi tak tersentuh hingga 21:40 (Manzil Subuh x Manzil Maghrib x Fase 3/4 x manualStop)
+  // memastikan gerbang 21:40 selalu memblokir evaluasi Sabaq & tidak pernah meluluskan Sabqi tanpa SABQI SELESAI.
+  let untouchedSabqiChecks = 0;
+  for (const phase of [3, 4]) {
+    for (const dMan of ['pass', 'fail']) {
+      for (const magMode of ['none', 'pass', 'fail']) {
+        const isHv = phase === 4;
+        const magOn = magMode !== 'none';
+        h.setNow('2026-11-16T05:10:00+07:00');
+        h.engine.resetState({
+          schemaVersion: 10,
+          completedDate: '2026-11-16',
+          phaseDay: 1,
+          priorJuzList: isHv ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2],
+          lvMaghribEnabled: !isHv && magOn,
+          lvPace: (!isHv && magOn) ? 20 : 10,
+          lvManzilPage: 1,
+          HighVolumeJuzPerDay: (isHv && magOn) ? 2 : 1,
+          HighVolumeMaghribOn: isHv && magOn,
+          hvNextJuz: 1,
+          sabaq: { mode: 'one_page', currentPage: isHv ? 162 : 43, sundayNewSabaq: true },
+          sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }],
+          customRoutines: []
+        });
+        h.click('primaryActionBtn');
+        h.click(dMan === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+        // Biarkan Sabqi di Langkah 1 tak tersentuh; uji pula bila Maghrib Manzil dijalankan pukul 18:35
+        if (magOn) {
+          h.setNow('2026-11-16T18:35:00+07:00');
+          // Catatan: karena primary_hifz masih aktif hingga 21:15 dan isFlexible, Maghrib tetap terschedule atau primary_hifz;
+          // simulasikan status hasil Maghrib Manzil langsung pada waktu shalat Maghrib.
+          h.engine.setState(magMode === 'pass' ? { manzilMaghribPassedToday: true } : { manzilFailedToday: true, sabaqFrozen: true });
+        }
+        h.setNow('2026-11-16T21:40:00+07:00');
+        assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'presleep_gate');
+        assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+        const manzilAllPass = dMan === 'pass' && (magMode === 'none' || magMode === 'pass');
+        assert.strictEqual(
+          h.el('hifzPrescriptionText').textContent,
+          manzilAllPass ? 'Manzil maju, sedangkan Sabqi diulang besok.' : 'Manzil dan Sabqi diulang besok.'
+        );
+        h.click('primaryActionBtn');
+        const stU = h.getState();
+        assert.strictEqual(stU.phaseDay, manzilAllPass ? 2 : 1);
+        assert.strictEqual(stU.sabqiHistory.length, 1);
+        assert.strictEqual(stU.sabqiHistory[0].sabqiDays, 6);
+        assert.strictEqual(stU.sabaq.currentPage, isHv ? 162 : 43);
+        untouchedSabqiChecks += 1;
+      }
+    }
+  }
+  assert.strictEqual(untouchedSabqiChecks, 12);
 });
+
 
 test('30. [REGRESI] Split Maghrib <7 Juz (non-kontigu + priorJuz), sf-grid Target Juz, rxStartFinish, non-inversi ayat & rollback freeze', () => {
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:15:00+07:00' });
@@ -3304,7 +3517,7 @@ test('32. [REGRESI BUG-01, BUG-02] Custom Select Popover (#customSelectPopover),
   assert.strictEqual(polSel.value, 'strict');
   assert.strictEqual(polSel.disabled, true);
   assert.strictEqual(polSel._cselectTrigger.disabled, true);
-  assert.strictEqual(polSel._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Tetap pada jam');
+  assert.strictEqual(polSel._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Tetap');
 });
 
 test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Partial Prior-Juz, Scope Range & Multi-Page Ayah', () => {
@@ -3319,12 +3532,15 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
       }
     }
   });
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   h.engine.setState({ sabaq: { mode: 'half_page', currentPage: 25, subSlot: 0, sundayNewSabaq: true } });
   h.setNow('2026-11-17T21:20:00+07:00');
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   h.engine.setState({ sabaq: { mode: 'one_page', currentPage: 26, subSlot: 0, sundayNewSabaq: true } });
   h.setNow('2026-11-18T21:20:00+07:00');
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   h = h.reload();
   assert.strictEqual(h.getState().sabqiHistory.length, 3);
@@ -3875,9 +4091,15 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
   assert.strictEqual(rxScr.steps[0].finishText, 'Hal. 15 Baris 8');
   assert.strictEqual(rxScr.steps[0].cue, '');
 
-  // Verify 22:05 sleep preview when lvManzilPage=1 (ahead=1 -> Day 2/2)
-  h.engine.setState({ lvManzilPage: 1 });
+  // Verify 22:05 sleep preview when lvManzilPage=1:
+  // belum lulus Manzil Subuh -> tetap di Hal. 1–10; setelah Manzil Subuh lulus -> maju ke Day 2/2 (Hal. 11–15)
+  h.engine.setState({ lvManzilPage: 1, manzilDawnPassedToday: false });
   h.setNow('2026-11-16T22:05:00+07:00');
+  assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 1 Baris 1');
+  assert.strictEqual(h.el('subStepFinishVal').textContent, 'Hal. 10 Baris 15');
+
+  h.engine.setState({ manzilDawnPassedToday: true });
+  h.engine.render();
   assert.strictEqual(h.el('subStepLabel').textContent, '1. MANZIL (4 HALAMAN) · PRATINJAU 1/3');
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 11 Baris 1');
   assert.strictEqual(h.el('subStepFinishVal').textContent, 'Hal. 15 Baris 8');
@@ -4367,6 +4589,7 @@ test('43. [REGRESI] Auto-Graduasi Mode 1-Juz ke priorJuzList saat Sabqi Kosong, 
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [30]);
   h.click('resetTodayBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), []);
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [30]);
 
@@ -4418,6 +4641,7 @@ test('43. [REGRESI] Auto-Graduasi Mode 1-Juz ke priorJuzList saat Sabqi Kosong, 
     },
     sabqiHistory: []
   });
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().sabaq.targetCompleted, true);
   assert.strictEqual(h.getState().sabqiHistory.length, 1);
@@ -4676,11 +4900,26 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
     h.click('quranCloseBtn');
   }
 
-  // 3. Uji halaman pembuka 8 baris (Hal. 1 & Hal. 2) pada mode 1/4 & 1/2 halaman
+  // 3. Uji halaman pembuka 8 baris (Hal. 1 & Hal. 2) pada mode 1/4, 1/2, & 1 halaman:
+  // pastikan batas MULAI-SELESAI tidak pernah menyebut baris fiktif 9-15 dan cocok 1:1 dengan baris yang disorot di Pembaca.
+  const expectedOpenBoundaries = {
+    1: {
+      quarter: [[2, 3], [4, 5], [6, 7], [8, 8]],
+      half: [[2, 5], [6, 8]]
+    },
+    2: {
+      quarter: [[3, 4], [5, 5], [6, 7], [8, 8]],
+      half: [[3, 5], [6, 8]]
+    }
+  };
   for (const pg of [1, 2]) {
     const seenQuarterLines = [];
     for (let q = 0; q < 4; q += 1) {
       h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'quarter_page', currentPage: pg, subSlot: q } });
+      h.engine.render();
+      const [expS, expE] = expectedOpenBoundaries[pg].quarter[q];
+      assert.strictEqual(h.el('subStepStartVal').textContent, `Hal. ${pg} Baris ${expS}`);
+      assert.strictEqual(h.el('subStepFinishVal').textContent, `Hal. ${pg} Baris ${expE}`);
       h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
       for (let i = 0; i < 4; i += 1) await Promise.resolve();
       const lines = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line');
@@ -4688,7 +4927,8 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
       const activeAyahLines = lines
         .filter((el) => el.dataset.lineType === 'ayah' && el.classList.contains('is-current-line'))
         .map((el) => Number(el.dataset.line));
-      assert.ok(activeAyahLines.length >= 1, `Hal. ${pg} 1/4 slot ${q} tidak boleh kosong`);
+      const expectedSlice = Array.from({ length: expE - expS + 1 }, (_, idx) => expS + idx);
+      assert.deepStrictEqual(activeAyahLines, expectedSlice, `Hal. ${pg} 1/4 slot ${q} salah sorot`);
       activeAyahLines.forEach((ln) => {
         assert.strictEqual(seenQuarterLines.includes(ln), false, `Hal. ${pg} baris ${ln} tumpang tindih`);
         seenQuarterLines.push(ln);
@@ -4702,21 +4942,94 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
     const seenHalfLines = [];
     for (let hf = 0; hf < 2; hf += 1) {
       h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'half_page', currentPage: pg, subSlot: hf } });
+      h.engine.render();
+      const [expS, expE] = expectedOpenBoundaries[pg].half[hf];
+      assert.strictEqual(h.el('subStepStartVal').textContent, `Hal. ${pg} Baris ${expS}`);
+      assert.strictEqual(h.el('subStepFinishVal').textContent, `Hal. ${pg} Baris ${expE}`);
       h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
       for (let i = 0; i < 4; i += 1) await Promise.resolve();
       const activeAyahLines = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line')
         .filter((el) => el.dataset.lineType === 'ayah' && el.classList.contains('is-current-line'))
         .map((el) => Number(el.dataset.line));
-      assert.ok(activeAyahLines.length >= 1);
+      const expectedSlice = Array.from({ length: expE - expS + 1 }, (_, idx) => expS + idx);
+      assert.deepStrictEqual(activeAyahLines, expectedSlice, `Hal. ${pg} 1/2 slot ${hf} salah sorot`);
       activeAyahLines.forEach((ln) => seenHalfLines.push(ln));
       h.click('quranHeaderSearchBtn');
       h.click('quranCloseBtn');
     }
     assert.deepStrictEqual(seenHalfLines, expectedAyahLines);
+
+    h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'one_page', currentPage: pg } });
+    h.engine.render();
+    assert.strictEqual(h.el('subStepStartVal').textContent, `Hal. ${pg} Baris 1`);
+    assert.strictEqual(h.el('subStepFinishVal').textContent, `Hal. ${pg} Baris 8`);
+  }
+
+  // Cek perpindahan mode ayah (2:4 pada baris 6 Hal. 2) -> half_page memilih Bawah (slot 1), & opsi dropdown quarter di Hal. 2
+  const p2Switch = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'ayah', surahNum: 2, startAyah: 4, currentPage: 2 }), 'half_page');
+  assert.strictEqual(p2Switch.subSlot, 1);
+  h.engine.setState({ sabaq: { mode: 'quarter_page', currentPage: 2, subSlot: 0 } });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.deepStrictEqual(h.el('selSabaqQuarterSlot').options.map((o) => o.textContent), ['Baris 3–4', 'Baris 5', 'Baris 6–7', 'Baris 8']);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // Uji regresi format 15-baris lama pada Hal. 1 & 2 agar tidak dianggap tamat 1 halaman
+  assert.deepStrictEqual(
+    h.ctx.parseSabqiPageLineSpan({ mode: 'half_page', approxPage: 1, unitShort: 'Halaman 1 Atas (Baris 1–8)' }),
+    { startLine: 2, endLine: 5 }
+  );
+  assert.deepStrictEqual(
+    h.ctx.parseSabqiPageLineSpan({ mode: 'quarter_page', approxPage: 2, unitShort: 'Halaman 2 (Baris 5–8)' }),
+    { startLine: 5, endLine: 5 }
+  );
+
+  // Progresi konservasi 15 hari quarter_page Hal. 1 -> Hal. 2 -> Hal. 3:
+  // tiap seperempat Hal. 1 & 2 bertahap masuk Manzil sebagai parsial (2-3, 2-5, 2-7 -> penuh 1; 3-4, 3-5, 3-7 -> penuh 2)
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [],
+    sabaq: { mode: 'quarter_page', currentPage: 1, subSlot: 0, sundayNewSabaq: true },
+    sabqiHistory: []
+  });
+  const base46Ms = new Date('2026-11-16T21:20:00+07:00').getTime();
+  const expectedPartialTrace = {
+    7: [{ page: 1, label: 'Baris 2–3' }],
+    8: [{ page: 1, label: 'Baris 2–5' }],
+    9: [{ page: 1, label: 'Baris 2–7' }],
+    10: [],
+    11: [{ page: 2, label: 'Baris 3–4' }],
+    12: [{ page: 2, label: 'Baris 3–5' }],
+    13: [{ page: 2, label: 'Baris 3–7' }],
+    14: []
+  };
+  for (let d = 0; d < 15; d += 1) {
+    h.setNow(base46Ms + d * 86400000);
+    passManzilAndSabqiForTest(h);
+    h.click('gatePassBtn');
+    if (Object.prototype.hasOwnProperty.call(expectedPartialTrace, d)) {
+      const lv = h.ctx.getLVManzilContext();
+      assert.deepStrictEqual(
+        Array.from(lv.partials).map((p) => ({ page: p.page, label: p.label })),
+        expectedPartialTrace[d],
+        `Konservasi Hal. 1-2 salah pada hari indeks ${d}`
+      );
+      if (d >= 10 && d < 14) assert.deepStrictEqual(Array.from(lv.pool), [1]);
+      if (d === 14) assert.deepStrictEqual(Array.from(lv.pool), [1, 2]);
+    }
   }
 
   // 4. Uji mode Ayat (Sabaq 2:150 saja, 1 ayat) -> menyorot kata 2:150 pada baris 8 & 9 tanpa menyorot 2:149 atau 2:151
-  h.engine.setState({ primarySubStep: 2, sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, ayahsPerDay: 1, currentPage: 23 } });
+  // [FIX-TEST46-RESET-DAYTIME] Kembalikan waktu ke 05:10 dan bersihkan presleep_gate pasca-simulasi 15 hari
+  // agar Pembaca membuka Langkah 3 (Sabaq Hal. 23), bukan pratinjau besok Langkah 1 (Manzil Hal. 1).
+  h.setNow('2026-11-16T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    primarySubStep: 2,
+    sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, ayahsPerDay: 1, currentPage: 23 }
+  });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 4; i += 1) await Promise.resolve();
   const linesAy = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line');
@@ -4943,7 +5256,10 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   let hr = h;
   hr.engine.setState({
     primarySubStep: 0,
-    priorJuzList: [1],
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: false,
+    hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 25 },
     sabqiHistory: [
       { mode: 'one_page', unitShort: 'Halaman 5', approxPage: 5, sabqiDays: 3 },
@@ -4951,6 +5267,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
       { mode: 'ayah', unitShort: 'Al-Baqarah 2:142–145 (4 Ayat)', approxPage: 22, sabqiDays: 1 }
     ]
   });
+  hr.ctx.saveState(hr.getState());
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
   assert.strictEqual(hr.el('quranPagePicker').value, '1');
@@ -4992,12 +5309,15 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
   assert.strictEqual(hr.el('quranPagePicker').value, '5');
   hr.click('quranHeaderSearchBtn');
-  const spanOpts = hr.el('quranTargetPicker').options.filter((o) => o.value !== '');
+  const spanOpts = hr.el('quranTargetPicker').options.filter((o) => o.value !== '' && (!o.dataset || o.dataset.targetKind === 'active'));
   assert.strictEqual(spanOpts.length, 3);
+  const otherOpts = hr.el('quranTargetPicker').options.filter((o) => o.dataset && o.dataset.targetKind === 'other');
+  assert.ok(otherOpts.some((o) => o.textContent.includes('Manzil') && o.textContent.includes('Tidak disorot')));
+  assert.ok(otherOpts.some((o) => o.textContent.includes('Sabaq') && o.textContent.includes('Tidak disorot')));
   hr.pickCustomSelect('quranTargetPicker', '1');
   assert.strictEqual(hr.el('quranPagePicker').value, '12');
   hr.click('quranHeaderSearchBtn');
-  hr.pickCustomSelect('quranPagePicker', '2');
+  hr.pickCustomSelect('quranTargetPicker', '2');
   assert.strictEqual(hr.el('quranPagePicker').value, '22');
   hr.click('quranHeaderSearchBtn');
   hr.pickCustomSelect('quranTargetPicker', '1');
@@ -5251,7 +5571,7 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
   assert.ok(j8Entry && j8Entry.partialSpans.some((ps) => ps.page === 146));
 });
 
-test('50. [NON-HIFZ DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, Grey-Out Hifz, Kemajuan/Undo/Reset & Toggle Mode Hafalan', async () => {
+test('50. [BACAAN DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, Grey-Out Hifz, Kemajuan/Undo/Reset & Toggle Mode Hafalan', async () => {
   const mushafJson = buildSyntheticQuranMushafJson();
   const h = createAppHarness({
     fixedNowIso: '2026-11-16T05:00:00+07:00',
@@ -5261,7 +5581,7 @@ test('50. [NON-HIFZ DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, G
     }
   });
 
-  // 1. Default fresh install harus Non-Hifz (Mode Bacaan)
+  // 1. Default fresh install harus Mode Bacaan
   assert.strictEqual(h.getState().hifzEnabled, false);
   const sched = h.engine.getSchedule(h.now());
   const dawnBlk = sched.blocks.find((b) => b.id === 'primary_hifz');
@@ -5273,14 +5593,18 @@ test('50. [NON-HIFZ DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, G
   assert.strictEqual(h.el('hifzStepperContainer').classList.contains('hidden'), true);
   assert.strictEqual(h.el('windowSubtimerBox').classList.contains('hidden'), true);
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'TARGET BACAAN');
-  assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 1 Baris 1');
-  assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 1 Baris 8');
+  assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 1 Baris 2');
+  assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 1 Baris 5');
 
   // 2. Pengaturan Hafalan: sakelar nonaktif, judul Target Bacaan, & bagian Hifz lain greyed-out/disabled
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   assert.strictEqual(h.el('hifzModeToggleBtn').getAttribute('aria-pressed'), 'false');
   assert.strictEqual(h.el('sabaqAccordionTitle').textContent, 'Target Bacaan');
-  assert.strictEqual(h.el('detachedSabaqTitle').textContent, 'Target Bacaan Harian');
+  assert.strictEqual(h.el('detachedSabaqTitle'), undefined);
+  assert.strictEqual(h.el('hifzCorpusSection').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('manzilAccordionSection').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('sabaqFreezeSection').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('toggleSundaySabaqBtn').parentElement.classList.contains('hidden'), true);
   assert.strictEqual(h.el('hifzCorpusSection').classList.contains('is-section-disabled'), true);
   assert.strictEqual(h.el('btnShowSabqiList').disabled, true);
   assert.strictEqual(h.el('btnShowManzilList').disabled, true);
@@ -5290,13 +5614,21 @@ test('50. [NON-HIFZ DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, G
   assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, true);
   assert.strictEqual(h.el('priorJuzDropdownBtn').disabled, true);
 
-  // 3. Jadwal 21:20 tidak memunculkan Evaluasi 21:15; 22:05 menampilkan pratinjau target bacaan besok
+  // Verifikasi aktivitas bawaan Dzuhur tampil sesuai Mode Bacaan tanpa memutasi data tersimpan
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  const dzuhurReadRow = h.document.querySelectorAll('#unifiedTimelineList .timeline-row')
+    .find((r) => r.querySelector('.routine-item-title').textContent === 'Dzuhur + Bacaan Al-Quran Siang');
+  assert.ok(dzuhurReadRow);
+  assert.strictEqual(h.getState().customRoutines[0].title, 'Dzuhur + Penguatan Hafalan Siang');
+
+  // 3. Jadwal 21:20 tidak memunculkan Evaluasi 21:15; 22:05 menampilkan pratinjau target bacaan besok & protokol non-Hafalan
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.setNow('2026-11-16T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
   h.setNow('2026-11-16T22:05:00+07:00');
   assert.strictEqual(h.el('hifzStepperContainer').classList.contains('hidden'), true);
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'PRATINJAU TARGET BACAAN BESOK');
+  assert.strictEqual(h.el('blockProtocol').textContent, 'Tidur teratur menjaga kebugaran dan fokus ibadah harian.');
 
   // 4. Pembaca Al-Qur'an di Mode Bacaan menyorot Target Bacaan aktif
   h.setNow('2026-11-16T05:05:00+07:00');
@@ -5329,6 +5661,10 @@ test('50. [NON-HIFZ DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, G
   h.click('hifzModeToggleBtn');
   assert.strictEqual(h.getState().hifzEnabled, true);
   assert.strictEqual(h.el('sabaqAccordionTitle').textContent, 'Hafalan Baru (Sabaq)');
+  assert.strictEqual(h.el('hifzCorpusSection').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('manzilAccordionSection').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('sabaqFreezeSection').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('toggleSundaySabaqBtn').parentElement.classList.contains('hidden'), false);
   assert.strictEqual(h.el('manzilDropdownToggleBtn').disabled, false);
   assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
 
@@ -5381,6 +5717,7 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
       }
     }
   });
+  passManzilAndSabqiForTest(h);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().sabaq.subSlot, 1);
   assert.strictEqual(h.getState().sabqiHistory.length, 1);
@@ -5403,8 +5740,8 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
   h.setInput('selSabaqMode', 'one_page');
   assert.strictEqual(h.getState().sabqiHistory.length, 1);
 
-  // 2. BUG-GATE-CYCLE-WRAP: tombol gerbang khusus Sabaq ('SABAQ LANCAR' / 'ULANGI SABAQ BESOK')
-  // serta wrap siklus Manzil maxDays=1, maxDays=2 (Juz 2: 20 hal), dan maxDays=3 (Juz 1: 21 hal) saat SABAQ LANCAR
+  // 2. BUG-GATE-CYCLE-WRAP: tombol gerbang khusus Sabaq ('SABAQ SELESAI' / 'ULANGI SABAQ BESOK')
+  // serta wrap siklus Manzil maxDays=1, maxDays=2 (Juz 2: 20 hal), dan maxDays=3 (Juz 1: 21 hal) saat SABAQ SELESAI
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-11-16',
@@ -5413,10 +5750,10 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
     sabaq: { mode: 'one_page', currentPage: 1 }
   });
   h.setNow('2026-11-16T21:20:00+07:00');
-  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ LANCAR');
+  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ SELESAI');
   assert.strictEqual(h.el('gateFailBtn').textContent, 'ULANGI SABAQ BESOK');
 
-  // Pool Manzil 1 halaman (maxDays=1) -> setelah SABAQ LANCAR tetap berada di Hari 1
+  // Pool Manzil 1 halaman (maxDays=1) -> setelah SABAQ SELESAI tetap berada di Hari 1
   h.engine.setState({
     priorJuzList: [],
     lvManzilPage: 1,
@@ -5482,7 +5819,7 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
   assert.strictEqual(h.getState().conservedPartialSpans[12], undefined);
 });
 
-test('53. [PROGRESI NON-HIFZ MULTI-HARI] 5 Mode Target Bacaan, Minggu Tetap Baca, & Rollover Tanpa Peringatan Evaluasi', () => {
+test('53. [PROGRESI MODE BACAAN MULTI-HARI] 5 Mode Target Bacaan, Minggu Tetap Baca, & Rollover Tanpa Peringatan Evaluasi', () => {
   const h = createAppHarness({ fixedNowIso: '2026-11-22T05:10:00+07:00' }); // Minggu
   assert.strictEqual(h.getState().hifzEnabled, false);
 
@@ -5514,7 +5851,7 @@ test('53. [PROGRESI NON-HIFZ MULTI-HARI] 5 Mode Target Bacaan, Minggu Tetap Baca
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), []);
 });
 
-test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan Stop di Gerbang, Auto-Rollover, SABAQ LANCAR/ULANGI, Parsial & Fase 4', () => {
+test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan Stop di Gerbang, Auto-Rollover, SABAQ SELESAI/ULANGI, Parsial & Fase 4', () => {
   const seedSabqi = [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' }));
   const h = createHifzHarness({
     fixedNowIso: '2026-11-16T05:10:00+07:00',
@@ -5531,13 +5868,13 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     }
   });
 
-  // 1. Sebelum timer mulai hanya primaryActionBtn tampil; setelah timer jalan muncul tepat 2 tombol: MANZIL LANCAR & ULANGI MANZIL BESOK
+  // 1. Sebelum timer mulai hanya primaryActionBtn tampil; setelah timer jalan muncul tepat 2 tombol: MANZIL SELESAI & ULANGI MANZIL BESOK
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), true);
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), false);
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI MANZIL BESOK');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), false);
 
@@ -5555,13 +5892,13 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, true);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
-  // Mulai timer Langkah 2 -> tampil tepat 2 tombol: SABQI LANCAR & ULANGI SABQI BESOK
+  // Mulai timer Langkah 2 -> tampil tepat 2 tombol: SABQI SELESAI & ULANGI SABQI BESOK
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI SABQI BESOK');
 
-  // Uji ULANGI SABQI BESOK + Undo LIFO kembali ke Langkah 2 -> lalu pilih SABQI LANCAR
+  // Uji ULANGI SABQI BESOK + Undo LIFO kembali ke Langkah 2 -> lalu pilih SABQI SELESAI
   h.click('dawnStepRepeatBtn');
   assert.strictEqual(h.getState().sabqiFailedToday, true);
   assert.ok(h.getState().completedBlocksToday.includes('primary_hifz'));
@@ -5579,7 +5916,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
   assert.strictEqual(h.el('hifzPrescriptionBox').classList.contains('hidden'), false);
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'HAFALAN BARU DIHENTIKAN');
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil hari ini belum lancar'));
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil diulang besok, sedangkan Sabqi maju.');
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), false);
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'TANDAI SELESAI');
 
@@ -5590,7 +5927,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().sabqiHistory.length, 6);
   assert.strictEqual(h.getState().sabaqFrozen, false);
 
-  // 3. Hari 2 (2026-11-17): Manzil lancar, Sabqi gagal -> langsung tidur tanpa mengetuk gerbang 21:15 -> rollover auto-finalisasi
+  // 3. Hari 2 (2026-11-17): Manzil selesai, Sabqi gagal -> langsung tidur tanpa mengetuk gerbang 21:15 -> rollover auto-finalisasi
   h.setNow('2026-11-17T05:10:00+07:00');
   assert.strictEqual(h.el('stepperBars').classList.contains('two-steps'), false);
   h.click('primaryActionBtn');
@@ -5602,7 +5939,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
 
   h.setNow('2026-11-17T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Sabqi hari ini belum lancar'));
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil maju, sedangkan Sabqi diulang besok.');
 
   h.setNow('2026-11-18T05:10:00+07:00');
   assert.strictEqual(h.getState().gateResultToday, null);
@@ -5619,7 +5956,8 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('dawnStepRepeatBtn');
   h.setNow('2026-11-18T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil dan Sabqi'));
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil dan Sabqi diulang besok.');
+  assert.strictEqual(h.el('blockProtocol').textContent, '');
   h.click('primaryActionBtn');
   assert.strictEqual(h.getState().lvManzilPage, 29);
   assert.strictEqual(h.getState().phaseDay, 2);
@@ -5639,7 +5977,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('dawnStepPassBtn');
   h.setNow('2026-11-19T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Hafalan baru dihentikan dari Pengaturan.');
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil dan Sabqi maju. Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.');
   h.click('primaryActionBtn');
   assert.strictEqual(h.getState().sabqiHistory.length, 5);
   assert.strictEqual(h.getState().lvManzilPage, 38);
@@ -5647,7 +5985,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().sabaqFrozen, true);
 
   // Pastikan tetap beku lintas hari ke 2026-11-20 sebelum dimatikan di Pengaturan,
-  // lalu selesaikan Subuh (MANZIL LANCAR, SABQI LANCAR, SABAQ) agar evaluasi gerbang 21:15 terbuka
+  // lalu selesaikan Subuh (MANZIL SELESAI, SABQI SELESAI, SABAQ) agar evaluasi gerbang 21:15 terbuka
   h.setNow('2026-11-20T05:10:00+07:00');
   assert.strictEqual(h.getState().sabaqFrozen, true);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -5662,13 +6000,13 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('primaryActionBtn');
   h.click('primaryActionBtn');
 
-  // 6. Gerbang aktif 21:15: tepat 2 tombol (SABAQ LANCAR & ULANGI SABAQ BESOK);
+  // 6. Gerbang aktif 21:15: tepat 2 tombol (SABAQ SELESAI & ULANGI SABAQ BESOK);
   // pada sabqiHistory [5..9] yang berumur [6, 5, 4, 3, 2], ULANGI SABAQ BESOK menggraduasi item ke-7 (Hal. 5 -> sabqiDays 7)
   // namun item yang belum genap 7 hari tetap di Sabqi, serta memajukan Manzil ke hari berikutnya
   h.setNow('2026-11-20T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), false);
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), true);
-  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ LANCAR');
+  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ SELESAI');
   assert.strictEqual(h.el('gateFailBtn').textContent, 'ULANGI SABAQ BESOK');
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 10 Baris 1');
   assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 10 Baris 15');
@@ -5687,10 +6025,15 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().gateResultToday, null);
 
   h.click('gateFailBtn');
+  assert.strictEqual(h.el('freezeBanner').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIULANG BESOK');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'ULANGI BESOK');
+
   h.setNow('2026-11-21T05:10:00+07:00');
   assert.strictEqual(h.getState().gateResultToday, 'failed_prev');
   assert.strictEqual(h.el('freezeBanner').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ KEMARIN BELUM LANCAR · ULANGI HARI INI');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ KEMARIN BELUM LANCAR');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'ULANGI SABAQ');
   assert.strictEqual(h.getState().sabaq.currentPage, 10);
   assert.strictEqual(h.getState().sabaqFrozen, false);
 
@@ -5712,11 +6055,11 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.setNow('2026-11-22T05:10:00+07:00');
   h.engine.resetState({ schemaVersion: 10, completedDate: '2026-11-22', sabaq: { mode: 'one_page', currentPage: 1 } });
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), true);
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), true);
 
   // 8. Konservasi parsial saat Manzil gagal di fajar & Fase 4 (>7 Juz) auto-graduasi Target Juz (setNow sebelum resetState)
@@ -5758,9 +6101,11 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().sabqiHistory.length, 0);
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
-  // 9. Manzil terpecah Subuh + Maghrib: blok Maghrib menampilkan MANZIL LANCAR / ULANGI MANZIL BESOK;
+  // 9. Manzil terpecah Subuh + Maghrib: blok Maghrib menampilkan MANZIL SELESAI / ULANGI MANZIL BESOK;
   // gagal di Maghrib saja menghentikan Sabaq & menahan kursor Manzil; gagal di Subuh tetap menahan Manzil meski Maghrib lancar
   h.setNow('2026-11-25T05:10:00+07:00');
+  // [FIX-TEST54-STEP9] Kosongkan customRoutines agar DEFAULT_CUSTOM_ROUTINES (daily_dzuhur_hifz, shift + startGated)
+  // yang belum diselesaikan di siang hari tidak bergeser ke 18:35 dan menggeser lv_maghrib_manzil.
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-11-25',
@@ -5769,7 +6114,8 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     lvMaghribEnabled: true,
     lvPace: 20,
     lvManzilPage: 22,
-    sabaq: { mode: 'one_page', currentPage: 42 }
+    sabaq: { mode: 'one_page', currentPage: 42 },
+    customRoutines: []
   });
   h.click('primaryActionBtn');
   h.click('dawnStepPassBtn');
@@ -5784,7 +6130,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL LANCAR');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI MANZIL BESOK');
 
   // Pilih ULANGI MANZIL BESOK di Maghrib -> set manzilFailedToday & sabaqFrozen, cek Undo, lalu pilih lagi
@@ -5801,12 +6147,13 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('dawnStepRepeatBtn');
   h.setNow('2026-11-25T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil hari ini belum lancar'));
+  // [FIX-TEST54-SEC9] Pada 2026-11-25 sabqiHistory kosong ([]), sehingga teks gerbang adalah 'Manzil diulang besok.' (tanpa 'sedangkan Sabqi maju').
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil diulang besok.');
   h.click('primaryActionBtn');
   assert.strictEqual(h.getState().lvManzilPage, 22);
   assert.strictEqual(h.getState().sabaq.currentPage, 42);
 
-  // Besok (2026-11-26): lulus Subuh & lulus Maghrib -> gerbang mengizinkan SABAQ LANCAR & memajukan Manzil (lvManzilPage 1 -> 21)
+  // Besok (2026-11-26): lulus Subuh & lulus Maghrib -> gerbang mengizinkan SABAQ SELESAI & memajukan Manzil (lvManzilPage 1 -> 21)
   h.setNow('2026-11-26T05:10:00+07:00');
   h.engine.setState({ priorJuzList: [1, 2], lvManzilPage: 1 });
   h.click('primaryActionBtn');
@@ -5822,7 +6169,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().manzilMaghribPassedToday, true);
   h.setNow('2026-11-26T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ LANCAR');
+  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ SELESAI');
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().lvManzilPage, 21);
   assert.strictEqual(h.getState().sabaq.currentPage, 43);
@@ -5839,7 +6186,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().manzilFailedToday, true);
   assert.strictEqual(h.getState().sabaqFrozen, true);
 
-  // 10. Aturan wajib MANZIL LANCAR (saat sesi Subuh atau Maghrib dilewati sama sekali sebelum 21:15):
+  // 10. Aturan wajib MANZIL SELESAI (saat sesi Subuh atau Maghrib dilewati sama sekali sebelum 21:15):
   // (a) Melewatkan Subuh sama sekali -> gerbang memblokir evaluasi Sabaq, menahan Manzil, dan tidak menua Sabqi
   h.setNow('2026-11-28T21:20:00+07:00');
   h.engine.resetState({
@@ -5853,7 +6200,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     sabqiHistory: [{ unitShort: 'Halaman 42', approxPage: 42, mode: 'one_page', sabqiDays: 6 }]
   });
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil Subuh belum ditandai MANZIL LANCAR'));
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil dan Sabqi diulang besok.');
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'TANDAI SELESAI');
   h.click('primaryActionBtn');
   assert.strictEqual(h.getState().lvManzilPage, 22);
@@ -5861,7 +6208,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.getState().sabqiHistory.length, 1);
   assert.strictEqual(h.getState().sabqiHistory[0].sabqiDays, 6);
 
-  // (b) Lulus Subuh (MANZIL LANCAR + SABQI LANCAR + Sabaq), tetapi melewatkan blok Manzil Maghrib ->
+  // (b) Lulus Subuh (MANZIL SELESAI + SABQI SELESAI + Sabaq), tetapi melewatkan blok Manzil Maghrib ->
   // gerbang 21:15 tetap memblokir Sabaq, menahan Manzil untuk diulang besok, namun Sabqi tetap menua/graduasi
   h.setNow('2026-11-29T05:10:00+07:00');
   h.engine.resetState({
@@ -5883,11 +6230,2687 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('primaryActionBtn');
   h.setNow('2026-11-29T21:20:00+07:00');
   assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
-  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil Maghrib belum ditandai MANZIL LANCAR'));
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil diulang besok, sedangkan Sabqi maju.');
   h.click('primaryActionBtn');
   assert.strictEqual(h.getState().lvManzilPage, 22);
   assert.strictEqual(h.getState().sabaq.currentPage, 43);
   assert.strictEqual(h.getState().sabqiHistory.length, 0);
+
+
+
+  // 11. Audit ketepatan label Option A, Dzuhur, #freezeBanner, targetCompleted tanpa Manzil, & Audit Minggu Hari ke-1
+  // [FIX-TEST54-DZUHUR-COMPLETED] Tandai 'primary_hifz' selesai pada simulasi 12:20 agar getCurrentOrNextBlock memilih
+  // blok Dzuhur (daily_dzuhur_hifz) dan tidak menggeser Subuh ke 12:20 dengan teks #hifzPrescriptionText usang.
+  h.setNow('2026-11-30T12:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-30',
+    completedBlocksToday: ['primary_hifz'],
+    priorJuzList: [2],
+    lvManzilPage: 22,
+    manzilFailedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaqFrozen: true,
+    gateResultToday: 'failed_prev',
+    sabaq: { mode: 'one_page', currentPage: 10 },
+    sabqiHistory: [{ unitShort: 'Halaman 9', approxPage: 9, mode: 'one_page', sabqiDays: 0 }]
+  });
+  // Sabqi lulus tetapi Manzil gagal -> Dzuhur hanya menyebut "Ulangi Manzil" (tidak menyeret Sabqi yang sudah lulus), & #freezeBanner memprioritaskan stop hari ini di atas failed_prev
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'daily_dzuhur_hifz');
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Ulangi Manzil');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'MANZIL DIULANG BESOK');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'SABAQ DIHENTIKAN');
+
+  // manualFrozen + Manzil gagal di gerbang 21:15 tetap mempertahankan pengingat Pengaturan
+  h.setNow('2026-11-30T21:20:00+07:00');
+  h.engine.setState({ sabaqManualFrozen: true, sabaqFrozenForNextDay: true });
+  h.engine.render();
+  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Manzil diulang besok, sedangkan Sabqi maju.'));
+  assert.ok(h.el('hifzPrescriptionText').textContent.includes('Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'));
+
+  // Hari 1 manual stop tanpa Manzil & Sabqi -> (tanpa "Belum ada" atau "Sabqi")
+  h.setNow('2026-12-01T12:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    completedBlocksToday: ['primary_hifz'],
+    priorJuzList: [],
+    sabaqManualFrozen: true,
+    sabaqFrozen: true,
+    sabaqFrozenForNextDay: true,
+    sabaq: { mode: 'one_page', currentPage: 1 }
+  });
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'daily_dzuhur_hifz');
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Sabaq Dihentikan');
+
+  // Matriks lengkap formatFrozenTargetShort x formatReadingTargetForDisplay x Dzuhur UI & pratinjau besok
+  // (2 hasManzil x 3 jumlah Sabqi [0,1,7] x 7 kombinasi fail/manual aktif + 24 pratinjau = 66 skenario)
+  let frozenMatrixChecks = 0;
+  for (const hasManzil of [false, true]) {
+    for (const sabqiCnt of [0, 1, 7]) {
+      const hist = Array.from({ length: sabqiCnt }, (_, idx) => ({
+        unitShort: `Halaman ${idx + 1}`,
+        approxPage: idx + 1,
+        mode: 'one_page',
+        sabqiDays: (sabqiCnt - 1) - idx
+      }));
+      const sabaqSeed = { mode: 'one_page', currentPage: sabqiCnt + 1, sundayNewSabaq: true };
+      const priorSeed = hasManzil ? [30] : [];
+      for (const mFail of [false, true]) {
+        for (const sFail of [false, true]) {
+          for (const manualStop of [false, true]) {
+            if (!mFail && !sFail && !manualStop) continue;
+            h.setNow('2026-12-01T12:20:00+07:00');
+            h.engine.resetState({
+              schemaVersion: 10,
+              completedDate: '2026-12-01',
+              completedBlocksToday: ['primary_hifz'],
+              priorJuzList: priorSeed,
+              lvManzilPage: hasManzil ? 582 : null,
+              manzilFailedToday: mFail,
+              sabqiFailedToday: sFail,
+              sabqiDawnPassedToday: !sFail && sabqiCnt > 0,
+              sabaqManualFrozen: manualStop,
+              sabaqFrozenExternal: manualStop,
+              sabaqFrozenForNextDay: manualStop,
+              sabaqFrozen: true,
+              sabaq: sabaqSeed,
+              sabqiHistory: hist
+            });
+            assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'daily_dzuhur_hifz');
+            const disp = h.el('hifzPrescriptionText').textContent;
+            assert.strictEqual(disp.includes('  '), false, `Spasi ganda pada ${disp}`);
+            assert.strictEqual(disp, disp.trim(), `Spasi ujung pada ${disp}`);
+            assert.strictEqual(disp.includes('\n'), false, `Baris baru tidak diinginkan pada ${disp}`);
+            assert.strictEqual(disp.includes('Belum ada'), false, `Teks 'Belum ada' bocor pada ${disp}`);
+            if (sabqiCnt === 0 && !sFail) {
+              assert.strictEqual(disp.includes('Sabqi'), false, `Teks 'Sabqi' bocor saat antrean 0 pada ${disp}`);
+            }
+            const effM = mFail && hasManzil;
+            const effS = sFail && sabqiCnt > 0;
+            const expectedFrozenText = (effM && effS)
+              ? 'Ulangi Manzil & Sabqi'
+              : (effM ? 'Ulangi Manzil' : (effS ? 'Ulangi Sabqi' : 'Sabaq Dihentikan'));
+            assert.strictEqual(disp, expectedFrozenText);
+            frozenMatrixChecks += 1;
+
+            if (manualStop) {
+              const prevSched = h.engine.getSchedule(new Date('2026-12-02T05:00:00+07:00'), 0, true);
+              assert.strictEqual(prevSched.hifz.targetShort, 'Sabaq Dihentikan');
+              frozenMatrixChecks += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.strictEqual(frozenMatrixChecks, 66);
+
+  // Target selesai (Hal. 1-5) sebelum ada Manzil (seluruh Hal. 1–5 masih di Sabqi, 0 halaman lulus Manzil) -> gerbang 21:15 memajukan Sabqi saja;
+  // jika Hal. 1–4 sudah lulus ke Manzil dan Manzil lulus di Subuh, gerbang menyebut Manzil dan Sabqi.
+  h.setNow('2026-12-01T21:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    manzilDawnPassedToday: false,
+    sabqiDawnPassedToday: true,
+    sabaq: { mode: 'one_page', rangeStartPage: 1, rangeEndPage: 5, currentPage: 5, targetCompleted: true },
+    sabqiHistory: [1, 2, 3, 4, 5].map((p, idx) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 4 - idx }))
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Tidak ada hafalan baru. Menutup hari ini, memajukan Sabqi.');
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    manzilDawnPassedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaq: { mode: 'one_page', rangeStartPage: 1, rangeEndPage: 5, currentPage: 5, targetCompleted: true },
+    sabqiHistory: [{ unitShort: 'Halaman 5', approxPage: 5, mode: 'one_page', sabqiDays: 0 }]
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Tidak ada hafalan baru. Menutup hari ini, memajukan Manzil dan Sabqi.');
+
+  // Audit Minggu Hari ke-1 tanpa Manzil & Sabqi -> #blockProtocol tidak boleh mengklaim "Manzil maju."
+  h.setNow('2026-12-06T21:20:00+07:00'); // Minggu
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-06',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 1, sundayNewSabaq: false },
+    sabqiHistory: []
+  });
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'EVALUASI PEKANAN MINGGU');
+  assert.strictEqual(h.el('blockProtocol').textContent, 'Belum ada antrean Sabqi atau Manzil.');
+
+  // 12. Manzil Lulus / Gagal di Fajar lalu Sabqi dibiarkan tak tersentuh sampai evaluasi pukul 21:40:
+  // (a) Manzil LULUS + Sabqi tak tersentuh (memiliki 1 item Sabqi) -> gerbang 21:40 WAJIB memblokir evaluasi Sabaq,
+  //     menampilkan 'Manzil maju, sedangkan Sabqi diulang besok.', memajukan Manzil, dan menahan Sabqi agar tidak lulus.
+  //     [FIX-TEST54-SEC12] Tetapkan rangeStartPage: 42, rangeEndPage: 61 agar Hal. 1–21 tidak ikut terhitung lulus di luar priorJuzList: [2].
+  h.setNow('2026-12-07T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-07',
+    phaseDay: 1,
+    priorJuzList: [2],
+    lvMaghribEnabled: false,
+    lvManzilPage: 22,
+    sabaq: { mode: 'one_page', rangeStartPage: 42, rangeEndPage: 61, currentPage: 43, sundayNewSabaq: true },
+    sabqiHistory: [{ unitShort: 'Halaman 42', approxPage: 42, mode: 'one_page', sabqiDays: 6 }],
+    customRoutines: []
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepPassBtn');
+  // Sabqi di Langkah 1 dibiarkan tak tersentuh hingga 21:40
+  h.setNow('2026-12-07T21:40:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'presleep_gate');
+  assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil maju, sedangkan Sabqi diulang besok.');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'TANDAI SELESAI');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getState().lvManzilPage, 32);
+  assert.strictEqual(h.getState().phaseDay, 2);
+  assert.strictEqual(h.getState().sabqiHistory.length, 1);
+  assert.strictEqual(h.getState().sabqiHistory[0].sabqiDays, 6);
+  assert.strictEqual(h.getState().sabaq.currentPage, 43);
+  // Setelah TANDAI SELESAI pada 21:40 barulah beralih ke pratinjau besok
+  assert.strictEqual(h.engine.getSelection(h.now()).status, 'TOMORROW');
+
+  // (b) Manzil GAGAL + Sabqi tak tersentuh (memiliki 1 item Sabqi) -> gerbang 21:40 menampilkan template
+  //     'Manzil dan Sabqi diulang besok.' dan menahan keduanya (Manzil & Sabqi tidak bergeser/menua)
+  h.setNow('2026-12-08T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-08',
+    phaseDay: 1,
+    priorJuzList: [2],
+    lvMaghribEnabled: false,
+    lvManzilPage: 22,
+    sabaq: { mode: 'one_page', rangeStartPage: 42, rangeEndPage: 61, currentPage: 43, sundayNewSabaq: true },
+    sabqiHistory: [{ unitShort: 'Halaman 42', approxPage: 42, mode: 'one_page', sabqiDays: 6 }],
+    customRoutines: []
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepRepeatBtn');
+  h.setNow('2026-12-08T21:40:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'presleep_gate');
+  assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil dan Sabqi diulang besok.');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getState().lvManzilPage, 22);
+  assert.strictEqual(h.getState().phaseDay, 1);
+  assert.strictEqual(h.getState().sabqiHistory.length, 1);
+  assert.strictEqual(h.getState().sabqiHistory[0].sabqiDays, 6);
+  assert.strictEqual(h.getState().sabaq.currentPage, 43);
+
+  // (c) Tidak ada Manzil (Hari 1-7, currentPage: 2 dengan Hal. 1 masih di Sabqi -> 0 halaman lulus) + Sabqi tak tersentuh ->
+  //     gerbang 21:40 menampilkan 'Sabqi diulang besok.' tanpa menyebut Manzil
+  h.setNow('2026-12-09T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-09',
+    phaseDay: 1,
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 2 },
+    sabqiHistory: [{ unitShort: 'Halaman 1', approxPage: 1, mode: 'one_page', sabqiDays: 6 }],
+    customRoutines: []
+  });
+  h.setNow('2026-12-09T21:40:00+07:00');
+  assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Sabqi diulang besok.');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getState().sabqiHistory.length, 1);
+  assert.strictEqual(h.getState().sabqiHistory[0].sabqiDays, 6);
+});
+
+test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas Sabaq saat Tanpa Prompt, In-Between Maghrib, Target Picker Non-Highlight & Matriks 240 Kasus', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T10:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        phaseDay: 1,
+        priorJuzList: [1],
+        lvMaghribEnabled: true,
+        lvPace: 20,
+        lvManzilPage: 1,
+        completedBlocksToday: ['primary_hifz'],
+        sabaq: { mode: 'half_page', currentPage: 25, subSlot: 0, sundayNewSabaq: true },
+        sabqiHistory: [{ unitShort: 'Halaman 24', approxPage: 24, mode: 'one_page', sabqiDays: 0 }],
+        customRoutines: [
+          {
+            id: 'kerja_siang',
+            title: 'Kerja Siang',
+            protocol: 'Fokus pekerjaan.',
+            anchor: { type: 'fixed', time: '08:00' },
+            windowMins: 480,
+            durationMins: 480,
+            isFlexible: false,
+            startGated: false,
+            includeHifzTarget: false,
+            conflictPolicy: 'strict',
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            enabled: true
+          },
+          {
+            id: 'olahraga_sore',
+            title: 'Olahraga Sore',
+            protocol: 'Latihan fisik.',
+            anchor: { type: 'fixed', time: '16:30' },
+            windowMins: 60,
+            durationMins: 60,
+            isFlexible: false,
+            startGated: false,
+            includeHifzTarget: false,
+            conflictPolicy: 'strict',
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            enabled: true
+          }
+        ]
+      }
+    },
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+
+  // 1. Pukul 10:00 (Kerja Siang aktif, ada aktivitas jeda Olahraga sebelum Manzil Maghrib 18:30, tidak ada prompt Hifz di Beranda):
+  // pembaca default ke Sabaq (Hal. 25 Baris 1-8), BUKAN Manzil Maghrib, serta targetPicker menampilkan target hari ini lainnya.
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'kerja_siang');
+  assert.strictEqual(h.el('hifzPrescriptionBox').classList.contains('hidden'), true);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+
+  assert.strictEqual(h.el('quranPagePicker').value, '25');
+  assert.strictEqual(h.el('quranLocationStatus').textContent, 'Juz 2 · Kanan · Aktif: Sabaq');
+  const p25Lines = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line');
+  for (let ln = 1; ln <= 15; ln += 1) {
+    assert.strictEqual(p25Lines[ln - 1].classList.contains('is-current-line'), ln <= 8);
+  }
+
+  h.click('quranHeaderSearchBtn');
+  const activeOpts1 = h.el('quranTargetPicker').options.filter((o) => o.dataset && o.dataset.targetKind === 'active');
+  const otherOpts1 = h.el('quranTargetPicker').options.filter((o) => o.dataset && o.dataset.targetKind === 'other');
+  assert.strictEqual(activeOpts1.length, 1);
+  assert.ok(activeOpts1[0].textContent.includes('Sabaq (Disorot)'));
+  assert.ok(otherOpts1.some((o) => o.textContent.includes('Manzil Subuh (Tidak disorot)')));
+  assert.ok(otherOpts1.some((o) => o.textContent.includes('Manzil Maghrib (Tidak disorot)')));
+  assert.ok(otherOpts1.some((o) => o.textContent.includes('Sabqi (Tidak disorot)')));
+
+  // Melompat ke Manzil Maghrib (tidak disorot) membuka Hal. 11 TANPA menyorot barisnya dan TANPA menimpa lastTargetPage (25)
+  const magOpt = otherOpts1.find((o) => o.textContent.includes('Manzil Maghrib'));
+  h.pickCustomSelect('quranTargetPicker', magOpt.value);
+  assert.strictEqual(h.el('quranPagePicker').value, '11');
+  assert.strictEqual(h.el('quranAyahList').querySelectorAll('.is-current, .is-current-line').length, 0);
+  assert.strictEqual(h.el('quranTargetPicker')._cselectTrigger.classList.contains('is-selected'), false);
+  assert.strictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).lastTargetPage, 25);
+
+  // Keluar ke Beranda lalu buka kembali -> kembali ke Sabaq Hal. 25, bukan Hal. 11
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.strictEqual(h.el('quranPagePicker').value, '25');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 2. Pukul 16:05 (Kerja selesai, Olahraga Sore UPCOMING sebagai aktivitas jeda): tetap default ke Sabaq
+  h.setNow('2026-11-16T16:05:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'olahraga_sore');
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
+
+  // 3. Pukul 10:00 saat primary_hifz BELUM selesai namun tertindih blok strict Kerja Siang -> tetap default ke Sabaq
+  h.engine.setState({ completedBlocksToday: [], primarySubStep: 0 });
+  h.setNow('2026-11-16T10:00:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'kerja_siang');
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
+
+  // 4. Pukul 18:35 saat Maghrib Manzil benar-benar tampil/aktif (tanpa aktivitas jeda) -> menyorot Manzil Maghrib;
+  // namun jika ada aktivitas strict non-Hifz yang menindih pukul 18:00-19:30 -> tetap default ke Sabaq
+  h.engine.setState({ completedBlocksToday: ['primary_hifz', 'kerja_siang', 'olahraga_sore'] });
+  h.setNow('2026-11-16T18:35:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
+  const magActiveTarget = h.ctx.getActiveQuranHifzTarget(h.now());
+  assert.strictEqual(magActiveTarget.badge, 'Manzil Maghrib');
+  assert.ok(magActiveTarget.otherSpans.some((s) => s.badge === 'Sabaq'));
+  assert.ok(magActiveTarget.otherSpans.some((s) => s.badge === 'Manzil Subuh'));
+
+  h.engine.setState({
+    customRoutines: [
+      ...h.getState().customRoutines,
+      {
+        id: 'kuliah_malam',
+        title: 'Kuliah Malam',
+        anchor: { type: 'fixed', time: '18:00' },
+        windowMins: 90,
+        durationMins: 90,
+        isFlexible: false,
+        startGated: false,
+        includeHifzTarget: false,
+        conflictPolicy: 'strict',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      }
+    ]
+  });
+  h.setNow('2026-11-16T18:35:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'kuliah_malam');
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
+
+  // 5. presleep_gate UPCOMING (pukul 20:00 setelah Maghrib selesai) -> default ke Sabaq;
+  // presleep_gate ACTIVE (pukul 21:20 setelah Manzil & Sabqi lulus) -> sorot Sabaq + tampilkan target lain di picker
+  h.engine.setState({
+    completedBlocksToday: ['primary_hifz', 'kerja_siang', 'olahraga_sore', 'kuliah_malam', 'lv_maghrib_manzil'],
+    manzilDawnPassedToday: true,
+    manzilMaghribPassedToday: true,
+    sabqiDawnPassedToday: true
+  });
+  h.setNow('2026-11-16T20:00:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'presleep_gate');
+  assert.strictEqual(h.engine.getSelection(h.now()).status, 'UPCOMING');
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
+  h.setNow('2026-11-16T21:20:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).status, 'ACTIVE');
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
+
+  // 6. Hari ke-1 saat Manzil kosong (priorJuzList: [], primarySubStep: 0): targetPicker tetap aktif karena Sabaq ada
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    primarySubStep: 0,
+    sabaq: { mode: 'half_page', currentPage: 1, subSlot: 0 },
+    sabqiHistory: [],
+    priorJuzList: []
+  });
+  h.setNow('2026-11-16T05:10:00+07:00');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.strictEqual(h.el('quranLocationStatus').textContent, 'Juz 1 · Kanan · Aktif: Manzil (kosong)');
+  h.click('quranHeaderSearchBtn');
+  assert.strictEqual(h.el('quranTargetPicker').disabled, false);
+  const day1Other = h.el('quranTargetPicker').options.filter((o) => o.dataset && o.dataset.targetKind === 'other');
+  assert.strictEqual(day1Other.length, 1);
+  assert.ok(day1Other[0].textContent.includes('Sabaq (Tidak disorot)'));
+  h.pickCustomSelect('quranTargetPicker', day1Other[0].value);
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 7. Matriks 240 skenario: 5 mode Sabaq x 2 Fase x 2 Maghrib x 2 Freeze x 2 Minggu x 3 jam jeda non-Hifz
+  // [FIX-TEST55-WINDOW-CLAMP] normalizeScheduleBlock membatasi windowMins maksimum 480 menit (8 jam),
+  // sehingga rentang 08:00-20:00 dipecah menjadi dua blok berurutan (08:00-16:00 dan 16:00-20:00).
+  const allModes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
+  const nonHifzRoutine = [
+    {
+      id: 'blok_jeda_1',
+      title: 'Aktivitas Jeda Siang',
+      anchor: { type: 'fixed', time: '08:00' },
+      windowMins: 480,
+      durationMins: 480,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: false,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    },
+    {
+      id: 'blok_jeda_2',
+      title: 'Aktivitas Jeda Sore',
+      anchor: { type: 'fixed', time: '16:00' },
+      windowMins: 240,
+      durationMins: 240,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: false,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  ];
+  let matrixChecks = 0;
+  for (const mode of allModes) {
+    for (const phaseFlag of [3, 4]) {
+      for (const magOn of [false, true]) {
+        for (const frozen of [false, true]) {
+          for (const sunAudit of [false, true]) {
+            const isoDay = sunAudit ? '2026-11-22' : '2026-11-16';
+            const prior = phaseFlag === 4 ? [1, 2, 3, 4, 5, 6, 7, 8] : [1];
+            const sabaqSeed = mode === 'ayah'
+              ? { mode: 'ayah', surahNum: 2, startAyah: 154, ayahsPerDay: 5, currentPage: 24, sundayNewSabaq: false }
+              : { mode, currentPage: 25, subSlot: 0, pagesPerDay: 2, sundayNewSabaq: false };
+            for (const hh of ['09:00', '14:00', '18:35']) {
+              h.engine.resetState({
+                schemaVersion: 10,
+                completedDate: isoDay,
+                phaseDay: 1,
+                priorJuzList: prior,
+                lvMaghribEnabled: magOn,
+                lvPace: magOn ? 20 : 10,
+                HighVolumeJuzPerDay: magOn ? 2 : 1,
+                HighVolumeMaghribOn: magOn,
+                hvNextJuz: 1,
+                lvManzilPage: 1,
+                sabaqFrozen: frozen,
+                sabaqManualFrozen: frozen,
+                sabaq: sabaqSeed,
+                sabqiHistory: [{ unitShort: 'Halaman 23', approxPage: 23, mode: 'one_page', sabqiDays: 0 }],
+                completedBlocksToday: ['primary_hifz'],
+                customRoutines: nonHifzRoutine
+              });
+              h.setNow(`${isoDay}T${hh}:00+07:00`);
+              const selNow = h.engine.getSelection(h.now());
+              assert.strictEqual(selNow.block.id, hh === '18:35' ? 'blok_jeda_2' : 'blok_jeda_1');
+              const tgt = h.ctx.getActiveQuranHifzTarget(h.now());
+              const hasSabaqToday = !frozen && !sunAudit;
+              if (hasSabaqToday) {
+                assert.strictEqual(tgt.badge, 'Sabaq', `Harus default ke Sabaq pada ${mode} P${phaseFlag} mag=${magOn} ${hh}`);
+                assert.strictEqual(tgt.otherSpans.some((s) => s.sourceKey === 'sabaq'), false);
+                if (magOn) assert.ok(tgt.otherSpans.some((s) => s.sourceKey === 'manzil_maghrib'));
+              } else {
+                assert.notStrictEqual(tgt.badge, 'Sabaq');
+                assert.ok(tgt.targetPage >= 1 && tgt.targetPage <= 604);
+              }
+              matrixChecks += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.strictEqual(matrixChecks, 240);
+});
+
+test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sabqi x Gerbang, Sync Pengaturan Rollover & Simulasi Konservasi 200 Hari', () => {
+  // 1. Matriks kombinasi status Subuh x Maghrib x Sabqi x Gerbang pada Fase 3 (dengan & tanpa Maghrib) & Fase 4 (2 Juz/hari)
+  const cases = [
+    // [phase, magOn, dawnManzil, magManzil, sabqi, gateAction, expManzilAdv, expSabqiAged, expSabaqAdv]
+    [3, false, 'pass', 'none', 'pass', 'pass', true, true, true],
+    [3, false, 'pass', 'none', 'pass', 'repeat', true, true, false],
+    [3, false, 'fail', 'none', 'pass', 'stopped', false, true, false],
+    [3, false, 'pass', 'none', 'fail', 'stopped', true, false, false],
+    [3, false, 'fail', 'none', 'fail', 'stopped', false, false, false],
+    [3, false, 'skip', 'none', 'skip', 'stopped', false, false, false],
+    [3, true,  'pass', 'pass', 'pass', 'pass', true, true, true],
+    [3, true,  'pass', 'fail', 'pass', 'stopped', false, true, false],
+    [3, true,  'fail', 'pass', 'pass', 'stopped', false, true, false],
+    [3, true,  'pass', 'skip', 'pass', 'stopped', false, true, false],
+    [3, true,  'pass', 'pass', 'fail', 'auto', true, false, false],
+    [3, true,  'pass', 'fail', 'pass', 'auto', false, true, false],
+    [4, true,  'pass', 'pass', 'pass', 'pass', true, true, true],
+    [4, true,  'pass', 'fail', 'pass', 'stopped', false, true, false],
+    [4, true,  'pass', 'skip', 'pass', 'stopped', false, true, false],
+    [4, true,  'pass', 'pass', 'fail', 'stopped', true, false, false]
+  ];
+
+  for (let ci = 0; ci < cases.length; ci += 1) {
+    const [phase, magOn, dMan, mMan, sab, gateAct, expManAdv, expSabAged, expSabaqAdv] = cases[ci];
+    const isHv = phase === 4;
+    const h = createHifzHarness({
+      fixedNowIso: '2026-11-16T05:10:00+07:00',
+      initialStorage: {
+        [STORAGE_KEY]: {
+          schemaVersion: 10,
+          completedDate: '2026-11-16',
+          phaseDay: 1,
+          priorJuzList: isHv ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2],
+          lvMaghribEnabled: !isHv && magOn,
+          lvPace: (!isHv && magOn) ? 20 : 10,
+          lvManzilPage: 1,
+          HighVolumeJuzPerDay: (isHv && magOn) ? 2 : 1,
+          HighVolumeMaghribOn: isHv && magOn,
+          hvNextJuz: 1,
+          sabaq: { mode: 'one_page', currentPage: isHv ? 162 : 43, sundayNewSabaq: true },
+          sabqiHistory: [{ unitShort: `Halaman ${isHv ? 161 : 42}`, approxPage: isHv ? 161 : 42, mode: 'one_page', sabqiDays: 6 }],
+          // [FIX-TEST56-NO-DZUHUR] Isolasi skenario Maghrib dari DEFAULT_CUSTOM_ROUTINES (daily_dzuhur_hifz).
+          customRoutines: []
+        }
+      }
+    });
+
+    if (dMan !== 'skip') {
+      h.click('primaryActionBtn');
+      h.click(dMan === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+    }
+    if (sab !== 'skip') {
+      h.click('primaryActionBtn');
+      h.click(sab === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+    }
+    if (dMan === 'pass' && sab === 'pass') {
+      h.click('primaryActionBtn');
+      h.click('primaryActionBtn');
+    }
+    if (magOn && mMan !== 'skip') {
+      h.setNow('2026-11-16T18:35:00+07:00');
+      h.click('primaryActionBtn');
+      h.click(mMan === 'pass' ? 'dawnStepPassBtn' : 'dawnStepRepeatBtn');
+    }
+
+    if (gateAct === 'auto') {
+      h.setNow('2026-11-17T05:10:00+07:00');
+    } else {
+      h.setNow('2026-11-16T21:20:00+07:00');
+      if (gateAct === 'pass') h.click('gatePassBtn');
+      else if (gateAct === 'repeat') h.click('gateFailBtn');
+      else h.click('primaryActionBtn');
+    }
+
+    const st = h.getState();
+    assert.strictEqual(st.phaseDay === 2, expManAdv, `phaseDay salah pada kasus indeks ${ci}`);
+    if (isHv) {
+      assert.strictEqual(st.hvNextJuz !== 1, expManAdv, `hvNextJuz salah pada kasus indeks ${ci}`);
+    } else {
+      assert.strictEqual(st.lvManzilPage === 1, !expManAdv, `lvManzilPage salah pada kasus indeks ${ci}`);
+    }
+    const startPage = isHv ? 162 : 43;
+    // [FIX-TEST56-SABQI-EXPECT] Saat Sabqi menua keluar (expSabAged) sekaligus Sabaq lulus (expSabaqAdv),
+    // halaman Sabaq baru langsung masuk antrean Sabqi dengan sabqiDays: 0 (length === 1, bukan 0).
+    if (expSabAged && expSabaqAdv) {
+      assert.strictEqual(st.sabqiHistory.length, 1, `sabqiHistory length salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].approxPage, startPage, `sabqiHistory page salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].sabqiDays, 0, `sabqiDays salah pada kasus indeks ${ci}`);
+    } else if (expSabAged && !expSabaqAdv) {
+      assert.strictEqual(st.sabqiHistory.length, 0, `sabqiHistory harus kosong pada kasus indeks ${ci}`);
+    } else {
+      assert.strictEqual(st.sabqiHistory.length, 1, `sabqiHistory harus tertahan pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].approxPage, startPage - 1, `sabqiHistory tertahan page salah pada kasus indeks ${ci}`);
+      assert.strictEqual(st.sabqiHistory[0].sabqiDays, 6, `sabqiDays tertahan salah pada kasus indeks ${ci}`);
+    }
+    assert.strictEqual(st.sabaq.currentPage === startPage + 1, expSabaqAdv, `sabaq.currentPage salah pada kasus indeks ${ci}`);
+  }
+
+  // 2. Pengujian sinkronisasi Pengaturan terbuka melewati rollover malam & proteksi input terfokus
+  const hUi = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        sabaq: { mode: 'one_page', currentPage: 10 },
+        priorJuzList: [1]
+      }
+    }
+  });
+  hUi.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.ok(hUi.el('settingsDateMeta').textContent.includes('16 NOVEMBER 2026'));
+  assert.ok(hUi.el('vizDayLabel').textContent.includes('SENIN (HARI INI)'));
+  hUi.setNow('2026-11-17T08:00:00+07:00');
+  assert.ok(hUi.el('settingsDateMeta').textContent.includes('17 NOVEMBER 2026'));
+  assert.strictEqual(hUi.el('vizDayLabel').textContent.includes('(HARI INI)'), false);
+
+  hUi.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  hUi.click('sabaqDropdownToggleBtn');
+  hUi.el('inpSabaqPage').focus();
+  hUi.el('inpSabaqPage').value = '14';
+  hUi.engine.render();
+  assert.strictEqual(hUi.el('inpSabaqPage').value, '14');
+  hUi.window.dispatchEvent({ type: 'pagehide' });
+  assert.strictEqual(hUi.getState().sabaq.currentPage, 14);
+
+  // 3. Simulasi progresi 200 hari (melintasi Fase 3 <7 Juz -> Fase 4 >7 Juz) dengan campuran lulus, ulang Manzil,
+  // ulang Sabqi, ulang Sabaq & henti Pengaturan, serta audit konservasi ketat: Manzil U Sabqi === {1 .. currentPage - 1}
+  const hSim = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        phaseDay: 1,
+        priorJuzList: [],
+        sabaq: { mode: 'one_page', currentPage: 1, sundayNewSabaq: true },
+        sabqiHistory: []
+      }
+    }
+  });
+  const baseDayMs = new Date('2026-11-16T05:10:00+07:00').getTime();
+
+  for (let d = 0; d < 200; d += 1) {
+    const dayStartMs = baseDayMs + d * 86400000;
+    hSim.setNow(dayStartMs);
+    const before = JSON.parse(JSON.stringify(hSim.getState()));
+    const prevPage = before.sabaq.currentPage;
+    const prevLvPage = before.lvManzilPage;
+    const prevHvJuz = before.hvNextJuz;
+    const prevPhaseDay = before.phaseDay;
+    const prevSabqiSnap = before.sabqiHistory;
+    const hadManzil = before.hifzPhase === 4
+      ? hSim.ctx.getHVContext().grad > 0
+      : hSim.ctx.getLVManzilContext().pool.length > 0;
+    const hadSabqi = prevSabqiSnap.length > 0;
+
+    const wantManualStop = (d % 29 === 10);
+    const wantManzilFail = !wantManualStop && (d % 17 === 5) && hadManzil;
+    const wantSabqiFail = !wantManualStop && !wantManzilFail && (d % 19 === 7) && hadSabqi;
+    const wantSabaqRepeat = !wantManualStop && !wantManzilFail && !wantSabqiFail && (d % 13 === 4);
+
+    if (wantManualStop) {
+      hSim.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+      hSim.click('sabaqFreezeToggleBtn');
+      hSim.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+    }
+
+    hSim.click('primaryActionBtn');
+    if (wantManzilFail) hSim.click('dawnStepRepeatBtn');
+    else hSim.click('dawnStepPassBtn');
+
+    hSim.click('primaryActionBtn');
+    if (wantSabqiFail) hSim.click('dawnStepRepeatBtn');
+    else hSim.click('dawnStepPassBtn');
+
+    if (!wantManualStop && !wantManzilFail && !wantSabqiFail) {
+      hSim.click('primaryActionBtn');
+      hSim.click('primaryActionBtn');
+    }
+
+    const testAutoRollover = (wantManzilFail || wantSabqiFail) && (d % 2 === 1);
+    if (!testAutoRollover) {
+      hSim.setNow(dayStartMs + 16 * 3600000 + 10 * 60000);
+      if (wantManualStop || wantManzilFail || wantSabqiFail) hSim.click('primaryActionBtn');
+      else if (wantSabaqRepeat) hSim.click('gateFailBtn');
+      else hSim.click('gatePassBtn');
+    } else {
+      hSim.setNow(dayStartMs + 86400000);
+    }
+
+    if (wantManualStop) {
+      hSim.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+      if (hSim.getState().sabaqManualFrozen) hSim.click('sabaqFreezeToggleBtn');
+      hSim.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+    }
+
+    const after = hSim.getState();
+    assert.ok(after.sabqiHistory.length <= 7);
+    assert.ok(after.sabqiHistory.every((item) => item.sabqiDays >= 0 && item.sabqiDays <= 6));
+
+    if (before.hifzPhase === 3) {
+      if (wantManzilFail) {
+        assert.strictEqual(after.lvManzilPage, prevLvPage, `Hari ${d}: Manzil Fase 3 tidak boleh maju saat gagal`);
+        assert.strictEqual(after.phaseDay, prevPhaseDay);
+      } else if (hadManzil) {
+        assert.strictEqual(after.phaseDay, prevPhaseDay + 1);
+      }
+    } else if (wantManzilFail) {
+      assert.strictEqual(after.hvNextJuz, prevHvJuz, `Hari ${d}: Manzil Fase 4 tidak boleh maju saat gagal`);
+      assert.strictEqual(after.phaseDay, prevPhaseDay);
+    } else {
+      assert.strictEqual(after.phaseDay, prevPhaseDay + 1);
+    }
+
+    if (wantSabqiFail) {
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(after.sabqiHistory)),
+        prevSabqiSnap,
+        `Hari ${d}: Sabqi tidak boleh menua atau lulus saat ULANGI SABQI BESOK`
+      );
+    }
+
+    if (wantSabaqRepeat || wantManzilFail || wantSabqiFail || wantManualStop) {
+      assert.strictEqual(after.sabaq.currentPage, prevPage);
+    } else {
+      assert.strictEqual(after.sabaq.currentPage, prevPage + 1);
+    }
+
+    const descAfter = hSim.ctx.describeCurrentSabaqUnit(after.sabaq);
+    const gradSet = new Set(hSim.ctx.getGraduatedFullPages(after.sabqiHistory, descAfter, after.sabaq));
+    const sabqiSet = hSim.ctx.getSabqiCoveredPageSet(after.sabqiHistory, 1, 604);
+    for (const p of gradSet) {
+      assert.strictEqual(sabqiSet.has(p), false, `Hari ${d}: duplikasi halaman ${p} di Manzil & Sabqi`);
+    }
+    assert.strictEqual(gradSet.size + sabqiSet.size, after.sabaq.currentPage - 1, `Hari ${d}: total halaman terkonservasi tidak cocok`);
+    for (let pg = 1; pg < after.sabaq.currentPage; pg += 1) {
+      assert.ok(gradSet.has(pg) || sabqiSet.has(pg), `Hari ${d}: halaman ${pg} hilang dari Manzil & Sabqi`);
+    }
+  }
+  assert.strictEqual(hSim.getState().hifzPhase, 4);
+});
+
+test('57. [AUDIT KARTU JADWAL & TIMER MANUAL] Matriks Klasifikasi Pil 2 Sumber Shalat x 4 Mode Program x 7 Hari + 148 Kombinasi Rutinitas Kustom & Label Mode Bacaan', () => {
+  const h = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+
+  const programConfigs = [
+    { name: 'reading',   hifz: false, prior: [],                        lvMag: false, lvPace: 10, hvJuz: 1, hvMag: false },
+    { name: 'p3_no_mag', hifz: true,  prior: [1],                       lvMag: false, lvPace: 10, hvJuz: 1, hvMag: false },
+    { name: 'p3_mag',    hifz: true,  prior: [1, 2],                    lvMag: true,  lvPace: 20, hvJuz: 1, hvMag: false },
+    { name: 'p4_mag',    hifz: true,  prior: [1, 2, 3, 4, 5, 6, 7, 8],  lvMag: false, lvPace: 10, hvJuz: 2, hvMag: true }
+  ];
+
+  // 1. Audit seluruh blok bawaan (Subuh, Manzil Maghrib, Gerbang 21:15) lintas 2 sumber shalat x 4 mode x 7 hari (56 jadwal)
+  let scheduleChecks = 0;
+  for (const pSrc of ['manual', 'gps']) {
+    for (const cfg of programConfigs) {
+      h.engine.setState({
+        prayerSource: pSrc,
+        hifzEnabled: cfg.hifz,
+        priorJuzList: cfg.prior,
+        lvMaghribEnabled: cfg.lvMag,
+        lvPace: cfg.lvPace,
+        HighVolumeJuzPerDay: cfg.hvJuz,
+        HighVolumeMaghribOn: cfg.hvMag,
+        lvManzilPage: 1,
+        hvNextJuz: 1,
+        sabaq: { mode: 'one_page', currentPage: 25 },
+        sabqiHistory: [],
+        customRoutines: []
+      });
+      h.engine.syncSettingsDrawerUI();
+
+      const expectedDawnTitle = cfg.hifz ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh';
+      for (let dow = 0; dow < 7; dow += 1) {
+        h.clickSelector('.uday-opt', (b) => b.dataset.uday === String(dow));
+        const rows = h.document.querySelectorAll('#unifiedTimelineList .timeline-row');
+        const dawnRow = rows.find((r) => r.querySelector('.routine-item-title').textContent === expectedDawnTitle);
+        assert.ok(dawnRow, `Blok Subuh hilang pada ${pSrc} ${cfg.name} hari ${dow}`);
+        const dawnPills = dawnRow.querySelectorAll('.routine-cat-pills .rcat-pill').map((p) => p.textContent);
+        assert.deepStrictEqual(
+          dawnPills,
+          ['Pada Waktu Shalat', 'Prioritas', 'Durasi Tetap', 'Timer Manual'],
+          `Pil blok Subuh salah pada ${pSrc} ${cfg.name} hari ${dow}: ${dawnPills.join(', ')}`
+        );
+        assert.strictEqual(dawnRow.querySelectorAll('.rcat-pill.is-type-prayer').length, 1);
+        assert.strictEqual(dawnRow.querySelectorAll('.rcat-pill.is-type-fixed').length, 0);
+
+        const hasMag = cfg.lvMag || cfg.hvMag;
+        const magRow = rows.find((r) => r.querySelector('.routine-item-title').textContent.startsWith('Manzil Maghrib'));
+        if (hasMag) {
+          assert.ok(magRow, `Blok Maghrib hilang pada ${pSrc} ${cfg.name}`);
+          const magPills = magRow.querySelectorAll('.routine-cat-pills .rcat-pill').map((p) => p.textContent);
+          assert.deepStrictEqual(
+            magPills,
+            ['Pada Waktu Shalat', 'Geser Jika Bentrok', 'Durasi Fleksibel (Bisa Dipangkas)', 'Timer Manual'],
+            `Pil blok Maghrib salah pada ${pSrc} ${cfg.name}: ${magPills.join(', ')}`
+          );
+          assert.strictEqual(magRow.querySelectorAll('.rcat-pill.is-type-prayer').length, 1);
+        } else {
+          assert.strictEqual(magRow, undefined);
+        }
+
+        const gateRow = rows.find((r) => r.querySelector('.routine-item-title').textContent.includes('Evaluasi Sebelum Tidur'));
+        if (cfg.hifz) {
+          assert.ok(gateRow, `Gerbang 21:15 harus ada pada Mode Hafalan ${pSrc}`);
+          const gatePills = gateRow.querySelectorAll('.routine-cat-pills .rcat-pill').map((p) => p.textContent);
+          assert.deepStrictEqual(gatePills, ['Jadwal Jam', 'Tetap Meski Bentrok', 'Durasi Tetap']);
+          assert.strictEqual(gateRow.querySelectorAll('.rcat-pill.is-type-fixed').length, 1);
+        } else {
+          assert.strictEqual(gateRow, undefined);
+        }
+        scheduleChecks += 1;
+      }
+    }
+  }
+  assert.strictEqual(scheduleChecks, 56);
+
+  // 2. Audit seluruh 37 kombinasi rutinitas kustom x 2 sumber shalat x 2 mode program = 148 kartu di #unifiedTimelineList
+  const customCombos = [];
+  for (const aType of ['fixed', 'prayer', 'after_block']) {
+    for (const policy of ['strict', 'shift', 'skip_if_busy']) {
+      for (const flex of [false, true]) {
+        for (const gated of [false, true]) {
+          customCombos.push({
+            id: `combo_${aType}_${policy}_${flex ? 'f' : 's'}_${gated ? 'm' : 'a'}`,
+            title: `Kustom ${aType} ${policy}`,
+            anchor: aType === 'fixed'
+              ? { type: 'fixed', time: '14:00' }
+              : (aType === 'prayer' ? { type: 'prayer', prayer: 'ashar', offsetMins: 15 } : { type: 'after_block', blockId: 'primary_hifz', offsetMins: 15 }),
+            windowMins: 30,
+            durationMins: 20,
+            isFlexible: flex,
+            startGated: gated,
+            conflictPolicy: policy,
+            isCommute: false,
+            daysOfWeek: [1],
+            enabled: true
+          });
+        }
+      }
+    }
+  }
+  customCombos.push({
+    id: 'combo_commute',
+    title: 'Perjalanan Kantor',
+    anchor: { type: 'fixed', time: '11:00' },
+    windowMins: 45,
+    durationMins: 45,
+    isFlexible: false,
+    startGated: false,
+    conflictPolicy: 'strict',
+    isCommute: true,
+    daysOfWeek: [1],
+    enabled: true
+  });
+  assert.strictEqual(customCombos.length, 37);
+
+  const expectedTypeMap = { fixed: 'Jadwal Jam', prayer: 'Pada Waktu Shalat', after_block: 'Setelah Aktivitas' };
+  const expectedPolMap = { strict: 'Tetap Meski Bentrok', shift: 'Geser Jika Bentrok', skip_if_busy: 'Lewati Jika Bentrok' };
+  let customCardChecks = 0;
+
+  h.clickSelector('.uday-opt', (b) => b.dataset.uday === '1');
+  for (const pSrc of ['manual', 'gps']) {
+    for (const hifzOn of [false, true]) {
+      for (const cDef of customCombos) {
+        h.engine.setState({
+          prayerSource: pSrc,
+          hifzEnabled: hifzOn,
+          priorJuzList: [],
+          customRoutines: [cDef]
+        });
+        h.engine.syncSettingsDrawerUI();
+        const rows = h.document.querySelectorAll('#unifiedTimelineList .timeline-row');
+        const cRow = rows.find((r) => r.querySelector('.routine-item-title').textContent === cDef.title);
+        assert.ok(cRow, `Kartu ${cDef.title} tidak terender pada ${pSrc} hifz=${hifzOn}`);
+        const pills = cRow.querySelectorAll('.routine-cat-pills .rcat-pill').map((p) => p.textContent);
+        const expected = [
+          expectedTypeMap[cDef.anchor.type],
+          expectedPolMap[cDef.conflictPolicy],
+          cDef.isFlexible ? 'Durasi Fleksibel (Bisa Dipangkas)' : 'Durasi Tetap',
+          cDef.startGated ? 'Timer Manual' : 'Timer Otomatis'
+        ];
+        if (cDef.isCommute) expected.push('Perjalanan');
+        assert.deepStrictEqual(pills, expected);
+
+        if (cDef.anchor.type === 'after_block') {
+          const leftSub = cRow.querySelector('.rt-pill.is-intended .rt-pill-sub').textContent;
+          assert.strictEqual(leftSub, hifzOn ? 'Setelah Hafalan Subuh +15m' : 'Setelah Bacaan Subuh +15m');
+        }
+        customCardChecks += 1;
+      }
+    }
+  }
+  assert.strictEqual(customCardChecks, 148);
+
+  // 3. Verifikasi Mode Bacaan menyebut batas 'Waktu Tidur 22:00' (bukan 'Evaluasi 21:15') pada bentrok & lewati
+  h.engine.setState({
+    hifzEnabled: false,
+    prayerSource: 'manual',
+    customRoutines: [
+      { id: 'late_skip', title: 'Baca Malam', anchor: { type: 'fixed', time: '21:30' }, windowMins: 60, durationMins: 60, isFlexible: false, startGated: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [1], enabled: true },
+      { id: 'late_defer', title: 'Belajar Malam', anchor: { type: 'fixed', time: '21:40' }, windowMins: 40, durationMins: 40, isFlexible: false, startGated: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+    ]
+  });
+  const readSched = h.engine.getSchedule(new Date('2026-11-16T05:00:00+07:00'));
+  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 22:00');
+  assert.ok(readSched.conflicts.some((c) => c.includes('melebihi waktu tidur (22:00)')));
+  assert.strictEqual(readSched.conflicts.some((c) => c.includes('21:15')), false);
+});
+
+test('58. [DROPDOWN NAMA PANJANG & ANTI-TUMPANG-TINDIH] Jaminan CSS Flexbox, 15 Aktivitas Panjang pada #selUnifiedAfterBlock & #quranTargetPicker, Matriks Geometri 48 Viewport & Cascade', async () => {
+  // 1. Audit aturan CSS di Rutinitas.html agar opsi multibaris tidak pernah diperas flexbox ke 40px
+  const optionCssBlock = htmlSource.match(/\.cselect-option\s*\{[\s\S]*?\}/);
+  assert.ok(optionCssBlock && /flex:\s*0\s+0\s+auto/i.test(optionCssBlock[0]), '.cselect-option harus memiliki flex: 0 0 auto');
+  assert.ok(/height:\s*auto/i.test(optionCssBlock[0]), '.cselect-option harus memiliki height: auto');
+  assert.ok(/white-space:\s*normal/i.test(optionCssBlock[0]), '.cselect-option harus memiliki white-space: normal');
+
+  const optionLabelCss = htmlSource.match(/\.cselect-option-label\s*\{[\s\S]*?\}/);
+  assert.ok(optionLabelCss && /overflow-wrap:\s*anywhere/i.test(optionLabelCss[0]) && /word-break:\s*break-word/i.test(optionLabelCss[0]));
+
+  // [FIX-TEST58-TRIGGER-REGEX] Cocokkan aturan dasar .cselect-trigger secara spesifik (bukan modifier seperti .editor-cat-box .cselect-trigger)
+  // dan pastikan tidak ada aturan .cselect-trigger mana pun yang mengunci height ke angka tetap.
+  const triggerCss = htmlSource.match(/(?:^|\n)\s*\.cselect-trigger\s*\{[\s\S]*?\}/);
+  assert.ok(triggerCss && /height:\s*auto/i.test(triggerCss[0]), '.cselect-trigger harus memiliki height: auto');
+  const allTriggerCssBlocks = htmlSource.match(/[^\n]*\.cselect-trigger[^{]*\{[\s\S]*?\}/g) || [];
+  assert.ok(allTriggerCssBlocks.length >= 2);
+  for (const blk of allTriggerCssBlocks) {
+    assert.strictEqual(/(?:^|[;\s{])height:\s*\d/i.test(blk), false, `Aturan .cselect-trigger mengunci height numerik: ${blk}`);
+  }
+  assert.ok(htmlSource.indexOf(triggerCss[0].trim()) < htmlSource.indexOf('.editor-cat-box .cselect-trigger'));
+  assert.ok(/\.unified-editor-modal\s*>\s*\*,\s*#uAnchorBlockRow\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/i.test(htmlSource));
+  assert.ok(/\.quran-search-modal\s*>\s*\*,\s*\.quran-search-field\s*>\s*\*,\s*\.prior-juz-grid\s*\{[^}]*flex-shrink:\s*0/i.test(htmlSource));
+
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+
+  // 2. Isi 15 aktivitas dengan nama panjang termasuk contoh persis dari laporan pengguna + kata panjang tanpa spasi
+  const longRoutines = [
+    {
+      id: 'tier_1',
+      title: 'TIER 1: MATEMATIKA DISKRIT, KALKULUS LANJUT & ALJABAR LINEAR TERAPAN',
+      anchor: { type: 'fixed', time: '07:00' }, windowMins: 60, durationMins: 60, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], enabled: true
+    },
+    {
+      id: 'tier_2',
+      title: 'TIER 2: BASIS DATA & PEMROGRAMAN DASAR SAINS DATA',
+      anchor: { type: 'fixed', time: '08:15' }, windowMins: 60, durationMins: 60, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], enabled: true
+    },
+    {
+      id: 'tier_unbroken',
+      title: 'TIER_X_SUPERLONG_UNBROKEN_TOKEN_TANPA_SPASI_PEMROGRAMAN_BASIS_DATA_001',
+      anchor: { type: 'fixed', time: '09:30' }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1, 3, 5], enabled: false
+    }
+  ];
+  for (let i = 3; i <= 14; i += 1) {
+    longRoutines.push({
+      id: `tier_${i}`,
+      title: `TIER ${i}: REKAYASA PERANGKAT LUNAK, SISTEM TERDISTRIBUSI & KOMPUTASI AWAN LANJUTAN BAGIAN ${i}`,
+      anchor: { type: 'fixed', time: '10:30' }, windowMins: 25, durationMins: 25, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], enabled: true
+    });
+  }
+  h.engine.setState({ customRoutines: longRoutines });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  h.click('openUnifiedBlockEditorBtn');
+  h.setInput('selUnifiedAnchor', 'after_block');
+
+  const afterSel = h.el('selUnifiedAfterBlock');
+  assert.strictEqual(afterSel.options.length, 17);
+  const tier2Opt = afterSel.options.find((o) => o.value === 'tier_2');
+  assert.ok(tier2Opt);
+  assert.strictEqual(tier2Opt.textContent, 'SETELAH TIER 2: BASIS DATA & PEMROGRAMAN DASAR SAINS DATA (SETIAP HARI)');
+
+  const trigger = afterSel._cselectTrigger;
+  const pop = h.el('customSelectPopover');
+  trigger.click();
+  assert.strictEqual(pop.classList.contains('hidden'), false);
+  const popOpts = pop.querySelectorAll('.cselect-option');
+  assert.strictEqual(popOpts.length, 17);
+  popOpts.forEach((btn, idx) => {
+    const lbl = btn.querySelector('.cselect-option-label');
+    assert.strictEqual(lbl.textContent, afterSel.options[idx].textContent);
+    const isSel = String(afterSel.options[idx].value) === String(afterSel.value);
+    assert.strictEqual(btn.classList.contains('is-selected'), isSel);
+    assert.strictEqual(btn.querySelectorAll('.cselect-check').length, isSel ? 1 : 0);
+  });
+  trigger.click();
+  assert.strictEqual(pop.classList.contains('hidden'), true);
+
+  // 3. Matriks geometri 48 viewport (4 tinggi x 4 posisi trigger x 3 lebar) di dalam .confirm-overlay (#unifiedBlockEditorOverlay)
+  let geoChecks = 0;
+  for (const vh of [568, 667, 800, 915]) {
+    for (const vw of [320, 360, 412]) {
+      for (const tTopRatio of [0.18, 0.38, 0.60, 0.78]) {
+        const tTop = Math.round(vh * tTopRatio);
+        const rectBottom = Math.min(vh - 24, tTop + 84);
+        h.window.innerHeight = vh;
+        h.window.innerWidth = vw;
+        pop.scrollHeight = 960;
+        trigger._rectOverride = { top: tTop, bottom: rectBottom, left: 20, right: vw - 20, width: vw - 40, height: rectBottom - tTop };
+        trigger.click();
+
+        const maxH = parseFloat(pop.style.maxHeight);
+        const menuW = parseFloat(pop.style.width);
+        const left = parseFloat(pop.style.left);
+        assert.ok(left >= 12 && left + menuW <= vw - 12, `Overflow horizontal pada ${vw}x${vh}`);
+        assert.ok(maxH >= 80 && maxH <= 256, `Tinggi max tidak valid (${maxH}) pada ${vw}x${vh}`);
+
+        const spaceBelow = Math.max(0, vh - rectBottom - 16);
+        const spaceAbove = Math.max(0, tTop - 16);
+        if (spaceBelow < 256 && spaceAbove > spaceBelow) {
+          assert.strictEqual(pop.style.top, 'auto');
+          assert.ok(parseFloat(pop.style.bottom) >= 12);
+          assert.ok(maxH <= Math.max(80, spaceAbove));
+        } else {
+          assert.strictEqual(pop.style.bottom, 'auto');
+          assert.strictEqual(parseFloat(pop.style.top), rectBottom + 6);
+          assert.ok(maxH <= Math.max(80, spaceBelow));
+        }
+
+        trigger.click();
+        geoChecks += 1;
+      }
+    }
+  }
+  assert.strictEqual(geoChecks, 48);
+
+  // 4. Pilih opsi nama panjang TIER 2, simpan aktivitas turunan, uji pelabelan timeline, proteksi siklus & cascade hari
+  h.window.innerHeight = 915;
+  h.window.innerWidth = 412;
+  delete trigger._rectOverride;
+  pop.scrollHeight = 0;
+
+  h.pickCustomSelect('selUnifiedAfterBlock', 'tier_2');
+  assert.strictEqual(
+    trigger.querySelector('.cselect-trigger-text').textContent,
+    'SETELAH TIER 2: BASIS DATA & PEMROGRAMAN DASAR SAINS DATA (SETIAP HARI)'
+  );
+  h.setInput('inpUnifiedTitle', 'Ringkasan Tier 2');
+  h.click('saveUnifiedBlockBtn');
+
+  const childRoutine = h.getState().customRoutines.find((r) => r.title === 'Ringkasan Tier 2');
+  assert.ok(childRoutine && childRoutine.anchor.type === 'after_block' && childRoutine.anchor.blockId === 'tier_2');
+  const childRow = h.document.querySelectorAll('#unifiedTimelineList .timeline-row')
+    .find((r) => r.querySelector('.routine-item-title').textContent === 'Ringkasan Tier 2');
+  assert.ok(childRow);
+  assert.ok(childRow.querySelector('.rt-pill.is-intended .rt-pill-sub').textContent.includes('Setelah TIER 2: BASIS DATA & PEMROGRAMAN DASAR SAINS DATA'));
+
+  // Edit induk TIER 2: anak ('Ringkasan Tier 2') tidak boleh muncul di opsi (anti-siklus), dan membatasi hari induk men-cascade ke anak
+  const editTier2 = h.document.querySelectorAll('#unifiedTimelineList .timeline-row')
+    .find((r) => r.querySelector('.routine-item-title').textContent === 'TIER 2: BASIS DATA & PEMROGRAMAN DASAR SAINS DATA')
+    .querySelectorAll('.mini-chip-btn')
+    .find((b) => b.textContent === 'UBAH');
+  editTier2.click();
+  assert.strictEqual(afterSel.options.some((o) => o.value === 'tier_2' || o.value === childRoutine.id), false);
+  for (const d of [0, 2, 4, 5, 6]) {
+    h.clickSelector('.ucday-opt', (b) => b.dataset.ucday === String(d));
+  }
+  h.click('saveUnifiedBlockBtn');
+  const cascadedChild = h.getState().customRoutines.find((r) => r.id === childRoutine.id);
+  assert.deepStrictEqual(Array.from(cascadedChild.daysOfWeek), [1, 3]);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 5. Verifikasi #quranTargetPicker dengan banyak opsi panjang (spans + otherSpans) di #customSelectPopover
+  h.engine.setState({
+    primarySubStep: 1,
+    priorJuzList: [1, 2],
+    lvMaghribEnabled: true,
+    lvPace: 20,
+    lvManzilPage: 1,
+    sabaq: { mode: 'half_page', currentPage: 45, subSlot: 0 },
+    sabqiHistory: [
+      { mode: 'one_page', unitShort: 'Halaman 35', approxPage: 35, sabqiDays: 6 },
+      { mode: 'half_page', unitShort: 'Halaman 37 Atas (Baris 1–8)', approxPage: 37, sabqiDays: 5 },
+      { mode: 'one_page', unitShort: 'Halaman 39', approxPage: 39, sabqiDays: 4 },
+      { mode: 'half_page', unitShort: 'Halaman 41 Atas (Baris 1–8)', approxPage: 41, sabqiDays: 3 },
+      { mode: 'one_page', unitShort: 'Halaman 43', approxPage: 43, sabqiDays: 2 },
+      { mode: 'ayah', unitShort: 'Al-Baqarah 2:260–262 (3 Ayat)', approxPage: 44, sabqiDays: 1 }
+    ]
+  });
+  h.setNow('2026-11-16T05:10:00+07:00');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  h.click('quranHeaderSearchBtn');
+  const tgtSel = h.el('quranTargetPicker');
+  assert.ok(tgtSel.options.length >= 10);
+  tgtSel._cselectTrigger.click();
+  assert.strictEqual(pop.querySelectorAll('.cselect-option').length, tgtSel.options.length - 1);
+  pop.scrollTop = 180;
+  pop.querySelectorAll('.cselect-option')[7].click();
+  assert.strictEqual(pop.classList.contains('hidden'), true);
+
+  // Verifikasi scrollTop di-reset ke 0 saat membuka dropdown pendek berikutnya dan state disabled Perjalanan pada #selUnifiedConflictPolicy
+  h.click('quranHeaderSearchBtn');
+  h.click('quranCloseBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  h.click('openUnifiedBlockEditorBtn');
+  const polTrigger = h.el('selUnifiedConflictPolicy')._cselectTrigger;
+  polTrigger.click();
+  assert.strictEqual(pop.scrollTop, 0);
+  polTrigger.click();
+  h.click('toggleUnifiedCommuteBtn');
+  assert.strictEqual(polTrigger.disabled, true);
+  h.click('cancelUnifiedBlockBtn');
+});
+
+test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_page (1–20 Hal/Hari), First-Pool Fase 4, Auto-Rollover, Stale-Text & Reset Overflow >30 Undo', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
+  const day0Ms = new Date('2026-11-16T05:10:00+07:00').getTime();
+
+  // 1. Sapuan menyeluruh pagesPerDay = 1..20 (190 langkah harian):
+  // memastikan pembentukan kolam Manzil perdana pada Hari ke-8 SELALU mulai dari Halaman 1 (tanpa meloncati Hal. 1–10 saat ppd >= 11)
+  // dan seluruh halaman 1..ppd tercakup penuh dalam putaran pertama Manzil.
+  let ppdChecks = 0;
+  for (let ppd = 1; ppd <= 20; ppd += 1) {
+    h.setNow(day0Ms);
+    h.engine.resetState({
+      schemaVersion: 10,
+      completedDate: '2026-11-16',
+      phaseDay: 1,
+      priorJuzList: [],
+      lvMaghribEnabled: false,
+      lvPace: 10,
+      lvManzilPage: null,
+      sabaq: { mode: 'multi_page', currentPage: 1, pagesPerDay: ppd, sundayNewSabaq: true },
+      sabqiHistory: [],
+      customRoutines: []
+    });
+
+    for (let d = 0; d < 7; d += 1) {
+      h.setNow(day0Ms + d * 86400000);
+      h.click('primaryActionBtn');
+      h.click('dawnStepPassBtn');
+      h.click('primaryActionBtn');
+      h.click('dawnStepPassBtn');
+      h.click('primaryActionBtn');
+      h.click('primaryActionBtn');
+      h.setNow(day0Ms + d * 86400000 + 16 * 3600000 + 10 * 60000);
+      h.click('gatePassBtn');
+      ppdChecks += 1;
+    }
+
+    // Hari ke-8: gunakan ULANGI SABAQ BESOK agar sabaq.currentPage tetap <= 141 (tetap Fase 3)
+    // sementara unit pertama (Hal. 1..ppd) lulus ke Manzil
+    h.setNow(day0Ms + 7 * 86400000);
+    assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
+    h.click('primaryActionBtn');
+    h.click('dawnStepPassBtn');
+    h.click('primaryActionBtn');
+    h.click('dawnStepPassBtn');
+    h.click('primaryActionBtn');
+    h.click('primaryActionBtn');
+    h.setNow(day0Ms + 7 * 86400000 + 16 * 3600000 + 10 * 60000);
+    h.click('gateFailBtn');
+    assert.strictEqual(h.getState().hifzPhase, 3);
+    assert.strictEqual(h.getState().lvManzilPage, 1, `ppd=${ppd} meloncati Hal. 1 pada hari perdana Manzil`);
+    ppdChecks += 1;
+
+    // Gunakan gateFailBtn selama putaran perdana agar sabaq.currentPage tetap <= 141 (tetap Fase 3 walau ppd=16..20)
+    const cycleDays = Math.ceil(ppd / 10);
+    const seenFirstCycle = new Set();
+    for (let c = 0; c < cycleDays; c += 1) {
+      const curDayMs = day0Ms + (8 + c) * 86400000;
+      h.setNow(curDayMs);
+      const rx = h.engine.getPrescription(3, h.getState().phaseDay, h.now());
+      assert.strictEqual(rx.manzilSlice.passNo, c + 1);
+      rx.manzilSlice.pages.forEach((p) => seenFirstCycle.add(p));
+      h.click('primaryActionBtn');
+      h.click('dawnStepPassBtn');
+      h.click('primaryActionBtn');
+      h.click('dawnStepPassBtn');
+      h.click('primaryActionBtn');
+      h.click('primaryActionBtn');
+      h.setNow(curDayMs + 16 * 3600000 + 10 * 60000);
+      h.click('gateFailBtn');
+      ppdChecks += 1;
+    }
+    for (let p = 1; p <= ppd; p += 1) {
+      assert.strictEqual(seenFirstCycle.has(p), true, `ppd=${ppd} gagal mencakup halaman ${p} di putaran Manzil perdana`);
+    }
+  }
+  assert.strictEqual(ppdChecks, 190);
+
+  // 2. Jalur auto-rollover (applyStoppedDayProgression) pada pembentukan kolam Manzil perdana ppd=14 & wrap statis 2 hari
+  h.setNow(day0Ms);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [],
+    lvMaghribEnabled: false,
+    lvPace: 10,
+    lvManzilPage: null,
+    sabaqManualFrozen: true,
+    sabaqFrozenExternal: true,
+    sabaqFrozenForNextDay: true,
+    sabaqFrozen: true,
+    sabqiDawnPassedToday: true,
+    completedBlocksToday: ['primary_hifz'],
+    sabaq: { mode: 'multi_page', currentPage: 99, pagesPerDay: 14, sundayNewSabaq: true },
+    sabqiHistory: Array.from({ length: 7 }, (_, i) => ({
+      unitShort: `Halaman ${1 + i * 14}–${14 + i * 14}`,
+      approxPage: 1 + i * 14,
+      mode: 'multi_page',
+      sabqiDays: 6 - i
+    })),
+    customRoutines: []
+  });
+  h.setNow(day0Ms + 86400000);
+  assert.strictEqual(h.getState().lvManzilPage, 1);
+  assert.deepStrictEqual(Array.from(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).manzilSlice.pages), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+  // 3. Pembentukan roster perdana Fase 4 (> 7 Juz) dengan >= 2 Juz lulus bersamaan (!hadHVRosterBefore) tidak boleh melewati Juz 1
+  h.setNow(day0Ms);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: false,
+    hvNextJuz: null,
+    sabqiDawnPassedToday: true,
+    sabaq: { mode: 'one_page', currentPage: 142, sundayNewSabaq: true },
+    sabqiHistory: [
+      { unitShort: 'Halaman 1–20', approxPage: 1, mode: 'multi_page', sabqiDays: 6 },
+      { unitShort: 'Halaman 21–40', approxPage: 21, mode: 'multi_page', sabqiDays: 6 },
+      { unitShort: 'Halaman 41', approxPage: 41, mode: 'one_page', sabqiDays: 6 }
+    ],
+    customRoutines: []
+  });
+  h.setNow(day0Ms + 16 * 3600000 + 10 * 60000);
+  h.click('gatePassBtn');
+  assert.strictEqual(h.getState().hifzPhase, 4);
+  assert.strictEqual(h.getState().hvNextJuz, 1);
+
+  // 4. resetTodayBtn setelah > 30 entri undoStack mendorong manzil_freeze keluar dari tumpukan
+  h.setNow(day0Ms);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1],
+    lvManzilPage: 1,
+    sabaq: { mode: 'one_page', currentPage: 25 },
+    sabqiHistory: [{ unitShort: 'Halaman 24', approxPage: 24, mode: 'one_page', sabqiDays: 0 }]
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepRepeatBtn');
+  for (let k = 0; k < 16; k += 1) {
+    h.click('primaryActionBtn');
+    h.click('resetTimerBtn');
+  }
+  assert.strictEqual(h.getState().undoStack.some((a) => a.type === 'manzil_freeze'), false);
+  h.click('resetTodayBtn');
+  assert.strictEqual(h.getState().manzilFailedToday, false);
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+
+  // Pastikan resetTodayBtn tetap mempertahankan stop manual dari Pengaturan meski > 30 aksi
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('sabaqFreezeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  for (let k = 0; k < 16; k += 1) {
+    h.click('primaryActionBtn');
+    h.click('resetTimerBtn');
+  }
+  h.click('resetTodayBtn');
+  assert.strictEqual(h.getState().sabaqManualFrozen, true);
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+
+  // 5. Penjaga teks DOM usang pada #hifzPrescriptionText saat berpindah dari gerbang 21:15 ke stepper (22:10) dan ke blok standar tanpa target (19:35)
+  h.setNow(day0Ms + 16 * 3600000 + 10 * 60000);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1],
+    lvManzilPage: 1,
+    manzilFailedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaqFrozen: true,
+    sabaq: { mode: 'one_page', currentPage: 25 },
+    sabqiHistory: [{ unitShort: 'Halaman 24', approxPage: 24, mode: 'one_page', sabqiDays: 0 }],
+    customRoutines: [{
+      id: 'non_hifz_evening',
+      title: 'Aktivitas Non-Hafalan',
+      anchor: { type: 'fixed', time: '19:30' },
+      windowMins: 30,
+      durationMins: 30,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: false,
+      conflictPolicy: 'strict',
+      daysOfWeek: [1],
+      enabled: true
+    }]
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil diulang besok, sedangkan Sabqi maju.');
+  h.setNow(day0Ms + 17 * 3600000); // 22:10 -> sleep_block dengan showStepperPreview
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, '');
+  h.setNow(day0Ms + 16 * 3600000 + 10 * 60000); // Kembali isi DOM dari presleep_gate lalu langsung ke 19:35
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil diulang besok, sedangkan Sabqi maju.');
+  h.setNow(day0Ms + 14 * 3600000 + 25 * 60000); // 19:35 -> non_hifz_evening tanpa includeHifzTarget
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, '');
+});
+
+
+
+test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus), Label Manzil <7/>7 Juz, Timer Choice Cue, Stale Gate, Hints Mode Bacaan & LockScreen Maghrib', () => {
+  const lockCalls = [];
+  const h = createHifzHarness({
+    fixedNowIso: '2026-12-01T12:20:00+07:00',
+    androidBridge: {
+      updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running }),
+      isSystemDarkMode: () => false,
+      setSystemTheme: () => {}
+    }
+  });
+
+  // 1. Matriks lengkap formatFrozenTargetShort: 2 hasManzilTarget x 3 sabqiCnt (0,1,7) x 7 kombinasi fail/manual + kasus petang Maghrib (50+ kasus)
+  // Memastikan HANYA komponen yang benar-benar gagal & ada yang muncul sebagai 'Ulangi ...', tanpa menambahkan 'Sabaq Dihentikan' ke label gagal.
+  let frozenUiChecks = 0;
+  for (const hasManzil of [false, true]) {
+    for (const sabqiCnt of [0, 1, 7]) {
+      const hist = Array.from({ length: sabqiCnt }, (_, idx) => ({
+        unitShort: `Halaman ${idx + 1}`,
+        approxPage: idx + 1,
+        mode: 'one_page',
+        sabqiDays: (sabqiCnt - 1) - idx
+      }));
+      const sabaqSeed = { mode: 'one_page', currentPage: sabqiCnt + 1, sundayNewSabaq: true };
+      const priorSeed = hasManzil ? [30] : [];
+      for (const mFail of [false, true]) {
+        for (const sFail of [false, true]) {
+          for (const manualStop of [false, true]) {
+            if (!mFail && !sFail && !manualStop) continue;
+            h.setNow('2026-12-01T12:20:00+07:00');
+            h.engine.resetState({
+              schemaVersion: 10,
+              completedDate: '2026-12-01',
+              completedBlocksToday: ['primary_hifz'],
+              priorJuzList: priorSeed,
+              lvManzilPage: hasManzil ? 582 : null,
+              manzilFailedToday: mFail,
+              sabqiFailedToday: sFail,
+              sabqiDawnPassedToday: !sFail && sabqiCnt > 0,
+              sabaqManualFrozen: manualStop,
+              sabaqFrozenExternal: manualStop,
+              sabaqFrozenForNextDay: manualStop,
+              sabaqFrozen: true,
+              sabaq: sabaqSeed,
+              sabqiHistory: hist
+            });
+            assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'daily_dzuhur_hifz');
+            const disp = h.el('hifzPrescriptionText').textContent;
+            const effM = mFail && hasManzil;
+            const effS = sFail && sabqiCnt > 0;
+            const expected = (effM && effS)
+              ? 'Ulangi Manzil & Sabqi'
+              : (effM ? 'Ulangi Manzil' : (effS ? 'Ulangi Sabqi' : 'Sabaq Dihentikan'));
+            assert.strictEqual(disp, expected, `Label Dzuhur salah untuk m=${mFail}, s=${sFail}, hasM=${hasManzil}, sab=${sabqiCnt}`);
+            assert.strictEqual(disp.includes('\n'), false);
+            assert.strictEqual(disp.includes('Belum ada'), false);
+            frozenUiChecks += 1;
+
+            if (manualStop) {
+              const prevSched = h.engine.getSchedule(new Date('2026-12-02T05:00:00+07:00'), 0, true);
+              assert.strictEqual(prevSched.hifz.targetShort, 'Sabaq Dihentikan');
+              frozenUiChecks += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.strictEqual(frozenUiChecks, 66);
+
+  // Uji khusus kartu kustom malam (19:35, includeHifzTarget: true) setelah gagal Manzil Maghrib vs gagal keduanya
+  h.setNow('2026-12-01T19:35:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    completedBlocksToday: ['primary_hifz', 'daily_dzuhur_hifz', 'lv_maghrib_manzil'],
+    priorJuzList: [2],
+    lvMaghribEnabled: true,
+    lvPace: 20,
+    lvManzilPage: 22,
+    manzilFailedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaqFrozen: true,
+    sabaq: { mode: 'one_page', currentPage: 5 },
+    sabqiHistory: [{ unitShort: 'Halaman 4', approxPage: 4, mode: 'one_page', sabqiDays: 0 }],
+    customRoutines: [{
+      id: 'malam_hifz',
+      title: 'Penguatan Malam',
+      anchor: { type: 'fixed', time: '19:30' },
+      windowMins: 30,
+      durationMins: 30,
+      isFlexible: false,
+      startGated: false,
+      includeHifzTarget: true,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }]
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Ulangi Manzil');
+  h.engine.setState({ sabqiFailedToday: true, sabqiDawnPassedToday: false });
+  h.engine.render();
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Ulangi Manzil & Sabqi');
+
+  // 2. Audit label Phase 3 steps[0].label, manzilShort, targetShort & Phase 4 empty roster (40+ kasus)
+  h.setNow('2026-12-01T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 1 },
+    sabqiHistory: []
+  });
+  const rxP3Empty = h.engine.getPrescription(3, 1, new Date('2026-12-06T05:10:00+07:00')); // Minggu
+  assert.strictEqual(rxP3Empty.steps[0].label, '1. MANZIL (BELUM ADA)');
+  assert.strictEqual(rxP3Empty.targetShort, 'Audit Minggu (Belum ada Manzil)');
+  const rxP3EmptyMon = h.engine.getPrescription(3, 1, new Date('2026-12-07T05:10:00+07:00')); // Senin
+  assert.strictEqual(rxP3EmptyMon.targetShort, 'Halaman 1');
+
+  // (a) Pool kosong murni dengan 2 halaman parsial (Hal. 1 & Hal. 2, tanpa halaman penuh lulus) -> label '2 HALAMAN PARSIAL', #subStepNote tampil, manzilShort terisi
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 10 },
+    sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: {
+      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+    }
+  });
+  assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
+  const rxP3PartialOnly = h.engine.getPrescription(3, 1, h.now());
+  assert.strictEqual(rxP3PartialOnly.steps[0].label, '1. MANZIL (2 HALAMAN PARSIAL)');
+  assert.ok(rxP3PartialOnly.targetShort.includes('+ Manzil Halaman 1 & 2'));
+  assert.strictEqual(rxP3PartialOnly.targetShort.includes('Belum ada'), false);
+  assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('subStepNote').textContent, 'Halaman 1 (Baris 1–8) & Halaman 2 (Baris 1–4)');
+
+  // (b) Pool 1 halaman penuh (Hal. 2) + 2 parsial berjeda (Hal. 1 & Hal. 3) -> label tetap '1. MANZIL (1 HALAMAN)';
+  // #subStepNote wajib tampil memuat lead partial (Hal. 1 Baris 1–8) yang batas akhirnya tersembunyi di MULAI–SELESAI.
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 11 },
+    sabqiHistory: [4, 5, 6, 7, 8, 9, 10].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: {
+      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
+      3: { page: 3, from: null, to: null, label: 'Baris 1–4' }
+    }
+  });
+  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2]);
+  const rxP3MixedGap = h.engine.getPrescription(3, 1, h.now());
+  assert.strictEqual(rxP3MixedGap.steps[0].label, '1. MANZIL (1 HALAMAN)');
+  assert.strictEqual(rxP3MixedGap.targetShort, 'Halaman 11 + Manzil Halaman 2 + halaman 1 & halaman 3');
+  assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('subStepNote').textContent, 'Putar 1 halaman/hari + halaman 1 (Baris 1–8).');
+
+  // (c) Phase 3 leadAttached tunggal & Phase 3 Maghrib split dengan leadAttached -> #subStepNote tampilkan batas parsial awal
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    lvMaghribEnabled: false,
+    lvPace: 10,
+    lvManzilPage: 2,
+    sabaq: { mode: 'one_page', currentPage: 19 },
+    sabqiHistory: [12, 13, 14, 15, 16, 17, 18].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+  });
+  assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('subStepNote').textContent, 'Putar 10 halaman/hari + halaman 1 (Baris 1–4).');
+
+  // [FIX-TEST60-MAG-PARTIAL] Gunakan 20 halaman penuh [2..13, 15..22] sehingga dawnPages=[2..11] dan magPages=[12,13,15..22];
+  // dengan begitu Hal. 14 (Baris 1–4) menempel pada magPages (bukan akhir Subuh) dan muncul di partialCue/protokol Maghrib.
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    lvMaghribEnabled: true,
+    lvPace: 20,
+    lvManzilPage: 2,
+    completedBlocksToday: ['primary_hifz'],
+    sabaq: { mode: 'one_page', currentPage: 30 },
+    sabqiHistory: [23, 24, 25, 26, 27, 28, 29].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: {
+      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
+      14: { page: 14, from: null, to: null, label: 'Baris 1–4' }
+    },
+    customRoutines: []
+  });
+  const rxP3MagLead = h.engine.getPrescription(3, 1, h.now());
+  assert.ok(rxP3MagLead.steps[0].cue.includes('Subuh + halaman 1 (Baris 1–8)'));
+  assert.ok(rxP3MagLead.maghribPart.partialCue.includes('halaman 14 (Baris 1–4)'));
+  h.setNow('2026-12-01T18:35:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
+  assert.ok(h.el('blockProtocol').textContent.includes('halaman 14 (Baris 1–4)'));
+  h.setNow('2026-12-01T05:10:00+07:00');
+
+  // (d) Phase 4 (1 Juz/hari, Maghrib OFF & ON) dengan parsial internal pada porsi Subuh vs Maghrib
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [2, 3, 4, 5, 6, 7, 8, 9],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: false,
+    hvNextJuz: 1,
+    sabaq: { mode: 'one_page', currentPage: 29 },
+    sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: { 5: { page: 5, from: null, to: null, label: 'Baris 1–8' } }
+  });
+  assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('subStepNote').textContent, 'Termasuk Juz 1 Hal. 5 (Baris 1–8).');
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [2, 3, 4, 5, 6, 7, 8, 9],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: true,
+    hvNextJuz: 1,
+    completedBlocksToday: ['primary_hifz'],
+    sabaq: { mode: 'one_page', currentPage: 29 },
+    sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: { 15: { page: 15, from: null, to: null, label: 'Baris 1–4' } },
+    customRoutines: []
+  });
+  const rxP4MagInternal = h.engine.getPrescription(4, 1, h.now());
+  assert.strictEqual(rxP4MagInternal.steps[0].cue.includes('Termasuk'), false);
+  assert.strictEqual(rxP4MagInternal.steps[0].cue.includes('Hal. 15'), false);
+  assert.ok(rxP4MagInternal.maghribPart.partialCue.includes('Juz 1 Hal. 15 (Baris 1–4)'));
+  h.setNow('2026-12-01T18:35:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'hv_maghrib_manzil');
+  assert.ok(h.el('blockProtocol').textContent.includes('Juz 1 Hal. 15 (Baris 1–4)'));
+  h.setNow('2026-12-01T05:10:00+07:00');
+
+  // Sapuan split Maghrib Phase 3: poolSize 2..25 x lvPace [10, 20] -> header Step 1 Subuh menampilkan porsi Subuh yang sebenarnya
+  let splitLabelChecks = 0;
+  for (let poolSize = 2; poolSize <= 25; poolSize += 1) {
+    for (const pace of [10, 20]) {
+      const gradPages = Array.from({ length: poolSize }, (_, i) => i + 1);
+      h.engine.resetState({
+        schemaVersion: 10,
+        completedDate: '2026-12-01',
+        priorJuzList: [],
+        lvMaghribEnabled: true,
+        lvPace: pace,
+        lvManzilPage: 1,
+        sabaq: { mode: 'one_page', currentPage: poolSize + 8 },
+        sabqiHistory: Array.from({ length: 7 }, (_, i) => ({
+          unitShort: `Halaman ${poolSize + 1 + i}`,
+          approxPage: poolSize + 1 + i,
+          mode: 'one_page',
+          sabqiDays: 0
+        })),
+        conservedPartialSpans: {}
+      });
+      assert.strictEqual(h.ctx.getLVManzilContext().pool.length, gradPages.length);
+      const rxSplit = h.engine.getPrescription(3, 1, h.now());
+      const expectedDawnCount = Math.ceil(Math.min(poolSize, pace) / 2);
+      assert.strictEqual(rxSplit.steps[0].label, `1. MANZIL (${expectedDawnCount} HALAMAN · SUBUH)`);
+      splitLabelChecks += 1;
+    }
+  }
+  assert.strictEqual(splitLabelChecks, 48);
+
+  // Phase 4 dengan roster kosong (hv.count === 0) tidak boleh memunculkan 'Manzil Belum ada Juz di Manzil'
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    sabaq: { mode: 'one_page', currentPage: 142 },
+    sabqiHistory: [{ unitShort: 'Halaman 1', approxPage: 1, mode: 'one_page', sabqiDays: 0 }]
+  });
+  const rxP4EmptySun = h.engine.getPrescription(4, 1, new Date('2026-12-06T05:10:00+07:00'));
+  assert.strictEqual(rxP4EmptySun.steps[0].label, '1. MANZIL (BELUM ADA)');
+  assert.strictEqual(rxP4EmptySun.targetShort, 'Audit Minggu (Belum ada Manzil)');
+  const rxP4EmptyMon = h.engine.getPrescription(4, 1, new Date('2026-12-07T05:10:00+07:00'));
+  assert.strictEqual(rxP4EmptyMon.targetShort, 'Halaman 142');
+
+  // 3. #timerModeLabel saat timer habis di Langkah 0/1 (PILIH HASIL), Langkah 2 (TANDAI SELESAI), Maghrib Manzil (PILIH HASIL + LockScreen), dan timer kustom
+  // [FIX-TEST60-CUSTOM-WINDOW] Beri windowMins: 40 (14:00–14:40) untuk timer 30 menit agar pada pukul 14:30:00 blok strict masih berada dalam rentang [start, end).
+  h.setNow('2026-12-01T05:00:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [1, 2],
+    lvMaghribEnabled: true,
+    lvPace: 20,
+    lvManzilPage: 1,
+    sabaq: { mode: 'one_page', currentPage: 43 },
+    sabqiHistory: [{ unitShort: 'Halaman 42', approxPage: 42, mode: 'one_page', sabqiDays: 0 }],
+    customRoutines: [{
+      id: 'kustom_manual',
+      title: 'Belajar Mandiri',
+      anchor: { type: 'fixed', time: '14:00' },
+      windowMins: 40,
+      durationMins: 30,
+      isFlexible: false,
+      startGated: true,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }]
+  });
+  h.click('primaryActionBtn');
+  h.setNow('2026-12-01T05:30:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
+  h.tick(); // Uji fast-path renderHeartbeat() mempertahankan status habis & sembunyi label
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+
+  h.click('dawnStepPassBtn');
+  h.click('primaryActionBtn');
+  h.setNow('2026-12-01T06:00:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+
+  h.click('dawnStepPassBtn');
+  h.click('primaryActionBtn');
+  h.setNow('2026-12-01T06:30:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  h.click('primaryActionBtn');
+
+  h.setNow('2026-12-01T14:00:00+07:00');
+  h.click('primaryActionBtn');
+  h.setNow('2026-12-01T14:30:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  h.click('primaryActionBtn');
+
+  lockCalls.length = 0;
+  h.setNow('2026-12-01T18:30:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
+  assert.ok(lockCalls.some((c) => c.txt.includes('Mulai Hal.') && c.txt.includes('Selesai Hal.')));
+  h.click('primaryActionBtn');
+  h.setNow('2026-12-01T19:05:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  h.tick();
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+
+  // 4. Stale manzilFailedToday / sabqiFailedToday di gerbang 21:15, #freezeBanner, & Pengaturan saat target dihapus/dikosongkan
+  // Pastikan sabqiHistory mulai dari Halaman 1 agar benar-benar belum ada halaman yang lulus ke Manzil (pool = []).
+  h.setNow('2026-12-01T21:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [],
+    manzilFailedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaqFrozen: true,
+    sabaq: { mode: 'one_page', currentPage: 2 },
+    sabqiHistory: [{ unitShort: 'Halaman 1', approxPage: 1, mode: 'one_page', sabqiDays: 0 }]
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent.includes('Manzil diulang besok'), false);
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Sabqi maju.');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.strictEqual(h.el('sabaqProgressHint').textContent, '');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-12-01',
+    priorJuzList: [2],
+    manzilDawnPassedToday: true,
+    sabqiFailedToday: true,
+    sabaqFrozen: true,
+    sabaq: { mode: 'one_page', currentPage: 5 },
+    sabqiHistory: []
+  });
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent.includes('Sabqi diulang besok'), false);
+  assert.strictEqual(h.el('hifzPrescriptionText').textContent, 'Manzil maju.');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.strictEqual(h.el('sabaqProgressHint').textContent, '');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 5. Matriks #lvSlotHint, #hvSlotHint, #prayerTimingHint (2 mode program x 2 sumber shalat x 2 fase x 2 Maghrib = 16 kombinasi)
+  let hintChecks = 0;
+  for (const hifzOn of [false, true]) {
+    for (const pSrc of ['manual', 'gps']) {
+      for (const phaseFlag of [3, 4]) {
+        for (const magOn of [false, true]) {
+          h.engine.resetState({
+            schemaVersion: 10,
+            completedDate: '2026-12-01',
+            hifzEnabled: hifzOn,
+            prayerSource: pSrc,
+            priorJuzList: phaseFlag === 4 ? [1, 2, 3, 4, 5, 6, 7, 8] : [1],
+            lvMaghribEnabled: magOn,
+            lvPace: magOn ? 20 : 10,
+            HighVolumeJuzPerDay: 1,
+            HighVolumeMaghribOn: magOn,
+            lvManzilPage: 1,
+            hvNextJuz: 1,
+            sabaq: { mode: 'one_page', currentPage: phaseFlag === 4 ? 162 : 25 }
+          });
+          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+          assert.strictEqual(h.el('lvSlotHint').textContent.includes('Shubuh'), false);
+          assert.strictEqual(h.el('hvSlotHint').textContent.includes('Shubuh'), false);
+          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+          const pHint = h.el('prayerTimingHint').textContent;
+          if (!hifzOn) {
+            assert.ok(pHint.includes('Bacaan Subuh'));
+            assert.strictEqual(pHint.includes('Hafalan Subuh'), false);
+            assert.strictEqual(pHint.includes('Manzil Maghrib'), false);
+          } else {
+            assert.ok(pHint.includes('Hafalan Subuh'));
+            assert.strictEqual(pHint.includes('Manzil Maghrib'), magOn);
+          }
+          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+          hintChecks += 1;
+        }
+      }
+    }
+  }
+  assert.strictEqual(hintChecks, 16);
+});
+
+test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 Mode x 3 Shalat), Label Target/Khatam Selesai, Modal Juz & Transisi Bacaan -> Hafalan', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  // 1. Uji anti-drift jendela Bacaan Al-Quran Subuh selama timer 30 menit berjalan + efek ke after_block & shift
+  const h = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: false,
+        customRoutines: [
+          { id: 'shift_pagi', title: 'Sarapan', anchor: { type: 'fixed', time: '05:25' }, windowMins: 20, durationMins: 20, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+          { id: 'after_bacaan', title: 'Dzikir Pagi', anchor: { type: 'after_block', blockId: 'primary_hifz', offsetMins: 30 }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+        ]
+      }
+    },
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.engine.getSelection(h.now()).timerRunning, true);
+  for (let m = 1; m < 30; m += 1) {
+    h.setNow(`2026-11-16T05:${String(m).padStart(2, '0')}:00+07:00`);
+    const sched = h.engine.getSchedule(h.now());
+    const pBlk = sched.blocks.find((b) => b.id === 'primary_hifz');
+    const shiftBlk = sched.blocks.find((b) => b.id === 'shift_pagi');
+    const afterBlk = sched.blocks.find((b) => b.id === 'after_bacaan');
+    assert.strictEqual(pBlk.start, '05:00');
+    assert.strictEqual(pBlk.end, '05:30', `Jendela Mode Bacaan bergeser di menit ${m}: ${pBlk.end}`);
+    assert.strictEqual(shiftBlk.start, '05:35');
+    assert.strictEqual(afterBlk.start, '06:00');
+    assert.strictEqual(h.el('blockWindow'), undefined);
+    assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 05:00 → 05:30');
+    assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+    assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
+    assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, (30 - m) * 60);
+  }
+  // Lewat batas timer (05:40 tanpa klik selesai): batas akhir meluas ke 05:40.
+  // shift_pagi (startGated: true) mulai tepat pukul 05:40 karena 05:40 >= 05:40 (tanpa overlap),
+  // sedangkan blok startGated: false yang asal mulainya bertabrakan (< 05:40) tergeser dengan jeda 5m ke 05:45.
+  h.setNow('2026-11-16T05:40:00+07:00');
+  const schedOver = h.engine.getSchedule(h.now());
+  assert.strictEqual(schedOver.blocks.find((b) => b.id === 'primary_hifz').end, '05:40');
+  assert.strictEqual(schedOver.blocks.find((b) => b.id === 'shift_pagi').start, '05:40');
+  assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 05:00 → 05:40');
+
+  h.engine.setState({
+    customRoutines: [
+      { id: 'auto_pagi', title: 'Otomatis Pagi', anchor: { type: 'fixed', time: '05:15' }, windowMins: 15, durationMins: 15, isFlexible: true, startGated: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+    ]
+  });
+  assert.strictEqual(h.engine.getSchedule(h.now()).blocks.find((b) => b.id === 'auto_pagi').start, '05:45');
+
+  // Matriks UI #stateBadge (#stateLabel) di luar <main> & pemisahan penuh #freezeBanner vs #scheduleWarnBanner (termasuk kasus 20:38)
+  const badgeEl = h.el('stateBadge');
+  assert.ok(badgeEl.parentElement && badgeEl.parentElement.classList.contains('shell-status-strip'));
+  assert.strictEqual(badgeEl.closest('.shell-main'), null);
+
+  // Skenario screenshot 20:38 (Hafalan Subuh bergeser 20:38 -> 22:08 + Dzuhur melebihi waktu tidur + freeze aktif bersamaan)
+  const hBanner = createHifzHarness({
+    fixedNowIso: '2026-11-16T20:38:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        sabaqFrozen: true,
+        sabaqManualFrozen: true,
+        sabaqFrozenForNextDay: true
+      }
+    }
+  });
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERGESER · 20:38 → 22:08');
+  assert.strictEqual(hBanner.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(hBanner.el('timerModeLabel').textContent, '');
+  assert.strictEqual(hBanner.el('windowSubtimerKicker').textContent, 'RENTANG 90 MENIT');
+  assert.strictEqual(hBanner.el('primaryActionBtn').textContent, 'MULAI LANGKAH 1');
+  assert.strictEqual(hBanner.el('subStepTime'), undefined);
+  assert.strictEqual(hBanner.el('freezeBanner').classList.contains('hidden'), false);
+  assert.strictEqual(hBanner.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(hBanner.el('scheduleWarnBanner').classList.contains('hidden'), false);
+  assert.ok(hBanner.el('scheduleWarnText').textContent.includes('1 AKTIVITAS MELEBIHI WAKTU TIDUR'));
+  assert.ok(hBanner.el('scheduleWarnText').textContent.includes('BENTROK 1'));
+
+  // Ketuk #scheduleWarnBanner -> langsung membuka tab Jadwal, pil overflow di kartu Subuh, & 1 kotak waktu pada kartu yang tidak bergeser
+  hBanner.click('scheduleWarnBanner');
+  assert.strictEqual(hBanner.el('settingsOverlay').classList.contains('hidden'), false);
+  assert.ok(hBanner.document.querySelectorAll('.cat-tab-btn').find((b) => b.dataset.scat === 'schedule').classList.contains('selected'));
+  const hifzRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row')
+    .find((r) => r.querySelector('.routine-item-title').textContent === 'Hafalan Al-Quran Subuh');
+  assert.ok(hifzRow.querySelectorAll('.rcat-pill.is-status-warn').some((p) => p.textContent === 'Melebihi Waktu Tidur'));
+  assert.strictEqual(hifzRow.querySelectorAll('.rt-pill').length, 2);
+  const gateRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row')
+    .find((r) => r.querySelector('.routine-item-title').textContent.includes('Evaluasi Sebelum Tidur'));
+  assert.strictEqual(gateRow.querySelectorAll('.rt-pill').length, 1);
+  assert.strictEqual(gateRow.querySelector('.rt-pill-kicker').textContent, 'JADWAL');
+
+  // Lihat hari selain hari ini (Selasa) pada Jadwal -> blok dilewati berlabel 'STATUS JADWAL'
+  hBanner.engine.setState({
+    customRoutines: [
+      { id: 'tue_strict', title: 'Rapat Selasa', anchor: { type: 'fixed', time: '10:00' }, windowMins: 60, durationMins: 60, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [2], enabled: true },
+      { id: 'tue_skip', title: 'Olahraga Selasa', anchor: { type: 'fixed', time: '10:00' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [2], enabled: true }
+    ]
+  });
+  hBanner.clickSelector('.uday-opt', (b) => b.dataset.uday === '2');
+  const skipTueRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row.is-skipped')[0];
+  assert.strictEqual(skipTueRow.querySelector('.rt-pill.is-actual .rt-pill-kicker').textContent, 'STATUS JADWAL');
+
+  // Tab Shalat default manual menyembunyikan 5 pil baca-saja, GPS menampilkannya, lalu cek BERIKUTNYA pada manual (04:44 dan 04:45 setelah Subuh diubah)
+  hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), true);
+  assert.strictEqual(hBanner.el('subuhOffsetSection').classList.contains('hidden'), false);
+  hBanner.setInput('selPrayerSource', 'gps');
+  assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), false);
+  hBanner.setInput('selPrayerSource', 'manual');
+  assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), true);
+  hBanner.setNow('2026-11-16T04:44:00+07:00');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 04:45 → 06:15');
+  hBanner.setInput('inpSubuh', '04:45');
+  hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // Cek status TERKUNCI (22:05), BERIKUTNYA (04:45 saat Subuh 04:45), BESOK (21:30 setelah gate), & presleep_gate tanpa #blockProtocol berulang
+  hBanner.setNow('2026-11-16T22:05:00+07:00');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'TERKUNCI · 22:00 → 04:30');
+  hBanner.setNow('2026-11-16T04:45:00+07:00');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 05:00 → 06:30');
+  hBanner.engine.setState({ completedBlocksToday: ['primary_hifz'], sabaqFrozen: false, sabaqManualFrozen: false, manzilDawnPassedToday: true, sabqiDawnPassedToday: true, customRoutines: [] });
+  hBanner.setNow('2026-11-16T21:20:00+07:00');
+  assert.strictEqual(hBanner.el('blockProtocol').classList.contains('hidden'), true);
+  hBanner.click('gatePassBtn');
+  hBanner.setNow('2026-11-16T21:30:00+07:00');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BESOK · 05:00 → 06:30');
+  assert.strictEqual(hBanner.el('scheduleWarnBanner').classList.contains('hidden'), true);
+
+  // Sapuan 5 mode target x 2 sumber shalat pada Mode Bacaan saat timer aktif +15 menit
+  let modePrayerChecks = 0;
+  for (const pSrc of ['manual', 'gps']) {
+    for (const mode of ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah']) {
+      h.setNow('2026-11-16T04:00:00+07:00');
+      h.engine.resetState({
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: false,
+        prayerSource: pSrc,
+        sabaq: mode === 'ayah'
+          ? { mode: 'ayah', surahNum: 2, startAyah: 1, ayahsPerDay: 5, currentPage: 2 }
+          : { mode, currentPage: 2, pagesPerDay: 2 },
+        customRoutines: []
+      });
+      const baseSched = h.engine.getSchedule(h.now());
+      const baseStartMins = baseSched.blocks.find((b) => b.id === 'primary_hifz').origStartMins;
+      h.setNow(new Date('2026-11-16T00:00:00+07:00').getTime() + baseStartMins * 60000);
+      h.click('primaryActionBtn');
+      h.advanceMs(15 * 60000);
+      const midBlk = h.engine.getSchedule(h.now()).blocks.find((b) => b.id === 'primary_hifz');
+      assert.strictEqual(midBlk.endMins, baseStartMins + 30);
+      modePrayerChecks += 1;
+    }
+  }
+  assert.strictEqual(modePrayerChecks, 10);
+
+  // 2. Uji konsistensi label Mode Bacaan (toast, penekanan modal Sabqi saat pindah juz, status selesai & badge Quran)
+  h.setNow('2026-11-16T05:00:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    hifzEnabled: false,
+    sabaq: { mode: 'one_page', targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, currentPage: 588 },
+    sabqiHistory: [585, 586, 587].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' }))
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('selSabaqTargetJuz', '29');
+  assert.strictEqual(h.el('confirmJuzSwitchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.getState().sabaq.targetJuz, 29);
+
+  for (const m of ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah']) {
+    h.setInput('selSabaqMode', m);
+    assert.strictEqual(h.el('drawerFeedback').textContent.includes('SABAQ'), false);
+    assert.ok(h.el('drawerFeedback').textContent.includes('MODE BACAAN'));
+  }
+  h.setInput('selSabaqMode', 'half_page');
+  h.setInput('inpSabaqPage', '565');
+  assert.ok(h.el('drawerFeedback').textContent.includes('HALAMAN BACAAN 565'));
+  h.clickSelector('#sabaqHalfSlotRow .sslot-opt', (b) => b.getAttribute('data-sslot') === '1');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'POSISI BACAAN DIPERBARUI');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.engine.setState({ sabaq: { mode: 'one_page', targetJuz: 29, rangeStartPage: 562, rangeEndPage: 581, currentPage: 581, targetCompleted: true } });
+  h.engine.render();
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'TARGET BACAAN SELESAI');
+  assert.ok(h.el('blockProtocol').textContent.includes('Target Juz 29 selesai'));
+
+  h.engine.setState({ sabaq: { mode: 'one_page', currentPage: 604, sabaqCompleted: true } });
+  h.engine.render();
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'KHATAM 30 JUZ SELESAI');
+  assert.ok(h.el('blockProtocol').textContent.includes('Khatam 30 Juz selesai'));
+
+  // Mode Hafalan Langkah 3 saat target selesai -> Pembaca menampilkan 'Aktif: Sabaq (selesai)', bukan '(kosong)'
+  h.engine.setState({
+    hifzEnabled: true,
+    primarySubStep: 2,
+    sabaq: { mode: 'one_page', targetJuz: 29, rangeStartPage: 562, rangeEndPage: 581, currentPage: 581, targetCompleted: true },
+    sabqiHistory: [{ unitShort: 'Halaman 581', approxPage: 581, mode: 'one_page', sabqiDays: 0 }]
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.ok(h.el('quranLocationStatus').textContent.includes('Aktif: Sabaq (selesai)'));
+  h.click('quranHeaderSearchBtn');
+  h.click('quranCloseBtn');
+
+  // 3. Transisi tengah hari Mode Bacaan -> Mode Hafalan setelah Bacaan Subuh selesai:
+  // primary_hifz terbuka kembali agar Manzil, Sabqi & Sabaq dapat dijalankan dan dinilai hari itu juga.
+  const hTrans = createAppHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
+  hTrans.click('primaryActionBtn');
+  hTrans.click('primaryActionBtn');
+  assert.ok(hTrans.getState().completedBlocksToday.includes('primary_hifz'));
+  assert.strictEqual(hTrans.getState().sabaq.subSlot, 1);
+
+  hTrans.setNow('2026-11-16T08:00:00+07:00');
+  hTrans.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  hTrans.click('hifzModeToggleBtn');
+  hTrans.click('manzilDropdownToggleBtn');
+  hTrans.click('priorJuzCheckbox_30');
+  hTrans.engine.setState({
+    sabqiHistory: [{ unitShort: 'Halaman 1 Atas (Baris 1–8)', approxPage: 1, mode: 'half_page', sabqiDays: 0 }]
+  });
+  hTrans.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  assert.strictEqual(hTrans.getState().completedBlocksToday.includes('primary_hifz'), false);
+  assert.strictEqual(hTrans.engine.getSelection(hTrans.now()).block.id, 'primary_hifz');
+  hTrans.click('primaryActionBtn');
+  hTrans.click('dawnStepPassBtn');
+  hTrans.click('primaryActionBtn');
+  hTrans.click('dawnStepPassBtn');
+  hTrans.click('primaryActionBtn');
+  hTrans.click('primaryActionBtn');
+  hTrans.setNow('2026-11-16T21:20:00+07:00');
+  assert.strictEqual(hTrans.el('gateActionGroup').classList.contains('hidden'), false);
+  hTrans.click('gatePassBtn');
+  assert.strictEqual(hTrans.getState().sabaq.currentPage, 2);
+  assert.strictEqual(hTrans.getState().sabaq.subSlot, 0);
+  assert.strictEqual(hTrans.getState().lvManzilPage, 592);
+});
+
+test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pembukaan Kunci Pengaturan, Sorotan Mushaf Multi-Parsial & Konservasi Lintas Mode', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+
+  // 1. Pembukaan kunci sabaqFreezeToggleBtn setelah target gagal di Subuh dihapus dari Pengaturan (+ Undo)
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [30],
+    sabaq: { mode: 'one_page', currentPage: 1 },
+    sabqiHistory: [],
+    customRoutines: []
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepRepeatBtn');
+  assert.strictEqual(h.getState().manzilFailedToday, true);
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('sabaqDropdownToggleBtn');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, true);
+  h.click('manzilDropdownToggleBtn');
+  h.click('priorJuzClearAllBtn');
+  assert.deepStrictEqual(Array.from(h.getState().priorJuzList), []);
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+
+  h.click('sabaqFreezeToggleBtn');
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+  assert.strictEqual(h.getState().manzilFailedToday, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.click('undoBtn');
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+  assert.strictEqual(h.getState().manzilFailedToday, true);
+
+  // Sabqi gagal lalu rentang target dipersempit sehingga Sabqi menjadi kosong
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [],
+    primarySubStep: 1,
+    sabaq: { mode: 'one_page', rangeStartPage: 1, rangeEndPage: 21, currentPage: 5 },
+    sabqiHistory: [{ unitShort: 'Halaman 4', approxPage: 4, mode: 'one_page', sabqiDays: 0 }],
+    customRoutines: []
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepRepeatBtn');
+  assert.strictEqual(h.getState().sabqiFailedToday, true);
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeStart', '5');
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.click('sabaqFreezeToggleBtn');
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+  assert.strictEqual(h.getState().sabqiFailedToday, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 2. Phase 4 (> 7 Juz): Juz berisi 1 atau >=2 halaman parsial tanpa halaman penuh + 2 Juz/hari trailing vs internal partial
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: false,
+    hvNextJuz: 9,
+    sabaq: { mode: 'one_page', currentPage: 164 },
+    sabqiHistory: [{ unitShort: 'Halaman 163', approxPage: 163, mode: 'one_page', sabqiDays: 0 }],
+    conservedPartialSpans: { 162: { page: 162, from: null, to: null, label: 'Baris 1–4' } }
+  });
+  const rxP4SinglePartial = h.engine.getPrescription(4, 1, h.now());
+  assert.strictEqual(rxP4SinglePartial.hvRange.j1PartialNote, '');
+  assert.strictEqual(rxP4SinglePartial.steps[0].cue, '');
+  assert.strictEqual(rxP4SinglePartial.steps[0].startText, 'Hal. 162 Baris 1');
+  assert.strictEqual(rxP4SinglePartial.steps[0].finishText, 'Hal. 162 Baris 4');
+  assert.deepStrictEqual(rxP4SinglePartial.steps[0].lineRanges, [{ page: 162, startLine: 1, endLine: 4 }]);
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: false,
+    hvNextJuz: 9,
+    primarySubStep: 0,
+    sabaq: { mode: 'one_page', currentPage: 165 },
+    sabqiHistory: [{ unitShort: 'Halaman 164', approxPage: 164, mode: 'one_page', sabqiDays: 0 }],
+    conservedPartialSpans: {
+      162: { page: 162, from: null, to: null, label: 'Baris 1–8' },
+      163: { page: 163, from: null, to: null, label: 'Baris 1–4' }
+    }
+  });
+  const rxP4MultiOnlyPartial = h.engine.getPrescription(4, 1, h.now());
+  assert.deepStrictEqual(rxP4MultiOnlyPartial.steps[0].lineRanges, [
+    { page: 162, startLine: 1, endLine: 8 },
+    { page: 163, startLine: 1, endLine: 4 }
+  ]);
+  assert.strictEqual(rxP4MultiOnlyPartial.hvRange.j1PartialNote, 'Termasuk Juz 9 Hal. 162 (Baris 1–8).');
+
+  // Buka Pembaca Al-Qur'an pada Langkah 0: Hal. 162 menyorot baris 1-8 (bukan 1-15) & Hal. 163 menyorot baris 1-4 (bukan 1-15)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(h.el('quranPagePicker').value, '162');
+  const p162Active = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line.is-current-line').map((el) => Number(el.dataset.line));
+  assert.deepStrictEqual(p162Active, [1, 2, 3, 4, 5, 6, 7, 8]);
+  h.click('quranNextPageBtn');
+  assert.strictEqual(h.el('quranPagePicker').value, '163');
+  const p163Active = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line.is-current-line').map((el) => Number(el.dataset.line));
+  assert.deepStrictEqual(p163Active, [1, 2, 3, 4]);
+  h.click('quranHeaderSearchBtn');
+  h.click('quranCloseBtn');
+
+  // 2 Juz/hari: trailing partial di akhir Juz 1 (Hal. 21 Baris 1-8) tidak diulang di j1PartialNote karena sudah tampil di SELESAI
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 2,
+    HighVolumeMaghribOn: true,
+    hvNextJuz: 1,
+    sabaq: { mode: 'one_page', currentPage: 29 },
+    sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
+    conservedPartialSpans: { 21: { page: 21, from: null, to: null, label: 'Baris 1–8' } }
+  });
+  const rx2JuzTrail = h.engine.getPrescription(4, 1, h.now());
+  assert.strictEqual(rx2JuzTrail.steps[0].finishText, 'Hal. 21 Baris 8');
+  assert.strictEqual(rx2JuzTrail.hvRange.j1PartialNote, '');
+  assert.strictEqual(rx2JuzTrail.steps[0].cue, 'Maghrib · Juz 2 · Halaman 22–41.');
+
+  // 3. Simulasi 150 hari lintas-mode (quarter_page -> half_page -> ayah -> one_page) dengan gagal acak deterministik & audit konservasi penuh
+  const day0Ms = new Date('2026-11-16T05:10:00+07:00').getTime();
+  h.setNow(day0Ms);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [],
+    sabaq: { mode: 'quarter_page', currentPage: 1, subSlot: 0, ayahsPerDay: 5, sundayNewSabaq: false },
+    sabqiHistory: [],
+    customRoutines: []
+  });
+
+  const cycleModes = ['quarter_page', 'half_page', 'ayah', 'one_page'];
+  for (let d = 0; d < 150; d += 1) {
+    const dayStartMs = day0Ms + d * 86400000;
+    h.setNow(dayStartMs);
+
+    if (d > 0 && d % 12 === 0) {
+      const targetMode = cycleModes[Math.floor(d / 12) % cycleModes.length];
+      h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+      h.setInput('selSabaqMode', targetMode);
+      if (targetMode === 'ayah') h.setInput('inpSabaqAyahsPerDay', '5');
+      h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+    }
+
+    const before = JSON.parse(JSON.stringify(h.getState()));
+    const isSundayAudit = new Date(dayStartMs).getDay() === 0 && !before.sabaq.sundayNewSabaq;
+    const hasManzil = before.hifzPhase === 4
+      ? h.ctx.getHVContext().grad > 0
+      : h.ctx.getLVManzilContext().pool.length > 0;
+    const hasSabqi = before.sabqiHistory.length > 0;
+
+    const failManzil = (d % 17 === 4) && hasManzil;
+    const failSabqi = !failManzil && (d % 19 === 6) && hasSabqi;
+    const failSabaq = !failManzil && !failSabqi && !isSundayAudit && (d % 13 === 5);
+    const prevPage = before.sabaq.currentPage;
+    const prevSlot = before.sabaq.subSlot;
+    const prevSurah = before.sabaq.surahNum;
+    const prevAyah = before.sabaq.startAyah;
+    const prevSabqiSnap = before.sabqiHistory;
+
+    h.click('primaryActionBtn');
+    h.click(failManzil ? 'dawnStepRepeatBtn' : 'dawnStepPassBtn');
+    h.click('primaryActionBtn');
+    h.click(failSabqi ? 'dawnStepRepeatBtn' : 'dawnStepPassBtn');
+    if (!failManzil && !failSabqi) {
+      h.click('primaryActionBtn');
+      h.click('primaryActionBtn');
+    }
+
+    const useAuto = (failManzil || failSabqi) && (d % 2 === 1);
+    if (!useAuto) {
+      h.setNow(dayStartMs + 16 * 3600000 + 10 * 60000);
+      if (failManzil || failSabqi) h.click('primaryActionBtn');
+      else if (failSabaq) h.click('gateFailBtn');
+      else h.click('gatePassBtn');
+    } else {
+      h.setNow(dayStartMs + 86400000);
+    }
+
+    const after = h.getState();
+    assert.ok(after.sabqiHistory.length <= 7);
+    assert.ok(after.sabqiHistory.every((x) => x.sabqiDays >= 0 && x.sabqiDays <= 6));
+    if (failSabqi) assert.deepStrictEqual(JSON.parse(JSON.stringify(after.sabqiHistory)), prevSabqiSnap);
+    if (failManzil || failSabqi || failSabaq || isSundayAudit) {
+      assert.strictEqual(after.sabaq.currentPage, prevPage);
+      assert.strictEqual(after.sabaq.subSlot, prevSlot);
+      assert.strictEqual(after.sabaq.surahNum, prevSurah);
+      assert.strictEqual(after.sabaq.startAyah, prevAyah);
+    }
+
+    const descAfter = h.ctx.describeCurrentSabaqUnit(after.sabaq);
+    const gradSet = new Set(h.ctx.getGraduatedFullPages(after.sabqiHistory, descAfter, after.sabaq));
+    const sabqiSet = h.ctx.getSabqiCoveredPageSet(after.sabqiHistory, 1, 604);
+    const partialsAfter = h.ctx.getAllPartialPageSpans(after.sabqiHistory, descAfter);
+    const partialSet = new Set(partialsAfter.map((ps) => ps.page));
+
+    for (const gp of gradSet) {
+      assert.strictEqual(sabqiSet.has(gp), false, `Hari ${d}: halaman ${gp} duplikat di Manzil dan Sabqi`);
+      assert.strictEqual(partialSet.has(gp), false, `Hari ${d}: halaman ${gp} duplikat di Manzil penuh dan parsial`);
+      if (!after.sabaq.sabaqCompleted && !after.sabaq.targetCompleted) {
+        assert.ok(gp < after.sabaq.currentPage, `Hari ${d}: halaman ${gp} bocor melewati posisi Sabaq ${after.sabaq.currentPage}`);
+      }
+    }
+    partialsAfter.forEach((ps) => {
+      assert.ok(ps.page <= after.sabaq.currentPage, `Hari ${d}: parsial ${ps.page} melewati Sabaq ${after.sabaq.currentPage}`);
+    });
+    for (let pg = 1; pg < after.sabaq.currentPage; pg += 1) {
+      assert.ok(
+        gradSet.has(pg) || sabqiSet.has(pg) || partialSet.has(pg),
+        `Hari ${d}: halaman ${pg} hilang dari Manzil/Sabqi/Parsial`
+      );
+    }
+  }
+});
+
+test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO FIXED PRAYER] Verifikasi Struktur DOM, Aturan CSS Tetap, Font Mono Waktu/Durasi, Transisi hh:mm:ss->mm:ss & Judul Panjang JADWAL_SEKARANGG.json', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T04:40:00+07:00' });
+
+  // 1. Verifikasi urutan DOM tepat di dalam .shell-top-fixed: status -> stepperBars -> .block-title-slot(#blockTitle) -> #timersGrid -> #shellBlockFixed
+  const topFixed = h.document.querySelector('.shell-top-fixed');
+  assert.ok(topFixed && topFixed.classList.contains('shell-top-fixed'));
+  assert.strictEqual(topFixed.children.length, 5);
+  assert.ok(topFixed.children[0].classList.contains('shell-status-strip'));
+  assert.strictEqual(topFixed.children[1].id, 'stepperBars');
+  assert.ok(topFixed.children[2].classList.contains('block-title-slot'));
+  assert.strictEqual(topFixed.children[2].children[0].id, 'blockTitle');
+  assert.strictEqual(topFixed.children[3].id, 'timersGrid');
+  assert.strictEqual(topFixed.children[4].id, 'shellBlockFixed');
+
+  assert.ok(htmlSource.indexOf('id="blockTitle"') < htmlSource.indexOf('id="timersGrid"'));
+  assert.ok(htmlSource.indexOf('id="timersGrid"') < htmlSource.indexOf('id="shellBlockFixed"'));
+  assert.ok(htmlSource.indexOf('id="shellBlockFixed"') < htmlSource.indexOf('class="shell-main"'));
+
+  // 2. Verifikasi seluruh deskripsi & spanduk berada di dalam kotak scroll .shell-main (di bawah #shellBlockFixed, di luar .shell-top-fixed)
+  const shellMain = h.document.querySelector('.shell-main');
+  assert.ok(shellMain && shellMain.classList.contains('shell-main'));
+  for (const elId of ['subStepNote', 'blockProtocol', 'freezeBanner', 'scheduleWarnBanner']) {
+    const node = h.el(elId);
+    assert.strictEqual(node.closest('.shell-main'), shellMain, `#${elId} harus di dalam .shell-main`);
+    assert.strictEqual(node.closest('.shell-top-fixed'), null, `#${elId} tidak boleh berada di .shell-top-fixed`);
+  }
+
+  // 3. Audit aturan CSS kunci: fixed title slot, fixed #stepperBars space, trimmed timer-wrap & strictly-rectangular top/bottom-only .shell-main
+  const titleSlotCss = htmlSource.match(/\.block-title-slot\s*\{[\s\S]*?\}/);
+  assert.ok(titleSlotCss && /height:\s*calc\(var\(--title-fs\)\s*\*\s*2\.4\s*\+\s*2px\)/i.test(titleSlotCss[0]));
+  assert.ok(/overflow:\s*hidden/i.test(titleSlotCss[0]) && /flex-shrink:\s*0/i.test(titleSlotCss[0]));
+
+  const titleCss = htmlSource.match(/(?:^|\n)\s*\.block-title\s*\{[\s\S]*?\}/);
+  assert.ok(titleCss && /-webkit-line-clamp:\s*2/i.test(titleCss[0]) && /overflow:\s*hidden/i.test(titleCss[0]));
+
+  const hiddenStepperCss = htmlSource.match(/#stepperBars\.hidden\s*\{[\s\S]*?\}/);
+  assert.ok(hiddenStepperCss && /display:\s*grid\s*!important/i.test(hiddenStepperCss[0]) && /visibility:\s*hidden/i.test(hiddenStepperCss[0]));
+
+  const timersGridEl = h.el('timersGrid');
+  assert.strictEqual(timersGridEl.children[0].classList.contains('timer-card-main'), true);
+  assert.strictEqual(timersGridEl.children[1].id, 'windowSubtimerBox');
+
+  const timersGridCss = htmlSource.match(/(?:^|\n)\s*\.timers-grid\s*\{[\s\S]*?\}/);
+  assert.ok(timersGridCss && /justify-content:\s*flex-end/i.test(timersGridCss[0]) && /flex-direction:\s*row/i.test(timersGridCss[0]) && /direction:\s*ltr/i.test(timersGridCss[0]));
+
+  const timerWrapCss = htmlSource.match(/\.timer-wrap\s*\{[\s\S]*?\}/);
+  assert.ok(timerWrapCss && /width:\s*fit-content/i.test(timerWrapCss[0]) && /height:\s*4\.5rem/i.test(timerWrapCss[0]));
+
+  const timerMainCss = htmlSource.match(/\.timer-card-main\s*\{[\s\S]*?\}/);
+  assert.ok(timerMainCss && /flex-shrink:\s*0/i.test(timerMainCss[0]));
+
+  const mainCss = htmlSource.match(/\.shell-main\s*\{[\s\S]*?\}/);
+  assert.ok(mainCss && /flex:\s*1\s+1\s+0%/i.test(mainCss[0]) && /min-height:\s*0/i.test(mainCss[0]) && /overflow-y:\s*auto/i.test(mainCss[0]));
+  assert.ok(/border-top:/i.test(mainCss[0]) && /border-bottom:/i.test(mainCss[0]));
+  assert.ok(/border-left:\s*none/i.test(mainCss[0]) && /border-right:\s*none/i.test(mainCss[0]) && /border-radius:\s*0/i.test(mainCss[0]));
+
+  const mainInnerCss = htmlSource.match(/\.shell-main-inner\s*\{[\s\S]*?\}/);
+  assert.ok(mainInnerCss && /padding:\s*0\.65rem\s+0/i.test(mainInnerCss[0]));
+
+  // 3b. Audit font mono konsisten untuk elemen waktu/durasi & penghapusan opsi 'Jadwal Tetap' ('fixed')
+  const monoGroupCss = htmlSource.match(/\.font-mono-tabular,[\s\S]*?\{[\s\S]*?\}/);
+  assert.ok(monoGroupCss && /#vizDayLabel/.test(monoGroupCss[0]) && /#vizLoadBreakdown/.test(monoGroupCss[0]) && /#selSubuhOffset\s*\+\s*\.cselect-trigger/.test(monoGroupCss[0]));
+
+  const topClockCss = htmlSource.match(/\.top-clock-prayer\s*\{[\s\S]*?\}/);
+  assert.ok(topClockCss && /font-family:\s*var\(--font-mono\)/i.test(topClockCss[0]));
+  const stateBadgeCss = htmlSource.match(/(?:^|\n)\s*\.state-badge\s*\{[\s\S]*?\}/);
+  assert.ok(stateBadgeCss && /font-family:\s*var\(--font-mono\)/i.test(stateBadgeCss[0]));
+  const timerLabelCss = htmlSource.match(/(?:^|\n)\s*\.timer-label\s*\{[\s\S]*?\}/);
+  assert.ok(timerLabelCss && /font-family:\s*var\(--font-mono\)/i.test(timerLabelCss[0]));
+  const subtimerKickerCss = htmlSource.match(/\.window-subtimer-kicker\s*\{[\s\S]*?\}/);
+  assert.ok(subtimerKickerCss && /font-family:\s*var\(--font-mono\)/i.test(subtimerKickerCss[0]));
+  const conflictBoxCss = htmlSource.match(/\.conflict-box\s*\{[\s\S]*?\}/);
+  assert.ok(conflictBoxCss && /font-family:\s*var\(--font-mono\)/i.test(conflictBoxCss[0]));
+
+  assert.strictEqual(htmlSource.includes('value="fixed"'), false);
+  assert.strictEqual(htmlSource.includes('data-psrc="fixed"'), false);
+  assert.strictEqual(htmlSource.includes('Jadwal Tetap'), false);
+  assert.strictEqual(h.getState().prayerSource, 'manual');
+
+  // 4. Transisi Hifz UPCOMING -> ACTIVE -> Non-Target (Tier 1 61m untuk uji fast-path hh:mm:ss -> mm:ss) -> Dzuhur Hifz (judul 50-char + 2 banner) -> Judul 59-char
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
+  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
+  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+
+  h.setNow('2026-11-16T04:45:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    completedBlocksToday: ['primary_hifz'],
+    sabaqFrozen: true,
+    sabaqManualFrozen: true,
+    sabaqFrozenForNextDay: true,
+    customRoutines: [
+      {
+        id: 'tier1_long',
+        title: 'Tier 1: Jaringan Komputer, Sistem Operasi & Algoritma',
+        protocol: 'Selesaikan 1 lab Packet Tracer/CLI, soal proses/memori OS, atau latihan UTS Algoritma tanpa melihat catatan.',
+        anchor: { type: 'fixed', time: '09:00' },
+        windowMins: 61,
+        durationMins: 61,
+        isFlexible: true,
+        startGated: true,
+        includeHifzTarget: false,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'dzuhur_long_hifz',
+        title: 'Dzuhur, Makan Siang, Cek Hifz 15m & Review Catatan',
+        protocol: 'Shalat Dzuhur, makan siang, murajaah target hafalan 15 menit tanpa Mushaf, lalu tinjau catatan pagi 20 menit.',
+        anchor: { type: 'fixed', time: '12:50' },
+        windowMins: 100,
+        durationMins: 35,
+        isFlexible: true,
+        startGated: true,
+        includeHifzTarget: true,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'ujian_wed_long',
+        title: 'Persiapan Ringan Ujian Rabu (Peng. Sains Data & Basis Data)',
+        protocol: 'Tinjau ringkasan 1 halaman Pengantar Sains Data serta ERD, normalisasi, dan SQL. Berhenti tepat pukul 20:30.',
+        anchor: { type: 'fixed', time: '19:45' },
+        windowMins: 90,
+        durationMins: 90,
+        isFlexible: false,
+        startGated: false,
+        includeHifzTarget: false,
+        conflictPolicy: 'strict',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'late_overlap',
+        title: 'Aktivitas Terlambat',
+        anchor: { type: 'fixed', time: '20:55' },
+        windowMins: 40,
+        durationMins: 40,
+        isFlexible: false,
+        startGated: true,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      }
+    ]
+  });
+
+  // Aktifkan timer 61m Tier 1 pada 09:00:30 -> verifikasi transisi hh:mm:ss ('01:00:02') ke mm:ss ('59:59') lewat fast-path renderHeartbeat()
+  h.setNow('2026-11-16T09:00:30+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Tier 1: Jaringan Komputer, Sistem Operasi & Algoritma');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:01:00');
+  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
+  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+
+  h.click('primaryActionBtn');
+  h.setNow('2026-11-16T09:01:28+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:00:02');
+  h.flushTimeouts(3000);
+  h.tick();
+  assert.strictEqual(h.el('liveTimer').textContent, '59:59');
+
+  // Selesaikan timer Tier 1 (TANDAI SELESAI) sebelum masuk blok Dzuhur agar tidak menggeser Dzuhur
+  h.click('primaryActionBtn');
+  assert.ok(h.getState().completedBlocksToday.includes('tier1_long'));
+
+  // Dzuhur 50-char + Block target + deskripsi panjang + #freezeBanner + #scheduleWarnBanner aktif bersamaan
+  h.setNow('2026-11-16T12:55:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Dzuhur, Makan Siang, Cek Hifz 15m & Review Catatan');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('hifzPrescriptionBox').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('freezeBanner').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('scheduleWarnBanner').classList.contains('hidden'), false);
+
+  // Mulai dan selesaikan Dzuhur sebelum masuk blok Ujian 19:45
+  h.click('primaryActionBtn');
+  h.click('primaryActionBtn');
+  assert.ok(h.getState().completedBlocksToday.includes('dzuhur_long_hifz'));
+
+  // Persiapan 59-char title pada 19:50
+  h.setNow('2026-11-16T19:50:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Persiapan Ringan Ujian Rabu (Peng. Sains Data & Basis Data)');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+});
+
+test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 Hari Penuh Mode Ayat), 8-Baris Pra-Mushaf, Lompat Rollover Multi-Hari, Fase 3->4 & Normalisasi Legacy fixed', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+
+  // 1. Bug #2: Sebelum quran-mushaf.json dimuat, sabaq ayah 1:4 di Hal. 1 (Baris 5) tidak boleh membocorkan Baris 2-5 (Atas) ke Manzil
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaq: { mode: 'ayah', surahNum: 1, startAyah: 4, ayahsPerDay: 2, currentPage: 1 },
+    sabqiHistory: [],
+    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 2–5' } }
+  });
+  assert.deepStrictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq), []);
+  h.engine.setState({ sabaq: { mode: 'ayah', surahNum: 1, startAyah: 5, ayahsPerDay: 2, currentPage: 1 } });
+  assert.strictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq).length, 1);
+
+  // Muat quran-mushaf.json lalu tutup pembaca
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  h.click('quranHeaderSearchBtn');
+  h.click('quranCloseBtn');
+
+  // 2. Bug #1: 13 hari alur tombol UI penuh mode ayah (5 ayat/hari) di Juz 30 Hal. 582 (30 ayat) pada Fase 4 split Maghrib
+  const day0Ms = new Date('2026-11-16T05:10:00+07:00').getTime();
+  h.setNow(day0Ms);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 1,
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    HighVolumeMaghribOn: true,
+    hvNextJuz: 30,
+    sabaq: {
+      mode: 'ayah',
+      targetJuz: 30,
+      rangeStartPage: 582,
+      rangeEndPage: 604,
+      surahNum: 78,
+      startAyah: 1,
+      targetStartSurahNum: 78,
+      targetStartAyah: 1,
+      targetEndSurahNum: 114,
+      targetEndAyah: 6,
+      ayahsPerDay: 5,
+      currentPage: 582,
+      sundayNewSabaq: true
+    },
+    sabqiHistory: [],
+    customRoutines: []
+  });
+
+  for (let d = 0; d < 13; d += 1) {
+    const curStartMs = day0Ms + d * 86400000;
+    h.setNow(curStartMs);
+
+    if (d === 7) {
+      // Hari ke-8: 78:1-5 lulus ke Manzil (onlyPartialPage Hal. 582); pastikan Baris 1-2 (judul Surah/Basmalah) TIDAK dipilih!
+      h.engine.setState({ hvNextJuz: 30 });
+      const rx8 = h.engine.getPrescription(4, h.getState().phaseDay, h.now());
+      assert.strictEqual(rx8.hvRange.firstJuz, 30);
+      assert.strictEqual(rx8.hvRange.dawnPart.startText, 'Hal. 582 Baris 3');
+      assert.ok(rx8.hvRange.dawnPart.lineRanges.every((r) => r.startLine >= 3));
+      assert.ok(rx8.hvRange.maghribPart.lineRanges.every((r) => r.startLine >= 4));
+    }
+
+    h.click('primaryActionBtn');
+    h.click('dawnStepPassBtn');
+    h.click('primaryActionBtn');
+    h.click('dawnStepPassBtn');
+    h.click('primaryActionBtn');
+    h.click('primaryActionBtn');
+
+    h.setNow(curStartMs + 13 * 3600000 + 20 * 60000); // 18:30 Manzil Maghrib
+    assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'hv_maghrib_manzil');
+    h.click('primaryActionBtn');
+    h.click('dawnStepPassBtn');
+
+    h.setNow(curStartMs + 16 * 3600000 + 10 * 60000); // 21:20 Gate
+    h.click('gatePassBtn');
+  }
+
+  // Setelah Hari ke-13 (item terakhir Hal. 582 78:26-30 lulus ke Manzil), Hal. 582 menjadi halaman penuh di Juz 30
+  const stAfter13 = h.getState();
+  assert.strictEqual(stAfter13.conservedPartialSpans[582], undefined);
+  const hvCtx13 = h.ctx.getHVContext();
+  const juz30Roster = h.ctx.getHighVolumeMemorizedJuzList(
+    hvCtx13.grad, hvCtx13.partial, hvCtx13.priorList, hvCtx13.targetRange, hvCtx13.conservedMap, hvCtx13.sabqiPages
+  ).find((j) => j.juz === 30);
+  assert.ok(juz30Roster && juz30Roster.pages === '582' && (!juz30Roster.partialSpans || juz30Roster.partialSpans.length === 0));
+
+  // 3. Upgrade otomatis Fase 3 -> Fase 4 ketika priorJuzList = [1..7] (141 hal) dan targetJuz = 8 menuntaskan Sabqi terakhir
+  h.setNow('2026-11-16T21:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    phaseDay: 2,
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7],
+    lvManzilPage: 21,
+    hvNextJuz: null,
+    manzilDawnPassedToday: true,
+    sabqiDawnPassedToday: true,
+    sabaq: {
+      mode: 'one_page',
+      targetJuz: 8,
+      rangeStartPage: 142,
+      rangeEndPage: 161,
+      currentPage: 161,
+      targetCompleted: true
+    },
+    sabqiHistory: [{ unitShort: 'Halaman 161', approxPage: 161, mode: 'one_page', sabqiDays: 6 }],
+    customRoutines: []
+  });
+  h.click('gatePassBtn');
+  assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.strictEqual(h.getState().hifzPhase, 4);
+  assert.strictEqual(h.getState().hvNextJuz, 1);
+
+  // 4. Multi-day skip rollover (2026-11-16 -> 2026-11-19) pada hari terhenti + normalisasi state & impor legacy prayerSource: 'fixed' -> 'manual'
+  const hLegacy = createHifzHarness({
+    fixedNowIso: '2026-11-19T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        completedBlocksToday: ['primary_hifz'],
+        prayerSource: 'fixed',
+        manualPrayerTimes: { subuh: '04:25', dzuhur: '11:48', ashar: '15:08', maghrib: '17:52', isya: '19:05' },
+        priorJuzList: [1],
+        lvManzilPage: 1,
+        manzilDawnPassedToday: true,
+        sabqiFailedToday: true,
+        sabaqFrozen: true,
+        sabaqFrozenForNextDay: false,
+        sabaq: { mode: 'one_page', currentPage: 25 },
+        sabqiHistory: [{ unitShort: 'Halaman 24', approxPage: 24, mode: 'one_page', sabqiDays: 6 }]
+      }
+    }
+  });
+  assert.strictEqual(hLegacy.getState().prayerSource, 'manual');
+  assert.strictEqual(hLegacy.getState().manualPrayerTimes.subuh, '04:25');
+  assert.strictEqual(hLegacy.getState().lvManzilPage, 11);
+  assert.strictEqual(hLegacy.getState().sabqiHistory.length, 1);
+  assert.strictEqual(hLegacy.getState().sabaqFrozen, false);
+  assert.strictEqual(hLegacy.getState().gateResultToday, null);
+
+  const fi = hLegacy.el('importScheduleFileInput');
+  fi.files = [{
+    _text: JSON.stringify({
+      schemaVersion: 10,
+      customRoutines: [],
+      prayerSettings: {
+        prayerSource: 'fixed',
+        manualPrayerTimes: { subuh: '04:20', dzuhur: '11:45', ashar: '15:05', maghrib: '17:50', isya: '19:02' }
+      }
+    })
+  }];
+  fi.dispatchEvent({ type: 'change', target: fi });
+  assert.strictEqual(hLegacy.getState().prayerSource, 'manual');
+  assert.strictEqual(hLegacy.getState().manualPrayerTimes.subuh, '04:20');
+});
+
+test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
+  let seed = 0x5EED2026;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
+  const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+
+  let h = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  const profs = ['profile_1', 'profile_2', 'profile_3'];
+  const modes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
+  const pSrcs = ['manual', 'gps'];
+  const priors = [[], [30], [29, 30], [1, 2, 3, 4, 5, 6, 7, 8]];
+
+  for (let step = 0; step < 50000; step += 1) {
+    const r = rand();
+    if (r < 0.22) h.advanceMs(randInt(15, 180) * 60 * 1000);
+    else if (r < 0.44) {
+      if (!h.el('dawnStepChoiceGroup').classList.contains('hidden')) {
+        if (rand() < 0.8 || h.el('dawnStepRepeatBtn').classList.contains('hidden')) h.click('dawnStepPassBtn');
+        else h.click('dawnStepRepeatBtn');
+      } else {
+        const btn = h.el('primaryActionBtn');
+        if (!btn.classList.contains('hidden') && !btn.disabled) h.click('primaryActionBtn');
+      }
+    } else if (r < 0.56) {
+      if (!h.el('gateActionGroup').classList.contains('hidden')) {
+        if (rand() < 0.7 || h.el('gateFailBtn').classList.contains('hidden')) h.click('gatePassBtn');
+        else h.click('gateFailBtn');
+      } else if (h.engine.getSelection(h.now()).block.id === 'presleep_gate'
+          && !h.el('primaryActionBtn').classList.contains('hidden')
+          && !h.el('primaryActionBtn').disabled) {
+        h.click('primaryActionBtn');
+      }
+    } else if (r < 0.66) {
+      if (!h.el('undoBtn').classList.contains('hidden')) h.click('undoBtn');
+    } else if (r < 0.86) {
+      const sub = rand();
+      if (sub < 0.16) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+        h.setInput('selRoutineProfile', profs[randInt(0, 2)]);
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.32) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+        if ((rand() < 0.5) !== h.getState().sabaqFrozen) h.click('sabaqFreezeToggleBtn');
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.48) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+        if (rand() < 0.7) {
+          h.setInput('selSabaqTargetJuz', String([0, 1, 10, 30][randInt(0, 3)]));
+        } else {
+          const rs = randInt(1, 580);
+          const re = randInt(rs, Math.min(604, rs + 25));
+          h.setInput('inpSabaqRangeStart', String(rs));
+          h.setInput('inpSabaqRangeEnd', String(re));
+        }
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.62) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+        h.click('priorJuzClearAllBtn');
+        for (const j of priors[randInt(0, priors.length - 1)]) h.click(`priorJuzCheckbox_${j}`);
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.78) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+        h.setInput('selSabaqMode', modes[randInt(0, 4)]);
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.90) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+        h.setInput('selPrayerSource', pSrcs[randInt(0, 1)]);
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+        if (h.getState().customRoutines.length < 4) {
+          h.click('openUnifiedBlockEditorBtn');
+          h.setInput('inpUnifiedTitle', `Fuzz ${step}`);
+          h.setInput('inpUnifiedFixedTime', `${String(randInt(7, 20)).padStart(2, '0')}:00`);
+          h.setInput('inpUnifiedWindowMins', String(randInt(15, 60)));
+          h.setInput('inpUnifiedTimerMins', '15');
+          h.click('saveUnifiedBlockBtn');
+        } else {
+          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+          h.click('resetTodayBtn');
+        }
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      }
+    } else if (r < 0.98) {
+      if (!h.el('resetTimerBtn').classList.contains('hidden')) h.click('resetTimerBtn');
+      else h.tick();
+    } else {
+      h.window.dispatchEvent({ type: 'pagehide' });
+    }
+    if (step > 0 && step % 1000 === 0) h = h.reload();
+
+    const st = h.getState();
+    assert.strictEqual(st.schemaVersion, 10);
+    assert.ok(st.hifzPhase === 3 || st.hifzPhase === 4);
+    assert.ok(Number.isInteger(st.phaseDay) && st.phaseDay >= 1);
+    assert.ok(st.primarySubStep >= 0 && st.primarySubStep <= 2);
+    assert.ok(st.sabqiHistory.length <= 7);
+    assert.ok(st.undoStack.length <= 30);
+    assert.ok(st.sabaq.rangeStartPage >= 1 && st.sabaq.rangeEndPage <= 604 && st.sabaq.rangeStartPage <= st.sabaq.rangeEndPage);
+    assert.ok(st.sabaq.currentPage >= st.sabaq.rangeStartPage && st.sabaq.currentPage <= st.sabaq.rangeEndPage);
+    assert.ok(st.sabaq.surahNum >= 1 && st.sabaq.surahNum <= 114 && st.sabaq.startAyah >= 1 && st.sabaq.startAyah <= h.ctx.getSurahByNumber(st.sabaq.surahNum).ayahs);
+
+    const sel = h.engine.getSelection(h.now());
+    assert.ok(sel && sel.block && Number.isFinite(sel.targetSecs) && sel.targetSecs >= 0);
+  }
 });
 
 // ===========================================================================
