@@ -267,18 +267,21 @@
       flex: 1;
     }
 
+    /* [UI-HOME-FIXED-BLOCK] Jam & shalat 1 baris ketat agar tinggi header tidak pernah berubah. */
     .top-clock-prayer {
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
-      font-size: 0.78rem;
+      font-size: clamp(0.7rem, 3.2vw, 0.78rem);
       font-weight: 500;
       letter-spacing: -0.005em;
       line-height: 1.4;
       color: var(--text-muted);
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: baseline;
-      gap: 0.25rem 0.5rem;
+      gap: 0.25rem 0.45rem;
+      white-space: nowrap;
+      overflow: hidden;
     }
 
     .top-clock-val {
@@ -287,6 +290,7 @@
       color: var(--text-primary);
       font-weight: 700;
       letter-spacing: -0.02em;
+      flex-shrink: 0;
     }
 
     .top-prayer-next {
@@ -294,40 +298,81 @@
       font-weight: 600;
     }
 
-    /* [UI-STATUS-STRIP] Pita status waktu tetap di bawah garis header agar tidak terdorong ke tengah layar */
-    .shell-status-strip {
+    /* [UI-HOME-FIXED-BLOCK] Susunan zona atas tetap (status -> garis langkah -> slot judul -> grid timer -> block)
+       agar posisi 'block' konsisten dan tidak bergeser oleh panjang judul, tinggi footer, deskripsi, atau banner. */
+    .shell-top-fixed {
       width: 100%;
       max-width: var(--shell-max);
       display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 0.65rem 0 0.15rem;
+      flex-direction: column;
+      gap: 0.6rem;
       flex-shrink: 0;
     }
 
-    /* Layar Utama Fokus Tunggal */
+    .shell-status-strip {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0.5rem 0 0;
+      flex-shrink: 0;
+    }
+
+    .shell-block-fixed {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    /* [UI-SCROLL-RECT] Zona tengah scrollable persegi panjang penuh (tanpa radius & tanpa batas samping),
+       dibatasi garis atas dan bawah di bawah 'block' khusus untuk deskripsi, catatan, dan spanduk peringatan. */
     .shell-main {
       width: 100%;
       max-width: var(--shell-max);
       flex: 1 1 0%;
       min-height: 0;
+      margin-top: 0.65rem;
       overflow-y: auto;
+      overflow-x: hidden;
       display: flex;
       flex-direction: column;
-      padding-top: 0.85rem;
-      padding-bottom: 1.25rem;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      border-left: none;
+      border-right: none;
+      border-radius: 0;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
     }
 
     .shell-main-inner {
       width: 100%;
-      margin-top: auto;
-      margin-bottom: auto;
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.65rem;
+      padding: 0.65rem 0;
     }
 
-    .shell-main::-webkit-scrollbar { width: 0px; }
+    .shell-main::-webkit-scrollbar { width: 3px; }
+    .shell-main::-webkit-scrollbar-track { background: transparent; }
+    .shell-main::-webkit-scrollbar-thumb {
+      background: var(--border-mid);
+      border-radius: 9999px;
+    }
+
+    @media (max-height: 580px) {
+      body {
+        height: auto;
+        min-height: 100dvh;
+        overflow-y: auto;
+      }
+      .shell-main {
+        flex: 0 0 auto;
+        overflow-y: visible;
+      }
+    }
 
     .state-badge {
       display: inline-flex;
@@ -343,7 +388,10 @@
       font-weight: 600;
       letter-spacing: 0.01em;
       color: var(--accent-text);
-      white-space: normal;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       flex-shrink: 1;
     }
 
@@ -426,13 +474,30 @@
       flex-shrink: 0;
     }
 
+    /* [UI-HOME-FIXED-BLOCK] Slot judul tinggi tetap 2 baris (dengan setTextZoom(100))
+       agar seluruh judul jadwal muat tanpa menggeser kotak Timer maupun Block. */
+    .block-title-slot {
+      --title-fs: clamp(1.06rem, 4.75vw, 1.32rem);
+      width: 100%;
+      height: calc(var(--title-fs) * 2.4 + 2px);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
     .block-title {
-      font-size: 1.75rem;
-      line-height: 1.18;
+      width: 100%;
+      font-size: var(--title-fs);
+      line-height: 1.2;
       font-weight: 700;
-      letter-spacing: -0.03em;
-      overflow-wrap: break-word;
+      letter-spacing: -0.025em;
+      overflow-wrap: anywhere;
       color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
     }
 
     /* Penahap Berurutan Hafalan */
@@ -450,6 +515,13 @@
 
     .stepper-bars.two-steps {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Pertahankan ruang 4px garis langkah agar transisi blok Hifz <-> non-Hifz tidak menggeser judul & Block. */
+    #stepperBars.hidden {
+      display: grid !important;
+      visibility: hidden;
+      pointer-events: none;
     }
 
     .step-bar {
@@ -665,30 +737,56 @@
       line-height: 1.6;
     }
 
-    /* Pengatur Waktu */
+    /* [UI-DUAL-TIMER-CARDS] Lebar kotak timer menyesuaikan konten (mm:ss ringkas, hh:mm:ss melebar) dan rata kanan
+       (timer normal menempel kanan saat tunggal, atau tepat di kiri kotak Rentang 90 Menit saat ganda; isi kotak tetap rata kiri).
+       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel tidak menggeser Block. */
+    .timers-grid {
+      width: 100%;
+      direction: ltr;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: 0.55rem;
+    }
+
+    .timers-grid.is-single {
+      gap: 0;
+    }
+
     .timer-wrap {
-      padding: 1rem 1.15rem;
-      border-radius: var(--radius-lg);
+      flex: 0 1 auto;
+      width: fit-content;
+      min-width: 0;
+      max-width: 100%;
+      height: 4.5rem;
+      padding: 0.55rem 0.85rem;
+      border-radius: var(--radius-md);
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.16rem;
+      overflow: hidden;
     }
 
-    .timer-header-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.35rem 0.5rem;
-      margin-bottom: 0.35rem;
+    .timer-card-main {
+      flex-shrink: 0;
     }
 
     .timer-label {
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
-      font-weight: 500;
+      font-size: 0.66rem;
+      font-weight: 600;
       color: var(--text-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .timer-label.is-expired {
@@ -697,14 +795,19 @@
     }
 
     .btn-reset-timer {
+      width: 100%;
+      min-height: 36px;
       font-family: var(--font-sans);
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-secondary);
-      padding: 0.28rem 0.65rem;
-      border-radius: 9999px;
-      border: 1px solid var(--border-hairline);
-      background-color: var(--bg-pure);
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
       flex-shrink: 0;
     }
@@ -719,21 +822,15 @@
       background-color: var(--bg-press);
     }
 
-    .timer-digits-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
     .live-timer {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 2.65rem;
+      font-size: clamp(1.65rem, 5.2vw, 2.05rem);
       line-height: 1.05;
       font-weight: 600;
       letter-spacing: -0.03em;
       color: var(--text-primary);
+      white-space: nowrap;
     }
 
     .live-timer.is-expired {
@@ -742,16 +839,13 @@
     }
 
     .window-subtimer {
-      text-align: right;
-      flex-shrink: 0;
+      text-align: left;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
     .window-subtimer.is-overrun {
-      border: 1px solid var(--accent-border);
+      border-color: var(--accent-border);
       background-color: var(--accent-soft);
-      border-radius: var(--radius-sm);
-      padding: 0.35rem 0.65rem;
     }
 
     .window-subtimer.is-overrun .window-subtimer-kicker {
@@ -762,22 +856,27 @@
     .window-subtimer-kicker {
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
-      font-size: 0.68rem;
-      font-weight: 500;
+      font-size: 0.64rem;
+      font-weight: 600;
       color: var(--text-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .window-subtimer-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 1.05rem;
+      font-size: clamp(1.1rem, 3.6vw, 1.25rem);
       font-weight: 600;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
       color: var(--text-primary);
-      margin-top: 0.1rem;
+      line-height: 1.15;
+      white-space: nowrap;
     }
 
-    /* Kontrol Tombol Bawah (Zona Ibu Jari) */
+    /* Kontrol Tombol Bawah (Zona Ibu Jari, dinamis ke atas) */
     .shell-footer {
       width: 100%;
       max-width: var(--shell-max);
@@ -785,6 +884,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 0.45rem;
       flex-shrink: 0;
     }
 
@@ -910,7 +1010,7 @@
     }
 
     .btn-undo {
-      margin-top: 0.4rem;
+      margin-top: 0;
       min-height: 2.15rem;
       padding: 0.3rem 0.9rem;
       display: inline-flex;
@@ -3428,47 +3528,47 @@
     </div>
   </header>
 
-  <!-- LENCANA RENTANG WAKTU AKTIVITAS SAAT INI (TETAP DI BAWAH GARIS HEADER) -->
-  <div class="shell-status-strip">
-    <div id="stateBadge" class="state-badge">
-      <span id="stateDot" class="state-dot"></span>
-      <span id="stateLabel">AKTIF · 05:00 → 05:30</span>
-    </div>
-  </div>
-
-  <!-- LAYAR UTAMA TUGAS TUNGGAL -->
-  <main class="shell-main">
-  <div class="shell-main-inner">
-
-    <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Penyimpanan -->
-    <div id="freezeBanner" class="freeze-banner hidden">
-      <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
-      <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
-    </div>
-
-    <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
-    <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
-      <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
-      <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
-    </button>
-
-    <!-- Judul Aktivitas Tunggal -->
-    <h1 id="blockTitle" class="block-title">
-      Hafalan Al-Quran Subuh
-    </h1>
-
-    <!-- Penahap Berurutan Hafalan (Hanya Ditampilkan Saat aktivitas Hafalan Utama) -->
-    <div id="hifzStepperContainer" class="stepper-wrap hidden">
-      <div id="stepperBars" class="stepper-bars">
-        <div id="stepBar0" class="step-bar active"></div>
-        <div id="stepBar1" class="step-bar"></div>
-        <div id="stepBar2" class="step-bar"></div>
+  <!-- ZONA ATAS TETAP: Pil Status -> Garis Langkah -> Slot Judul -> Kotak Timer -> Block -->
+  <div class="shell-top-fixed">
+    <div class="shell-status-strip">
+      <div id="stateBadge" class="state-badge">
+        <span id="stateDot" class="state-dot"></span>
+        <span id="stateLabel">AKTIF · 05:00 → 05:30</span>
       </div>
+    </div>
 
-      <div id="substepCard" class="substep-card">
-        <div class="substep-header">
-          <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
-        </div>
+    <div id="stepperBars" class="stepper-bars hidden">
+      <div id="stepBar0" class="step-bar active"></div>
+      <div id="stepBar1" class="step-bar"></div>
+      <div id="stepBar2" class="step-bar"></div>
+    </div>
+
+    <!-- [UI-HOME-FIXED-BLOCK] Slot judul tinggi tetap di atas timer agar panjang judul tidak menggeser Block. -->
+    <div class="block-title-slot">
+      <h1 id="blockTitle" class="block-title">
+        Hafalan Al-Quran Subuh
+      </h1>
+    </div>
+
+    <!-- Kedua Pengatur Waktu dalam Kotak Terpisah (Kiri: Timer Utama; Kanan: Rentang 90 Menit Subuh) -->
+    <div id="timersGrid" class="timers-grid is-single">
+      <div class="timer-wrap timer-card-main">
+        <div id="timerModeLabel" class="timer-label hidden">MULAI DALAM</div>
+        <div id="liveTimer" class="live-timer">30:00</div>
+      </div>
+      <div id="windowSubtimerBox" class="timer-wrap window-subtimer hidden">
+        <div id="windowSubtimerKicker" class="window-subtimer-kicker">RENTANG 90 MENIT</div>
+        <div id="windowSubtimerVal" class="window-subtimer-val">01:30:00</div>
+      </div>
+    </div>
+
+    <!-- Block Utama (Posisi Konsisten & Tidak Di-scroll) -->
+    <div id="shellBlockFixed" class="shell-block-fixed">
+      <div id="hifzStepperContainer" class="stepper-wrap hidden">
+        <div id="substepCard" class="substep-card">
+          <div class="substep-header">
+            <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
+          </div>
           <div id="subStepStartFinish" class="sf-grid hidden">
             <div class="sf-pill">
               <span class="sf-kicker">MULAI</span>
@@ -3481,11 +3581,9 @@
               <span id="subStepFinishSub" class="sf-sub"></span>
             </div>
           </div>
-          <p id="subStepNote" class="substep-note hidden"></p>
         </div>
       </div>
 
-      <!-- Kartu Detail Aktivitas Standar -->
       <div id="standardDetailContainer" class="detail-wrap">
         <div id="hifzPrescriptionBox" class="prescription-box hidden">
           <div id="prescriptionKicker" class="prescription-kicker">TARGET HAFALAN</div>
@@ -3503,35 +3601,40 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
 
-        <p id="blockProtocol" class="block-protocol">
-          Lafalkan hafalan.
-        </p>
+  <!-- ZONA TENGAH FLEKSIBEL (DESKRIPSI & SPANDUK DI BAWAH BLOCK) -->
+  <main class="shell-main">
+    <div class="shell-main-inner">
+      <p id="subStepNote" class="substep-note hidden"></p>
+
+      <p id="blockProtocol" class="block-protocol hidden">
+        Lafalkan hafalan.
+      </p>
+
+      <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Penyimpanan -->
+      <div id="freezeBanner" class="freeze-banner hidden">
+        <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
+        <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
       </div>
 
-      <!-- Pengatur Waktu Tabular 1-Detik -->
-      <div class="timer-wrap">
-        <div class="timer-header-row">
-          <div id="timerModeLabel" class="timer-label">SISA WAKTU</div>
-          <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden">ATUR ULANG TIMER</button>
-        </div>
-        <div class="timer-digits-row">
-          <div id="liveTimer" class="live-timer">30:00</div>
-          <div id="windowSubtimerBox" class="window-subtimer hidden">
-            <div id="windowSubtimerKicker" class="window-subtimer-kicker">RENTANG 90 MENIT · SIAP</div>
-            <div id="windowSubtimerVal" class="window-subtimer-val">01:30:00</div>
-          </div>
-        </div>
-      </div>
-
+      <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
+      <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
+        <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
+        <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
+      </button>
     </div>
   </main>
 
   <!-- KONTROL ZONA IBU JARI BAWAH -->
   <footer class="shell-footer">
 
+    <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden">ATUR ULANG TIMER</button>
+
     <button id="primaryActionBtn" type="button" class="btn-primary">
-      MULAI LANGKAH 1 (30 MENIT)
+      MULAI LANGKAH 1
     </button>
 
     <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil & Langkah 2 Sabqi saat timer berjalan) -->
@@ -9440,6 +9543,7 @@ const toFiniteNum = (v) => {
       scheduleWarnBanner: document.getElementById('scheduleWarnBanner'),
       scheduleWarnText: document.getElementById('scheduleWarnText'),
       scheduleWarnActionText: document.getElementById('scheduleWarnActionText'),
+      shellBlockFixed: document.getElementById('shellBlockFixed'),
       blockTitle: document.getElementById('blockTitle'),
 
       hifzStepperContainer: document.getElementById('hifzStepperContainer'),
@@ -9465,6 +9569,7 @@ const toFiniteNum = (v) => {
       rxFinishSub: document.getElementById('rxFinishSub'),
       blockProtocol: document.getElementById('blockProtocol'),
 
+      timersGrid: document.getElementById('timersGrid'),
       timerModeLabel: document.getElementById('timerModeLabel'),
       resetTimerBtn: document.getElementById('resetTimerBtn'),
       liveTimer: document.getElementById('liveTimer'),
@@ -9987,8 +10092,10 @@ const toFiniteNum = (v) => {
 
       const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
       if (showStepperPreview) {
+        dom.stepperBars.classList.remove('hidden');
         dom.hifzStepperContainer.classList.remove('hidden');
         dom.standardDetailContainer.classList.add('hidden');
+        dom.blockProtocol.classList.add('hidden');
         // [FIX-CLEAR-STALE-RX] Kosongkan teks resep standar saat beralih ke stepper agar teks dari blok sebelumnya (mis. gerbang 21:15) tidak tertinggal di DOM.
         if (dom.hifzPrescriptionText) dom.hifzPrescriptionText.textContent = '';
 
@@ -10041,6 +10148,7 @@ const toFiniteNum = (v) => {
           dom.subStepNote.classList.toggle('hidden', !shouldShowNote || !noteText);
         }
       } else {
+        dom.stepperBars.classList.add('hidden');
         dom.hifzStepperContainer.classList.add('hidden');
         if (dom.subStepStartFinish) dom.subStepStartFinish.classList.add('hidden');
         if (dom.subStepNote) dom.subStepNote.classList.add('hidden');
@@ -10188,7 +10296,16 @@ const toFiniteNum = (v) => {
             dom.rxStartFinish.classList.add('hidden');
           }
         }
+        dom.standardDetailContainer.classList.toggle('hidden', dom.hifzPrescriptionBox.classList.contains('hidden'));
         dom.blockProtocol.classList.toggle('hidden', !String(dom.blockProtocol.textContent || '').trim());
+      }
+
+      // [UI-HOME-FIXED-BLOCK] Sembunyikan wrapper Block saat kedua kontainer kosong (aktivitas non-target)
+      // agar tidak menambah jarak ganda di atas kotak deskripsi .shell-main.
+      if (dom.shellBlockFixed) {
+        const hasVisibleBlock = !dom.hifzStepperContainer.classList.contains('hidden')
+          || !dom.standardDetailContainer.classList.contains('hidden');
+        dom.shellBlockFixed.classList.toggle('hidden', !hasVisibleBlock);
       }
 
       const isReadyFlex = isActive && !isSleepLock && isStartGatedBlock && !selection.timerRunning;
@@ -10199,7 +10316,9 @@ const toFiniteNum = (v) => {
 
       dom.resetTimerBtn.classList.toggle('hidden', !hasResettableTimer);
 
-      if (block.isPrimaryHifz && !isTomorrow) {
+      const showDualSubtimer = Boolean(block.isPrimaryHifz && !isTomorrow);
+      if (dom.timersGrid) dom.timersGrid.classList.toggle('is-single', !showDualSubtimer);
+      if (showDualSubtimer) {
         const winStatus = getPrimaryHifzWindowStatus(now);
         dom.windowSubtimerBox.classList.remove('hidden');
         dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
@@ -10212,7 +10331,7 @@ const toFiniteNum = (v) => {
             dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
           }
         } else {
-          // [UI-B1B] Buang ' · SIAP' pada rentang 90 menit agar tidak mengulang label timer di sebelah kiri.
+          // [UI-B1B] Buang ' · SIAP' pada rentang 90 menit agar kotak kanan tetap ringkas.
           dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
           dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
         }
@@ -10246,27 +10365,26 @@ const toFiniteNum = (v) => {
       dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
       dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
 
+      // [UI-TIMER-LABEL-1A-1B] Sembunyikan #timerModeLabel pada blok aktif (siap/berjalan/habis & SISA WAKTU) agar kotak timer ringkas
+      // dan tingginya konsisten; tampilkan hanya saat menunggu mulai / besok / tidur (1b).
       if (isReadyFlex) {
         const durSecs = getBlockDurationSecs(block, activeHifz);
-        // [UI-B1B] Label status timer ringkas ('SIAP' / 'SISA WAKTU') tanpa mengulang nomor langkah & instruksi tombol.
-        dom.timerModeLabel.textContent = 'SIAP';
+        dom.timerModeLabel.classList.add('hidden');
+        dom.timerModeLabel.textContent = '';
         dom.liveTimer.textContent = formatHMS(durSecs);
       } else if (isRunningFlex) {
-        if (selection.targetSecs === 0) {
-          // [FIX-EXPIRED-CHOICE-LABEL] Saat 2-tombol pilihan (MANZIL/SABQI SELESAI vs ULANGI) aktif, hindari menginstruksikan tombol 'TANDAI SELESAI' yang tersembunyi.
-          const expiredCue = isChoicePromptActive ? 'PILIH HASIL' : 'TANDAI SELESAI';
-          dom.timerModeLabel.textContent = block.isPrimaryHifz
-            ? `WAKTU LANGKAH ${appState.primarySubStep + 1}/${activeHifz.totalSteps} HABIS · ${expiredCue}`
-            : `TIMER SELESAI · ${expiredCue}`;
-          dom.liveTimer.textContent = '00:00';
-        } else {
-          dom.timerModeLabel.textContent = 'SISA WAKTU';
-          dom.liveTimer.textContent = formatHMS(selection.targetSecs);
-        }
+        dom.timerModeLabel.classList.add('hidden');
+        dom.timerModeLabel.textContent = '';
+        dom.liveTimer.textContent = isTimerExpired ? '00:00' : formatHMS(selection.targetSecs);
+      } else if (isActive && !isSleepLock) {
+        dom.timerModeLabel.classList.add('hidden');
+        dom.timerModeLabel.textContent = '';
+        dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       } else {
+        dom.timerModeLabel.classList.remove('hidden');
         dom.timerModeLabel.textContent = isSleepLock
           ? 'BANGUN BERIKUTNYA DALAM'
-          : (isActive ? 'SISA WAKTU' : (isTomorrow ? 'BESOK MULAI DALAM' : 'MULAI DALAM'));
+          : (isTomorrow ? 'BESOK MULAI DALAM' : 'MULAI DALAM');
         dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       }
 
@@ -10480,14 +10598,8 @@ const toFiniteNum = (v) => {
       dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
       dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
       if (context.isRunningFlex) {
-        if (isTimerExpired) {
-          const actionCue = context.isChoicePrompt ? 'PILIH HASIL' : 'TANDAI SELESAI';
-          dom.timerModeLabel.textContent = context.block.isPrimaryHifz
-            ? `WAKTU LANGKAH ${appState.primarySubStep + 1}/${context.activeHifz.totalSteps} HABIS · ${actionCue}`
-            : `TIMER SELESAI · ${actionCue}`;
-        } else {
-          dom.timerModeLabel.textContent = 'SISA WAKTU';
-        }
+        dom.timerModeLabel.classList.add('hidden');
+        dom.timerModeLabel.textContent = '';
       }
 
       if (context.block.isPrimaryHifz && !context.isTomorrow) {

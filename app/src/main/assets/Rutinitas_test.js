@@ -7842,26 +7842,31 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   });
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T05:30:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'WAKTU LANGKAH 1/3 HABIS · PILIH HASIL');
-  h.el('timerModeLabel').textContent = 'SENTINEL';
-  h.tick(); // Uji fast-path renderHeartbeat()
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'WAKTU LANGKAH 1/3 HABIS · PILIH HASIL');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
+  h.tick(); // Uji fast-path renderHeartbeat() mempertahankan status habis & sembunyi label
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
 
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T06:00:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'WAKTU LANGKAH 2/3 HABIS · PILIH HASIL');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
 
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T06:30:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'WAKTU LANGKAH 3/3 HABIS · TANDAI SELESAI');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
   h.click('primaryActionBtn');
 
   h.setNow('2026-12-01T14:00:00+07:00');
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T14:30:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'TIMER SELESAI · TANDAI SELESAI');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
   h.click('primaryActionBtn');
 
   lockCalls.length = 0;
@@ -7870,10 +7875,10 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   assert.ok(lockCalls.some((c) => c.txt.includes('Mulai Hal.') && c.txt.includes('Selesai Hal.')));
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T19:05:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'TIMER SELESAI · PILIH HASIL');
-  h.el('timerModeLabel').textContent = 'SENTINEL';
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
   h.tick();
-  assert.strictEqual(h.el('timerModeLabel').textContent, 'TIMER SELESAI · PILIH HASIL');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
 
   // 4. Stale manzilFailedToday / sabqiFailedToday di gerbang 21:15, #freezeBanner, & Pengaturan saat target dihapus/dikosongkan
   // Pastikan sabqiHistory mulai dari Halaman 1 agar benar-benar belum ada halaman yang lulus ke Manzil (pool = []).
@@ -7994,7 +7999,8 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
     assert.strictEqual(afterBlk.start, '06:00');
     assert.strictEqual(h.el('blockWindow'), undefined);
     assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 05:00 → 05:30');
-    assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA WAKTU');
+    assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+    assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
     assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, (30 - m) * 60);
   }
   // Lewat batas timer (05:40 tanpa klik selesai): batas akhir meluas ke 05:40.
@@ -8033,7 +8039,8 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
     }
   });
   assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERGESER · 20:38 → 22:08');
-  assert.strictEqual(hBanner.el('timerModeLabel').textContent, 'SIAP');
+  assert.strictEqual(hBanner.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(hBanner.el('timerModeLabel').textContent, '');
   assert.strictEqual(hBanner.el('windowSubtimerKicker').textContent, 'RENTANG 90 MENIT');
   assert.strictEqual(hBanner.el('primaryActionBtn').textContent, 'MULAI LANGKAH 1');
   assert.strictEqual(hBanner.el('subStepTime'), undefined);
@@ -8433,7 +8440,184 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
   }
 });
 
-test('63. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
+test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss & SCROLLABLE BOX] Verifikasi Struktur DOM, Aturan CSS Tetap, Transisi hh:mm:ss->mm:ss & Judul Panjang JADWAL_SEKARANGG.json', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T04:50:00+07:00' });
+
+  // 1. Verifikasi urutan DOM tepat di dalam .shell-top-fixed: status -> stepperBars -> .block-title-slot(#blockTitle) -> #timersGrid -> #shellBlockFixed
+  const topFixed = h.document.querySelector('.shell-top-fixed');
+  assert.ok(topFixed && topFixed.classList.contains('shell-top-fixed'));
+  assert.strictEqual(topFixed.children.length, 5);
+  assert.ok(topFixed.children[0].classList.contains('shell-status-strip'));
+  assert.strictEqual(topFixed.children[1].id, 'stepperBars');
+  assert.ok(topFixed.children[2].classList.contains('block-title-slot'));
+  assert.strictEqual(topFixed.children[2].children[0].id, 'blockTitle');
+  assert.strictEqual(topFixed.children[3].id, 'timersGrid');
+  assert.strictEqual(topFixed.children[4].id, 'shellBlockFixed');
+
+  assert.ok(htmlSource.indexOf('id="blockTitle"') < htmlSource.indexOf('id="timersGrid"'));
+  assert.ok(htmlSource.indexOf('id="timersGrid"') < htmlSource.indexOf('id="shellBlockFixed"'));
+  assert.ok(htmlSource.indexOf('id="shellBlockFixed"') < htmlSource.indexOf('class="shell-main"'));
+
+  // 2. Verifikasi seluruh deskripsi & spanduk berada di dalam kotak scroll .shell-main (di bawah #shellBlockFixed, di luar .shell-top-fixed)
+  const shellMain = h.document.querySelector('.shell-main');
+  assert.ok(shellMain && shellMain.classList.contains('shell-main'));
+  for (const elId of ['subStepNote', 'blockProtocol', 'freezeBanner', 'scheduleWarnBanner']) {
+    const node = h.el(elId);
+    assert.strictEqual(node.closest('.shell-main'), shellMain, `#${elId} harus di dalam .shell-main`);
+    assert.strictEqual(node.closest('.shell-top-fixed'), null, `#${elId} tidak boleh berada di .shell-top-fixed`);
+  }
+
+  // 3. Audit aturan CSS kunci: fixed title slot, fixed #stepperBars space, trimmed timer-wrap & strictly-rectangular top/bottom-only .shell-main
+  const titleSlotCss = htmlSource.match(/\.block-title-slot\s*\{[\s\S]*?\}/);
+  assert.ok(titleSlotCss && /height:\s*calc\(var\(--title-fs\)\s*\*\s*2\.4\s*\+\s*2px\)/i.test(titleSlotCss[0]));
+  assert.ok(/overflow:\s*hidden/i.test(titleSlotCss[0]) && /flex-shrink:\s*0/i.test(titleSlotCss[0]));
+
+  const titleCss = htmlSource.match(/(?:^|\n)\s*\.block-title\s*\{[\s\S]*?\}/);
+  assert.ok(titleCss && /-webkit-line-clamp:\s*2/i.test(titleCss[0]) && /overflow:\s*hidden/i.test(titleCss[0]));
+
+  const hiddenStepperCss = htmlSource.match(/#stepperBars\.hidden\s*\{[\s\S]*?\}/);
+  assert.ok(hiddenStepperCss && /display:\s*grid\s*!important/i.test(hiddenStepperCss[0]) && /visibility:\s*hidden/i.test(hiddenStepperCss[0]));
+
+  const timersGridEl = h.el('timersGrid');
+  assert.strictEqual(timersGridEl.children[0].classList.contains('timer-card-main'), true);
+  assert.strictEqual(timersGridEl.children[1].id, 'windowSubtimerBox');
+
+  const timersGridCss = htmlSource.match(/(?:^|\n)\s*\.timers-grid\s*\{[\s\S]*?\}/);
+  assert.ok(timersGridCss && /justify-content:\s*flex-end/i.test(timersGridCss[0]) && /flex-direction:\s*row/i.test(timersGridCss[0]) && /direction:\s*ltr/i.test(timersGridCss[0]));
+
+  const timerWrapCss = htmlSource.match(/\.timer-wrap\s*\{[\s\S]*?\}/);
+  assert.ok(timerWrapCss && /width:\s*fit-content/i.test(timerWrapCss[0]) && /height:\s*4\.5rem/i.test(timerWrapCss[0]));
+
+  const timerMainCss = htmlSource.match(/\.timer-card-main\s*\{[\s\S]*?\}/);
+  assert.ok(timerMainCss && /flex-shrink:\s*0/i.test(timerMainCss[0]));
+
+  const mainCss = htmlSource.match(/\.shell-main\s*\{[\s\S]*?\}/);
+  assert.ok(mainCss && /flex:\s*1\s+1\s+0%/i.test(mainCss[0]) && /min-height:\s*0/i.test(mainCss[0]) && /overflow-y:\s*auto/i.test(mainCss[0]));
+  assert.ok(/border-top:/i.test(mainCss[0]) && /border-bottom:/i.test(mainCss[0]));
+  assert.ok(/border-left:\s*none/i.test(mainCss[0]) && /border-right:\s*none/i.test(mainCss[0]) && /border-radius:\s*0/i.test(mainCss[0]));
+
+  const mainInnerCss = htmlSource.match(/\.shell-main-inner\s*\{[\s\S]*?\}/);
+  assert.ok(mainInnerCss && /padding:\s*0\.65rem\s+0/i.test(mainInnerCss[0]));
+
+  // 4. Transisi Hifz UPCOMING -> ACTIVE -> Non-Target (Tier 1 61m untuk uji fast-path hh:mm:ss -> mm:ss) -> Dzuhur Hifz (judul 50-char + 2 banner) -> Judul 59-char
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
+  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
+  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+
+  h.setNow('2026-11-16T05:00:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    completedBlocksToday: ['primary_hifz'],
+    sabaqFrozen: true,
+    sabaqManualFrozen: true,
+    sabaqFrozenForNextDay: true,
+    customRoutines: [
+      {
+        id: 'tier1_long',
+        title: 'Tier 1: Jaringan Komputer, Sistem Operasi & Algoritma',
+        protocol: 'Selesaikan 1 lab Packet Tracer/CLI, soal proses/memori OS, atau latihan UTS Algoritma tanpa melihat catatan.',
+        anchor: { type: 'fixed', time: '09:00' },
+        windowMins: 61,
+        durationMins: 61,
+        isFlexible: true,
+        startGated: true,
+        includeHifzTarget: false,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'dzuhur_long_hifz',
+        title: 'Dzuhur, Makan Siang, Cek Hifz 15m & Review Catatan',
+        protocol: 'Shalat Dzuhur, makan siang, murajaah target hafalan 15 menit tanpa Mushaf, lalu tinjau catatan pagi 20 menit.',
+        anchor: { type: 'fixed', time: '12:50' },
+        windowMins: 100,
+        durationMins: 35,
+        isFlexible: true,
+        startGated: true,
+        includeHifzTarget: true,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'ujian_wed_long',
+        title: 'Persiapan Ringan Ujian Rabu (Peng. Sains Data & Basis Data)',
+        protocol: 'Tinjau ringkasan 1 halaman Pengantar Sains Data serta ERD, normalisasi, dan SQL. Berhenti tepat pukul 20:30.',
+        anchor: { type: 'fixed', time: '19:45' },
+        windowMins: 90,
+        durationMins: 90,
+        isFlexible: false,
+        startGated: false,
+        includeHifzTarget: false,
+        conflictPolicy: 'strict',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'late_overlap',
+        title: 'Aktivitas Terlambat',
+        anchor: { type: 'fixed', time: '20:55' },
+        windowMins: 40,
+        durationMins: 40,
+        isFlexible: false,
+        startGated: true,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      }
+    ]
+  });
+
+  // Aktifkan timer 61m Tier 1 pada 09:00:30 -> verifikasi transisi hh:mm:ss ('01:00:02') ke mm:ss ('59:59') lewat fast-path renderHeartbeat()
+  h.setNow('2026-11-16T09:00:30+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Tier 1: Jaringan Komputer, Sistem Operasi & Algoritma');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:01:00');
+  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
+  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+
+  h.click('primaryActionBtn');
+  h.setNow('2026-11-16T09:01:28+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:00:02');
+  h.flushTimeouts(3000);
+  h.tick();
+  assert.strictEqual(h.el('liveTimer').textContent, '59:59');
+
+  // Selesaikan timer Tier 1 (TANDAI SELESAI) sebelum masuk blok Dzuhur agar tidak menggeser Dzuhur
+  h.click('primaryActionBtn');
+  assert.ok(h.getState().completedBlocksToday.includes('tier1_long'));
+
+  // Dzuhur 50-char + Block target + deskripsi panjang + #freezeBanner + #scheduleWarnBanner aktif bersamaan
+  h.setNow('2026-11-16T12:55:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Dzuhur, Makan Siang, Cek Hifz 15m & Review Catatan');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('hifzPrescriptionBox').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('freezeBanner').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('scheduleWarnBanner').classList.contains('hidden'), false);
+
+  // Mulai dan selesaikan Dzuhur sebelum masuk blok Ujian 19:45
+  h.click('primaryActionBtn');
+  h.click('primaryActionBtn');
+  assert.ok(h.getState().completedBlocksToday.includes('dzuhur_long_hifz'));
+
+  // Persiapan 59-char title pada 19:50
+  h.setNow('2026-11-16T19:50:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Persiapan Ringan Ujian Rabu (Peng. Sains Data & Basis Data)');
+  assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+});
+
+test('64. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
   let seed = 0x5EED2026;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
   const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
