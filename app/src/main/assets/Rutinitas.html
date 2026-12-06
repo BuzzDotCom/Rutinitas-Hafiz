@@ -10094,7 +10094,7 @@ const toFiniteNum = (v) => {
         }
       }
 
-      dom.blockTitle.textContent = isTomorrow ? `Besok · ${block.title}` : block.title;
+      dom.blockTitle.textContent = block.title;
 
       const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
       if (showStepperPreview) {
@@ -10390,7 +10390,7 @@ const toFiniteNum = (v) => {
         dom.timerModeLabel.classList.remove('hidden');
         dom.timerModeLabel.textContent = isSleepLock
           ? 'BANGUN BERIKUTNYA DALAM'
-          : (isTomorrow ? 'BESOK MULAI DALAM' : 'MULAI DALAM');
+          : 'MULAI DALAM';
         dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       }
 
@@ -10460,8 +10460,8 @@ const toFiniteNum = (v) => {
             dom.primaryActionBtn.disabled = false;
             dom.primaryActionBtn.classList.add('is-preview-inspect');
             dom.primaryActionBtn.textContent = isTomorrow
-              ? `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps} · BESOK ${block.start}`
-              : `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps} · MULAI ${block.start}`;
+              ? `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`
+              : `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`;
           } else {
             dom.primaryActionBtn.disabled = true;
             dom.primaryActionBtn.textContent = isTomorrow ? `DIKUNCI SAMPAI BESOK ${block.start}` : `DIKUNCI SAMPAI ${block.start}`;
