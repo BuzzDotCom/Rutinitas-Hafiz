@@ -522,7 +522,19 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    /* [UI-HOME-FIXED-BLOCK] Pertahankan ruang 4px garis langkah agar transisi blok Hifz <-> non-Hifz tidak menggeser judul & Block. */
+    /* [UI-CONTINUOUS-STEPPER] Untuk aktivitas non-Hafalan Subuh maupun mode menunggu/pratinjau,
+       garis langkah tampil sebagai 1 bilah progres kontinu (mengisi kiri->kanan saat menunggu, mengosong kanan->kiri saat timer). */
+    .stepper-bars.is-continuous {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .stepper-bars.is-continuous #stepBar1,
+    .stepper-bars.is-continuous #stepBar2 {
+      display: none;
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Pertahankan ruang 4px garis langkah agar transisi mode tidak menggeser judul & Block. */
     #stepperBars.hidden {
       display: grid !important;
       visibility: hidden;
@@ -533,11 +545,29 @@
       height: 4px;
       border-radius: 9999px;
       background-color: var(--border-hairline);
+      overflow: hidden;
       transition: background-color 0.2s ease;
     }
 
     .step-bar.active {
       background-color: var(--accent);
+    }
+
+    .stepper-bars.is-continuous .step-bar {
+      background-color: var(--border-hairline);
+    }
+
+    .step-bar-fill {
+      display: none;
+      width: 0%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      transition: width 0.25s linear;
+    }
+
+    .stepper-bars.is-continuous .step-bar-fill {
+      display: block;
     }
 
     .substep-card {
@@ -3544,8 +3574,8 @@
       </div>
     </div>
 
-    <div id="stepperBars" class="stepper-bars hidden">
-      <div id="stepBar0" class="step-bar active"></div>
+    <div id="stepperBars" class="stepper-bars">
+      <div id="stepBar0" class="step-bar active"><div id="stepBarFill" class="step-bar-fill"></div></div>
       <div id="stepBar1" class="step-bar"></div>
       <div id="stepBar2" class="step-bar"></div>
     </div>
@@ -9556,6 +9586,7 @@ const toFiniteNum = (v) => {
       stepperBars: document.getElementById('stepperBars'),
       substepCard: document.getElementById('substepCard'),
       stepBars: [document.getElementById('stepBar0'), document.getElementById('stepBar1'), document.getElementById('stepBar2')],
+      stepBarFill: document.getElementById('stepBarFill'),
       subStepLabel: document.getElementById('subStepLabel'),
       subStepStartFinish: document.getElementById('subStepStartFinish'),
       subStepStartVal: document.getElementById('subStepStartVal'),
@@ -10094,33 +10125,20 @@ const toFiniteNum = (v) => {
         }
       }
 
-      dom.blockTitle.textContent = isTomorrow ? `Besok · ${block.title}` : block.title;
+      dom.blockTitle.textContent = block.title;
 
       const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
       if (showStepperPreview) {
-        dom.stepperBars.classList.remove('hidden');
         dom.hifzStepperContainer.classList.remove('hidden');
         dom.standardDetailContainer.classList.add('hidden');
         dom.blockProtocol.classList.add('hidden');
         // [FIX-CLEAR-STALE-RX] Kosongkan teks resep standar saat beralih ke stepper agar teks dari blok sebelumnya (mis. gerbang 21:15) tidak tertinggal di DOM.
         if (dom.hifzPrescriptionText) dom.hifzPrescriptionText.textContent = '';
 
-        if (activeHifz.totalSteps === 2) {
-          dom.stepperBars.classList.add('two-steps');
-          dom.stepBars[2].classList.add('hidden');
-        } else {
-          dom.stepperBars.classList.remove('two-steps');
-          dom.stepBars[2].classList.remove('hidden');
-        }
-
         const isPreviewingNext = !isActive || isSleepLock;
         const shownStepIdx = isPreviewingNext
           ? (previewSubStep % activeHifz.totalSteps)
           : Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
-
-        dom.stepBars.forEach((bar, idx) => {
-          if (idx < activeHifz.totalSteps) bar.classList.toggle('active', isPreviewingNext ? idx === shownStepIdx : idx <= shownStepIdx);
-        });
 
         const stepData = activeHifz.steps[shownStepIdx];
         dom.subStepLabel.textContent = isPreviewingNext
@@ -10154,7 +10172,6 @@ const toFiniteNum = (v) => {
           dom.subStepNote.classList.toggle('hidden', !shouldShowNote || !noteText);
         }
       } else {
-        dom.stepperBars.classList.add('hidden');
         dom.hifzStepperContainer.classList.add('hidden');
         if (dom.subStepStartFinish) dom.subStepStartFinish.classList.add('hidden');
         if (dom.subStepNote) dom.subStepNote.classList.add('hidden');
@@ -10320,6 +10337,69 @@ const toFiniteNum = (v) => {
       const timerRec = appState.blockTimers && appState.blockTimers[tKey];
       const hasResettableTimer = Boolean(!isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
 
+      // [UI-CONTINUOUS-STEPPER] Atur mode garis langkah:
+      // 1. Hafalan Subuh aktif -> 2/3 segmen langkah diskret.
+      // 2. Menunggu / pratinjau / tidur -> bilah kontinu mengisi kiri->kanan (0% -> 100%).
+      // 3. Timer aktif non-Hafalan Subuh -> bilah kontinu mengosong kanan->kiri (100% -> 0%).
+      const isDiscreteDawnStepper = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
+      let continuousBarMeta = { active: false, mode: 'discrete', totalSecs: 0 };
+      dom.stepperBars.classList.remove('hidden');
+      if (isDiscreteDawnStepper) {
+        dom.stepperBars.classList.remove('is-continuous');
+        if (activeHifz.totalSteps === 2) {
+          dom.stepperBars.classList.add('two-steps');
+          dom.stepBars[2].classList.add('hidden');
+        } else {
+          dom.stepperBars.classList.remove('two-steps');
+          dom.stepBars[2].classList.remove('hidden');
+        }
+        const activeStepIdx = Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
+        dom.stepBars.forEach((bar, idx) => {
+          if (idx < activeHifz.totalSteps) bar.classList.toggle('active', idx <= activeStepIdx);
+        });
+      } else {
+        dom.stepperBars.classList.remove('two-steps');
+        dom.stepperBars.classList.add('is-continuous');
+        dom.stepBars.forEach((bar) => bar.classList.remove('active'));
+        if (isSleepLock || !isActive) {
+          let totalWaitSecs = 60;
+          if (isSleepLock) {
+            const wakeM = typeof block.endMins === 'number' ? block.endMins : toMinutes(block.end);
+            totalWaitSecs = Math.max(60, ((1440 - 1320) + wakeM) * 60);
+          } else if (isTomorrow) {
+            const dayCeil = isHifzActive ? 1275 : 1320;
+            const nextStart = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
+            totalWaitSecs = Math.max(60, ((1440 - dayCeil) + nextStart) * 60);
+          } else {
+            const blockStartM = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
+            const nonSleepToday = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
+            const wakeBoundary = nonSleepToday.length
+              ? Math.min(toMinutes('04:30'), ...nonSleepToday.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : toMinutes(b.start))))
+              : toMinutes('04:30');
+            const prevEndList = schedule.blocks
+              .filter((b) => b.id !== 'sleep_block' && typeof b.endMins === 'number' && b.endMins <= blockStartM)
+              .map((b) => b.endMins);
+            const waitStartM = prevEndList.length ? Math.max(...prevEndList) : Math.min(wakeBoundary, blockStartM);
+            totalWaitSecs = Math.max(1, (blockStartM - waitStartM) * 60);
+          }
+          const waitPct = totalWaitSecs <= 1 ? 1 : Math.max(0, Math.min(1, 1 - (selection.targetSecs / totalWaitSecs)));
+          if (dom.stepBarFill) dom.stepBarFill.style.width = `${(waitPct * 100).toFixed(2)}%`;
+          continuousBarMeta = { active: true, mode: 'wait', totalSecs: totalWaitSecs };
+        } else {
+          let totalTimerSecs = 60;
+          if (isStartGatedBlock) {
+            totalTimerSecs = Math.max(1, (timerRec && Number(timerRec.durSecs) > 0) ? Number(timerRec.durSecs) : getBlockDurationSecs(block, activeHifz));
+          } else {
+            const bStartM = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
+            const bEndM = typeof block.endMins === 'number' ? block.endMins : toMinutes(block.end);
+            totalTimerSecs = Math.max(60, (bEndM - bStartM) * 60);
+          }
+          const timerPct = isReadyFlex ? 1 : Math.max(0, Math.min(1, selection.targetSecs / totalTimerSecs));
+          if (dom.stepBarFill) dom.stepBarFill.style.width = `${(timerPct * 100).toFixed(2)}%`;
+          continuousBarMeta = { active: true, mode: 'timer', totalSecs: totalTimerSecs };
+        }
+      }
+
       dom.resetTimerBtn.classList.toggle('hidden', !hasResettableTimer);
 
       const showDualSubtimer = Boolean(block.isPrimaryHifz && !isTomorrow);
@@ -10390,7 +10470,7 @@ const toFiniteNum = (v) => {
         dom.timerModeLabel.classList.remove('hidden');
         dom.timerModeLabel.textContent = isSleepLock
           ? 'BANGUN BERIKUTNYA DALAM'
-          : (isTomorrow ? 'BESOK MULAI DALAM' : 'MULAI DALAM');
+          : 'MULAI DALAM';
         dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       }
 
@@ -10460,8 +10540,8 @@ const toFiniteNum = (v) => {
             dom.primaryActionBtn.disabled = false;
             dom.primaryActionBtn.classList.add('is-preview-inspect');
             dom.primaryActionBtn.textContent = isTomorrow
-              ? `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps} · BESOK ${block.start}`
-              : `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps} · MULAI ${block.start}`;
+              ? `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`
+              : `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`;
           } else {
             dom.primaryActionBtn.disabled = true;
             dom.primaryActionBtn.textContent = isTomorrow ? `DIKUNCI SAMPAI BESOK ${block.start}` : `DIKUNCI SAMPAI ${block.start}`;
@@ -10563,7 +10643,8 @@ const toFiniteNum = (v) => {
         isSleepLock,
         isReadyFlex,
         isRunningFlex,
-        isChoicePrompt: isChoicePromptActive
+        isChoicePrompt: isChoicePromptActive,
+        continuousProgress: continuousBarMeta
       };
       lastRenderedMinuteKey = getRenderMinuteKey(now);
       // [FIX-RENDER-SETTINGS-SYNC] Jika panel Pengaturan terbuka saat render() memicu rollover hari atau resetState(),
@@ -10595,9 +10676,27 @@ const toFiniteNum = (v) => {
         render();
         return;
       }
+      if (context.continuousProgress && context.continuousProgress.active && context.continuousProgress.mode === 'wait'
+          && context.selection.targetSecs > 0 && targetSecs === 0) {
+        render();
+        return;
+      }
 
       if (!context.isReadyFlex) {
         dom.liveTimer.textContent = formatHMS(targetSecs);
+      }
+
+      if (context.continuousProgress && context.continuousProgress.active && dom.stepBarFill) {
+        let pct;
+        if (context.isReadyFlex) pct = 1;
+        else if (context.continuousProgress.mode === 'wait') {
+          pct = context.continuousProgress.totalSecs <= 1
+            ? 1
+            : Math.max(0, Math.min(1, 1 - (targetSecs / context.continuousProgress.totalSecs)));
+        } else {
+          pct = Math.max(0, Math.min(1, targetSecs / Math.max(1, context.continuousProgress.totalSecs)));
+        }
+        dom.stepBarFill.style.width = `${(pct * 100).toFixed(2)}%`;
       }
 
       const isTimerExpired = context.isRunningFlex && targetSecs === 0;

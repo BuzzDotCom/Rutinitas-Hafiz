@@ -7963,7 +7963,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   assert.strictEqual(hintChecks, 16);
 });
 
-test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 Mode x 3 Shalat), Label Target/Khatam Selesai, Modal Juz & Transisi Bacaan -> Hafalan', async () => {
+test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 Mode x 2 Shalat), Label Target/Khatam Selesai, Modal Juz & Transisi Bacaan -> Hafalan', async () => {
   const mushafJson = buildSyntheticQuranMushafJson();
   // 1. Uji anti-drift jendela Bacaan Al-Quran Subuh selama timer 30 menit berjalan + efek ke after_block & shift
   const h = createAppHarness({
@@ -7973,6 +7973,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
         schemaVersion: 10,
         completedDate: '2026-11-16',
         hifzEnabled: false,
+        manualPrayerTimes: { subuh: '04:45', dzuhur: '12:00', ashar: '15:15', maghrib: '18:00', isya: '19:15' },
         customRoutines: [
           { id: 'shift_pagi', title: 'Sarapan', anchor: { type: 'fixed', time: '05:25' }, windowMins: 20, durationMins: 20, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
           { id: 'after_bacaan', title: 'Dzikir Pagi', anchor: { type: 'after_block', blockId: 'primary_hifz', offsetMins: 30 }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
@@ -8511,7 +8512,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.ok(stateBadgeCss && /font-family:\s*var\(--font-mono\)/i.test(stateBadgeCss[0]));
   const timerLabelCss = htmlSource.match(/(?:^|\n)\s*\.timer-label\s*\{[\s\S]*?\}/);
   assert.ok(timerLabelCss && /font-family:\s*var\(--font-mono\)/i.test(timerLabelCss[0]));
-  const subtimerKickerCss = htmlSource.match(/\.window-subtimer-kicker\s*\{[\s\S]*?\}/);
+  const subtimerKickerCss = htmlSource.match(/(?:^|\n)\s*\.window-subtimer-kicker\s*\{[\s\S]*?\}/);
   assert.ok(subtimerKickerCss && /font-family:\s*var\(--font-mono\)/i.test(subtimerKickerCss[0]));
   const conflictBoxCss = htmlSource.match(/\.conflict-box\s*\{[\s\S]*?\}/);
   assert.ok(conflictBoxCss && /font-family:\s*var\(--font-mono\)/i.test(conflictBoxCss[0]));
@@ -8521,15 +8522,21 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.strictEqual(htmlSource.includes('Jadwal Tetap'), false);
   assert.strictEqual(h.getState().prayerSource, 'manual');
 
-  // 4. Transisi Hifz UPCOMING -> ACTIVE -> Non-Target (Tier 1 61m untuk uji fast-path hh:mm:ss -> mm:ss) -> Dzuhur Hifz (judul 50-char + 2 banner) -> Judul 59-char
+  // 4. Transisi Hifz UPCOMING (continuous kiri->kanan) -> ACTIVE Hifz Dawn (discrete 3-step) -> Non-Target (Tier 1 61m continuous kanan->kiri + fast-path hh:mm:ss->mm:ss) -> Dzuhur Hifz -> Sleep Lock
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
   assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
   assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
+  assert.strictEqual(h.el('stepBarFill').style.width, '66.67%');
+  h.flushTimeouts(3000);
+  h.tick();
+  assert.strictEqual(h.el('stepBarFill').style.width, '67.00%');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
 
   h.setNow('2026-11-16T04:45:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), false);
   assert.strictEqual(h.el('liveTimer').textContent, '30:00');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
 
@@ -8598,21 +8605,25 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
     ]
   });
 
-  // Aktifkan timer 61m Tier 1 pada 09:00:30 -> verifikasi transisi hh:mm:ss ('01:00:02') ke mm:ss ('59:59') lewat fast-path renderHeartbeat()
+  // Aktifkan timer 61m Tier 1 pada 09:00:30 -> continuous stepper penuh 100% lalu menyusut kanan->kiri saat timer jalan & saat transisi 01:00:02 -> 59:59
   h.setNow('2026-11-16T09:00:30+07:00');
   assert.strictEqual(h.el('blockTitle').textContent, 'Tier 1: Jaringan Komputer, Sistem Operasi & Algoritma');
   assert.strictEqual(h.el('liveTimer').textContent, '01:01:00');
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
-  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
+  assert.strictEqual(h.el('stepBarFill').style.width, '100.00%');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
   assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
 
   h.click('primaryActionBtn');
   h.setNow('2026-11-16T09:01:28+07:00');
   assert.strictEqual(h.el('liveTimer').textContent, '01:00:02');
+  assert.strictEqual(h.el('stepBarFill').style.width, '98.42%');
   h.flushTimeouts(3000);
   h.tick();
   assert.strictEqual(h.el('liveTimer').textContent, '59:59');
+  assert.strictEqual(h.el('stepBarFill').style.width, '98.33%');
 
   // Selesaikan timer Tier 1 (TANDAI SELESAI) sebelum masuk blok Dzuhur agar tidak menggeser Dzuhur
   h.click('primaryActionBtn');
@@ -8632,11 +8643,18 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   h.click('primaryActionBtn');
   assert.ok(h.getState().completedBlocksToday.includes('dzuhur_long_hifz'));
 
-  // Persiapan 59-char title pada 19:50
+  // Persiapan 59-char title pada 19:50 & verifikasi continuous stepper tidur (22:00 0% -> 01:15 50%)
   h.setNow('2026-11-16T19:50:00+07:00');
   assert.strictEqual(h.el('blockTitle').textContent, 'Persiapan Ringan Ujian Rabu (Peng. Sains Data & Basis Data)');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
   assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
+
+  h.setNow('2026-11-16T22:00:00+07:00');
+  assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
+  assert.strictEqual(h.el('stepBarFill').style.width, '0.00%');
+  h.setNow('2026-11-17T01:15:00+07:00');
+  assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
+  assert.strictEqual(h.el('stepBarFill').style.width, '50.00%');
 });
 
 test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 Hari Penuh Mode Ayat), 8-Baris Pra-Mushaf, Lompat Rollover Multi-Hari, Fase 3->4 & Normalisasi Legacy fixed', async () => {
@@ -8701,14 +8719,15 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
     const curStartMs = day0Ms + d * 86400000;
     h.setNow(curStartMs);
 
-    if (d === 7) {
-      // Hari ke-8: 78:1-5 lulus ke Manzil (onlyPartialPage Hal. 582); pastikan Baris 1-2 (judul Surah/Basmalah) TIDAK dipilih!
+    if (d === 8) {
+      // Hari ke-9 (setelah item hari ke-1 78:1-5 menyelesaikan 7 hari Sabqi & bergraduasi pada akhir hari ke-8):
+      // onlyPartialPage Hal. 582 aktif di Manzil; pastikan Baris 1-2 (judul Surah/Basmalah) TIDAK dipilih!
       h.engine.setState({ hvNextJuz: 30 });
-      const rx8 = h.engine.getPrescription(4, h.getState().phaseDay, h.now());
-      assert.strictEqual(rx8.hvRange.firstJuz, 30);
-      assert.strictEqual(rx8.hvRange.dawnPart.startText, 'Hal. 582 Baris 3');
-      assert.ok(rx8.hvRange.dawnPart.lineRanges.every((r) => r.startLine >= 3));
-      assert.ok(rx8.hvRange.maghribPart.lineRanges.every((r) => r.startLine >= 4));
+      const rx9 = h.engine.getPrescription(4, h.getState().phaseDay, h.now());
+      assert.strictEqual(rx9.hvRange.firstJuz, 30);
+      assert.strictEqual(rx9.hvRange.dawnPart.startText, 'Hal. 582 Baris 3');
+      assert.ok(rx9.hvRange.dawnPart.lineRanges.every((r) => r.startLine >= 3));
+      assert.ok(rx9.hvRange.maghribPart.lineRanges.every((r) => r.startLine >= 4));
     }
 
     h.click('primaryActionBtn');
