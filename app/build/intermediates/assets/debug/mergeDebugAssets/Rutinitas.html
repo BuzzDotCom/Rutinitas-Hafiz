@@ -330,38 +330,74 @@
       flex-shrink: 0;
     }
 
-    /* [UI-SCROLL-RECT] Zona tengah scrollable persegi panjang penuh (tanpa radius & tanpa batas samping),
-       dibatasi garis atas dan bawah di bawah 'block' khusus untuk deskripsi, catatan, dan spanduk peringatan. */
-    .shell-main {
+    /* [UI-LOG-WELL] Slot fleksibel menjaga posisi #shellBlockFixed tetap di atas meski blok log kosong/tersembunyi.
+       Di dalamnya .shell-main (#shellLogBox) tampil sebagai kartu log cekung sejajar --shell-max, hanya setinggi isinya. */
+    .shell-main-slot {
       width: 100%;
       max-width: var(--shell-max);
       flex: 1 1 0%;
       min-height: 0;
       margin-top: 0.65rem;
-      overflow-y: auto;
-      overflow-x: hidden;
       display: flex;
       flex-direction: column;
-      border-top: 1px solid var(--border-hairline);
-      border-bottom: 1px solid var(--border-hairline);
-      border-left: none;
-      border-right: none;
+    }
+
+    /* [UI-LOG-WELL-CLIP] .shell-main berperan sebagai bingkai (overflow: hidden) agar sudut lengkung memotong rapi;
+       area gulir diletakkan pada .shell-main-inner di bawah header LOG sehingga scrollbar tidak keluar dari bingkai. */
+    .shell-main {
+      width: 100%;
+      flex: 0 1 auto;
+      min-height: 0;
+      max-height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background-color: #EAEFE9;
+      border: 1px solid var(--border-mid);
       border-radius: 0;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border-mid) transparent;
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.045);
+    }
+
+    html[data-theme="dark"] .shell-main {
+      background-color: #1A251E;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .shell-log-head {
+      padding: 0.38rem 0.85rem;
+      background-color: #E2E9E1;
+      border-bottom: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    html[data-theme="dark"] .shell-log-head {
+      background-color: #202D25;
     }
 
     .shell-main-inner {
       width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
-      padding: 0.65rem 0;
+      gap: 0.55rem;
+      padding: 0.65rem 0.85rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
     }
 
-    .shell-main::-webkit-scrollbar { width: 3px; }
-    .shell-main::-webkit-scrollbar-track { background: transparent; }
-    .shell-main::-webkit-scrollbar-thumb {
+    .shell-main-inner::-webkit-scrollbar { width: 3px; }
+    .shell-main-inner::-webkit-scrollbar-track { background: transparent; }
+    .shell-main-inner::-webkit-scrollbar-thumb {
       background: var(--border-mid);
       border-radius: 9999px;
     }
@@ -372,7 +408,15 @@
         min-height: 100dvh;
         overflow-y: auto;
       }
+      .shell-main-slot {
+        flex: 0 0 auto;
+      }
       .shell-main {
+        flex: 0 0 auto;
+        max-height: none;
+        overflow: visible;
+      }
+      .shell-main-inner {
         flex: 0 0 auto;
         overflow-y: visible;
       }
@@ -679,6 +723,23 @@
 
     .sf-sub:empty {
       display: none;
+    }
+
+    /* [MULTI-SPAN-START-BTN] Jadikan kotak MULAI interaktif seperti kartu .sf-pill tanpa mengubah tata letak grid. */
+    .sf-pill.is-jumpable {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .sf-pill.is-jumpable:hover {
+      border-color: var(--accent);
+    }
+
+    .sf-pill.is-jumpable:active {
+      background-color: var(--bg-hover);
+      transform: scale(0.99);
     }
 
     .substep-note {
@@ -997,8 +1058,66 @@
       transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
-    .btn-gate-pass:hover { background-color: var(--accent-hover); }
+   .btn-gate-pass:hover { background-color: var(--accent-hover); }
     .btn-gate-pass:active { transform: scale(0.99); }
+
+    /* [MULTI-SPAN-NAV] Baris navigasi rentang < / > menggantikan tombol SELESAI saat >1 span (serta pratinjau tanpa SELESAI). */
+    .span-nav-row {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+
+    .span-nav-row > .btn-primary,
+    .span-nav-row > .btn-gate-pass {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+
+    .btn-span-nav {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0.55rem 0.9rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-xs);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-span-nav:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-span-nav:active:not(:disabled) {
+      transform: scale(0.98);
+      background-color: var(--bg-press);
+    }
+
+    .btn-span-nav:disabled {
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      color: var(--disabled-text);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .span-nav-row.has-pass-btn .btn-span-nav.is-prev {
+      flex: 0 0 3.75rem;
+    }
 
     .btn-gate-freeze {
       width: 100%;
@@ -2714,8 +2833,8 @@
     /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform & opacity (GPU compositor, nol reflow max-width/padding/gap/shadow). */
     .nav-pill-btn {
       min-height: 44px;
-      min-width: 44px;
-      padding: 0.5rem 0.7rem;
+      min-width: 38px;
+      padding: 0.5rem 0.55rem;
       border-radius: 9999px;
       display: inline-flex;
       align-items: center;
@@ -2766,10 +2885,11 @@
     }
 
     .nav-pill-btn.is-active {
+      flex: 0 0 auto;
       background-color: var(--accent);
       color: var(--accent-ink);
-      padding: 0.5rem 1.05rem;
-      gap: 0.45rem;
+      padding: 0.5rem 0.92rem;
+      gap: 0.42rem;
       box-shadow: 0 2px 8px var(--accent-shadow);
     }
 
@@ -2788,8 +2908,10 @@
       }
     }
 
+    /* [FIX-NAV-BERANDA-CROP] Beri ruang max-width & 1px padding kanan agar huruf terakhir 'Beranda' tidak terpotong. */
     .nav-pill-btn.is-active .nav-pill-label {
-      max-width: 5.5rem;
+      max-width: 6.5rem;
+      padding-right: 1px;
       opacity: 1;
       transform: translate3d(0, 0, 0);
     }
@@ -2832,18 +2954,20 @@
       .nav-pill-btn {
         flex: 1 1 0;
         min-width: 0;
-        padding-left: 0.45rem;
-        padding-right: 0.45rem;
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
       }
 
+      /* Pastikan pil aktif tidak ikut diperas oleh flex: 1 1 0 saat layar sempit <= 380px */
       .nav-pill-btn.is-active {
-        padding-left: 0.65rem;
-        padding-right: 0.65rem;
-        gap: 0.45rem;
+        flex: 0 0 auto;
+        padding-left: 0.78rem;
+        padding-right: 0.85rem;
+        gap: 0.38rem;
       }
 
       .nav-pill-btn.is-active .nav-pill-label {
-        max-width: 4.25rem;
+        max-width: 6.5rem;
       }
     }
 
@@ -3621,11 +3745,11 @@
             <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
           </div>
           <div id="subStepStartFinish" class="sf-grid hidden">
-            <div class="sf-pill">
+            <button id="subStepStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini">
               <span class="sf-kicker">MULAI</span>
               <span id="subStepStartVal" class="sf-val">—</span>
               <span id="subStepStartSub" class="sf-sub"></span>
-            </div>
+            </button>
             <div class="sf-pill is-finish">
               <span class="sf-kicker">SELESAI</span>
               <span id="subStepFinishVal" class="sf-val">—</span>
@@ -3640,11 +3764,11 @@
           <div id="prescriptionKicker" class="prescription-kicker">TARGET HAFALAN</div>
           <div id="hifzPrescriptionText" class="prescription-text">Halaman 1</div>
           <div id="rxStartFinish" class="sf-grid hidden">
-            <div class="sf-pill">
+            <button id="rxStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini">
               <span class="sf-kicker">MULAI</span>
               <span id="rxStartVal" class="sf-val">—</span>
               <span id="rxStartSub" class="sf-sub"></span>
-            </div>
+            </button>
             <div class="sf-pill is-finish">
               <span class="sf-kicker">SELESAI</span>
               <span id="rxFinishVal" class="sf-val">—</span>
@@ -3656,43 +3780,61 @@
     </div>
   </div>
 
-  <!-- ZONA TENGAH FLEKSIBEL (DESKRIPSI & SPANDUK DI BAWAH BLOCK) -->
-  <main class="shell-main">
-    <div class="shell-main-inner">
-      <p id="subStepNote" class="substep-note hidden"></p>
+  <!-- ZONA TENGAH FLEKSIBEL: BLOK LOG & STATUS (TERSEMBUNYI PENUH SAAT KOSONG) -->
+  <div class="shell-main-slot">
+    <main id="shellLogBox" class="shell-main hidden">
+      <div class="shell-log-head">LOG</div>
+      <div class="shell-main-inner">
+        <p id="subStepNote" class="substep-note hidden"></p>
 
-      <p id="blockProtocol" class="block-protocol hidden">
-        Lafalkan hafalan.
-      </p>
+        <p id="blockProtocol" class="block-protocol hidden">
+          Lafalkan hafalan.
+        </p>
 
-      <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Penyimpanan -->
-      <div id="freezeBanner" class="freeze-banner hidden">
-        <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
-        <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
+        <!-- Spanduk Peringatan Penghentian / Evaluasi Terlewat / Penyimpanan -->
+        <div id="freezeBanner" class="freeze-banner hidden">
+          <span id="freezeReasonText" class="font-mono-tabular freeze-reason-text">EVALUASI GAGAL · HARI DIKUNCI</span>
+          <span id="freezeDayText" class="font-mono-tabular freeze-day-text">ULANGI HARI 1</span>
+        </div>
+
+        <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
+        <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
+          <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
+          <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
+        </button>
       </div>
-
-      <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
-      <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
-        <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
-        <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
-      </button>
-    </div>
-  </main>
+    </main>
+  </div>
 
   <!-- KONTROL ZONA IBU JARI BAWAH -->
   <footer class="shell-footer">
 
     <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden">ATUR ULANG TIMER</button>
 
-    <button id="primaryActionBtn" type="button" class="btn-primary">
-      MULAI LANGKAH 1
-    </button>
+    <!-- Navigasi rentang saat mode pratinjau (tanpa tombol Selesai) -->
+    <div id="previewSpanNavRow" class="span-nav-row hidden">
+      <button id="previewSpanPrevBtn" type="button" class="btn-span-nav is-prev" aria-label="Rentang sebelumnya">&lt;</button>
+      <button id="previewSpanNextBtn" type="button" class="btn-span-nav is-next" aria-label="Rentang berikutnya">&gt;</button>
+    </div>
 
-    <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil & Langkah 2 Sabqi saat timer berjalan) -->
-    <div id="dawnStepChoiceGroup" class="gate-group hidden">
-      <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
-        MANZIL SELESAI
+    <!-- Baris aksi utama: mendukung navigasi < / > saat Audit Pekanan Minggu (Langkah 3) memiliki >1 rentang -->
+    <div id="primaryActionRow" class="span-nav-row">
+      <button id="primaryInlinePrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya">&lt;</button>
+      <button id="primaryActionBtn" type="button" class="btn-primary">
+        MULAI LANGKAH 1
       </button>
+      <button id="primaryInlineNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya">&gt;</button>
+    </div>
+
+    <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil, Langkah 2 Sabqi & Manzil Maghrib saat timer berjalan) -->
+    <div id="dawnStepChoiceGroup" class="gate-group hidden">
+      <div id="dawnChoicePrimaryRow" class="span-nav-row">
+        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya">&lt;</button>
+        <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
+          MANZIL SELESAI
+        </button>
+        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya">&gt;</button>
+      </div>
       <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
         ULANGI MANZIL BESOK
       </button>
@@ -5411,22 +5553,27 @@ const toFiniteNum = (v) => {
       return Math.min(ayahCount - 1, Math.max(0, Math.ceil((effLn / bounds.totalLines) * ayahCount) - 1));
     }
 
-    function formatPageLineBoundary(page, line, isStart = true) {
+    function getBoundaryRefForPageLine(page, line, isStart = true) {
       const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
       const bounds = getPageLineBounds(pg);
-      const ln = Math.max(1, Math.min(15, Math.round(Number(line) || (isStart ? 1 : bounds.totalLines))));
-      const effLn = Math.min(bounds.totalLines, ln);
-      let picked = getMushafLineBoundaryAyah(pg, effLn, isStart);
+      const ln = Math.max(1, Math.min(bounds.totalLines, Math.round(Number(line) || (isStart ? 1 : bounds.totalLines))));
+      let picked = getMushafLineBoundaryAyah(pg, ln, isStart);
       if (!picked) {
         const onPage = getAyahsOnPage(pg);
-        picked = onPage.length > 0 ? onPage[mapLinePosToAyahIndex(pg, effLn, isStart, onPage.length)] : { s: 1, a: 1 };
+        picked = onPage.length > 0 ? onPage[mapLinePosToAyahIndex(pg, ln, isStart, onPage.length)] : { s: 1, a: 1 };
       }
+      return { s: Number(picked.s), a: Number(picked.a), page: pg, line: ln };
+    }
 
-      const surahName = getSurahByNumber(picked.s).name;
-      const juzNum = getJuzNumberForSurahAyah(picked.s, picked.a);
+    function formatPageLineBoundary(page, line, isStart = true) {
+      // [FIX-LINE-BOUNDS-CLAMP] Batasi label baris ke bounds.totalLines (mis. 8 untuk Hal. 1–2)
+      // agar tidak pernah menampilkan baris fiktif seperti "Hal. 1 Baris 9..15".
+      const ref = getBoundaryRefForPageLine(page, line, isStart);
+      const surahName = getSurahByNumber(ref.s).name;
+      const juzNum = getJuzNumberForSurahAyah(ref.s, ref.a);
       return {
-        primary: `Hal. ${pg} Baris ${ln}`,
-        secondary: `Juz ${juzNum} · ${surahName} ${picked.a}`
+        primary: `Hal. ${ref.page} Baris ${ref.line}`,
+        secondary: `Juz ${juzNum} · ${surahName} ${ref.a}`
       };
     }
 
@@ -5439,6 +5586,139 @@ const toFiniteNum = (v) => {
         primary: `${sObj.name} ${sObj.n}:${aNum}`,
         secondary: `Juz ${juzNum} · Hal. ${estPg}`
       };
+    }
+
+    /**
+     * [MULTI-SPAN-BUILDER] Mengelompokkan halaman penuh dan halaman parsial menjadi array spans[] kontigu.
+     * - Halaman parsial yang menyambung mulus tanpa celah ke halaman penuh di sebelahnya otomatis digabung
+     *   (mis. Hal. 1–4 + Hal. 5 Baris 1–8 -> 1 span Hal. 1 Baris 1 -> Hal. 5 Baris 8).
+     * - Celah halaman/baris (mis. Hal. 21 + Hal. 562–564, atau Hal. 5 Baris 1–8 lalu Hal. 6–11) dipisah menjadi
+     *   elemen spans[] tersendiri agar kartu beranda tidak menyamarkan jeda antar-halaman.
+     */
+    function buildLineGroupSpans(fullPages, partialSpans) {
+      const segs = [];
+      (fullPages || []).forEach((pg) => {
+        const p = Math.max(1, Math.min(604, Math.round(Number(pg) || 1)));
+        const bounds = getPageLineBounds(p);
+        segs.push({
+          page: p,
+          startLine: 1,
+          endLine: bounds.totalLines,
+          isFullStart: true,
+          isFullEnd: true,
+          ayahPartial: null
+        });
+      });
+      (partialSpans || []).forEach((ps) => {
+        if (!ps || !ps.page) return;
+        const p = Math.max(1, Math.min(604, Math.round(Number(ps.page) || 1)));
+        const bounds = getPageLineBounds(p);
+        if (ps.from && ps.to && ps.from.s && ps.from.a && ps.to.s && ps.to.a) {
+          const sLn = getPartialStartLine(ps);
+          const eLn = Math.max(sLn, getPartialEndLine(ps));
+          const startCum = getCumulativeAyahIndex(ps.from.s, ps.from.a);
+          const endCum = getCumulativeAyahIndex(ps.to.s, ps.to.a);
+          const pageStartCum = MUSHAF_PAGE_START_CUM[p];
+          const pageEndCum = MUSHAF_PAGE_START_CUM[p + 1] - 1;
+          segs.push({
+            page: p,
+            startLine: sLn,
+            endLine: eLn,
+            isFullStart: startCum <= pageStartCum || sLn <= bounds.firstAyahLine,
+            isFullEnd: endCum >= pageEndCum && eLn >= bounds.totalLines,
+            ayahPartial: { startCum, endCum, from: ps.from, to: ps.to }
+          });
+        } else {
+          const sLn = getPartialStartLine(ps);
+          const eLn = Math.max(sLn, getPartialEndLine(ps));
+          segs.push({
+            page: p,
+            startLine: sLn,
+            endLine: eLn,
+            isFullStart: sLn <= bounds.firstAyahLine,
+            isFullEnd: eLn >= bounds.totalLines,
+            ayahPartial: null
+          });
+        }
+      });
+
+      if (!segs.length) return _alignProtos([]);
+      segs.sort((a, b) => a.page - b.page || a.startLine - b.startLine || a.endLine - b.endLine);
+
+      const groups = [];
+      segs.forEach((seg) => {
+        const lastGrp = groups[groups.length - 1];
+        if (!lastGrp) {
+          groups.push({ segs: [seg], first: seg, last: seg });
+          return;
+        }
+        const prev = lastGrp.last;
+        let canMerge = false;
+        if (seg.page === prev.page) {
+          if (prev.ayahPartial && seg.ayahPartial) {
+            canMerge = seg.ayahPartial.startCum <= prev.ayahPartial.endCum + 1;
+          } else {
+            canMerge = seg.startLine <= prev.endLine + 1;
+          }
+        } else if (seg.page === prev.page + 1) {
+          canMerge = Boolean(prev.isFullEnd && seg.isFullStart);
+        }
+        if (canMerge) {
+          lastGrp.segs.push(seg);
+          const segExtends = seg.page > prev.page
+            || (seg.page === prev.page && (
+              (seg.ayahPartial && prev.ayahPartial && seg.ayahPartial.endCum > prev.ayahPartial.endCum)
+              || (!seg.ayahPartial && seg.endLine > prev.endLine)
+            ));
+          if (segExtends) lastGrp.last = seg;
+        } else {
+          groups.push({ segs: [seg], first: seg, last: seg });
+        }
+      });
+
+      const spans = groups.map((grp) => {
+        const first = grp.first;
+        const last = grp.last;
+        const bStart = formatPageLineBoundary(first.page, first.startLine, true);
+        const bFinish = formatPageLineBoundary(last.page, last.endLine, false);
+        let startRef;
+        if (first.ayahPartial && first.ayahPartial.from) {
+          const fs = Number(first.ayahPartial.from.s);
+          const fa = Number(first.ayahPartial.from.a);
+          startRef = { surah: fs, ayah: fa };
+          // [FIX-AYAH-PARTIAL-SUB] Gunakan surah/ayat persis dari conservedPartialSpans agar label sekunder akurat walau quranMushafData belum termuat.
+          bStart.secondary = `Juz ${getJuzNumberForSurahAyah(fs, fa)} · ${getSurahByNumber(fs).name} ${fa}`;
+        } else {
+          const ref = getBoundaryRefForPageLine(first.page, first.startLine, true);
+          startRef = { surah: ref.s, ayah: ref.a };
+        }
+        if (last.ayahPartial && last.ayahPartial.to) {
+          const ts = Number(last.ayahPartial.to.s);
+          const ta = Number(last.ayahPartial.to.a);
+          bFinish.secondary = `Juz ${getJuzNumberForSurahAyah(ts, ta)} · ${getSurahByNumber(ts).name} ${ta}`;
+        }
+        const lineRanges = [];
+        const ayahCumRanges = [];
+        grp.segs.forEach((sg) => {
+          if (sg.ayahPartial) {
+            ayahCumRanges.push({ startCum: sg.ayahPartial.startCum, endCum: sg.ayahPartial.endCum });
+          } else {
+            lineRanges.push({ page: sg.page, startLine: sg.startLine, endLine: sg.endLine });
+          }
+        });
+        return {
+          startText: bStart.primary,
+          startSub: bStart.secondary,
+          finishText: bFinish.primary,
+          finishSub: bFinish.secondary,
+          startPage: first.page,
+          startRef,
+          endPage: last.page,
+          lineRanges,
+          ayahCumRanges: mergeCumRanges(ayahCumRanges)
+        };
+      });
+      return _alignProtos(spans);
     }
 
     function getPageLineCumRange(startPage, startLine, endPage, endLine) {
@@ -5769,7 +6049,7 @@ const toFiniteNum = (v) => {
       const s = normalizeSabaqState(sabaqInput);
       const targetNote = getSabaqTargetNote(s);
 
-      if (s.sabaqCompleted) {
+       if (s.sabaqCompleted) {
         const bStart = formatPageLineBoundary(1, 1, true);
         const bFinish = formatPageLineBoundary(604, 15, false);
         return {
@@ -5783,6 +6063,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: 1,
+          startRef: { surah: 1, ayah: 1 },
           approxPage: 604,
           nextState: () => ({ ...s, currentPage: 604, subSlot: 0, sabaqCompleted: true })
         };
@@ -5793,9 +6075,13 @@ const toFiniteNum = (v) => {
         const bStart = s.mode === 'ayah'
           ? formatSurahAyahBoundary(s.targetStartSurahNum, s.targetStartAyah)
           : formatPageLineBoundary(s.rangeStartPage, 1, true);
+        // [FIX-LINE-BOUNDS-CLAMP] Gunakan totalLines fisik halaman rangeEndPage (8 untuk Hal. 1–2).
         const bFinish = s.mode === 'ayah'
           ? formatSurahAyahBoundary(s.targetEndSurahNum, s.targetEndAyah)
-          : formatPageLineBoundary(s.rangeEndPage, 15, false);
+          : formatPageLineBoundary(s.rangeEndPage, getPageLineBounds(s.rangeEndPage).totalLines, false);
+        const tcRef = s.mode === 'ayah'
+          ? { surah: s.targetStartSurahNum, ayah: s.targetStartAyah }
+          : (() => { const r = getBoundaryRefForPageLine(s.rangeStartPage, 1, true); return { surah: r.s, ayah: r.a }; })();
         return {
           mode: s.mode,
           isCompleted: true,
@@ -5807,6 +6093,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: s.rangeStartPage,
+          startRef: tcRef,
           approxPage: s.rangeEndPage,
           nextState: () => ({ ...s })
         };
@@ -5829,6 +6117,7 @@ const toFiniteNum = (v) => {
         const slotLbl = formatBarisSpanText(div.startLine, div.endLine);
         const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
         const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
+        const qRef = getBoundaryRefForPageLine(s.currentPage, div.startLine, true);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5840,6 +6129,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: s.currentPage,
+          startRef: { surah: qRef.s, ayah: qRef.a },
           approxPage: s.currentPage,
           nextState: () => {
             const next = { ...s };
@@ -5861,6 +6152,7 @@ const toFiniteNum = (v) => {
         const halfLbl = `${isTop ? 'Atas' : 'Bawah'} (${formatBarisSpanText(div.startLine, div.endLine)})`;
         const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
         const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
+        const hRef = getBoundaryRefForPageLine(s.currentPage, div.startLine, true);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5872,6 +6164,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: s.currentPage,
+          startRef: { surah: hRef.s, ayah: hRef.a },
           approxPage: s.currentPage,
           nextState: () => {
             const next = { ...s };
@@ -5890,6 +6184,7 @@ const toFiniteNum = (v) => {
       if (s.mode === 'one_page') {
         const bStart = formatPageLineBoundary(s.currentPage, 1, true);
         const bFinish = formatPageLineBoundary(s.currentPage, getPageLineBounds(s.currentPage).totalLines, false);
+        const oRef = getBoundaryRefForPageLine(s.currentPage, 1, true);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5901,6 +6196,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: s.currentPage,
+          startRef: { surah: oRef.s, ayah: oRef.a },
           approxPage: s.currentPage,
           nextState: () => {
             if (s.currentPage >= s.rangeEndPage) return finishTarget(s);
@@ -5918,6 +6215,7 @@ const toFiniteNum = (v) => {
           : `Halaman ${s.currentPage}–${endPg}`;
         const bStart = formatPageLineBoundary(s.currentPage, 1, true);
         const bFinish = formatPageLineBoundary(endPg, getPageLineBounds(endPg).totalLines, false);
+        const mRef = getBoundaryRefForPageLine(s.currentPage, 1, true);
         return {
           mode: s.mode,
           isCompleted: false,
@@ -5929,6 +6227,8 @@ const toFiniteNum = (v) => {
           startSub: bStart.secondary,
           finishText: bFinish.primary,
           finishSub: bFinish.secondary,
+          startPage: s.currentPage,
+          startRef: { surah: mRef.s, ayah: mRef.a },
           approxPage: s.currentPage,
           nextState: () => {
             if (endPg >= s.rangeEndPage) return finishTarget(s);
@@ -5988,7 +6288,7 @@ const toFiniteNum = (v) => {
       const bStart = firstSeg ? formatSurahAyahBoundary(firstSeg.surahNum, firstSeg.startAyah) : { primary: null, secondary: null };
       const bFinish = lastSeg ? formatSurahAyahBoundary(lastSeg.surahNum, lastSeg.endAyah) : { primary: null, secondary: null };
 
-      return {
+       return {
         mode: 'ayah',
         isCompleted: false,
         stepTitle: `3. SABAQ (${totalAssigned} AYAT/HARI)`,
@@ -5999,6 +6299,8 @@ const toFiniteNum = (v) => {
         startSub: bStart.secondary,
         finishText: bFinish.primary,
         finishSub: bFinish.secondary,
+        startPage: firstSeg ? estimatePageForSurahAyah(firstSeg.surahNum, firstSeg.startAyah) : s.currentPage,
+        startRef: firstSeg ? { surah: firstSeg.surahNum, ayah: firstSeg.startAyah } : null,
         approxPage: s.currentPage,
         nextState: () => ({
           ...s,
@@ -6012,7 +6314,8 @@ const toFiniteNum = (v) => {
     }
 
     function synthesizePreviousSabaqUnit(sabaqInput, minPageFloor = 1) {
-      const s = normalizeSabaqState({ ...sabaqInput, sabaqCompleted: false });
+      // [FIX-SYNTH-PREV-COMPLETED] Bersihkan sabaqCompleted & targetCompleted agar backfill Sabqi selalu menggambarkan unit sebenarnya.
+      const s = normalizeSabaqState({ ...sabaqInput, sabaqCompleted: false, targetCompleted: false });
 
       if (s.mode === 'quarter_page') {
         const prev = { ...s };
@@ -6186,6 +6489,125 @@ const toFiniteNum = (v) => {
       return formatPageLineBoundary(pg, isStart ? 1 : pgMax, isStart);
     }
 
+    function extractSabqiStartRef(item) {
+      if (!item || !item.unitShort) return { page: 1, ref: { surah: 1, ayah: 1 } };
+      const pg = Math.max(1, Math.min(604, Math.round(Number(item.approxPage) || 1)));
+      if (item.mode === 'ayah') {
+        const clean = String(item.unitShort).replace(/\s*\(\d+\s*Ayat\)/i, '').trim();
+        const m = clean.match(/(\d+):(\d+)/);
+        if (m) {
+          const s = Number(m[1]);
+          const a = Number(m[2]);
+          return { page: estimatePageForSurahAyah(s, a), ref: { surah: s, ayah: a } };
+        }
+      }
+      if (item.mode === 'multi_page') {
+        const mRange = String(item.unitShort).match(/(\d+)[–-](\d+)/);
+        const p1 = mRange ? Math.max(1, Math.min(604, Number(mRange[1]))) : pg;
+        const ref = getBoundaryRefForPageLine(p1, 1, true);
+        return { page: p1, ref: { surah: ref.s, ayah: ref.a } };
+      }
+      if (item.mode === 'half_page' || item.mode === 'quarter_page') {
+        const sp = parseSabqiPageLineSpan(item);
+        const ref = getBoundaryRefForPageLine(pg, sp.startLine, true);
+        return { page: pg, ref: { surah: ref.s, ayah: ref.a } };
+      }
+      const ref = getBoundaryRefForPageLine(pg, 1, true);
+      return { page: pg, ref: { surah: ref.s, ayah: ref.a } };
+    }
+
+    // [MULTI-SPAN-SABQI] Mengelompokkan antrean Sabqi 7 hari menjadi span kontigu; hanya memisah jika terdapat celah halaman/baris/ayat.
+    function getSabqiSpans(sabqiHistory, currentSabaqState) {
+      const normalized = normalizeSabaqState(currentSabaqState);
+      const list = getValidSabqiHistory(sabqiHistory, normalized);
+      if (!list || !list.length) return _alignProtos([]);
+
+      const entries = list.map((item) => {
+        const cums = getSabqiItemCumRanges(item);
+        const startCum = cums.length ? cums[0].startCum : 0;
+        const endCum = cums.length ? cums[cums.length - 1].endCum : 0;
+        const pgSpan = getSabqiItemPageSpan(item);
+        const isLineItem = item.mode !== 'ayah';
+        let startLine = 1;
+        let endLine = getPageLineBounds(pgSpan.endPage).totalLines;
+        if (item.mode === 'quarter_page' || item.mode === 'half_page') {
+          const sp = parseSabqiPageLineSpan(item);
+          startLine = sp.startLine;
+          endLine = sp.endLine;
+        } else if (!isLineItem) {
+          // [FIX-SABQI-AYAH-ENDLINE] Hitung startLine & endLine fisik untuk item ayah agar curExtends tidak memicu overwrite palsu dengan endLine=15.
+          const ms = Array.from(String(item.unitShort || '').matchAll(/(\d+):(\d+)(?:[–-](\d+))?/g));
+          if (ms.length) {
+            const firstM = ms[0];
+            const lastM = ms[ms.length - 1];
+            startLine = getPartialStartLine({ page: pgSpan.startPage, from: { s: Number(firstM[1]), a: Number(firstM[2]) } });
+            endLine = getPartialEndLine({ page: pgSpan.endPage, to: { s: Number(lastM[1]), a: Number(lastM[3] || lastM[2]) } });
+          }
+        }
+        const bStart = getPageLineBounds(pgSpan.startPage);
+        const bEnd = getPageLineBounds(pgSpan.endPage);
+        return {
+          item,
+          isLineItem,
+          startPage: pgSpan.startPage,
+          endPage: pgSpan.endPage,
+          startLine,
+          endLine,
+          isFullStart: isLineItem ? (startLine <= bStart.firstAyahLine) : (startCum <= MUSHAF_PAGE_START_CUM[pgSpan.startPage]),
+          isFullEnd: isLineItem ? (endLine >= bEnd.totalLines) : (endCum >= MUSHAF_PAGE_START_CUM[pgSpan.endPage + 1] - 1),
+          startCum,
+          endCum
+        };
+      // [FIX-SABQI-MIXED-SORT] Urutkan terutama berdasarkan startCum agar item campuran mode baris + ayat pada halaman yang sama selalu urut mushaf.
+      }).sort((a, b) => a.startCum - b.startCum || a.startPage - b.startPage || a.startLine - b.startLine);
+
+      const groups = [];
+      entries.forEach((cur) => {
+        const lastGrp = groups[groups.length - 1];
+        if (!lastGrp) {
+          groups.push({ items: [cur.item], first: cur, last: cur });
+          return;
+        }
+        const prev = lastGrp.last;
+        let canMerge = false;
+        if (prev.isLineItem && cur.isLineItem) {
+          if (cur.startPage === prev.endPage) canMerge = cur.startLine <= prev.endLine + 1;
+          else if (cur.startPage === prev.endPage + 1) canMerge = prev.isFullEnd && cur.isFullStart;
+        } else if (!prev.isLineItem && !cur.isLineItem) {
+          canMerge = cur.startCum <= prev.endCum + 1;
+        } else {
+          canMerge = cur.startCum <= prev.endCum + 1 && cur.startPage <= prev.endPage + 1;
+        }
+        if (canMerge) {
+          lastGrp.items.push(cur.item);
+          const curExtends = cur.endPage > prev.endPage
+            || (cur.endPage === prev.endPage && cur.endLine > prev.endLine)
+            || cur.endCum > prev.endCum;
+          if (curExtends) lastGrp.last = cur;
+        } else {
+          groups.push({ items: [cur.item], first: cur, last: cur });
+        }
+      });
+
+      return _alignProtos(groups.map((grp) => {
+        const bStart = extractSabqiUnitBound(grp.first.item, true);
+        const bFinish = extractSabqiUnitBound(grp.last.item, false);
+        const sr = extractSabqiStartRef(grp.first.item);
+        const hl = getSabqiListHighlight(grp.items, normalized);
+        return {
+          startText: bStart ? bStart.primary : null,
+          startSub: bStart ? bStart.secondary : null,
+          finishText: bFinish ? bFinish.primary : null,
+          finishSub: bFinish ? bFinish.secondary : null,
+          startPage: sr.page,
+          startRef: sr.ref,
+          endPage: grp.last.endPage,
+          lineRanges: hl.lineRanges,
+          ayahCumRanges: hl.ayahCumRanges
+        };
+      }));
+    }
+
     function getSabqiRangeSummary(sabqiHistory, currentSabaqState) {
       const normalized = normalizeSabaqState(currentSabaqState);
       const list = getValidSabqiHistory(sabqiHistory, normalized);
@@ -6199,17 +6621,19 @@ const toFiniteNum = (v) => {
           startText: null,
           startSub: null,
           finishText: null,
-          finishSub: null
+          finishSub: null,
+          spans: []
         };
       }
-      const bStart = extractSabqiUnitBound(list[0], true);
-      const bFinish = extractSabqiUnitBound(list[list.length - 1], false);
+      const spans = getSabqiSpans(sabqiHistory, normalized);
+      const firstSpan = spans[0] || {};
       return {
         summary: '',
-        startText: bStart ? bStart.primary : null,
-        startSub: bStart ? bStart.secondary : null,
-        finishText: bFinish ? bFinish.primary : null,
-        finishSub: bFinish ? bFinish.secondary : null
+        startText: firstSpan.startText || null,
+        startSub: firstSpan.startSub || null,
+        finishText: firstSpan.finishText || null,
+        finishSub: firstSpan.finishSub || null,
+        spans
       };
     }
 
@@ -7078,6 +7502,16 @@ const toFiniteNum = (v) => {
       if (ps.from && ps.from.s && ps.from.a) {
         const exactLine = findMushafAyahLine(ps.page, ps.from.s, ps.from.a, true);
         if (exactLine !== null) return exactLine;
+        // [FIX-PARTIAL-STARTLINE-FALLBACK] Mirror getPartialEndLine saat quranMushafData belum termuat agar ayat tengah halaman tidak jatuh ke Baris 1.
+        const onPg = getAyahsOnPage(ps.page);
+        const idx = onPg.findIndex((x) => x.s === ps.from.s && x.a === ps.from.a);
+        if (idx >= 0 && onPg.length > 0) {
+          if (bounds.ayahNums && bounds.ayahNums.length) {
+            const k = bounds.ayahNums.length;
+            return bounds.ayahNums[Math.min(k - 1, Math.max(0, Math.floor((idx / onPg.length) * k)))];
+          }
+          return Math.max(1, Math.min(bounds.totalLines, Math.floor((idx / onPg.length) * bounds.totalLines) + 1));
+        }
       }
       return 1;
     }
@@ -7201,18 +7635,10 @@ const toFiniteNum = (v) => {
         isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages),
         getPartialsOf(j)
       );
-      // [FIX-P4-PARTIAL-CUE] Kumpulkan halaman parsial yang batas akhirnya tersembunyi oleh kotak MULAI–SELESAI
-      // (parsial awal, internal, atau multi-parsial) agar pengguna tidak mengira seluruh halaman penuh dibaca pada mode 1 Juz/hari.
-      const buildHiddenPartialsCue = (juzNum, fullPgList, psList) => {
-        if (!Array.isArray(psList) || !psList.length) return '';
-        if (!fullPgList.length && psList.length === 1) return '';
-        if (psList.length === 1 && fullPgList.length >= 1 && psList[0].page === fullPgList[fullPgList.length - 1] + 1) return '';
-        const hiddenList = !fullPgList.length
-          ? psList.slice(0, -1)
-          : (psList[psList.length - 1].page === fullPgList[fullPgList.length - 1] + 1 ? psList.slice(0, -1) : psList);
-        if (!hiddenList.length) return '';
-        return `Termasuk Juz ${juzNum} ${hiddenList.map((x) => `Hal. ${x.page} (${x.label})`).join(' & ')}.`;
-      };
+      const buildSpansForRosterJuz = (j) => buildLineGroupSpans(
+        isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages),
+        getPartialsOf(j)
+      );
       const splitSingleJuz = (j) => {
         const ps = getPartialsOf(j);
         // [FIX-P4-SPLIT-PARTIAL-START] Gunakan getPartialStartLine (bukan hardcoded Baris 1) agar halaman awal surah
@@ -7223,13 +7649,11 @@ const toFiniteNum = (v) => {
           const endLn = Math.max(startLn, getPartialEndLine(j.partialSpan));
           const midLn = Math.max(startLn, Math.floor((startLn + endLn) / 2));
           const magStartLn = startLn < endLn ? Math.min(endLn, midLn + 1) : startLn;
-          const dS = formatPageLineBoundary(p, startLn, true);
-          const dF = formatPageLineBoundary(p, midLn, false);
-          const mS = formatPageLineBoundary(p, magStartLn, true);
-          const mF = formatPageLineBoundary(p, endLn, false);
+          const dawnSpans = buildLineGroupSpans([], [{ page: p, label: formatBarisSpanText(startLn, midLn) }]);
+          const magSpans = buildLineGroupSpans([], [{ page: p, label: formatBarisSpanText(magStartLn, endLn) }]);
           return {
-            dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Atas · ${j.partialSpan.label}`, startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, startLn, p, midLn), lineRanges: makePageLineRanges(p, startLn, p, midLn), ayahCumRanges: [] },
-            maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Bawah · ${j.partialSpan.label}`, startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, magStartLn, p, endLn), lineRanges: makePageLineRanges(p, magStartLn, p, endLn), ayahCumRanges: [] }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Atas · ${j.partialSpan.label}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPageLineCumRange(p, startLn, p, midLn), lineRanges: makePageLineRanges(p, startLn, p, midLn), ayahCumRanges: [] },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} (${j.partialSpan.label})`, ayahRange: `halaman ${p} Bawah · ${j.partialSpan.label}`, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPageLineCumRange(p, magStartLn, p, endLn), lineRanges: makePageLineRanges(p, magStartLn, p, endLn), ayahCumRanges: [] }
           };
         }
         if (isOnlyPartialPages(j) && ps.length >= 2) {
@@ -7238,61 +7662,55 @@ const toFiniteNum = (v) => {
           const mPs = ps.slice(splitAt);
           const dList = dPs.map((x) => x.page).join(' & ');
           const mList = mPs.map((x) => x.page).join(' & ');
-          const dS = formatPageLineBoundary(dPs[0].page, getPartialStartLine(dPs[0]), true);
-          const dF = formatPageLineBoundary(dPs[dPs.length - 1].page, getPartialEndLine(dPs[dPs.length - 1]), false);
-          const mS = formatPageLineBoundary(mPs[0].page, getPartialStartLine(mPs[0]), true);
-          const mF = formatPageLineBoundary(mPs[mPs.length - 1].page, getPartialEndLine(mPs[mPs.length - 1]), false);
+          const dawnSpans = buildLineGroupSpans([], dPs);
+          const magSpans = buildLineGroupSpans([], mPs);
           return {
-            dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: dPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], dPs), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], dPs), ...getPagesAndPartialsHighlight([], dPs) },
-            maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: mPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], mPs), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], mPs), ...getPagesAndPartialsHighlight([], mPs) }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: dPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], dPs), ...getPagesAndPartialsHighlight([], dPs) },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: mPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], mPs), ...getPagesAndPartialsHighlight([], mPs) }
           };
         }
         const fullPages = expandPageRuns(j.pages);
         if (fullPages.length === 1) {
           const p = fullPages[0];
+          const pMax = getPageLineBounds(p).totalLines;
           if (!ps.length) {
-            const dS = formatPageLineBoundary(p, 1, true);
-            const dF = formatPageLineBoundary(p, 8, false);
-            const mS = formatPageLineBoundary(p, 9, true);
-            const mF = formatPageLineBoundary(p, 15, false);
+            // [FIX-LINE-BOUNDS-CLAMP] Gunakan getPageDivisionLineRange alih-alih 8/9/15 hardcoded agar Hal. 1–2 tetap valid (<= 8).
+            const dDiv = getPageDivisionLineRange(p, 'half_page', 0);
+            const mDiv = getPageDivisionLineRange(p, 'half_page', 1);
+            const dawnSpans = buildLineGroupSpans([], [{ page: p, label: formatBarisSpanText(dDiv.startLine, dDiv.endLine) }]);
+            const magSpans = buildLineGroupSpans([], [{ page: p, label: formatBarisSpanText(mDiv.startLine, mDiv.endLine) }]);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} Atas`, ayahRange: `${j.start} → Tengah halaman ${p}`, partialCue: '', startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPageLineCumRange(p, 1, p, 8), lineRanges: makePageLineRanges(p, 1, p, 8), ayahCumRanges: [] },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} → ${j.end}`, partialCue: '', startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPageLineCumRange(p, 9, p, 15), lineRanges: makePageLineRanges(p, 9, p, 15), ayahCumRanges: [] }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${p} Atas`, pages: `Halaman ${p} Atas`, ayahRange: `${j.start} → Tengah halaman ${p}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPageLineCumRange(p, dDiv.startLine, p, dDiv.endLine), lineRanges: makePageLineRanges(p, dDiv.startLine, p, dDiv.endLine), ayahCumRanges: [] },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} → ${j.end}`, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPageLineCumRange(p, mDiv.startLine, p, mDiv.endLine), lineRanges: makePageLineRanges(p, mDiv.startLine, p, mDiv.endLine), ayahCumRanges: [] }
             };
           }
           const lead = ps.filter((x) => x.page < p);
           const trail = ps.filter((x) => x.page > p);
           if (lead.length && !trail.length) {
             const dList = lead.map((x) => x.page).join(' & ');
-            const dS = formatPageLineBoundary(lead[0].page, getPartialStartLine(lead[0]), true);
-            const dF = formatPageLineBoundary(lead[lead.length - 1].page, getPartialEndLine(lead[lead.length - 1]), false);
-            const mS = formatPageLineBoundary(p, 1, true);
-            const mF = formatPageLineBoundary(p, 15, false);
+            const dawnSpans = buildLineGroupSpans([], lead);
+            const magSpans = buildLineGroupSpans([p], []);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], lead), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
             };
           }
           if (trail.length && !lead.length) {
             const mList = trail.map((x) => x.page).join(' & ');
-            const dS = formatPageLineBoundary(p, 1, true);
-            const dF = formatPageLineBoundary(p, 15, false);
-            const mS = formatPageLineBoundary(trail[0].page, getPartialStartLine(trail[0]), true);
-            const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
+            const dawnSpans = buildLineGroupSpans([p], []);
+            const magSpans = buildLineGroupSpans([], trail);
             return {
-              dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-              maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], trail), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+              dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+              maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
             };
           }
           const leadList = lead.map((x) => x.page).join(' & ');
           const trailList = trail.map((x) => x.page).join(' & ');
-          const dS = formatPageLineBoundary(lead[0].page, getPartialStartLine(lead[0]), true);
-          const dF = formatPageLineBoundary(p, 15, false);
-          const mS = formatPageLineBoundary(trail[0].page, getPartialStartLine(trail[0]), true);
-          const mF = formatPageLineBoundary(trail[trail.length - 1].page, getPartialEndLine(trail[trail.length - 1]), false);
+          const dawnSpans = buildLineGroupSpans([p], lead);
+          const magSpans = buildLineGroupSpans([], trail);
           return {
-            dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, partialCue: buildHiddenPartialsCue(j.juz, [p], lead), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-            maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: buildHiddenPartialsCue(j.juz, [], trail), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+            dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+            maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
           };
         }
         const splitAt = Math.ceil(fullPages.length / 2);
@@ -7312,15 +7730,8 @@ const toFiniteNum = (v) => {
         const magRun = groupPageRuns(magPages);
         const dawnTail = dawnPs.length ? ` + halaman ${dawnPs.map((x) => x.page).join(' & ')}` : '';
         const magTail = magPs.length ? ` + halaman ${magPs.map((x) => x.page).join(' & ')}` : '';
-        const dawnEndAttach = dawnPs.find((x) => x.page === dawnPages[dawnPages.length - 1] + 1);
-        const dawnLeadAttach = (dawnPs.length && dawnPs[0].page < dawnPages[0]) ? dawnPs[0] : null;
-        const dStartPg = dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0];
-        const dS = formatPageLineBoundary(dStartPg, dawnLeadAttach ? getPartialStartLine(dawnLeadAttach) : 1, true);
-        const dF = dawnEndAttach
-          ? formatPageLineBoundary(dawnEndAttach.page, getPartialEndLine(dawnEndAttach), false)
-          : formatPageLineBoundary(dawnPages[dawnPages.length - 1], 15, false);
-        const mS = formatPageLineBoundary(magPages[0], 1, true);
-        const mF = finishBoundOfJuz(j);
+        const dawnSpans = buildLineGroupSpans(dawnPages, dawnPs);
+        const magSpans = buildLineGroupSpans(magPages, magPs);
         const dawnAyahBase = `${j.start} → Akhir halaman ${dawnPages[dawnPages.length - 1]}`;
         const dawnAyah = dawnPs.length
           ? `${dawnAyahBase} + ${dawnPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}`
@@ -7330,8 +7741,8 @@ const toFiniteNum = (v) => {
           ? `${magAyahBase} + ${magPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}`
           : magAyahBase;
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: buildHiddenPartialsCue(j.juz, dawnPages, dawnPs), startText: dS.primary, startSub: dS.secondary, finishText: dF.primary, finishSub: dF.secondary, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: buildHiddenPartialsCue(j.juz, magPages, magPs), startText: mS.primary, startSub: mS.secondary, finishText: mF.primary, finishSub: mF.secondary, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
         };
       };
 
@@ -7341,17 +7752,16 @@ const toFiniteNum = (v) => {
         if (!j2 || j2.juz === j1.juz) j2 = null;
         if (!j2) {
           const split = splitSingleJuz(j1);
-          const bStart = startBoundOfJuz(j1);
-          const bFinish = finishBoundOfJuz(j1);
+          const spans = buildSpansForRosterJuz(j1);
           return {
             cycleDay, cycleTotal: totalDays, count: 1, firstJuz: j1.juz, nextJuz: j1.juz + 1,
             juzLabel: j1.isPartial ? `Juz ${j1.juz} (halaman ${j1.pages}${partialTail(j1)})` : `Juz ${j1.juz} (1 Juz / ~23 halaman)`,
             pagesLabel: pagesText(j1), ayahRange: ayahText(j1),
-            startText: bStart.primary, startSub: bStart.secondary,
-            finishText: bFinish.primary, finishSub: bFinish.secondary,
-            // [FIX-P4-PARTIAL-ONLY-CUE] Juz dengan 1 halaman parsial saja sudah tampil di MULAI–SELESAI tanpa catatan berulang.
-            j1PartialNote: buildHiddenPartialsCue(j1.juz, isOnlyPartialPages(j1) ? [] : expandPageRuns(j1.pages), getPartialsOf(j1)),
-            dawnPartialNote: split.dawnPart.partialCue || '',
+            startText: spans[0].startText, startSub: spans[0].startSub,
+            finishText: spans[0].finishText, finishSub: spans[0].finishSub,
+            spans,
+            j1PartialNote: '',
+            dawnPartialNote: '',
             cumRanges: fullCumRangesOfJuz(j1),
             ...fullHighlightOfJuz(j1),
             dawnPart: split.dawnPart, maghribPart: split.maghribPart
@@ -7362,16 +7772,12 @@ const toFiniteNum = (v) => {
         const pagesHeader = isContiguous
           ? `Halaman ${j1.pages.split('–')[0]}–${j2.pages.split('–')[1]}`
           : `${pagesText(j1)} + ${pagesText(j2).replace('Mushaf ', '')}`;
-        const b1S = startBoundOfJuz(j1);
-        const b1F = finishBoundOfJuz(j1);
-        const b2S = startBoundOfJuz(j2);
-        const b2F = finishBoundOfJuz(j2);
-        const j1Ps = getPartialsOf(j1);
-        const j2Ps = getPartialsOf(j2);
-        // [FIX-P4-2JUZ-CUE] Pada 2 Juz/hari, Subuh menampilkan batas j1 (b1S->b1F), sehingga parsial di ekor j1
-        // tidak perlu diulang jika sudah ditunjukkan oleh SELESAI; hanya parsial tersembunyi/internal yang dicantumkan.
-        const j1PartialNote = buildHiddenPartialsCue(j1.juz, isOnlyPartialPages(j1) ? [] : expandPageRuns(j1.pages), j1Ps);
-        const j2PartialNote = buildHiddenPartialsCue(j2.juz, isOnlyPartialPages(j2) ? [] : expandPageRuns(j2.pages), j2Ps);
+        const j1Spans = buildSpansForRosterJuz(j1);
+        const j2Spans = buildSpansForRosterJuz(j2);
+        const combinedSpans = buildLineGroupSpans(
+          [...(isOnlyPartialPages(j1) ? [] : expandPageRuns(j1.pages)), ...(isOnlyPartialPages(j2) ? [] : expandPageRuns(j2.pages))],
+          [...getPartialsOf(j1), ...getPartialsOf(j2)]
+        );
         const dawnRanges = fullCumRangesOfJuz(j1);
         const magRanges = fullCumRangesOfJuz(j2);
         const dawnHl = fullHighlightOfJuz(j1);
@@ -7380,30 +7786,30 @@ const toFiniteNum = (v) => {
           cycleDay, cycleTotal: totalDays, count: 2, firstJuz: j1.juz, nextJuz: j2.juz + 1,
           juzLabel: juzHeader, pagesLabel: pagesHeader,
           ayahRange: `${ayahText(j1)} | ${ayahText(j2)}`,
-          startText: b1S.primary, startSub: b1S.secondary,
-          finishText: b2F.primary, finishSub: b2F.secondary,
-          j1PartialNote,
+          startText: combinedSpans[0].startText, startSub: combinedSpans[0].startSub,
+          finishText: combinedSpans[0].finishText, finishSub: combinedSpans[0].finishSub,
+          spans: combinedSpans,
+          j1PartialNote: '',
           cumRanges: mergeCumRanges([...dawnRanges, ...magRanges]),
           lineRanges: [...dawnHl.lineRanges, ...magHl.lineRanges],
           ayahCumRanges: mergeCumRanges([...dawnHl.ayahCumRanges, ...magHl.ayahCumRanges]),
-          dawnPart: { label: juzName(j1), pages: pagesText(j1), ayahRange: ayahText(j1), partialCue: j1PartialNote, startText: b1S.primary, startSub: b1S.secondary, finishText: b1F.primary, finishSub: b1F.secondary, cumRanges: dawnRanges, ...dawnHl },
-          maghribPart: { label: juzName(j2), pages: pagesText(j2), ayahRange: ayahText(j2), partialCue: j2PartialNote, startText: b2S.primary, startSub: b2S.secondary, finishText: b2F.primary, finishSub: b2F.secondary, cumRanges: magRanges, ...magHl }
+          dawnPart: { label: juzName(j1), pages: pagesText(j1), ayahRange: ayahText(j1), partialCue: '', startText: j1Spans[0].startText, startSub: j1Spans[0].startSub, finishText: j1Spans[0].finishText, finishSub: j1Spans[0].finishSub, spans: j1Spans, cumRanges: dawnRanges, ...dawnHl },
+          maghribPart: { label: juzName(j2), pages: pagesText(j2), ayahRange: ayahText(j2), partialCue: '', startText: j2Spans[0].startText, startSub: j2Spans[0].startSub, finishText: j2Spans[0].finishText, finishSub: j2Spans[0].finishSub, spans: j2Spans, cumRanges: magRanges, ...magHl }
         };
       }
 
       const j = roster[startIdx];
       const split = splitSingleJuz(j);
-      const bStart = startBoundOfJuz(j);
-      const bFinish = finishBoundOfJuz(j);
+      const spans = buildSpansForRosterJuz(j);
       return {
         cycleDay, cycleTotal: totalDays, count: 1, firstJuz: j.juz, nextJuz: j.juz + 1,
         juzLabel: j.isPartial ? `Juz ${j.juz} (halaman ${j.pages}${partialTail(j)})` : `Juz ${j.juz} (1 Juz / ~20 halaman)`,
         pagesLabel: pagesText(j), ayahRange: ayahText(j),
-        startText: bStart.primary, startSub: bStart.secondary,
-        finishText: bFinish.primary, finishSub: bFinish.secondary,
-        // [FIX-P4-PARTIAL-ONLY-CUE] Abaikan fullPgList bila seluruh halaman pada Juz berupa parsial.
-        j1PartialNote: buildHiddenPartialsCue(j.juz, isOnlyPartialPages(j) ? [] : expandPageRuns(j.pages), getPartialsOf(j)),
-        dawnPartialNote: split.dawnPart.partialCue || '',
+        startText: spans[0].startText, startSub: spans[0].startSub,
+        finishText: spans[0].finishText, finishSub: spans[0].finishSub,
+        spans,
+        j1PartialNote: '',
+        dawnPartialNote: '',
         cumRanges: fullCumRangesOfJuz(j),
         ...fullHighlightOfJuz(j),
         dawnPart: split.dawnPart, maghribPart: split.maghribPart
@@ -7497,6 +7903,17 @@ const toFiniteNum = (v) => {
         return 'Sabaq Dihentikan';
       };
 
+      const sabaqSingleSpan = sabaqDesc.startText && sabaqDesc.finishText
+        ? [{
+            startText: sabaqDesc.startText,
+            startSub: sabaqDesc.startSub,
+            finishText: sabaqDesc.finishText,
+            finishSub: sabaqDesc.finishSub,
+            startPage: sabaqDesc.startPage || sabaqDesc.approxPage || 1,
+            startRef: sabaqDesc.startRef || null
+          }]
+        : [];
+
       if (!isHifzActive) {
         // Mode Bacaan: 1 sesi bacaan Subuh tanpa Manzil, Sabqi, audit Minggu, atau freeze.
         const sabaqCumRanges = getSabaqCumRanges(sabaqState);
@@ -7512,6 +7929,7 @@ const toFiniteNum = (v) => {
           targetStartSub: sabaqDesc.startSub,
           targetFinish: sabaqDesc.finishText,
           targetFinishSub: sabaqDesc.finishSub,
+          targetSpans: sabaqSingleSpan,
           maxDays: 1,
           displayDay: 1,
           totalSteps: 1,
@@ -7526,6 +7944,7 @@ const toFiniteNum = (v) => {
               startSub: sabaqDesc.startSub,
               finishText: sabaqDesc.finishText,
               finishSub: sabaqDesc.finishSub,
+              spans: sabaqSingleSpan,
               cue: readingCue,
               cumRanges: sabaqCumRanges,
               lineRanges: sabaqHl.lineRanges,
@@ -7542,6 +7961,7 @@ const toFiniteNum = (v) => {
 
       const sabqiText = formatRolling7DaySabqi(appState.sabqiHistory, sabaqState);
       const sabqiInfo = getSabqiRangeSummary(appState.sabqiHistory, sabaqState);
+      const sabqiSpans = sabqiInfo.spans || [];
       const sunAuditOnly = isSunday && !sabaqState.sundayNewSabaq;
 
       if (p === 3) {
@@ -7583,10 +8003,7 @@ const toFiniteNum = (v) => {
 
         let dawnPageCount = slice.pages.length;
         let dawnTarget = manzilDesc;
-        let dawnStart = null;
-        let dawnStartSub = null;
-        let dawnFinish = null;
-        let dawnFinishSub = null;
+        let dawnSpans = [];
         let dawnCue = '';
         let dawnCumRanges = [];
         let dawnLineRanges = [];
@@ -7595,21 +8012,11 @@ const toFiniteNum = (v) => {
 
         if (slice.poolSize === 0) {
           if (unlistedPartials.length) {
-            const firstP = unlistedPartials[0];
-            const lastP = unlistedPartials[unlistedPartials.length - 1];
-            const pS = formatPageLineBoundary(firstP.page, getPartialStartLine(firstP), true);
-            const pF = formatPageLineBoundary(lastP.page, getPartialEndLine(lastP), false);
-            dawnStart = pS.primary;
-            dawnStartSub = pS.secondary;
-            dawnFinish = pF.primary;
-            dawnFinishSub = pF.secondary;
+            dawnSpans = buildLineGroupSpans([], unlistedPartials);
             dawnCumRanges = getPagesAndPartialsCumRanges([], unlistedPartials);
             const pHl = getPagesAndPartialsHighlight([], unlistedPartials);
             dawnLineRanges = pHl.lineRanges;
             dawnAyahCumRanges = pHl.ayahCumRanges;
-            dawnCue = unlistedPartials.length > 1
-              ? unlistedPartials.map((ps) => `Halaman ${ps.page} (${ps.label})`).join(' & ')
-              : '';
           } else {
             dawnCue = 'Belum ada Manzil · Selesaikan Sabqi 7 hari atau isi Juz Hafalan Lama.';
           }
@@ -7622,32 +8029,11 @@ const toFiniteNum = (v) => {
           const magRun = groupPageRuns(magPages);
           const dawnAttached = sliceAttached.filter((ps) => dawnPages.includes(attachPageFor(ps.page)));
           const magAttached = sliceAttached.filter((ps) => !dawnAttached.includes(ps));
-          const dawnEndAttach = dawnAttached.find((ps) => ps.page === dawnPages[dawnPages.length - 1] + 1 && !lvCtx.pool.includes(ps.page));
-          const magEndAttach = magAttached.find((ps) => ps.page === magPages[magPages.length - 1] + 1 && !lvCtx.pool.includes(ps.page));
-          const dawnExtras = dawnAttached.filter((ps) => ps !== dawnEndAttach);
           const magPartialNote = formatPartialsNote(magAttached, true);
           const magShortNote = formatPartialsNote(magAttached, false);
 
-          const dawnLeadAttach = (dawnAttached.length && dawnAttached[0].page < dawnPages[0] && !lvCtx.pool.includes(dawnAttached[0].page)) ? dawnAttached[0] : null;
-          const magLeadAttach = (magAttached.length && magAttached[0].page < magPages[0] && !lvCtx.pool.includes(magAttached[0].page)) ? magAttached[0] : null;
-          // [FIX-LEAD-PARTIAL-CUE] Jangan membuang dawnLeadAttach / leadAttached dari catatan cue karena batas akhir halaman parsial awal
-          // (mis. Baris 1–8) tidak terlihat di kotak MULAI (selalu Baris 1) maupun SELESAI; hanya tailAttached yang batas akhirnya sudah tampil di SELESAI.
-          const magHiddenPartials = magAttached.filter((ps) => ps !== magEndAttach);
-          const dS = formatPageLineBoundary(dawnLeadAttach ? dawnLeadAttach.page : dawnPages[0], dawnLeadAttach ? getPartialStartLine(dawnLeadAttach) : 1, true);
-          const dLastPg = dawnPages[dawnPages.length - 1];
-          const dF = dawnEndAttach
-            ? formatPageLineBoundary(dawnEndAttach.page, getPartialEndLine(dawnEndAttach), false)
-            : formatPageLineBoundary(dLastPg, getPageLineBounds(dLastPg).totalLines, false);
-          const mS = formatPageLineBoundary(magLeadAttach ? magLeadAttach.page : magPages[0], magLeadAttach ? getPartialStartLine(magLeadAttach) : 1, true);
-          const mLastPg = magPages[magPages.length - 1];
-          const mF = magEndAttach
-            ? formatPageLineBoundary(magEndAttach.page, getPartialEndLine(magEndAttach), false)
-            : formatPageLineBoundary(mLastPg, getPageLineBounds(mLastPg).totalLines, false);
-
-          dawnStart = dS.primary;
-          dawnStartSub = dS.secondary;
-          dawnFinish = dF.primary;
-          dawnFinishSub = dF.secondary;
+          dawnSpans = buildLineGroupSpans(dawnPages, dawnAttached);
+          const magSpans = buildLineGroupSpans(magPages, magAttached);
           dawnCumRanges = getPagesAndPartialsCumRanges(dawnPages, dawnAttached);
           const dawnHl = getPagesAndPartialsHighlight(dawnPages, dawnAttached);
           dawnLineRanges = dawnHl.lineRanges;
@@ -7657,40 +8043,29 @@ const toFiniteNum = (v) => {
             label: `Halaman ${magRun}${magPartialNote}`,
             pages: `Halaman ${magRun}${magShortNote}`,
             ayahRange: `${magPages.length} halaman setelah Maghrib${magPartialNote}`,
-            partialCue: magHiddenPartials.length
-              ? `Termasuk ${magHiddenPartials.map((ps) => `halaman ${ps.page} (${ps.label})`).join(' & ')}.`
-              : '',
-            startText: mS.primary,
-            startSub: mS.secondary,
-            finishText: mF.primary,
-            finishSub: mF.secondary,
+            partialCue: '',
+            startText: magSpans.length ? magSpans[0].startText : null,
+            startSub: magSpans.length ? magSpans[0].startSub : null,
+            finishText: magSpans.length ? magSpans[0].finishText : null,
+            finishSub: magSpans.length ? magSpans[0].finishSub : null,
+            spans: magSpans,
             cumRanges: getPagesAndPartialsCumRanges(magPages, magAttached),
             ...getPagesAndPartialsHighlight(magPages, magAttached)
           };
-          dawnCue = dawnExtras.length
-            ? `Subuh${formatPartialsNote(dawnExtras, true)} · Maghrib · ${maghribPart.label}.`
-            : `Maghrib · ${maghribPart.label}.`;
+          dawnCue = `Maghrib · ${maghribPart.label}.`;
         } else {
-          const leadAttached = (sliceAttached.length && sliceAttached[0].page < slice.pages[0] && !lvCtx.pool.includes(sliceAttached[0].page)) ? sliceAttached[0] : null;
-          const fullStart = formatPageLineBoundary(leadAttached ? leadAttached.page : slice.pages[0], leadAttached ? getPartialStartLine(leadAttached) : 1, true);
-          const tailAttached = sliceAttached.find((ps) => ps.page === slice.pages[slice.pages.length - 1] + 1 && !lvCtx.pool.includes(ps.page));
-          const nonTailExtras = sliceAttached.filter((ps) => ps !== tailAttached);
-          const sLastPg = slice.pages[slice.pages.length - 1];
-          const fullFinish = tailAttached
-            ? formatPageLineBoundary(tailAttached.page, getPartialEndLine(tailAttached), false)
-            : formatPageLineBoundary(sLastPg, getPageLineBounds(sLastPg).totalLines, false);
-          dawnStart = fullStart.primary;
-          dawnStartSub = fullStart.secondary;
-          dawnFinish = fullFinish.primary;
-          dawnFinishSub = fullFinish.secondary;
+          dawnSpans = buildLineGroupSpans(slice.pages, sliceAttached);
           dawnCumRanges = getPagesAndPartialsCumRanges(slice.pages, sliceAttached);
           const fullHl = getPagesAndPartialsHighlight(slice.pages, sliceAttached);
           dawnLineRanges = fullHl.lineRanges;
           dawnAyahCumRanges = fullHl.ayahCumRanges;
-          dawnCue = nonTailExtras.length
-            ? `Putar ${slice.count} halaman/hari${formatPartialsNote(nonTailExtras, true)}.`
-            : '';
+          dawnCue = '';
         }
+
+        const dawnStart = dawnSpans.length ? dawnSpans[0].startText : null;
+        const dawnStartSub = dawnSpans.length ? dawnSpans[0].startSub : null;
+        const dawnFinish = dawnSpans.length ? dawnSpans[0].finishText : null;
+        const dawnFinishSub = dawnSpans.length ? dawnSpans[0].finishSub : null;
 
         const sabqiCumRanges = getSabqiListCumRanges(appState.sabqiHistory, sabaqState);
         const sabqiHl = getSabqiListHighlight(appState.sabqiHistory, sabaqState);
@@ -7702,6 +8077,7 @@ const toFiniteNum = (v) => {
         let stelvStartSub = sabaqDesc.startSub;
         let stelvFinish = sabaqDesc.finishText;
         let stelvFinishSub = sabaqDesc.finishSub;
+        let stelvSpans = sabaqSingleSpan;
         let stelvCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
         let stelvCumRanges = sabaqCumRanges;
         let stelvLineRanges = sabaqHl.lineRanges;
@@ -7712,6 +8088,7 @@ const toFiniteNum = (v) => {
         let rxTargetStartSub = sabaqDesc.startSub;
         let rxTargetFinish = sabaqDesc.finishText;
         let rxTargetFinishSub = sabaqDesc.finishSub;
+        let rxTargetSpans = sabaqSingleSpan;
 
         if (isFrozen) {
           skipStelv = true;
@@ -7720,6 +8097,7 @@ const toFiniteNum = (v) => {
           rxTargetStartSub = null;
           rxTargetFinish = null;
           rxTargetFinishSub = null;
+          rxTargetSpans = [];
         } else if (sunAuditOnly && !sabaqDesc.isCompleted) {
           stelvLabel = '3. AUDIT PEKANAN MINGGU (0 SABAQ BARU)';
           stelvTarget = `Audit Sabqi 7 Hari (${sabqiText}) · Berikutnya: ${sabaqDesc.unitShort}`;
@@ -7727,6 +8105,7 @@ const toFiniteNum = (v) => {
           stelvStartSub = sabqiInfo.startSub;
           stelvFinish = sabqiInfo.finishText;
           stelvFinishSub = sabqiInfo.finishSub;
+          stelvSpans = sabqiSpans;
           stelvCumRanges = sabqiCumRanges;
           stelvLineRanges = sabqiHl.lineRanges;
           stelvAyahCumRanges = sabqiHl.ayahCumRanges;
@@ -7738,6 +8117,7 @@ const toFiniteNum = (v) => {
           rxTargetStartSub = sabqiInfo.startSub;
           rxTargetFinish = sabqiInfo.finishText;
           rxTargetFinishSub = sabqiInfo.finishSub;
+          rxTargetSpans = sabqiSpans;
         }
 
         const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
@@ -7761,6 +8141,7 @@ const toFiniteNum = (v) => {
             startSub: dawnStartSub,
             finishText: dawnFinish,
             finishSub: dawnFinishSub,
+            spans: dawnSpans,
             cue: dawnCue,
             cumRanges: dawnCumRanges,
             lineRanges: dawnLineRanges,
@@ -7776,6 +8157,7 @@ const toFiniteNum = (v) => {
             startSub: sabqiInfo.startSub,
             finishText: sabqiInfo.finishText,
             finishSub: sabqiInfo.finishSub,
+            spans: sabqiSpans,
             cue: sabqiInfo.startText ? '' : sabqiInfo.summary,
             cumRanges: sabqiCumRanges,
             lineRanges: sabqiHl.lineRanges,
@@ -7793,6 +8175,7 @@ const toFiniteNum = (v) => {
             startSub: stelvStartSub,
             finishText: stelvFinish,
             finishSub: stelvFinishSub,
+            spans: stelvSpans,
             cue: stelvCue,
             cumRanges: stelvCumRanges,
             lineRanges: stelvLineRanges,
@@ -7800,7 +8183,7 @@ const toFiniteNum = (v) => {
           });
         }
 
-        return { phase: 3, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
+        return { phase: 3, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
       }
 
       const pace = hvPace();
@@ -7819,6 +8202,7 @@ const toFiniteNum = (v) => {
       let stelvStartSub = sabaqDesc.startSub;
       let stelvFinish = sabaqDesc.finishText;
       let stelvFinishSub = sabaqDesc.finishSub;
+      let stelvSpans = sabaqSingleSpan;
       let stelvCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
       let stelvCumRanges = sabaqCumRanges;
       let stelvLineRanges = sabaqHl.lineRanges;
@@ -7829,6 +8213,7 @@ const toFiniteNum = (v) => {
       let rxTargetStartSub = sabaqDesc.startSub;
       let rxTargetFinish = sabaqDesc.finishText;
       let rxTargetFinishSub = sabaqDesc.finishSub;
+      let rxTargetSpans = sabaqSingleSpan;
 
       if (isFrozen) {
         skipStelv = true;
@@ -7837,6 +8222,7 @@ const toFiniteNum = (v) => {
         rxTargetStartSub = null;
         rxTargetFinish = null;
         rxTargetFinishSub = null;
+        rxTargetSpans = [];
       } else if (sunAuditOnly && !sabaqDesc.isCompleted) {
         stelvLabel = '3. AUDIT PEKANAN MINGGU (0 SABAQ BARU)';
         stelvTarget = `Audit Sabqi 7 Hari (${sabqiText}) · Berikutnya: ${sabaqDesc.unitShort}`;
@@ -7844,6 +8230,7 @@ const toFiniteNum = (v) => {
         stelvStartSub = sabqiInfo.startSub;
         stelvFinish = sabqiInfo.finishText;
         stelvFinishSub = sabqiInfo.finishSub;
+        stelvSpans = sabqiSpans;
         stelvCumRanges = sabqiCumRanges;
         stelvLineRanges = sabqiHl.lineRanges;
         stelvAyahCumRanges = sabqiHl.ayahCumRanges;
@@ -7856,6 +8243,7 @@ const toFiniteNum = (v) => {
         rxTargetStartSub = sabqiInfo.startSub;
         rxTargetFinish = sabqiInfo.finishText;
         rxTargetFinishSub = sabqiInfo.finishSub;
+        rxTargetSpans = sabqiSpans;
       } else {
         targetShort = hv.count > 0 ? `${sabaqDesc.unitShort} + Manzil ${hv.juzLabel}` : sabaqDesc.unitShort;
       }
@@ -7868,23 +8256,19 @@ const toFiniteNum = (v) => {
       const manzilStepTarget = hasMaghrib
         ? formatManzilReadingTarget(hv.dawnPart.label, hv.dawnPart.pages, hv.dawnPart.ayahRange)
         : formatManzilReadingTarget(hv.juzLabel, hv.pagesLabel, hv.ayahRange);
-      const manzilStepStart = hv.count === 0 ? null : (hasMaghrib ? hv.dawnPart.startText : hv.startText);
-      const manzilStepStartSub = hv.count === 0 ? null : (hasMaghrib ? hv.dawnPart.startSub : hv.startSub);
-      const manzilStepFinish = hv.count === 0 ? null : (hasMaghrib ? hv.dawnPart.finishText : hv.finishText);
-      const manzilStepFinishSub = hv.count === 0 ? null : (hasMaghrib ? hv.dawnPart.finishSub : hv.finishSub);
+      const manzilSpans = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.spans || []) : (hv.spans || []));
+      const manzilStepStart = manzilSpans.length ? manzilSpans[0].startText : null;
+      const manzilStepStartSub = manzilSpans.length ? manzilSpans[0].startSub : null;
+      const manzilStepFinish = manzilSpans.length ? manzilSpans[0].finishText : null;
+      const manzilStepFinishSub = manzilSpans.length ? manzilSpans[0].finishSub : null;
       const manzilCumRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.cumRanges || []) : (hv.cumRanges || []));
       const manzilLineRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.lineRanges || []) : (hv.lineRanges || []));
       const manzilAyahCumRanges = hv.count === 0 ? [] : (hasMaghrib ? (hv.dawnPart.ayahCumRanges || []) : (hv.ayahCumRanges || []));
-      // [FIX-P4-DAWN-PARTIAL-CUE] Saat mode 1 Juz dipecah Subuh+Maghrib, pakai dawnPartialNote (meski kosong)
-      // agar parsial yang hanya ada di porsi Maghrib tidak tampil pada kartu Subuh.
-      const hvPartialCue = hasMaghrib
-        ? (hv.dawnPartialNote !== undefined ? hv.dawnPartialNote : (hv.j1PartialNote || ''))
-        : (hv.j1PartialNote || '');
       const manzilStepCue = hv.count === 0
         ? 'Belum ada Juz di Manzil · Selesaikan Sabqi 7 hari atau isi Juz Hafalan Lama.'
         : (hasMaghrib
-            ? [hvPartialCue, `Maghrib · ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages)}.`].filter(Boolean).join(' ')
-            : hvPartialCue);
+            ? `Maghrib · ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages)}.`
+            : '');
 
       const hasManzilTargetHv = hv.count > 0;
       const validSabqiCountHv = getValidSabqiHistory(appState.sabqiHistory, sabaqState).length;
@@ -7900,6 +8284,7 @@ const toFiniteNum = (v) => {
           startSub: manzilStepStartSub,
           finishText: manzilStepFinish,
           finishSub: manzilStepFinishSub,
+          spans: manzilSpans,
           cue: manzilStepCue,
           cumRanges: manzilCumRanges,
           lineRanges: manzilLineRanges,
@@ -7915,6 +8300,7 @@ const toFiniteNum = (v) => {
           startSub: sabqiInfo.startSub,
           finishText: sabqiInfo.finishText,
           finishSub: sabqiInfo.finishSub,
+          spans: sabqiSpans,
           cue: sabqiInfo.startText ? '' : sabqiInfo.summary,
           cumRanges: sabqiCumRanges,
           lineRanges: sabqiHl.lineRanges,
@@ -7932,6 +8318,7 @@ const toFiniteNum = (v) => {
           startSub: stelvStartSub,
           finishText: stelvFinish,
           finishSub: stelvFinishSub,
+          spans: stelvSpans,
           cue: stelvCue,
           cumRanges: stelvCumRanges,
           lineRanges: stelvLineRanges,
@@ -7939,7 +8326,7 @@ const toFiniteNum = (v) => {
         });
       }
 
-      return { phase: 4, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
+      return { phase: 4, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
     }
 
     function formatManzilTargetHeader(label, pages) {
@@ -8754,6 +9141,7 @@ const toFiniteNum = (v) => {
         hifzTargetStartSub: isHifzActive ? null : (hifz.targetStartSub || null),
         hifzTargetFinish: isHifzActive ? null : (hifz.targetFinish || null),
         hifzTargetFinishSub: isHifzActive ? null : (hifz.targetFinishSub || null),
+        hifzTargetSpans: isHifzActive ? [] : (Array.isArray(hifz.targetSpans) ? hifz.targetSpans : []),
         isPrimaryHifz: isHifzActive
       };
 
@@ -8793,7 +9181,8 @@ const toFiniteNum = (v) => {
           hifzTargetStart: hifz.maghribPart.startText || null,
           hifzTargetStartSub: hifz.maghribPart.startSub || null,
           hifzTargetFinish: hifz.maghribPart.finishText || null,
-          hifzTargetFinishSub: hifz.maghribPart.finishSub || null
+          hifzTargetFinishSub: hifz.maghribPart.finishSub || null,
+          hifzTargetSpans: Array.isArray(hifz.maghribPart.spans) ? hifz.maghribPart.spans : []
         };
         resolvedMap[magBlockId] = maghribBlock;
       }
@@ -8905,11 +9294,12 @@ const toFiniteNum = (v) => {
           compressedFromMins: null,
           isDeferred: false,
           isCompleted: sameCompletedDate && completedSet.has(blk.id),
-          hifzTarget: blk.includeHifzTarget ? hifz.targetShort : null,
+         hifzTarget: blk.includeHifzTarget ? hifz.targetShort : null,
           hifzTargetStart: blk.includeHifzTarget ? (hifz.targetStart || null) : null,
           hifzTargetStartSub: blk.includeHifzTarget ? (hifz.targetStartSub || null) : null,
           hifzTargetFinish: blk.includeHifzTarget ? (hifz.targetFinish || null) : null,
-          hifzTargetFinishSub: blk.includeHifzTarget ? (hifz.targetFinishSub || null) : null
+          hifzTargetFinishSub: blk.includeHifzTarget ? (hifz.targetFinishSub || null) : null,
+          hifzTargetSpans: blk.includeHifzTarget && Array.isArray(hifz.targetSpans) ? hifz.targetSpans : []
         };
         resolvedMap[item.id] = item;
         resolvedCustom.push(item);
@@ -9593,6 +9983,7 @@ const toFiniteNum = (v) => {
       scheduleWarnBanner: document.getElementById('scheduleWarnBanner'),
       scheduleWarnText: document.getElementById('scheduleWarnText'),
       scheduleWarnActionText: document.getElementById('scheduleWarnActionText'),
+      shellLogBox: document.getElementById('shellLogBox'),
       shellBlockFixed: document.getElementById('shellBlockFixed'),
       blockTitle: document.getElementById('blockTitle'),
 
@@ -9603,6 +9994,7 @@ const toFiniteNum = (v) => {
       stepBarFill: document.getElementById('stepBarFill'),
       subStepLabel: document.getElementById('subStepLabel'),
       subStepStartFinish: document.getElementById('subStepStartFinish'),
+      subStepStartPill: document.getElementById('subStepStartPill'),
       subStepStartVal: document.getElementById('subStepStartVal'),
       subStepStartSub: document.getElementById('subStepStartSub'),
       subStepFinishVal: document.getElementById('subStepFinishVal'),
@@ -9614,6 +10006,7 @@ const toFiniteNum = (v) => {
       prescriptionKicker: document.getElementById('prescriptionKicker'),
       hifzPrescriptionText: document.getElementById('hifzPrescriptionText'),
       rxStartFinish: document.getElementById('rxStartFinish'),
+      rxStartPill: document.getElementById('rxStartPill'),
       rxStartVal: document.getElementById('rxStartVal'),
       rxStartSub: document.getElementById('rxStartSub'),
       rxFinishVal: document.getElementById('rxFinishVal'),
@@ -9628,9 +10021,18 @@ const toFiniteNum = (v) => {
       windowSubtimerKicker: document.getElementById('windowSubtimerKicker'),
       windowSubtimerVal: document.getElementById('windowSubtimerVal'),
 
+      previewSpanNavRow: document.getElementById('previewSpanNavRow'),
+      previewSpanPrevBtn: document.getElementById('previewSpanPrevBtn'),
+      previewSpanNextBtn: document.getElementById('previewSpanNextBtn'),
+      primaryActionRow: document.getElementById('primaryActionRow'),
+      primaryInlinePrevBtn: document.getElementById('primaryInlinePrevBtn'),
       primaryActionBtn: document.getElementById('primaryActionBtn'),
+      primaryInlineNextBtn: document.getElementById('primaryInlineNextBtn'),
       dawnStepChoiceGroup: document.getElementById('dawnStepChoiceGroup'),
+      dawnChoicePrimaryRow: document.getElementById('dawnChoicePrimaryRow'),
+      dawnSpanPrevBtn: document.getElementById('dawnSpanPrevBtn'),
       dawnStepPassBtn: document.getElementById('dawnStepPassBtn'),
+      dawnSpanNextBtn: document.getElementById('dawnSpanNextBtn'),
       dawnStepRepeatBtn: document.getElementById('dawnStepRepeatBtn'),
       gateActionGroup: document.getElementById('gateActionGroup'),
       gatePassBtn: document.getElementById('gatePassBtn'),
@@ -9816,11 +10218,17 @@ const toFiniteNum = (v) => {
       return effectiveTheme;
     }
 
-    let lastRenderedBlockId = null;
+   let lastRenderedBlockId = null;
     let lastRenderContext = null;
     let lastRenderedMinuteKey = '';
     let toastTimeout = null;
     let previewSubStep = 0;
+    // [MULTI-SPAN-STATE] Menyimpan indeks rentang yang sedang dilihat pada langkah/blok saat ini (direset ke 0 tiap ganti konteks).
+    // Ubah SHOW_SPAN_NAV_BEFORE_START ke true jika ingin menampilkan < / > juga saat menunggu ketuk MULAI LANGKAH.
+    const SHOW_SPAN_NAV_BEFORE_START = false;
+    let activeSpanIndex = 0;
+    let lastSpanContextKey = '';
+    let lastRenderedSpanMeta = { spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'step' };
     let activeSettingsCategory = 'schedule';
     let activeHifzListTab = 'sabqi';
 
@@ -10142,6 +10550,9 @@ const toFiniteNum = (v) => {
       dom.blockTitle.textContent = block.title;
 
       const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
+      let currentDisplaySpans = [];
+      let isAuditStep3Displayed = false;
+
       if (showStepperPreview) {
         dom.hifzStepperContainer.classList.remove('hidden');
         dom.standardDetailContainer.classList.add('hidden');
@@ -10155,26 +10566,43 @@ const toFiniteNum = (v) => {
           : Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
 
         const stepData = activeHifz.steps[shownStepIdx];
+        isAuditStep3Displayed = Boolean(shownStepIdx === 2 && String(stepData.label || '').includes('AUDIT'));
         dom.subStepLabel.textContent = isPreviewingNext
           ? `${stepData.label} · PRATINJAU ${shownStepIdx + 1}/${activeHifz.totalSteps}`
           : stepData.label;
 
         dom.substepCard.classList.toggle('is-preview-tap', isPreviewingNext && activeHifz.totalSteps > 1);
 
-        const hasStepBounds = Boolean(stepData.startText && stepData.finishText);
+        const stepSpans = Array.isArray(stepData.spans) && stepData.spans.length
+          ? stepData.spans
+          : (stepData.startText && stepData.finishText
+              ? [{ startText: stepData.startText, startSub: stepData.startSub, finishText: stepData.finishText, finishSub: stepData.finishSub, startPage: null, startRef: null }]
+              : []);
+        const spanCtxKey = `step:${block.id}:${selection.status}:${shownStepIdx}:${stepSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+        if (spanCtxKey !== lastSpanContextKey) {
+          activeSpanIndex = 0;
+          lastSpanContextKey = spanCtxKey;
+        }
+        if (activeSpanIndex >= stepSpans.length) activeSpanIndex = Math.max(0, stepSpans.length - 1);
+        const curSpan = stepSpans[activeSpanIndex] || null;
+        currentDisplaySpans = stepSpans;
+        lastRenderedSpanMeta = { spans: stepSpans, spanIndex: activeSpanIndex, activeSpan: curSpan, stepOrBlock: 'step' };
+
+        const hasStepBounds = Boolean(curSpan && curSpan.startText && curSpan.finishText);
         if (hasStepBounds) {
-          dom.subStepStartVal.textContent = stepData.startText;
-          if (dom.subStepStartSub) dom.subStepStartSub.textContent = stepData.startSub || '';
-          dom.subStepFinishVal.textContent = stepData.finishText;
-          if (dom.subStepFinishSub) dom.subStepFinishSub.textContent = stepData.finishSub || '';
+          dom.subStepStartVal.textContent = curSpan.startText;
+          if (dom.subStepStartSub) dom.subStepStartSub.textContent = curSpan.startSub || '';
+          dom.subStepFinishVal.textContent = curSpan.finishText;
+          if (dom.subStepFinishSub) dom.subStepFinishSub.textContent = curSpan.finishSub || '';
           dom.subStepStartFinish.classList.remove('hidden');
         } else {
           dom.subStepStartFinish.classList.add('hidden');
         }
         if (dom.subStepNote) {
           const cueStr = String(stepData.cue || '').trim();
-          // [FIX-MULTIPARTIAL-NOTE] Izinkan catatan multi-parsial tanpa pool penuh ('Halaman X (...) & Halaman Y (...)') tampil di bawah sf-grid.
-          const shouldShowNote = !hasStepBounds|| cueStr.includes('⚠')|| cueStr.startsWith('Target ·')|| cueStr.startsWith('Maghrib ·')|| cueStr.startsWith('Termasuk ')|| cueStr.includes('+ halaman')|| cueStr.includes('selesai')|| (cueStr.startsWith('Halaman ') && cueStr.includes(' & '));
+          // [MULTI-SPAN-NOTE] Catatan khusus halaman parsial dihapus karena tiap rentang terpisah tampil pada layarnya sendiri;
+          // pertahankan hanya catatan penting non-parsial (kosong, ⚠ pace, Target ·, Maghrib ·, atau selesai).
+          const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai');
           const rawNoteText = !hasStepBounds
             ? (cueStr || stepData.target || 'Belum ada antrean baru')
             : cueStr;
@@ -10201,7 +10629,6 @@ const toFiniteNum = (v) => {
           const mGateStatus = getDailyManzilStatus(appState, now);
           const sGateStatus = getDailySabqiStatus(appState);
           const validSabqiCount = sGateStatus.validSabqiCount;
-          const sabqiFailed = Boolean(appState.sabqiFailedToday);
           const manualFrozen = Boolean(appState.sabaqManualFrozen);
           const frozenNow = Boolean(appState.sabaqFrozen);
           const sabaqStopped = mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || frozenNow;
@@ -10210,17 +10637,16 @@ const toFiniteNum = (v) => {
           dom.blockProtocol.classList.toggle('is-preview-box', false);
 
           const hasAnyManzilToday = mGateStatus.hasDawnManzil || mGateStatus.hasMaghribManzil;
-          // [FIX-GATE-TARGET-EXISTENCE] Pastikan label gerbang 'diulang besok' hanya menyebut Manzil/Sabqi yang benar-benar ada hari ini,
-          // sehingga penghapusan priorJuzList atau penyempitan rentang Sabqi tidak menyisakan klaim palsu.
           const effManzilNotPassed = hasAnyManzilToday && mGateStatus.manzilNotPassed;
           const effSabqiNotPassed = validSabqiCount > 0 && sGateStatus.sabqiNotPassed;
           if (sabaqStopped) {
+            lastRenderedSpanMeta = { spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' };
+            lastSpanContextKey = `gate:stopped:${block.id}`;
+            activeSpanIndex = 0;
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = 'HAFALAN BARU DIHENTIKAN';
             dom.blockProtocol.textContent = '';
-            // [FIX-OPTION-A-LABELS] Pertahankan Option A ringkas; saat Sabqi ada & belum selesai/gagal (effSabqiNotPassed),
-            // tampilkan template 'Manzil dan Sabqi diulang besok.' / 'Sabqi diulang besok.', serta pertahankan pengingat Pengaturan jika manualFrozen.
             const manualSuffix = manualFrozen ? ' Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.' : '';
             if (!effManzilNotPassed && !effSabqiNotPassed) {
               const coreMsg = (sGateStatus.sabqiDone && validSabqiCount > 0)
@@ -10249,6 +10675,9 @@ const toFiniteNum = (v) => {
               dom.hifzPrescriptionText.textContent = `${coreMsg}${manualSuffix}`;
             }
           } else if (curGateDesc.isCompleted) {
+            lastRenderedSpanMeta = { spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' };
+            lastSpanContextKey = `gate:done:${block.id}`;
+            activeSpanIndex = 0;
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET HAFALAN SELESAI';
@@ -10261,6 +10690,9 @@ const toFiniteNum = (v) => {
                   : 'Target hafalan dan Sabqi sudah lulus ke Manzil.');
             dom.blockProtocol.textContent = 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
           } else if (sunAuditOnly) {
+            lastRenderedSpanMeta = { spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' };
+            lastSpanContextKey = `gate:audit:${block.id}`;
+            activeSpanIndex = 0;
             dom.rxStartFinish.classList.add('hidden');
             dom.hifzPrescriptionText.classList.remove('hidden');
             dom.prescriptionKicker.textContent = 'EVALUASI PEKANAN MINGGU';
@@ -10271,6 +10703,12 @@ const toFiniteNum = (v) => {
             else dom.blockProtocol.textContent = 'Belum ada antrean Sabqi atau Manzil.';
           } else {
             const hasGateRxBounds = Boolean(curGateDesc.startText && curGateDesc.finishText);
+            const gateSpan = hasGateRxBounds
+              ? [{ startText: curGateDesc.startText, startSub: curGateDesc.startSub, finishText: curGateDesc.finishText, finishSub: curGateDesc.finishSub, startPage: curGateDesc.startPage || curGateDesc.approxPage || 1, startRef: curGateDesc.startRef || null }]
+              : [];
+            lastSpanContextKey = `gate:sabaq:${curGateDesc.startText}:${curGateDesc.finishText}`;
+            activeSpanIndex = 0;
+            lastRenderedSpanMeta = { spans: gateSpan, spanIndex: 0, activeSpan: gateSpan[0] || null, stepOrBlock: 'rx' };
             dom.prescriptionKicker.textContent = 'EVALUASI HAFALAN BARU (SABAQ)';
             dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(curGateDesc.unitFull || curGateDesc.unitShort);
             dom.hifzPrescriptionText.classList.toggle('hidden', hasGateRxBounds);
@@ -10283,7 +10721,6 @@ const toFiniteNum = (v) => {
             } else {
               dom.rxStartFinish.classList.add('hidden');
             }
-            // [UI-B2A] Cukup gunakan judul blok (#blockTitle) tanpa mengulang teks evaluasi di #blockProtocol.
             dom.blockProtocol.textContent = '';
           }
         } else {
@@ -10293,6 +10730,24 @@ const toFiniteNum = (v) => {
           const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
           const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
           const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
+          const rawRxSpans = sleepReadPreview
+            ? (Array.isArray(activeHifz.targetSpans) ? activeHifz.targetSpans : [])
+            : (Array.isArray(block.hifzTargetSpans) ? block.hifzTargetSpans : []);
+          const rxSpans = rawRxSpans.length
+            ? rawRxSpans
+            : (effTargetStart && effTargetFinish
+                ? [{ startText: effTargetStart, startSub: effTargetStartSub, finishText: effTargetFinish, finishSub: effTargetFinishSub, startPage: null, startRef: null }]
+                : []);
+          const rxCtxKey = `rx:${block.id}:${selection.status}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+          if (rxCtxKey !== lastSpanContextKey) {
+            activeSpanIndex = 0;
+            lastSpanContextKey = rxCtxKey;
+          }
+          if (activeSpanIndex >= rxSpans.length) activeSpanIndex = Math.max(0, rxSpans.length - 1);
+          const curRxSpan = rxSpans[activeSpanIndex] || null;
+          currentDisplaySpans = rxSpans;
+          lastRenderedSpanMeta = { spans: rxSpans, spanIndex: activeSpanIndex, activeSpan: curRxSpan, stepOrBlock: 'rx' };
+
           // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
           const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
           const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
@@ -10302,7 +10757,7 @@ const toFiniteNum = (v) => {
           dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
 
           if (effTarget) {
-            const hasRxBounds = Boolean(effTargetStart && effTargetFinish);
+            const hasRxBounds = Boolean(curRxSpan && curRxSpan.startText && curRxSpan.finishText);
             dom.hifzPrescriptionBox.classList.remove('hidden');
             dom.prescriptionKicker.textContent = sleepReadPreview
               ? (isReadBlockDone
@@ -10318,10 +10773,10 @@ const toFiniteNum = (v) => {
             dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
             dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
             if (hasRxBounds) {
-              dom.rxStartVal.textContent = effTargetStart;
-              if (dom.rxStartSub) dom.rxStartSub.textContent = effTargetStartSub || '';
-              dom.rxFinishVal.textContent = effTargetFinish;
-              if (dom.rxFinishSub) dom.rxFinishSub.textContent = effTargetFinishSub || '';
+              dom.rxStartVal.textContent = curRxSpan.startText;
+              if (dom.rxStartSub) dom.rxStartSub.textContent = curRxSpan.startSub || '';
+              dom.rxFinishVal.textContent = curRxSpan.finishText;
+              if (dom.rxFinishSub) dom.rxFinishSub.textContent = curRxSpan.finishSub || '';
               dom.rxStartFinish.classList.remove('hidden');
             } else {
               dom.rxStartFinish.classList.add('hidden');
@@ -10338,11 +10793,22 @@ const toFiniteNum = (v) => {
       }
 
       // [UI-HOME-FIXED-BLOCK] Sembunyikan wrapper Block saat kedua kontainer kosong (aktivitas non-target)
-      // agar tidak menambah jarak ganda di atas kotak deskripsi .shell-main.
+      // agar tidak menambah jarak ganda di atas kotak log .shell-main.
       if (dom.shellBlockFixed) {
         const hasVisibleBlock = !dom.hifzStepperContainer.classList.contains('hidden')
           || !dom.standardDetailContainer.classList.contains('hidden');
         dom.shellBlockFixed.classList.toggle('hidden', !hasVisibleBlock);
+      }
+
+      // [UI-LOG-WELL] Sembunyikan kartu log sepenuhnya bila seluruh isi log/spanduk sedang tersembunyi.
+      if (dom.shellLogBox) {
+        const hasVisibleLog = Boolean(
+          (dom.subStepNote && !dom.subStepNote.classList.contains('hidden'))
+          || (dom.blockProtocol && !dom.blockProtocol.classList.contains('hidden'))
+          || (dom.freezeBanner && !dom.freezeBanner.classList.contains('hidden'))
+          || (dom.scheduleWarnBanner && !dom.scheduleWarnBanner.classList.contains('hidden'))
+        );
+        dom.shellLogBox.classList.toggle('hidden', !hasVisibleLog);
       }
 
       const isReadyFlex = isActive && !isSleepLock && isStartGatedBlock && !selection.timerRunning;
@@ -10495,6 +10961,28 @@ const toFiniteNum = (v) => {
       const sGateFooterStatus = getDailySabqiStatus(appState);
       const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || appState.sabaqFrozen);
 
+      const hasMultiSpan = currentDisplaySpans.length > 1;
+      const isLastSpan = !hasMultiSpan || activeSpanIndex >= currentDisplaySpans.length - 1;
+      const isPreviewFooterState = isSleepLock || !isActive;
+
+      // [FIX-SPAN-BTN-TEXT] Tetapkan label '<' / '>' lewat JS agar konsisten di DOM nyata maupun mock DOM pengujian.
+      if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = '<';
+      if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.textContent = '>';
+      if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.textContent = '<';
+      if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.textContent = '>';
+      if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.textContent = '<';
+      if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.textContent = '>';
+
+      // Reset visibilitas baris navigasi rentang sebelum memilih mode footer aktif.
+      if (dom.previewSpanNavRow) dom.previewSpanNavRow.classList.add('hidden');
+      if (dom.primaryActionRow) dom.primaryActionRow.classList.remove('has-pass-btn');
+      if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.classList.add('hidden');
+      if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
+      if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.remove('has-pass-btn');
+      if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.classList.add('hidden');
+      if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add('hidden');
+      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.disabled = false;
+
       if (block.id === 'presleep_gate' && isActive) {
         if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add('hidden');
         if (sabaqStoppedAtGate) {
@@ -10520,10 +11008,37 @@ const toFiniteNum = (v) => {
           }
         }
       } else if (isDawnChoiceStep || isMaghribChoiceBlock) {
-        // [FIX-DAWN-CHOICE] Menggantikan 'SELESAIKAN LANGKAH 1/2' (dan 'TANDAI SELESAI' pada Manzil Maghrib) dengan 2 pilihan langsung.
+        // [MULTI-SPAN-CHOICE] Saat timer berjalan & rentang >1: tampilkan < | > di posisi tombol SELESAI;
+        // di rentang terakhir, tampilkan < | MANZIL/SABQI SELESAI.
         dom.gateActionGroup.classList.add('hidden');
         dom.primaryActionBtn.classList.add('hidden');
         if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove('hidden');
+        if (hasMultiSpan) {
+          if (dom.dawnSpanPrevBtn) {
+            dom.dawnSpanPrevBtn.classList.remove('hidden');
+            dom.dawnSpanPrevBtn.disabled = activeSpanIndex <= 0;
+          }
+          if (isLastSpan) {
+            if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add('has-pass-btn');
+            if (dom.dawnStepPassBtn) {
+              dom.dawnStepPassBtn.classList.remove('hidden');
+              dom.dawnStepPassBtn.disabled = false;
+            }
+            if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add('hidden');
+          } else {
+            if (dom.dawnStepPassBtn) {
+              dom.dawnStepPassBtn.classList.add('hidden');
+              // [GUARD-HIDDEN-PASS] Cegah pemicuan selesai sebelum menelusuri semua span.
+              dom.dawnStepPassBtn.disabled = true;
+            }
+            if (dom.dawnSpanNextBtn) {
+              dom.dawnSpanNextBtn.classList.remove('hidden');
+              dom.dawnSpanNextBtn.disabled = false;
+            }
+          }
+        } else if (dom.dawnStepPassBtn) {
+          dom.dawnStepPassBtn.classList.remove('hidden');
+        }
         if (isMaghribChoiceBlock || safeDawnStepIdx === 0) {
           const hasManzilOpt = isMaghribChoiceBlock || Boolean(activeHifz && activeHifz.steps[0] && activeHifz.steps[0].hasManzilTarget);
           if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'MANZIL SELESAI';
@@ -10543,6 +11058,15 @@ const toFiniteNum = (v) => {
         dom.gateActionGroup.classList.add('hidden');
         dom.primaryActionBtn.classList.remove('hidden');
         dom.primaryActionBtn.classList.remove('is-preview-inspect');
+
+        // Saat pratinjau (tanpa tombol Selesai) atau sebelum MULAI jika SHOW_SPAN_NAV_BEFORE_START aktif,
+        // tampilkan baris < | > di atas tombol pratinjau/mulai.
+        const showPreviewSpanNav = hasMultiSpan && (isPreviewFooterState || (SHOW_SPAN_NAV_BEFORE_START && isReadyFlex));
+        if (showPreviewSpanNav && dom.previewSpanNavRow && dom.previewSpanPrevBtn && dom.previewSpanNextBtn) {
+          dom.previewSpanNavRow.classList.remove('hidden');
+          dom.previewSpanPrevBtn.disabled = activeSpanIndex <= 0;
+          dom.previewSpanNextBtn.disabled = activeSpanIndex >= currentDisplaySpans.length - 1;
+        }
 
         if (isSleepLock) {
           dom.primaryActionBtn.disabled = true;
@@ -10571,6 +11095,28 @@ const toFiniteNum = (v) => {
           dom.primaryActionBtn.textContent = appState.primarySubStep < activeHifz.totalSteps - 1
             ? `SELESAIKAN LANGKAH ${appState.primarySubStep + 1} DARI ${activeHifz.totalSteps}`
             : 'SELESAIKAN AKTIVITAS HAFALAN';
+
+          // Langkah 3 Audit Pekanan Minggu (Sabqi 7 hari): tampilkan < / > menggantikan SELESAIKAN AKTIVITAS HAFALAN jika >1 rentang.
+          if (isAuditStep3Displayed && hasMultiSpan) {
+            if (dom.primaryInlinePrevBtn) {
+              dom.primaryInlinePrevBtn.classList.remove('hidden');
+              dom.primaryInlinePrevBtn.disabled = activeSpanIndex <= 0;
+            }
+            if (isLastSpan) {
+              if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
+              dom.primaryActionBtn.classList.remove('hidden');
+              dom.primaryActionBtn.disabled = false;
+              if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
+            } else {
+              dom.primaryActionBtn.classList.add('hidden');
+              // [GUARD-HIDDEN-PASS] Cegah pemicuan selesai Audit Minggu sebelum menelusuri semua span.
+              dom.primaryActionBtn.disabled = true;
+              if (dom.primaryInlineNextBtn) {
+                dom.primaryInlineNextBtn.classList.remove('hidden');
+                dom.primaryInlineNextBtn.disabled = false;
+              }
+            }
+          }
         } else {
           dom.primaryActionBtn.disabled = false;
           dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
@@ -10600,7 +11146,7 @@ const toFiniteNum = (v) => {
       if (lastRenderedBlockId !== block.id) {
         lastRenderedBlockId = block.id;
         previewSubStep = 0;
-        const mainEl = document.querySelector('.shell-main');
+        const mainEl = document.querySelector('.shell-main-inner');
         if (mainEl) mainEl.scrollTop = 0;
       }
 
@@ -11378,7 +11924,6 @@ const toFiniteNum = (v) => {
 
       // [FIX-HIFZ-SCHEDULE-PILLS]
       // 1. Blok Subuh & Manzil Maghrib (layer === 'hifz', bukan presleep_gate) selalu berjangkar ke waktu shalat,
-      //    termasuk saat Sumber Shalat memakai 'Jadwal Tetap' (sehingga tidak lagi salah menampilkan 'Jadwal Jam').
       // 2. Blok Subuh (b.id === 'primary_hifz') tidak pernah dipangkas kompresor jadwal pada Mode Hafalan maupun Mode Bacaan,
       //    sehingga wajib selalu dilabeli 'Durasi Tetap' (sebelumnya Mode Bacaan salah melabelinya fleksibel karena isPrimaryHifz === false).
       // 3. Semua aktivitas bertimer manual selain gerbang 21:15 (termasuk blok Subuh & Manzil Maghrib yang startGated: true)
@@ -12509,8 +13054,49 @@ const toFiniteNum = (v) => {
       render();
     }
 
+    function shiftActiveSpanIndex(delta) {
+      const spans = lastRenderedSpanMeta && Array.isArray(lastRenderedSpanMeta.spans)
+        ? lastRenderedSpanMeta.spans
+        : [];
+      if (spans.length <= 1) return;
+      const next = Math.max(0, Math.min(spans.length - 1, activeSpanIndex + delta));
+      if (next !== activeSpanIndex) {
+        activeSpanIndex = next;
+        render();
+      }
+    }
+
+    function openQuranForActiveSpan() {
+      const span = lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan;
+      if (span && span.startPage) {
+        openQuranReader({ jumpOverride: { page: span.startPage, ref: span.startRef || null } });
+      } else {
+        openQuranReader();
+      }
+    }
+
     if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDawnStepPass);
     if (dom.dawnStepRepeatBtn) dom.dawnStepRepeatBtn.addEventListener('click', handleDawnStepRepeat);
+    if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
+    if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
+    if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
+    if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
+    if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
+    if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
+
+    // [MULTI-SPAN-START-BTN] Menekan kotak MULAI membuka Al-Qur'an tepat di awal rentang yang sedang tampil (baik aktif maupun pratinjau).
+    if (dom.subStepStartPill) {
+      dom.subStepStartPill.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        openQuranForActiveSpan();
+      });
+    }
+    if (dom.rxStartPill) {
+      dom.rxStartPill.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        openQuranForActiveSpan();
+      });
+    }
 
     dom.substepCard.addEventListener('click', (e) => {
       const now = new Date();
@@ -13542,11 +14128,23 @@ const toFiniteNum = (v) => {
       }
       const expandedCompleted = cur.targetCompleted && !cur.sabaqCompleted && end > cur.rangeEndPage;
       if (expandedCompleted) {
-        const resumePg = Math.min(end, cur.currentPage + 1);
-        const resumeRef = getPageEdgeAyah(resumePg, 'start');
-        patch.currentPage = resumePg;
-        patch.surahNum = resumeRef.s;
-        patch.startAyah = resumeRef.a;
+        // [FIX-RANGE-EXPAND-AYAH] Pada mode ayat, lanjutkan tepat 1 ayat sesudah batas akhir sebelumnya
+        // agar tidak melewatkan sisa ayat di halaman tengah maupun mengulang ayat awal halaman bersama (mis. 3:92).
+        if (cur.mode === 'ayah') {
+          const endSurahObj = getSurahByNumber(cur.targetEndSurahNum);
+          const nextAy = cur.targetEndAyah < endSurahObj.ayahs
+            ? { s: cur.targetEndSurahNum, a: cur.targetEndAyah + 1 }
+            : (cur.targetEndSurahNum < 114 ? { s: cur.targetEndSurahNum + 1, a: 1 } : { s: 114, a: 6 });
+          patch.surahNum = nextAy.s;
+          patch.startAyah = nextAy.a;
+          patch.currentPage = Math.max(cur.rangeStartPage, Math.min(end, estimatePageForSurahAyah(nextAy.s, nextAy.a)));
+        } else {
+          const resumePg = Math.min(end, cur.currentPage + 1);
+          const resumeRef = getPageEdgeAyah(resumePg, 'start');
+          patch.currentPage = resumePg;
+          patch.surahNum = resumeRef.s;
+          patch.startAyah = resumeRef.a;
+        }
         patch.subSlot = 0;
       }
       const unchangedEnd = end === cur.rangeEndPage;
@@ -13755,6 +14353,8 @@ const toFiniteNum = (v) => {
         const nextEnabled = !appState.hifzEnabled;
         appState.hifzEnabled = nextEnabled;
         appState.primarySubStep = 0;
+        // [FIX-MODE-SWITCH-UNDO] Kosongkan undoStack saat berganti Mode Bacaan <-> Mode Hafalan agar aksi mode lama tidak dapat di-undo di mode baru.
+        appState.undoStack = [];
         clearPrimaryHifzTimers();
         if (appState.blockTimers && appState.blockTimers.primary_hifz) delete appState.blockTimers.primary_hifz;
         if (!nextEnabled) {
@@ -14717,7 +15317,9 @@ const toFiniteNum = (v) => {
           const sLn = Math.max(1, Math.min(15, Math.round(Number(r.startLine) || 1)));
           const eLn = Math.max(sLn, Math.min(15, Math.round(Number(r.endLine) || 15)));
           const prev = mergedLineSpans[mergedLineSpans.length - 1];
-          if (prev && ((pg === prev.endPage && sLn <= prev.endLine + 1)|| (pg === prev.endPage + 1 && prev.endLine === 15 && sLn === 1))) {
+          const prevTotal = prev ? getPageLineBounds(prev.endPage).totalLines : 15;
+          const curBounds = getPageLineBounds(pg);
+          if (prev && ((pg === prev.endPage && sLn <= prev.endLine + 1) || (pg === prev.endPage + 1 && prev.endLine >= prevTotal && sLn <= curBounds.firstAyahLine))) {
             if (pg === prev.endPage) prev.endLine = Math.max(prev.endLine, eLn);
             else { prev.endPage = pg; prev.endLine = eLn; }
           } else {
@@ -14730,14 +15332,16 @@ const toFiniteNum = (v) => {
           const sRef = getMushafLineBoundaryAyah(sp.startPage, sp.startLine, true) || getPageEdgeAyah(sp.startPage, 'start');
           const sName = getSurahByNumber(sRef.s).name;
           const startCum = getCumulativeAyahIndex(sRef.s, sRef.a);
+          const startPgBounds = getPageLineBounds(sp.startPage);
+          const endPgTotal = getPageLineBounds(sp.endPage).totalLines;
           let pagePart;
           if (sp.startPage === sp.endPage) {
-            pagePart = (sp.startLine === 1 && sp.endLine === 15)
+            pagePart = (sp.startLine <= startPgBounds.firstAyahLine && sp.endLine >= endPgTotal)
               ? `Hal. ${sp.startPage}`
               : `Hal. ${sp.startPage} (Baris ${sp.startLine}–${sp.endLine})`;
           } else {
-            const p1Tail = sp.startLine > 1 ? ` B.${sp.startLine}` : '';
-            const p2Tail = sp.endLine < 15 ? ` B.${sp.endLine}` : '';
+            const p1Tail = sp.startLine > startPgBounds.firstAyahLine ? ` B.${sp.startLine}` : '';
+            const p2Tail = sp.endLine < endPgTotal ? ` B.${sp.endLine}` : '';
             pagePart = `Hal. ${sp.startPage}${p1Tail}–${sp.endPage}${p2Tail}`;
           }
           spans.push({
@@ -15434,16 +16038,25 @@ const toFiniteNum = (v) => {
       }
     }
 
-    async function openQuranReader() {
+    async function openQuranReader(opts = {}) {
       if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
       closeQuranSearchOverlay();
       quranActiveHighlight = getActiveQuranHifzTarget(new Date());
       const prevTargetKey = quranPrefs.lastTargetKey || '';
       const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
+      const jumpOverride = opts && opts.jumpOverride && Number(opts.jumpOverride.page) >= 1
+        ? {
+            openPage: Math.max(1, Math.min(604, Math.round(Number(opts.jumpOverride.page)))),
+            focusRef: opts.jumpOverride.ref && Number(opts.jumpOverride.ref.surah) >= 1
+              ? { surah: Number(opts.jumpOverride.ref.surah), ayah: Number(opts.jumpOverride.ref.ayah) || 1 }
+              : null
+          }
+        : null;
 
-      // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat (jika ada pada target aktif saat ini).
-      // Jika sebelumnya keluar dari halaman non-target (mis. Hal. 293), tetap kembali ke target terakhir yang dilihat atau awal target.
+      // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah;
+      // bila dibuka dari kotak MULAI (jumpOverride), langsung buka awal rentang (span) yang dipilih.
       const resolveOpenDestination = (hl, isSameTarget) => {
+        if (jumpOverride) return jumpOverride;
         const targetPage = Math.max(1, Math.min(604, Number(hl.targetPage) || 1));
         const savedTargetPg = Number(quranPrefs.lastTargetPage) || 0;
         if (isSameTarget && savedTargetPg >= 1 && savedTargetPg <= 604 && isPageInTargetHighlight(savedTargetPg, hl)) {
@@ -15477,7 +16090,8 @@ const toFiniteNum = (v) => {
             if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
           }).catch(() => {});
         }
-        if (quranReaderDom.ayahList.childElementCount > 0 && quranCurrentPage === initialDest.openPage && quranLastRenderKey === nextRenderKey) {
+        // [FIX-MULAI-SCROLL-RESET] Saat dibuka dari kotak MULAI (jumpOverride), selalu render ulang agar scroll kembali ke awal span.
+        if (!jumpOverride && quranReaderDom.ayahList.childElementCount > 0 && quranCurrentPage === initialDest.openPage && quranLastRenderKey === nextRenderKey) {
           const curW = quranReaderDom.scroll ? Number(quranReaderDom.scroll.clientWidth) || 0 : 0;
           if (curW > 0 && curW !== quranLastFitWidth) {
             fitQuranMushafLines();
@@ -15516,7 +16130,7 @@ const toFiniteNum = (v) => {
         retry.type = 'button';
         retry.className = 'quran-retry-btn';
         retry.textContent = 'Coba lagi';
-        retry.addEventListener('click', openQuranReader);
+        retry.addEventListener('click', () => openQuranReader(opts));
         quranReaderDom.message.appendChild(document.createElement('br'));
         quranReaderDom.message.appendChild(retry);
       }
