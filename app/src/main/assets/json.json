@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 10,
+  "exportedAt": "2026-12-08T02:00:00.000Z",
+  "appearanceSettings": {
+    "themePreference": "system"
+  },
+  "activeRoutineProfileId": "profile_1",
+  "routineProfiles": {
+    "profile_1": {
+      "name": "Profil 1",
+      "customRoutines": [
+        {
+          "id": "daily_dzuhur_hifz",
+          "title": "Dzuhur + Penguatan Hafalan Siang",
+          "protocol": "Shalat Dzuhur, 15 menit cek hafalan.",
+          "anchor": {
+            "type": "prayer",
+            "prayer": "dzuhur",
+            "offsetMins": 15
+          },
+          "windowMins": 30,
+          "durationMins": 15,
+          "isFlexible": true,
+          "startGated": true,
+          "includeHifzTarget": true,
+          "isCommute": false,
+          "conflictPolicy": "shift",
+          "layer": "custom",
+          "daysOfWeek": [0, 1, 2, 3, 4, 5, 6],
+          "enabled": true
+        }
+      ]
+    },
+    "profile_2": {
+      "name": "Profil 2",
+      "customRoutines": []
+    },
+    "profile_3": {
+      "name": "Profil 3",
+      "customRoutines": []
+    }
+  },
+  "customRoutines": [
+    {
+      "id": "daily_dzuhur_hifz",
+      "title": "Dzuhur + Penguatan Hafalan Siang",
+      "protocol": "Shalat Dzuhur, 15 menit cek hafalan.",
+      "anchor": {
+        "type": "prayer",
+        "prayer": "dzuhur",
+        "offsetMins": 15
+      },
+      "windowMins": 30,
+      "durationMins": 15,
+      "isFlexible": true,
+      "startGated": true,
+      "includeHifzTarget": true,
+      "isCommute": false,
+      "conflictPolicy": "shift",
+      "layer": "custom",
+      "daysOfWeek": [0, 1, 2, 3, 4, 5, 6],
+      "enabled": true
+    }
+  ],
+  "hifzProgress": {
+    "hifzEnabled": true,
+    "phaseDay": 1,
+    "sabaq": {
+      "mode": "quarter_page",
+      "currentPage": 7,
+      "subSlot": 1,
+      "pagesPerDay": 2,
+      "surahNum": 2,
+      "startAyah": 38,
+      "targetStartSurahNum": 1,
+      "targetStartAyah": 1,
+      "targetEndSurahNum": 114,
+      "targetEndAyah": 6,
+      "targetJuz": 0,
+      "rangeStartPage": 1,
+      "rangeEndPage": 604,
+      "ayahsPerDay": 10,
+      "sundayNewSabaq": false,
+      "sabaqCompleted": false,
+      "targetCompleted": false
+    },
+    "sabqiHistory": [
+      {
+        "mode": "half_page",
+        "approxPage": 5,
+        "startPage": 5,
+        "endPage": 5,
+        "startLine": 1,
+        "endLine": 8,
+        "subSlot": 0,
+        "isFullPage": false,
+        "unitShort": "Halaman 5 Atas (Baris 1–8)",
+        "sabqiDays": 3
+      },
+      {
+        "mode": "quarter_page",
+        "approxPage": 6,
+        "startPage": 6,
+        "endPage": 6,
+        "startLine": 5,
+        "endLine": 8,
+        "subSlot": 1,
+        "isFullPage": false,
+        "unitShort": "Halaman 6 (Baris 5–8)",
+        "sabqiDays": 1
+      }
+    ],
+    "conservedPartialSpans": {
+      "2": {
+        "page": 2,
+        "startLine": 3,
+        "endLine": 6,
+        "from": null,
+        "to": null,
+        "label": "Baris 3–6"
+      },
+      "4": {
+        "page": 4,
+        "startLine": 1,
+        "endLine": 8,
+        "from": null,
+        "to": null,
+        "label": "Baris 1–8"
+      }
+    },
+    "priorJuzList": [30],
+    "sabaqFrozen": false,
+    "sabaqManualFrozen": false,
+    "lvPace": 10,
+    "lvMaghribEnabled": false,
+    "HighVolumeJuzPerDay": 1,
+    "HighVolumeMaghribOn": false,
+    "lvManzilPage": 1,
+    "hvNextJuz": null
+  },
+  "prayerSettings": {
+    "prayerSource": "manual",
+    "manualPrayerTimes": {
+      "subuh": "04:30",
+      "dzuhur": "11:50",
+      "ashar": "15:10",
+      "maghrib": "17:55",
+      "isya": "19:08"
+    },
+    "gpsLocation": {
+      "lat": -6.9175,
+      "lon": 107.6191,
+      "label": "Default Bandung",
+      "tzOffsetHours": 7,
+      "hasFix": false
+    },
+    "gpsMethod": "kemenag",
+    "subuhOffsetMins": 15
+  }
+}
