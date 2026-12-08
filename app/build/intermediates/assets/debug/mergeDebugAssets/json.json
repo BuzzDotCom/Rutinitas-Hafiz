@@ -88,12 +88,24 @@
       {
         "mode": "half_page",
         "approxPage": 5,
+        "startPage": 5,
+        "endPage": 5,
+        "startLine": 1,
+        "endLine": 8,
+        "subSlot": 0,
+        "isFullPage": false,
         "unitShort": "Halaman 5 Atas (Baris 1–8)",
         "sabqiDays": 3
       },
       {
         "mode": "quarter_page",
         "approxPage": 6,
+        "startPage": 6,
+        "endPage": 6,
+        "startLine": 5,
+        "endLine": 8,
+        "subSlot": 1,
+        "isFullPage": false,
         "unitShort": "Halaman 6 (Baris 5–8)",
         "sabqiDays": 1
       }
@@ -101,12 +113,16 @@
     "conservedPartialSpans": {
       "2": {
         "page": 2,
+        "startLine": 3,
+        "endLine": 6,
         "from": null,
         "to": null,
         "label": "Baris 3–6"
       },
       "4": {
         "page": 4,
+        "startLine": 1,
+        "endLine": 8,
         "from": null,
         "to": null,
         "label": "Baris 1–8"

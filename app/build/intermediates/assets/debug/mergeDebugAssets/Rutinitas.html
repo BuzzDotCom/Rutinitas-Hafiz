@@ -1070,11 +1070,21 @@
       gap: 0.5rem;
     }
 
+    .span-nav-row > .btn-span-nav,
     .span-nav-row > .btn-primary,
     .span-nav-row > .btn-gate-pass {
       flex: 1 1 0;
-      width: auto;
+      width: 0;
       min-width: 0;
+    }
+
+    .btn-span-nav.is-step-label {
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+      padding: 0.55rem 0.75rem;
     }
 
     .btn-span-nav {
@@ -1115,9 +1125,7 @@
       cursor: default;
     }
 
-    .span-nav-row.has-pass-btn .btn-span-nav.is-prev {
-      flex: 0 0 3.75rem;
-    }
+
 
     .btn-gate-freeze {
       width: 100%;
@@ -5662,6 +5670,10 @@ const toFiniteNum = (v) => {
             canMerge = seg.startLine <= prev.endLine + 1;
           }
         } else if (seg.page === prev.page + 1) {
+          // [INTENDED-PAGE-MERGE] Penggabungan lintas halaman hanya terjadi jika halaman prev berakhir di batas
+          // bawah fisik (bounds.totalLines: 8 untuk Hal. 1-2, 15 untuk Hal. 3-604) DAN halaman seg dimulai pada
+          // baris ayat pertamanya (bounds.firstAyahLine: 2 untuk Hal. 1, 3 untuk Hal. 2 karena baris 1-2 judul+Basmalah,
+          // 1 untuk Hal. 3-604). Karena itu Hal. 1 (1-8) + Hal. 2 (3-6/3-8) sengaja digabung tanpa celah ayat.
           canMerge = Boolean(prev.isFullEnd && seg.isFullStart);
         }
         if (canMerge) {
@@ -7050,6 +7062,22 @@ const toFiniteNum = (v) => {
       );
     }
 
+    // [FIX-SABQI-OVERLAP] Pengurangan interval tertutup [a, b] - [subFrom, subTo] dalam ruang baris atau indeks ayat kumulatif.
+    // Dipakai agar sisa halaman yang sudah lulus ke Manzil tetap muncul tanpa menduplikasi baris/ayat yang masih aktif di sabqiHistory.
+    function subtractClosedIntervals(intervals, subFrom, subTo) {
+      const out = [];
+      for (let i = 0; i < intervals.length; i += 1) {
+        const [a, b] = intervals[i];
+        if (subTo < a || subFrom > b) {
+          out.push([a, b]);
+        } else {
+          if (a < subFrom) out.push([a, subFrom - 1]);
+          if (b > subTo) out.push([subTo + 1, b]);
+        }
+      }
+      return out;
+    }
+
     function getAllPartialPageSpans(sabqiHistory, sabaqDesc, stateOverride = null) {
       if (!Array.isArray(sabqiHistory)) return _alignProtos([]);
       const refState = stateOverride || appState;
@@ -7104,74 +7132,137 @@ const toFiniteNum = (v) => {
         }
         return false;
       };
+
+      const normalizedSabqi = sabqiHistory
+        .map((item) => normalizeSabqiRecord(item, null))
+        .filter((item) => item && item.endPage >= targetScope.rangeStartPage && item.startPage <= targetScope.rangeEndPage);
+      const coveringItemsByPage = new Map();
+      normalizedSabqi.forEach((item) => {
+        const sPg = Math.max(targetScope.rangeStartPage, item.startPage);
+        const ePg = Math.min(targetScope.rangeEndPage, item.endPage);
+        for (let p = sPg; p <= ePg; p += 1) {
+          if (!coveringItemsByPage.has(p)) coveringItemsByPage.set(p, []);
+          coveringItemsByPage.get(p).push(item);
+        }
+      });
+
+      // [FIX-SABQI-OVERLAP] Halaman yang disentuh sabqiHistory diproses eksklusif lewat pengurangan interval di bawah;
+      // conservedPages hanya mengambil halaman yang bebas dari item Sabqi aktif (mencegah bocornya watermark
+      // computeConservedPartialSpans saat sabqiHistory tidak urut atau memiliki paruh halaman aktif).
       const conservedPages = Object.keys(conservedMap)
         .map(Number)
         .filter((pg) => Number.isFinite(pg) && pg >= targetScope.rangeStartPage
+          && !coveringItemsByPage.has(pg)
           && (oldestPage === null || pg < oldestPage)
           && (pg <= Math.min(targetScope.rangeEndPage, gradCeiling) || (pg <= targetScope.rangeEndPage && pg === rawFrontier
               && isConservedPartialBehindSabaq(conservedMap[pg], targetScope))))
         .sort((a, b) => a - b);
       const partialList = conservedPages.map((pg) => conservedMap[pg]);
-      const existingPages = new Set(partialList.map((r) => r && r.page).filter(Boolean));
-      const candidatePages = Array.from(new Set(
-        sabqiHistory
-          .map((item) => {
-            const rawPg = item && (hasFiniteNumber(item.startPage) ? item.startPage : item.approxPage);
-            return hasFiniteNumber(rawPg) ? Math.round(Number(rawPg)) : NaN;
-          })
-          .filter((pg) => Number.isFinite(pg)
-            && pg >= targetScope.rangeStartPage
-            && pg <= targetScope.rangeEndPage
-            && (pg === oldestPage || pg <= gradCeiling))
-      )).sort((a, b) => a - b);
 
+      const candidatePages = Array.from(coveringItemsByPage.keys()).sort((a, b) => a - b);
       if (!candidatePages.length) return _alignProtos(partialList);
-      const maxSabqiPg = sabqiHistory.reduce((mx, x) => Math.max(mx, Number(x && x.approxPage) || 0), 0);
 
+      const targetStartCum = getCumulativeAyahIndex(targetScope.targetStartSurahNum, targetScope.targetStartAyah);
       candidatePages.forEach((pg) => {
-        if (existingPages.has(pg)) return;
-        const onPage = sabqiHistory
-          .map((item) => normalizeSabqiRecord(item, null))
-          .filter((item) => item && item.startPage === pg);
-        if (!onPage.length) return;
-        const earliest = onPage[0];
-        if (earliest.mode !== 'ayah') {
-          const bounds = getPageLineBounds(pg);
-          const firstSpan = getSabqiLineRange(onPage[0]);
-          const lastSpan = getSabqiLineRange(onPage[onPage.length - 1]);
-          let sLn = null;
-          let eLn = null;
-          if (firstSpan.startLine > bounds.firstAyahLine) {
-            sLn = bounds.firstAyahLine;
-            eLn = firstSpan.startLine - 1;
-          } else if ((memorizedFrontier > pg || maxSabqiPg > pg) && lastSpan.endLine < bounds.totalLines) {
-            sLn = bounds.firstAyahLine;
-            eLn = lastSpan.endLine;
+        const rawBase = baseConservedMap[pg];
+        const normBase = rawBase ? normalizeConservedPartialSpan(rawBase, pg) : null;
+        const isEligible = (pg === oldestPage || pg <= gradCeiling)
+          || (pg <= targetScope.rangeEndPage && pg === rawFrontier && normBase && isConservedPartialBehindSabaq(normBase, targetScope));
+        if (!isEligible) return;
+
+        const coveringItems = coveringItemsByPage.get(pg) || [];
+        if (!coveringItems.length) return;
+
+        const bounds = getPageLineBounds(pg);
+        const pageStartCum = MUSHAF_PAGE_START_CUM[pg];
+        const pageEndCum = MUSHAF_PAGE_START_CUM[pg + 1] - 1;
+        const sabqiCumIntervals = [];
+        const sabqiLineIntervals = [];
+        let hasAyahSabqi = false;
+
+        coveringItems.forEach((item) => {
+          if (item.mode === 'ayah') {
+            hasAyahSabqi = true;
+            getSabqiItemCumRanges(item).forEach((r) => {
+              const cStart = Math.max(pageStartCum, r.startCum);
+              const cEnd = Math.min(pageEndCum, r.endCum);
+              if (cStart <= cEnd) {
+                sabqiCumIntervals.push([cStart, cEnd]);
+                const fRef = getSurahAyahFromCumIndex(cStart);
+                const tRef = getSurahAyahFromCumIndex(cEnd);
+                const sLn = getPartialStartLine({ page: pg, from: fRef });
+                const eLn = Math.max(sLn, getPartialEndLine({ page: pg, to: tRef }));
+                sabqiLineIntervals.push([sLn, eLn]);
+              }
+            });
+          } else if (item.mode === 'one_page' || item.mode === 'multi_page') {
+            sabqiLineIntervals.push([1, bounds.totalLines]);
+            sabqiCumIntervals.push([pageStartCum, pageEndCum]);
+          } else {
+            const lr = getSabqiLineRange(item);
+            sabqiLineIntervals.push([lr.startLine, lr.endLine]);
+            getSabqiItemCumRanges(item).forEach((r) => {
+              const cStart = Math.max(pageStartCum, r.startCum);
+              const cEnd = Math.min(pageEndCum, r.endCum);
+              if (cStart <= cEnd) sabqiCumIntervals.push([cStart, cEnd]);
+            });
           }
-          if (sLn !== null && eLn !== null && sLn <= eLn) {
-            partialList.push(createLinePartialSpan(pg, sLn, eLn));
-            existingPages.add(pg);
+        });
+
+        // Jika baseConservedMap[pg] sudah ada, kurangi seluruh interval Sabqi aktif pada halaman pg dari normBase
+        // sehingga bagian yang masih di Sabqi tidak pernah ikut masuk ke Manzil.
+        if (normBase) {
+          if (normBase.from && normBase.to) {
+            let remCum = [[
+              Math.max(pageStartCum, getCumulativeAyahIndex(normBase.from.s, normBase.from.a)),
+              Math.min(pageEndCum, getCumulativeAyahIndex(normBase.to.s, normBase.to.a))
+            ]];
+            if (remCum[0][0] <= remCum[0][1]) {
+              sabqiCumIntervals.forEach(([sC, eC]) => {
+                remCum = subtractClosedIntervals(remCum, sC, eC);
+              });
+              remCum.forEach(([aC, bC]) => {
+                partialList.push(createAyahPartialSpan(pg, getSurahAyahFromCumIndex(aC), getSurahAyahFromCumIndex(bC)));
+              });
+            }
+          } else {
+            let remLines = [[getPartialStartLine(normBase), getPartialEndLine(normBase)]];
+            if (remLines[0][0] <= remLines[0][1]) {
+              sabqiLineIntervals.forEach(([sL, eL]) => {
+                remLines = subtractClosedIntervals(remLines, sL, eL);
+              });
+              remLines.forEach(([aL, bL]) => {
+                partialList.push(createLinePartialSpan(pg, aL, bL));
+              });
+            }
           }
           return;
         }
 
-        if (!Array.isArray(earliest.segments) || !earliest.segments.length) return;
-        const firstSeg = earliest.segments[0];
-        const to = stepAyahBack(firstSeg.surahNum, firstSeg.startAyah);
-        if (!to || estimatePageForSurahAyah(to.s, to.a) < pg
-            || to.s < targetScope.targetStartSurahNum
-            || (to.s === targetScope.targetStartSurahNum && to.a < targetScope.targetStartAyah)) return;
-        let from = to;
-        let probe = stepAyahBack(to.s, to.a);
-        while (probe && estimatePageForSurahAyah(probe.s, probe.a) >= pg
-            && (probe.s > targetScope.targetStartSurahNum || (probe.s === targetScope.targetStartSurahNum && probe.a >= targetScope.targetStartAyah))) {
-          from = probe;
-          probe = stepAyahBack(probe.s, probe.a);
+        // Jika baseConservedMap[pg] kosong, hanya boleh mengembalikan prefiks yang berada SEBELUM item Sabqi paling awal
+        // (untuk kompatibilitas uji unit in-memory saat awal halaman sudah tereviksi dari sabqiHistory tanpa syncConservedPartialSpans).
+        // Jangan pernah memancarkan ulang item Sabqi aktif yang mulai di awal halaman (akar bug tumpang tindih Hal. 5 Baris 1-8).
+        if (!hasAyahSabqi) {
+          if (!sabqiLineIntervals.length) return;
+          const minSabqiStartLine = Math.min(...sabqiLineIntervals.map(([sL]) => sL));
+          if (minSabqiStartLine > bounds.firstAyahLine) {
+            partialList.push(createLinePartialSpan(pg, bounds.firstAyahLine, minSabqiStartLine - 1));
+          }
+          return;
         }
-        partialList.push(createAyahPartialSpan(pg, from, to));
-        existingPages.add(pg);
+
+        if (!sabqiCumIntervals.length) return;
+        const minSabqiStartCum = Math.min(...sabqiCumIntervals.map(([sC]) => sC));
+        const floorCum = pg === targetScope.rangeStartPage ? Math.max(pageStartCum, targetStartCum) : pageStartCum;
+        if (minSabqiStartCum > floorCum) {
+          const from = getSurahAyahFromCumIndex(floorCum);
+          const to = getSurahAyahFromCumIndex(minSabqiStartCum - 1);
+          if (estimatePageForSurahAyah(to.s, to.a) === pg) {
+            partialList.push(createAyahPartialSpan(pg, from, to));
+          }
+        }
       });
-      return _alignProtos(partialList.sort((a, b) => a.page - b.page));
+      return _alignProtos(partialList.sort((a, b) => a.page - b.page || (a.startLine || 0) - (b.startLine || 0)));
     }
 
     function getPartialPageSpan(sabqiHistory, sabaqDesc, stateOverride = null) {
@@ -7632,18 +7723,31 @@ const toFiniteNum = (v) => {
         : graduatedPage;
 
       const allConserved = {};
+      const allConservedLists = {};
+      const fromConservedPages = new Set();
+      // [FIX-SABQI-OVERLAP-P4] Halaman yang masih tercakup sabqiHistory (sabqiExcluded) tidak boleh mengambil
+      // watermark mentah dari conserved (computeConservedPartialSpans); hanya interval sisa hasil pengurangan
+      // Sabqi di partialList (dari getAllPartialPageSpans) yang sah masuk ke Manzil Fase 4.
       Object.keys(conserved).forEach((k) => {
         const pg = Number(k);
-        if (Number.isFinite(pg) && pg >= rangeStartPage && pg <= rangeEndPage && pg <= graduatedPage && conserved[k]) {
+        if (Number.isFinite(pg) && pg >= rangeStartPage && pg <= rangeEndPage && pg <= graduatedPage
+            && !(sabqiExcluded && sabqiExcluded.has(pg)) && conserved[k]) {
           allConserved[pg] = conserved[k];
+          allConservedLists[pg] = [conserved[k]];
+          fromConservedPages.add(pg);
         }
       });
       partialList.forEach((ps) => {
-        if (ps && ps.page >= rangeStartPage && ps.page <= rangeEndPage && !allConserved[ps.page]) {
-          allConserved[ps.page] = ps;
+        if (ps && ps.page >= rangeStartPage && ps.page <= rangeEndPage && !fromConservedPages.has(ps.page)) {
+          if (!allConserved[ps.page]) {
+            allConserved[ps.page] = ps;
+            allConservedLists[ps.page] = [ps];
+          } else {
+            allConservedLists[ps.page].push(ps);
+          }
         }
       });
-      const conservedNums = Object.keys(allConserved).map(Number).sort((a, b) => a - b);
+      const conservedNums = Object.keys(allConservedLists).map(Number).sort((a, b) => a - b);
 
       for (let i = 0; i < 30; i++) {
         const jObj = QURAN_30_JUZ[i];
@@ -7662,12 +7766,17 @@ const toFiniteNum = (v) => {
         const fullPages = [];
         if (learnedEnd >= learnedStart) {
           for (let p = learnedStart; p <= learnedEnd; p += 1) {
-            if (!Object.prototype.hasOwnProperty.call(conserved, p) && !(sabqiExcluded && sabqiExcluded.has(p))) fullPages.push(p);
+            if (!Object.prototype.hasOwnProperty.call(conserved, p)
+                && !Object.prototype.hasOwnProperty.call(allConservedLists, p)
+                && !(sabqiExcluded && sabqiExcluded.has(p))) fullPages.push(p);
           }
         }
-        const jPartials = conservedNums
+        const jPartials = [];
+        conservedNums
           .filter((pg) => pg >= startPg && pg <= endPg)
-          .map((pg) => allConserved[pg]);
+          .forEach((pg) => {
+            allConservedLists[pg].forEach((sp) => jPartials.push(sp));
+          });
 
         if (fullPages.length) {
           const firstPg = fullPages[0];
@@ -7687,7 +7796,7 @@ const toFiniteNum = (v) => {
           const lastPs = jPartials[jPartials.length - 1];
           roster.push({
             juz: jObj.juz,
-            pages: jPartials.map((ps) => ps.page).join(' & '),
+            pages: Array.from(new Set(jPartials.map((ps) => ps.page))).join(' & '),
             fullPagesList: [],
             start: jObj.start,
             end: `Halaman ${lastPs.page}`,
@@ -10446,7 +10555,66 @@ const toFiniteNum = (v) => {
     const SHOW_SPAN_NAV_BEFORE_START = false;
     let activeSpanIndex = 0;
     let lastSpanContextKey = '';
-    let lastRenderedSpanMeta = { spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'step' };
+    let customHifzPartIndex = 0;
+    let lastCustomHifzContextKey = '';
+    let pendingNavToLastSpan = false;
+    let stateMutationEpoch = 0;
+    let lastRenderedSpanMeta = {
+      spans: [],
+      spanIndex: 0,
+      activeSpan: null,
+      stepOrBlock: 'step',
+      partKey: '',
+      previewStepNav: null,
+      customHifzNav: null,
+      renderedAtMutationEpoch: -1,
+      renderedBlockId: '',
+      renderedStatus: ''
+    };
+
+    // [CUSTOM-HIFZ-VIEW] Menentukan tampilan aktual pada blok kustom bertanda Hafalan (includeHifzTarget: true).
+    // - Normal (lancar/belum diulang): null -> tampilkan target Sabaq (atau Audit Minggu).
+    // - Ulangi Manzil: tampilkan rentang Manzil hari ini (gabungan Subuh + Maghrib jika ada).
+    // - Ulangi Sabqi: tampilkan rentang Sabqi hari ini.
+    // - Ulangi Manzil & Sabqi: 2 bagian berurutan (1. ULANGI MANZIL -> tombol navigasi 'SABQI' -> 2. ULANGI SABQI)
+    //   dengan stepper 2-bar seperti Fajar; tombol 'SABQI' murni navigasi (tidak menilai kelulusan).
+    // - Stop manual dari Pengaturan tanpa gagal Manzil/Sabqi: pertahankan teks 'Sabaq Dihentikan'.
+    function getCustomHifzBlockView(hifz, block, isTomorrowPreview) {
+      if (!block || !block.includeHifzTarget || !appState || !appState.hifzEnabled || !hifz) return null;
+      const isFrozen = Boolean(appState.sabaqFrozen) && (!isTomorrowPreview || Boolean(appState.sabaqFrozenForNextDay));
+      if (!isFrozen) return null;
+
+      const dawnSpans = (hifz.steps && hifz.steps[0] && Array.isArray(hifz.steps[0].spans)) ? hifz.steps[0].spans : [];
+      const magSpans = (hifz.maghribPart && Array.isArray(hifz.maghribPart.spans)) ? hifz.maghribPart.spans : [];
+      const manzilSpans = [...dawnSpans, ...magSpans];
+      const sabqiSpans = (hifz.steps && hifz.steps[1] && Array.isArray(hifz.steps[1].spans)) ? hifz.steps[1].spans : [];
+
+      const mFailToday = !isTomorrowPreview && Boolean(appState.manzilFailedToday) && manzilSpans.length > 0;
+      const sFailToday = !isTomorrowPreview && Boolean(appState.sabqiFailedToday) && sabqiSpans.length > 0;
+
+      if (mFailToday && sFailToday) {
+        return {
+          mode: 'repeat_both',
+          parts: [
+            { kind: 'manzil', kicker: '1. ULANGI MANZIL', spans: manzilSpans },
+            { kind: 'sabqi', kicker: '2. ULANGI SABQI', spans: sabqiSpans }
+          ]
+        };
+      }
+      if (mFailToday) {
+        return {
+          mode: 'repeat_manzil',
+          parts: [{ kind: 'manzil', kicker: 'ULANGI MANZIL', spans: manzilSpans }]
+        };
+      }
+      if (sFailToday) {
+        return {
+          mode: 'repeat_sabqi',
+          parts: [{ kind: 'sabqi', kicker: 'ULANGI SABQI', spans: sabqiSpans }]
+        };
+      }
+      return { mode: 'manual_frozen', parts: [] };
+    }
     let activeSettingsCategory = 'schedule';
     let activeHifzListTab = 'sabqi';
 
@@ -10770,8 +10938,12 @@ const toFiniteNum = (v) => {
       const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
       let currentDisplaySpans = [];
       let isAuditStep3Displayed = false;
+      let previewStepNavMeta = null;
+      let customHifzNavMeta = null;
 
       if (showStepperPreview) {
+        customHifzPartIndex = 0;
+        lastCustomHifzContextKey = '';
         dom.hifzStepperContainer.classList.remove('hidden');
         dom.standardDetailContainer.classList.add('hidden');
         dom.blockProtocol.classList.add('hidden');
@@ -10798,13 +10970,25 @@ const toFiniteNum = (v) => {
               : []);
         const spanCtxKey = `step:${block.id}:${selection.status}:${shownStepIdx}:${stepSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
         if (spanCtxKey !== lastSpanContextKey) {
-          activeSpanIndex = 0;
+          activeSpanIndex = pendingNavToLastSpan ? Math.max(0, stepSpans.length - 1) : 0;
+          pendingNavToLastSpan = false;
           lastSpanContextKey = spanCtxKey;
         }
         if (activeSpanIndex >= stepSpans.length) activeSpanIndex = Math.max(0, stepSpans.length - 1);
         const curSpan = stepSpans[activeSpanIndex] || null;
         currentDisplaySpans = stepSpans;
-        lastRenderedSpanMeta = { spans: stepSpans, spanIndex: activeSpanIndex, activeSpan: curSpan, stepOrBlock: 'step' };
+        if (isPreviewingNext) {
+          previewStepNavMeta = { totalSteps: activeHifz.totalSteps, curStepIdx: shownStepIdx, steps: activeHifz.steps };
+        }
+        lastRenderedSpanMeta = {
+          spans: stepSpans,
+          spanIndex: activeSpanIndex,
+          activeSpan: curSpan,
+          stepOrBlock: 'step',
+          partKey: `step:${shownStepIdx}`,
+          previewStepNav: previewStepNavMeta,
+          customHifzNav: null
+        };
 
         const hasStepBounds = Boolean(curSpan && curSpan.startText && curSpan.finishText);
         if (hasStepBounds) {
@@ -10942,55 +11126,45 @@ const toFiniteNum = (v) => {
             dom.blockProtocol.textContent = '';
           }
         } else {
-          const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
-          const effTarget = sleepReadPreview ? activeHifz.targetShort : block.hifzTarget;
-          const effTargetStart = sleepReadPreview ? activeHifz.targetStart : block.hifzTargetStart;
-          const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
-          const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
-          const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
-          const rawRxSpans = sleepReadPreview
-            ? (Array.isArray(activeHifz.targetSpans) ? activeHifz.targetSpans : [])
-            : (Array.isArray(block.hifzTargetSpans) ? block.hifzTargetSpans : []);
-          const rxSpans = rawRxSpans.length
-            ? rawRxSpans
-            : (effTargetStart && effTargetFinish
-                ? [{ startText: effTargetStart, startSub: effTargetStartSub, finishText: effTargetFinish, finishSub: effTargetFinishSub, startPage: null, startRef: null }]
-                : []);
-          const rxCtxKey = `rx:${block.id}:${selection.status}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
-          if (rxCtxKey !== lastSpanContextKey) {
-            activeSpanIndex = 0;
-            lastSpanContextKey = rxCtxKey;
-          }
-          if (activeSpanIndex >= rxSpans.length) activeSpanIndex = Math.max(0, rxSpans.length - 1);
-          const curRxSpan = rxSpans[activeSpanIndex] || null;
-          currentDisplaySpans = rxSpans;
-          lastRenderedSpanMeta = { spans: rxSpans, spanIndex: activeSpanIndex, activeSpan: curRxSpan, stepOrBlock: 'rx' };
+          const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
+          const customView = getCustomHifzBlockView(activeHifz, block, isTomPreview);
 
-          // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
-          const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
-          const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
-          const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
+          if (customView && customView.parts.length >= 1) {
+            const customCtxKey = `chv:${block.id}:${selection.status}:${customView.mode}:${customView.parts.map((pt) => `${pt.kind}:${pt.spans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`).join('||')}`;
+            if (customCtxKey !== lastCustomHifzContextKey) {
+              customHifzPartIndex = 0;
+              lastCustomHifzContextKey = customCtxKey;
+            }
+            if (customHifzPartIndex >= customView.parts.length) customHifzPartIndex = Math.max(0, customView.parts.length - 1);
+            const activeCustomPart = customView.parts[customHifzPartIndex];
+            const rxSpans = Array.isArray(activeCustomPart.spans) ? activeCustomPart.spans : [];
+            const rxCtxKey = `rx:${block.id}:${selection.status}:part${customHifzPartIndex}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+            if (rxCtxKey !== lastSpanContextKey) {
+              activeSpanIndex = pendingNavToLastSpan ? Math.max(0, rxSpans.length - 1) : 0;
+              pendingNavToLastSpan = false;
+              lastSpanContextKey = rxCtxKey;
+            }
+            if (activeSpanIndex >= rxSpans.length) activeSpanIndex = Math.max(0, rxSpans.length - 1);
+            const curRxSpan = rxSpans[activeSpanIndex] || null;
+            currentDisplaySpans = rxSpans;
+            customHifzNavMeta = { mode: customView.mode, parts: customView.parts, curPartIdx: customHifzPartIndex };
+            lastRenderedSpanMeta = {
+              spans: rxSpans,
+              spanIndex: activeSpanIndex,
+              activeSpan: curRxSpan,
+              stepOrBlock: 'rx',
+              partKey: `custom:${customView.mode}:${customHifzPartIndex}`,
+              previewStepNav: null,
+              customHifzNav: customHifzNavMeta
+            };
 
-          dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
-          dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
-
-          if (effTarget) {
-            const hasRxBounds = Boolean(curRxSpan && curRxSpan.startText && curRxSpan.finishText);
+            dom.blockProtocol.classList.toggle('is-preview-box', false);
+            dom.blockProtocol.textContent = block.protocol;
             dom.hifzPrescriptionBox.classList.remove('hidden');
-            dom.prescriptionKicker.textContent = sleepReadPreview
-              ? (isReadBlockDone
-                  ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
-                  : 'PRATINJAU TARGET BACAAN BESOK')
-              : (!isHifzActive
-                  ? (isReadBlockDone
-                      ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
-                      : 'TARGET BACAAN')
-                  : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
-                      ? 'TARGET MANZIL MAGHRIB'
-                      : 'TARGET HAFALAN'));
-            dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
-            dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
-            if (hasRxBounds) {
+            dom.prescriptionKicker.textContent = activeCustomPart.kicker;
+            dom.hifzPrescriptionText.textContent = '';
+            dom.hifzPrescriptionText.classList.add('hidden');
+            if (curRxSpan && curRxSpan.startText && curRxSpan.finishText) {
               dom.rxStartVal.textContent = curRxSpan.startText;
               if (dom.rxStartSub) dom.rxStartSub.textContent = curRxSpan.startSub || '';
               dom.rxFinishVal.textContent = curRxSpan.finishText;
@@ -11000,10 +11174,80 @@ const toFiniteNum = (v) => {
               dom.rxStartFinish.classList.add('hidden');
             }
           } else {
-            dom.hifzPrescriptionBox.classList.add('hidden');
-            dom.hifzPrescriptionText.textContent = '';
-            dom.hifzPrescriptionText.classList.remove('hidden');
-            dom.rxStartFinish.classList.add('hidden');
+            customHifzPartIndex = 0;
+            lastCustomHifzContextKey = '';
+            const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
+            const effTarget = sleepReadPreview ? activeHifz.targetShort : block.hifzTarget;
+            const effTargetStart = sleepReadPreview ? activeHifz.targetStart : block.hifzTargetStart;
+            const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
+            const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
+            const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
+            const rawRxSpans = sleepReadPreview
+              ? (Array.isArray(activeHifz.targetSpans) ? activeHifz.targetSpans : [])
+              : (Array.isArray(block.hifzTargetSpans) ? block.hifzTargetSpans : []);
+            const rxSpans = rawRxSpans.length
+              ? rawRxSpans
+              : (effTargetStart && effTargetFinish
+                  ? [{ startText: effTargetStart, startSub: effTargetStartSub, finishText: effTargetFinish, finishSub: effTargetFinishSub, startPage: null, startRef: null }]
+                  : []);
+            const rxCtxKey = `rx:${block.id}:${selection.status}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+            if (rxCtxKey !== lastSpanContextKey) {
+              activeSpanIndex = 0;
+              pendingNavToLastSpan = false;
+              lastSpanContextKey = rxCtxKey;
+            }
+            if (activeSpanIndex >= rxSpans.length) activeSpanIndex = Math.max(0, rxSpans.length - 1);
+            const curRxSpan = rxSpans[activeSpanIndex] || null;
+            currentDisplaySpans = rxSpans;
+            lastRenderedSpanMeta = {
+              spans: rxSpans,
+              spanIndex: activeSpanIndex,
+              activeSpan: curRxSpan,
+              stepOrBlock: 'rx',
+              partKey: 'rx',
+              previewStepNav: null,
+              customHifzNav: null
+            };
+
+            // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
+            const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
+            const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
+            const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
+
+            dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
+            dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
+
+            if (effTarget) {
+              const hasRxBounds = Boolean(curRxSpan && curRxSpan.startText && curRxSpan.finishText);
+              dom.hifzPrescriptionBox.classList.remove('hidden');
+              dom.prescriptionKicker.textContent = sleepReadPreview
+                ? (isReadBlockDone
+                    ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
+                    : 'PRATINJAU TARGET BACAAN BESOK')
+                : (!isHifzActive
+                    ? (isReadBlockDone
+                        ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
+                        : 'TARGET BACAAN')
+                    : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
+                        ? 'TARGET MANZIL MAGHRIB'
+                        : 'TARGET HAFALAN'));
+              dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
+              dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
+              if (hasRxBounds) {
+                dom.rxStartVal.textContent = curRxSpan.startText;
+                if (dom.rxStartSub) dom.rxStartSub.textContent = curRxSpan.startSub || '';
+                dom.rxFinishVal.textContent = curRxSpan.finishText;
+                if (dom.rxFinishSub) dom.rxFinishSub.textContent = curRxSpan.finishSub || '';
+                dom.rxStartFinish.classList.remove('hidden');
+              } else {
+                dom.rxStartFinish.classList.add('hidden');
+              }
+            } else {
+              dom.hifzPrescriptionBox.classList.add('hidden');
+              dom.hifzPrescriptionText.textContent = '';
+              dom.hifzPrescriptionText.classList.remove('hidden');
+              dom.rxStartFinish.classList.add('hidden');
+            }
           }
         }
         dom.standardDetailContainer.classList.toggle('hidden', dom.hifzPrescriptionBox.classList.contains('hidden'));
@@ -11040,6 +11284,7 @@ const toFiniteNum = (v) => {
       // 2. Menunggu / pratinjau / tidur -> bilah kontinu mengisi kiri->kanan (0% -> 100%).
       // 3. Timer aktif non-Hafalan Subuh -> bilah kontinu mengosong kanan->kiri (100% -> 0%).
       const isDiscreteDawnStepper = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
+      const isDiscreteCustomHifzStepper = Boolean(!isDiscreteDawnStepper && customHifzNavMeta && customHifzNavMeta.parts.length === 2);
       let continuousBarMeta = { active: false, mode: 'discrete', totalSecs: 0 };
       dom.stepperBars.classList.remove('hidden');
       if (isDiscreteDawnStepper) {
@@ -11054,6 +11299,15 @@ const toFiniteNum = (v) => {
         const activeStepIdx = Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
         dom.stepBars.forEach((bar, idx) => {
           if (idx < activeHifz.totalSteps) bar.classList.toggle('active', idx <= activeStepIdx);
+        });
+      } else if (isDiscreteCustomHifzStepper) {
+        // [CUSTOM-HIFZ-STEPPER] Tampilkan stepper 2-bar diskret (Bar 1: 1. ULANGI MANZIL, Bar 2: 2. ULANGI SABQI)
+        // persis seperti Fajar saat blok kustom Hafalan sedang menampilkan 'Ulangi Manzil & Sabqi'.
+        dom.stepperBars.classList.remove('is-continuous');
+        dom.stepperBars.classList.add('two-steps');
+        dom.stepBars[2].classList.add('hidden');
+        dom.stepBars.forEach((bar, idx) => {
+          if (idx < 2) bar.classList.toggle('active', idx <= customHifzNavMeta.curPartIdx);
         });
       } else {
         dom.stepperBars.classList.remove('two-steps');
@@ -11185,9 +11439,15 @@ const toFiniteNum = (v) => {
 
       // [FIX-SPAN-BTN-TEXT] Tetapkan label '<' / '>' lewat JS agar konsisten di DOM nyata maupun mock DOM pengujian.
       if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = '<';
-      if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.textContent = '>';
+      if (dom.previewSpanNextBtn) {
+        dom.previewSpanNextBtn.textContent = '>';
+        dom.previewSpanNextBtn.classList.remove('is-step-label');
+      }
       if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.textContent = '<';
-      if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.textContent = '>';
+      if (dom.primaryInlineNextBtn) {
+        dom.primaryInlineNextBtn.textContent = '>';
+        dom.primaryInlineNextBtn.classList.remove('is-step-label');
+      }
       if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.textContent = '<';
       if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.textContent = '>';
 
@@ -11277,31 +11537,66 @@ const toFiniteNum = (v) => {
         dom.primaryActionBtn.classList.remove('hidden');
         dom.primaryActionBtn.classList.remove('is-preview-inspect');
 
-        // Saat pratinjau (tanpa tombol Selesai) atau sebelum MULAI jika SHOW_SPAN_NAV_BEFORE_START aktif,
-        // tampilkan baris < | > di atas tombol pratinjau/mulai.
-        const showPreviewSpanNav = hasMultiSpan && (isPreviewFooterState || (SHOW_SPAN_NAV_BEFORE_START && isReadyFlex));
+        // [PREVIEW-NAV-SABQI] Saat pratinjau (atau sebelum MULAI jika SHOW_SPAN_NAV_BEFORE_START aktif), tampilkan baris < | >
+        // dan ganti '>' di akhir Manzil/Sabqi dengan tombol navigasi langkah ('SABQI', 'SABAQ', atau 'AUDIT MINGGU')
+        // agar pengguna dapat meninjau seluruh langkah & rentang tanpa menandai kelulusan evaluasi Fajar.
+        const canShowPreviewNavSlot = isPreviewFooterState || (SHOW_SPAN_NAV_BEFORE_START && isReadyFlex);
+        const showPreviewSpanNav = Boolean(canShowPreviewNavSlot && (
+          (previewStepNavMeta && (previewStepNavMeta.totalSteps > 1 || currentDisplaySpans.length > 1))
+          || (customHifzNavMeta && (customHifzNavMeta.parts.length > 1 || currentDisplaySpans.length > 1))
+          || hasMultiSpan
+        ));
         if (showPreviewSpanNav && dom.previewSpanNavRow && dom.previewSpanPrevBtn && dom.previewSpanNextBtn) {
           dom.previewSpanNavRow.classList.remove('hidden');
-          dom.previewSpanPrevBtn.disabled = activeSpanIndex <= 0;
-          dom.previewSpanNextBtn.disabled = activeSpanIndex >= currentDisplaySpans.length - 1;
+          if (previewStepNavMeta) {
+            const curStep = previewStepNavMeta.curStepIdx;
+            const totalSteps = previewStepNavMeta.totalSteps;
+            const hasNextInStep = activeSpanIndex < currentDisplaySpans.length - 1;
+            const hasNextStep = curStep < totalSteps - 1;
+            dom.previewSpanPrevBtn.disabled = curStep === 0 && activeSpanIndex <= 0;
+            if (hasNextInStep) {
+              dom.previewSpanNextBtn.disabled = false;
+              dom.previewSpanNextBtn.textContent = '>';
+            } else if (hasNextStep) {
+              const nextStepObj = previewStepNavMeta.steps && previewStepNavMeta.steps[curStep + 1];
+              const nextLabel = curStep === 0
+                ? 'SABQI'
+                : (nextStepObj && String(nextStepObj.label || '').includes('AUDIT') ? 'AUDIT MINGGU' : 'SABAQ');
+              dom.previewSpanNextBtn.disabled = false;
+              dom.previewSpanNextBtn.textContent = nextLabel;
+              dom.previewSpanNextBtn.classList.add('is-step-label');
+            } else {
+              dom.previewSpanNextBtn.disabled = true;
+              dom.previewSpanNextBtn.textContent = '>';
+            }
+          } else if (customHifzNavMeta) {
+            const curPart = customHifzNavMeta.curPartIdx;
+            const totalParts = customHifzNavMeta.parts.length;
+            const hasNextInPart = activeSpanIndex < currentDisplaySpans.length - 1;
+            const hasNextPart = curPart < totalParts - 1;
+            dom.previewSpanPrevBtn.disabled = curPart === 0 && activeSpanIndex <= 0;
+            if (hasNextInPart) {
+              dom.previewSpanNextBtn.disabled = false;
+              dom.previewSpanNextBtn.textContent = '>';
+            } else if (hasNextPart) {
+              dom.previewSpanNextBtn.disabled = false;
+              dom.previewSpanNextBtn.textContent = 'SABQI';
+              dom.previewSpanNextBtn.classList.add('is-step-label');
+            } else {
+              dom.previewSpanNextBtn.disabled = true;
+              dom.previewSpanNextBtn.textContent = '>';
+            }
+          } else {
+            dom.previewSpanPrevBtn.disabled = activeSpanIndex <= 0;
+            dom.previewSpanNextBtn.disabled = activeSpanIndex >= currentDisplaySpans.length - 1;
+          }
         }
 
-        if (isSleepLock) {
+        // [LOCKED-LABEL-TERKUNCI] Seluruh status terkunci/menunggu memakai 'TERKUNCI' tanpa '(SAMPAI ...)'
+        // karena rentang jam sudah tertera pada pil status atas.
+        if (isSleepLock || !isActive) {
           dom.primaryActionBtn.disabled = true;
-          dom.primaryActionBtn.textContent = `TERKUNCI (SAMPAI ${block.end})`;
-        } else if (!isActive) {
-          if (block.isPrimaryHifz && activeHifz.totalSteps > 1) {
-            const shownIdx = previewSubStep % activeHifz.totalSteps;
-            const nextIdx = (shownIdx + 1) % activeHifz.totalSteps;
-            dom.primaryActionBtn.disabled = false;
-            dom.primaryActionBtn.classList.add('is-preview-inspect');
-            dom.primaryActionBtn.textContent = isTomorrow
-              ? `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`
-              : `PRATINJAU LANGKAH ${nextIdx + 1}/${activeHifz.totalSteps}`;
-          } else {
-            dom.primaryActionBtn.disabled = true;
-            dom.primaryActionBtn.textContent = isTomorrow ? `DIKUNCI SAMPAI BESOK ${block.start}` : `DIKUNCI SAMPAI ${block.start}`;
-          }
+          dom.primaryActionBtn.textContent = 'TERKUNCI';
         } else if (isReadyFlex) {
           dom.primaryActionBtn.disabled = false;
           // [UI-B1A] Hapus pengulangan durasi di tombol mulai karena angka timer sudah tertera di kotak waktu.
@@ -11336,8 +11631,39 @@ const toFiniteNum = (v) => {
             }
           }
         } else {
-          dom.primaryActionBtn.disabled = false;
-          dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
+          // [CUSTOM-HIFZ-OPTION-A] Pada blok aktif non-Fajar (mis. Dzuhur Ulangi Manzil & Sabqi atau multi-span),
+          // gunakan Option A: < | > atau < | SABQI sampai rentang terakhir, lalu < | SELESAI (50/50).
+          const customPartsCount = customHifzNavMeta ? customHifzNavMeta.parts.length : 1;
+          const customCurPart = customHifzNavMeta ? customHifzNavMeta.curPartIdx : 0;
+          const showCustomInlineNav = customPartsCount > 1 || hasMultiSpan;
+          if (showCustomInlineNav) {
+            const isFirstSpanAll = customCurPart === 0 && activeSpanIndex <= 0;
+            const isLastSpanAll = customCurPart >= customPartsCount - 1 && activeSpanIndex >= currentDisplaySpans.length - 1;
+            if (dom.primaryInlinePrevBtn) {
+              dom.primaryInlinePrevBtn.classList.remove('hidden');
+              dom.primaryInlinePrevBtn.disabled = isFirstSpanAll;
+            }
+            if (isLastSpanAll) {
+              if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
+              dom.primaryActionBtn.classList.remove('hidden');
+              dom.primaryActionBtn.disabled = false;
+              dom.primaryActionBtn.textContent = 'SELESAI';
+              if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
+            } else {
+              dom.primaryActionBtn.classList.add('hidden');
+              dom.primaryActionBtn.disabled = true;
+              if (dom.primaryInlineNextBtn) {
+                const isSwitchingToSabqi = activeSpanIndex >= currentDisplaySpans.length - 1 && customCurPart < customPartsCount - 1;
+                dom.primaryInlineNextBtn.classList.remove('hidden');
+                dom.primaryInlineNextBtn.disabled = false;
+                dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? 'SABQI' : '>';
+                dom.primaryInlineNextBtn.classList.toggle('is-step-label', isSwitchingToSabqi);
+              }
+            }
+          } else {
+            dom.primaryActionBtn.disabled = false;
+            dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
+          }
         }
       }
 
@@ -11361,9 +11687,15 @@ const toFiniteNum = (v) => {
         dom.scheduleHandleSummary.textContent = `▲ PENGATURAN · JADWAL (${doneCnt}/${dayOnly.length})${nextTag}`;
       }
 
+      lastRenderedSpanMeta.renderedAtMutationEpoch = stateMutationEpoch;
+      lastRenderedSpanMeta.renderedBlockId = block.id;
+      lastRenderedSpanMeta.renderedStatus = selection.status;
+
       if (lastRenderedBlockId !== block.id) {
         lastRenderedBlockId = block.id;
         previewSubStep = 0;
+        customHifzPartIndex = 0;
+        pendingNavToLastSpan = false;
         const mainEl = document.querySelector('.shell-main-inner');
         if (mainEl) mainEl.scrollTop = 0;
       }
@@ -13292,14 +13624,70 @@ const toFiniteNum = (v) => {
       }
     }
 
+    // [MULTI-SPAN-STEP-NAV] Navigasi terpadu untuk Pratinjau Fajar/Tidur (Manzil <-> Sabqi <-> Sabaq)
+    // maupun blok kustom Hifz 2-bagian (1. ULANGI MANZIL <-> 2. ULANGI SABQI); murni navigasi tanpa mengubah status evaluasi.
+    function handleNavSpanStep(delta) {
+      const meta = lastRenderedSpanMeta;
+      if (!meta) return;
+      if (meta.previewStepNav) {
+        const { totalSteps, curStepIdx } = meta.previewStepNav;
+        const spans = Array.isArray(meta.spans) ? meta.spans : [];
+        if (delta > 0) {
+          if (activeSpanIndex < spans.length - 1) {
+            activeSpanIndex += 1;
+            render();
+          } else if (curStepIdx < totalSteps - 1) {
+            previewSubStep = curStepIdx + 1;
+            activeSpanIndex = 0;
+            render();
+          }
+        } else if (delta < 0) {
+          if (activeSpanIndex > 0) {
+            activeSpanIndex -= 1;
+            render();
+          } else if (curStepIdx > 0) {
+            previewSubStep = curStepIdx - 1;
+            pendingNavToLastSpan = true;
+            render();
+          }
+        }
+        return;
+      }
+      if (meta.customHifzNav) {
+        const { parts, curPartIdx } = meta.customHifzNav;
+        const spans = Array.isArray(meta.spans) ? meta.spans : [];
+        if (delta > 0) {
+          if (activeSpanIndex < spans.length - 1) {
+            activeSpanIndex += 1;
+            render();
+          } else if (curPartIdx < parts.length - 1) {
+            customHifzPartIndex = curPartIdx + 1;
+            activeSpanIndex = 0;
+            render();
+          }
+        } else if (delta < 0) {
+          if (activeSpanIndex > 0) {
+            activeSpanIndex -= 1;
+            render();
+          } else if (curPartIdx > 0) {
+            customHifzPartIndex = curPartIdx - 1;
+            pendingNavToLastSpan = true;
+            render();
+          }
+        }
+        return;
+      }
+      shiftActiveSpanIndex(delta);
+    }
+
     if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDawnStepPass);
     if (dom.dawnStepRepeatBtn) dom.dawnStepRepeatBtn.addEventListener('click', handleDawnStepRepeat);
     if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
     if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
-    if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
-    if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
-    if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
-    if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
+    if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.addEventListener('click', () => handleNavSpanStep(-1));
+    if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.addEventListener('click', () => handleNavSpanStep(1));
+    if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.addEventListener('click', () => handleNavSpanStep(-1));
+    if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.addEventListener('click', () => handleNavSpanStep(1));
 
     // [MULTI-SPAN-START-BTN] Menekan kotak MULAI membuka Al-Qur'an tepat di awal rentang yang sedang tampil (baik aktif maupun pratinjau).
     if (dom.subStepStartPill) {
@@ -15316,6 +15704,7 @@ const toFiniteNum = (v) => {
     globalThis.__ROUTINE_ENGINE__ = {
       getState: () => _alignProtos(appState),
       setState: (patch) => {
+        stateMutationEpoch += 1;
         _captureHostProtos(patch);
         Object.assign(appState, patch);
         if (patch && Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozen')
@@ -15357,6 +15746,7 @@ const toFiniteNum = (v) => {
         return _alignProtos(appState);
       },
       resetState: (fresh) => {
+        stateMutationEpoch += 1;
         _captureHostProtos(fresh);
         firedAlarmKeys.clear();
         const freshObj = fresh ? hydrateCanonicalState(JSON.parse(JSON.stringify(fresh))) : getDefaultState();
@@ -15421,10 +15811,11 @@ const toFiniteNum = (v) => {
           lastRead: { surah: Number(lastRead.surah) || 1, ayah: Number(lastRead.ayah) || 1 },
           lastTargetPage: (Number.isInteger(lastTargetPage) && lastTargetPage >= 1 && lastTargetPage <= 604) ? lastTargetPage : 0,
           lastTargetRef,
-          lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : ''
+          lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : '',
+          lastHomeSpanKey: typeof (saved && saved.lastHomeSpanKey) === 'string' ? saved.lastHomeSpanKey : ''
         };
       } catch (_) {
-        return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: '' };
+        return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: '', lastHomeSpanKey: '' };
       }
     })();
 
@@ -15705,6 +16096,7 @@ const toFiniteNum = (v) => {
         const otherSpans = [];
         candidates.forEach((cand) => {
           if (cand.key === activeKey) return;
+          if (activeKey === 'manzil_all' && (cand.key === 'manzil' || cand.key === 'manzil_maghrib')) return;
           if (activeKey === 'audit_sabqi' && cand.key === 'sabqi') return;
           const built = buildTarget(cand.obj, cand.badge, cand.key);
           if (!built || !Array.isArray(built.spans) || !built.spans.length) return;
@@ -15720,6 +16112,8 @@ const toFiniteNum = (v) => {
           });
         });
         result.otherSpans = _alignProtos(otherSpans);
+        result.blockId = block ? block.id : '';
+        result.status = selection.status;
         return result;
       };
 
@@ -15729,7 +16123,11 @@ const toFiniteNum = (v) => {
         const sabaqHl = getSabaqHighlight(sabaqNorm);
         const sabaqCum = getSabaqCumRanges(sabaqNorm);
         const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan', 'reading');
-        if (resRead) return resRead;
+        if (resRead) {
+          resRead.blockId = block ? block.id : '';
+          resRead.status = selection.status;
+          return resRead;
+        }
         const approxPg = Math.max(1, Math.min(604, Number(describeCurrentSabaqUnit(sabaqNorm).approxPage) || 1));
         return _alignProtos({
           ranges: [],
@@ -15740,7 +16138,9 @@ const toFiniteNum = (v) => {
           targetPage: approxPg,
           firstRef: getPageEdgeAyah(approxPg, 'start'),
           badge: 'Target Bacaan',
-          sourceKey: 'reading'
+          sourceKey: 'reading',
+          blockId: block ? block.id : '',
+          status: selection.status
         });
       }
 
@@ -15782,7 +16182,43 @@ const toFiniteNum = (v) => {
         if (res) return attachOtherTodayTargets(res, activeHifz);
       }
 
+      const buildCombinedManzilTarget = (hifzCtx) => {
+        if (!hifzCtx || !hifzCtx.steps || !hifzCtx.steps[0]) return null;
+        const dawnObj = hifzCtx.steps[0];
+        const magObj = hifzCtx.maghribPart || null;
+        if (!magObj) return buildTarget(dawnObj, 'Manzil', 'manzil');
+        const combinedObj = {
+          cumRanges: mergeCumRanges([...(dawnObj.cumRanges || []), ...(magObj.cumRanges || [])]),
+          lineRanges: [...(dawnObj.lineRanges || []), ...(magObj.lineRanges || [])],
+          ayahCumRanges: mergeCumRanges([...(dawnObj.ayahCumRanges || []), ...(magObj.ayahCumRanges || [])])
+        };
+        const res = buildTarget(combinedObj, 'Manzil', 'manzil_all');
+        if (!res) return null;
+        // Pertahankan urutan rentang terpisah (Subuh lalu Maghrib) agar selaras dengan kartu Beranda.
+        const explicitSpans = [...(dawnObj.spans || []), ...(magObj.spans || [])].map((sp, idx, arr) => ({
+          page: sp.startPage || 1,
+          ref: sp.startRef || getPageEdgeAyah(sp.startPage || 1, 'start'),
+          startCum: sp.startRef ? getCumulativeAyahIndex(sp.startRef.surah, sp.startRef.ayah) : 0,
+          label: `${arr.length > 1 ? `${idx + 1}. ` : ''}${sp.startText} → ${sp.finishText}`
+        }));
+        if (explicitSpans.length) res.spans = _alignProtos(explicitSpans);
+        return res;
+      };
+
       if (block && block.includeHifzTarget) {
+        const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
+        const customView = getCustomHifzBlockView(activeHifz, block, isTomPreview);
+        if (customView && customView.parts.length > 0) {
+          const safeIdx = Math.max(0, Math.min(customView.parts.length - 1, customHifzPartIndex));
+          const activePart = customView.parts[safeIdx];
+          if (activePart && activePart.kind === 'manzil') {
+            const resMan = buildCombinedManzilTarget(activeHifz);
+            if (resMan) return attachOtherTodayTargets(resMan, activeHifz);
+          } else if (activePart && activePart.kind === 'sabqi') {
+            const resSab = buildTarget(activeHifz.steps[1], 'Sabqi', 'sabqi');
+            if (resSab) return attachOtherTodayTargets(resSab, activeHifz);
+          }
+        }
         if (!appState.sabaqFrozen && activeHifz.steps.length >= 3) {
           const isAudit = String(activeHifz.steps[2].label || '').includes('AUDIT');
           const resSabaq = buildTarget(activeHifz.steps[2], isAudit ? 'Audit Sabqi' : 'Sabaq', isAudit ? 'audit_sabqi' : 'sabaq');
@@ -16274,6 +16710,13 @@ const toFiniteNum = (v) => {
       }
     }
 
+    function getCurrentHomeSpanFingerprint() {
+      const sp = lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan;
+      if (!sp || !sp.startPage) return '';
+      const r = sp.startRef ? `${sp.startRef.surah || 0}:${sp.startRef.ayah || 0}` : '';
+      return `${lastRenderedSpanMeta.partKey || ''}|${lastRenderedSpanMeta.spanIndex || 0}|${sp.startPage}|${r}|${sp.startText || ''}|${sp.finishText || ''}`;
+    }
+
     async function openQuranReader(opts = {}) {
       if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
       closeQuranSearchOverlay();
@@ -16289,10 +16732,38 @@ const toFiniteNum = (v) => {
           }
         : null;
 
-      // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah;
-      // bila dibuka dari kotak MULAI (jumpOverride), langsung buka awal rentang (span) yang dipilih.
+      // [FIX-NAVBAR-SPAN-SYNC] Periksa apakah span aktif di Beranda masih segar (belum ada mutasi state tanpa render)
+      // dan apakah pengguna baru saja berpindah ke span lain (mis. lewat '>', '<', atau 'SABQI').
+      // Jika ya, membuka Qur'an lewat navbar bawah otomatis membuka halaman awal span yang sedang dipilih tsb.
+      const homeSpan = (lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan && lastRenderedSpanMeta.activeSpan.startPage)
+        ? lastRenderedSpanMeta.activeSpan
+        : null;
+      const homeSpanFp = getCurrentHomeSpanFingerprint();
+      const isHomeSpanFresh = Boolean(
+        lastRenderedSpanMeta
+        && lastRenderedSpanMeta.renderedAtMutationEpoch === stateMutationEpoch
+        && lastRenderedSpanMeta.renderedBlockId === (quranActiveHighlight.blockId || '')
+        && lastRenderedSpanMeta.renderedStatus === (quranActiveHighlight.status || '')
+      );
+      const hasExplicitHomeSpanMove = Boolean(
+        isHomeSpanFresh
+        && homeSpan
+        && homeSpanFp !== quranPrefs.lastHomeSpanKey
+        && (lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranPrefs.lastHomeSpanKey))
+      );
+
+      // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah
+      // jika span aktif di Beranda tidak berubah; jika berubah atau dibuka dari kotak MULAI, buka awal span aktif.
       const resolveOpenDestination = (hl, isSameTarget) => {
         if (jumpOverride) return jumpOverride;
+        if (hasExplicitHomeSpanMove && homeSpan) {
+          return {
+            openPage: Math.max(1, Math.min(604, Math.round(Number(homeSpan.startPage) || 1))),
+            focusRef: homeSpan.startRef && Number(homeSpan.startRef.surah) >= 1
+              ? { surah: Number(homeSpan.startRef.surah), ayah: Number(homeSpan.startRef.ayah) || 1 }
+              : null
+          };
+        }
         const targetPage = Math.max(1, Math.min(604, Number(hl.targetPage) || 1));
         const savedTargetPg = Number(quranPrefs.lastTargetPage) || 0;
         if (isSameTarget && savedTargetPg >= 1 && savedTargetPg <= 604 && isPageInTargetHighlight(savedTargetPg, hl)) {
@@ -16303,6 +16774,14 @@ const toFiniteNum = (v) => {
           return {
             openPage: savedTargetPg,
             focusRef: refValid ? { surah: savedRef.surah, ayah: savedRef.ayah } : null
+          };
+        }
+        if (isHomeSpanFresh && homeSpan) {
+          return {
+            openPage: Math.max(1, Math.min(604, Math.round(Number(homeSpan.startPage) || 1))),
+            focusRef: homeSpan.startRef && Number(homeSpan.startRef.surah) >= 1
+              ? { surah: Number(homeSpan.startRef.surah), ayah: Number(homeSpan.startRef.ayah) || 1 }
+              : null
           };
         }
         return {
@@ -16326,8 +16805,12 @@ const toFiniteNum = (v) => {
             if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
           }).catch(() => {});
         }
-        // [FIX-MULAI-SCROLL-RESET] Saat dibuka dari kotak MULAI (jumpOverride), selalu render ulang agar scroll kembali ke awal span.
-        if (!jumpOverride && quranReaderDom.ayahList.childElementCount > 0 && quranCurrentPage === initialDest.openPage && quranLastRenderKey === nextRenderKey) {
+        // [FIX-MULAI-SCROLL-RESET] Saat dibuka dari kotak MULAI (jumpOverride) atau berpindah span di Beranda, selalu render ulang agar scroll kembali ke awal span.
+        if (!jumpOverride && !hasExplicitHomeSpanMove && quranReaderDom.ayahList.childElementCount > 0 && quranCurrentPage === initialDest.openPage && quranLastRenderKey === nextRenderKey) {
+          if (isHomeSpanFresh && quranPrefs.lastHomeSpanKey !== homeSpanFp) {
+            quranPrefs.lastHomeSpanKey = homeSpanFp;
+            saveQuranPrefs();
+          }
           const curW = quranReaderDom.scroll ? Number(quranReaderDom.scroll.clientWidth) || 0 : 0;
           if (curW > 0 && curW !== quranLastFitWidth) {
             fitQuranMushafLines();
@@ -16338,6 +16821,7 @@ const toFiniteNum = (v) => {
           setQuranCurrentRef(quranCurrentRef, false);
           return;
         }
+        if (isHomeSpanFresh) quranPrefs.lastHomeSpanKey = homeSpanFp;
         renderQuranPage(initialDest.openPage, initialDest.focusRef);
         return;
       }
@@ -16356,6 +16840,7 @@ const toFiniteNum = (v) => {
         quranActiveHighlight = getActiveQuranHifzTarget(new Date());
         const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
         const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
+        if (isHomeSpanFresh) quranPrefs.lastHomeSpanKey = homeSpanFp;
         renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
       } catch (error) {
         quranLastRenderKey = '';
