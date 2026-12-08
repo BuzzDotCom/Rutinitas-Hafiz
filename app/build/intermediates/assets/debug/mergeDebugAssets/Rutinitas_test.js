@@ -1323,7 +1323,7 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
 
   for (let step = 0; step < expectedLines.length; step += 1) {
     const desc = h.ctx.describeCurrentSabaqUnit(sabaq);
-    history = [...history, { unitShort: desc.unitShort, approxPage: desc.approxPage, mode: desc.mode }].slice(-7);
+    history = [...history, h.ctx.createSabqiRecord(desc)].slice(-7);
     sabaq = desc.nextState();
     const nextDesc = h.ctx.describeCurrentSabaqUnit(sabaq);
     const partial = h.ctx.getPartialPageSpan(history, nextDesc);
@@ -1340,19 +1340,23 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
     sabqiHistory: []
   });
   const mixHist = [
-    { unitShort: 'Halaman 25 Atas (Baris 1–8)', approxPage: 25, mode: 'half_page' },
-    { unitShort: 'Halaman 25 (Baris 9–12)', approxPage: 25, mode: 'quarter_page' }
+    h.ctx.createSabqiRecord({ mode: 'half_page', startPage: 25, startLine: 1, endLine: 8, subSlot: 0 }),
+    h.ctx.createSabqiRecord({ mode: 'quarter_page', startPage: 25, startLine: 9, endLine: 12, subSlot: 2 })
   ];
   const mixNextSamePage = h.ctx.describeCurrentSabaqUnit({ mode: 'quarter_page', currentPage: 25, subSlot: 3 });
   assert.strictEqual(h.ctx.getPartialPageSpan(mixHist, mixNextSamePage), null);
+  assert.deepStrictEqual(h.getState().conservedPartialSpans, {});
+  h.ctx.syncConservedPartialSpans(mixHist, mixNextSamePage);
   assert.strictEqual(h.getState().conservedPartialSpans[25].label, 'Baris 1–12');
 
   const mixNextPage26 = h.ctx.describeCurrentSabaqUnit({ mode: 'one_page', currentPage: 26 });
   const mixSpan = h.ctx.getPartialPageSpan(mixHist, mixNextPage26);
   assert.ok(mixSpan && mixSpan.page === 25 && mixSpan.label === 'Baris 1–12');
 
-  const mixCompleteHist = [...mixHist, { unitShort: 'Halaman 25 (Baris 13–15)', approxPage: 25, mode: 'quarter_page' }];
+  const mixCompleteHist = [...mixHist, h.ctx.createSabqiRecord({ mode: 'quarter_page', startPage: 25, startLine: 13, endLine: 15, subSlot: 3 })];
   assert.strictEqual(h.ctx.getPartialPageSpan(mixCompleteHist, mixNextPage26), null);
+  assert.strictEqual(h.getState().conservedPartialSpans[25].label, 'Baris 1–12');
+  h.ctx.syncConservedPartialSpans(mixCompleteHist, mixNextPage26);
   assert.strictEqual(h.getState().conservedPartialSpans[25], undefined);
 
   h.engine.resetState({
@@ -1385,8 +1389,18 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
     sabqiHistory: [],
     conservedPartialSpans: {}
   });
-  const crossHist = [{ unitShort: 'At-Talaq 65:10–12 + At-Tahrim 66:1–2 (5 Ayat)', approxPage: 560, mode: 'ayah' }];
-  h.ctx.getPartialPageSpan(crossHist, h.ctx.describeCurrentSabaqUnit({ mode: 'ayah', surahNum: 66, startAyah: 3, ayahsPerDay: 5, currentPage: 560 }));
+  const crossHist = [h.ctx.createSabqiRecord({
+    mode: 'ayah',
+    approxPage: 560,
+    segments: [
+      { surahNum: 65, startAyah: 10, endAyah: 12 },
+      { surahNum: 66, startAyah: 1, endAyah: 2 }
+    ]
+  })];
+  const nextCrossDesc = h.ctx.describeCurrentSabaqUnit({ mode: 'ayah', surahNum: 66, startAyah: 3, ayahsPerDay: 5, currentPage: 560 });
+  h.ctx.getPartialPageSpan(crossHist, nextCrossDesc);
+  assert.deepStrictEqual(h.getState().conservedPartialSpans, {});
+  h.ctx.syncConservedPartialSpans(crossHist, nextCrossDesc);
   assert.ok(h.getState().conservedPartialSpans[560] && h.getState().conservedPartialSpans[560].to.s === 66 && h.getState().conservedPartialSpans[560].to.a === 2);
 
   for (const testMode of ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah']) {
@@ -1479,7 +1493,7 @@ test('06. Manzil >7 Juz sapuan penuh (540 grad x 2 parsial x 2 pace x seluruh ku
 
   let hvChecks = 0;
   for (let grad = 22; grad <= 561; grad += 1) {
-    for (const partial of [null, { page: Math.min(561, grad + 1), label: 'Baris 1–8' }]) {
+    for (const partial of [null, { page: Math.min(561, grad + 1), startLine: 1, endLine: 8, label: 'Baris 1–8' }]) {
       const roster = h.ctx.getHighVolumeMemorizedJuzList(grad, partial, [29, 30], { startPage: 1, endPage: 604 });
       const L = roster.length;
       for (const pace of [1, 2]) {
@@ -1502,9 +1516,9 @@ test('06. Manzil >7 Juz sapuan penuh (540 grad x 2 parsial x 2 pace x seluruh ku
   assert.strictEqual(hvChecks, 147120);
 
   const customScenarios = [
-    [10, { page: 11, label: 'Baris 1–8' }, [2, 3, 4, 5, 6, 7, 8, 29, 30], { startPage: 1, endPage: 21 }],
-    [25, { page: 26, label: 'Al-Baqarah 2:164–169', to: { s: 2, a: 169 } }, [1, 3, 4, 5, 6, 7, 8, 30], { startPage: 22, endPage: 41 }],
-    [582, { page: 582, label: 'Baris 1–4' }, [1, 2, 3, 4, 5, 6, 7, 8], { startPage: 582, endPage: 604 }]
+    [10, { page: 11, startLine: 1, endLine: 8, label: 'Baris 1–8' }, [2, 3, 4, 5, 6, 7, 8, 29, 30], { startPage: 1, endPage: 21 }],
+    [25, { page: 26, label: 'Al-Baqarah 2:164–169', from: { s: 2, a: 164 }, to: { s: 2, a: 169 } }, [1, 3, 4, 5, 6, 7, 8, 30], { startPage: 22, endPage: 41 }],
+    [582, { page: 582, startLine: 1, endLine: 4, label: 'Baris 1–4' }, [1, 2, 3, 4, 5, 6, 7, 8], { startPage: 582, endPage: 604 }]
   ];
   for (const [grad, partial, prior, tr] of customScenarios) {
     for (const pace of [1, 2]) {
@@ -1609,7 +1623,7 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
     lvPace: 20,
     lvManzilPage: null,
     hvNextJuz: null,
-    conservedPartialSpans: { 585: { page: 585, from: null, to: null, label: 'Baris 1–8' } },
+    conservedPartialSpans: { 585: { page: 585, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } },
     prayerSource: 'gps',
     gpsMethod: 'mwl',
     subuhOffsetMins: 20
@@ -2619,10 +2633,12 @@ test('23. [REGRESI] Penjaga kebocoran halaman parsial ke Manzil, eviksi gatePass
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
   const partialHist = [0, 1, 2].map((slot) => {
     const d = h.ctx.describeCurrentSabaqUnit({ mode: 'quarter_page', currentPage: 24, subSlot: slot });
-    return { unitShort: d.unitShort, approxPage: d.approxPage, mode: d.mode };
+    return h.ctx.createSabqiRecord(d);
   });
   const activeQ4 = h.ctx.describeCurrentSabaqUnit({ mode: 'quarter_page', currentPage: 24, subSlot: 3 });
   assert.strictEqual(h.ctx.getMaxGraduatedNewPage(partialHist, activeQ4), 23);
+  assert.deepStrictEqual(h.getState().conservedPartialSpans, {});
+  h.ctx.syncConservedPartialSpans(partialHist, activeQ4);
 
   const agedHist = [
     ...partialHist,
@@ -3282,8 +3298,8 @@ test('30. [REGRESI] Split Maghrib <7 Juz (non-kontigu + priorJuz), sf-grid Targe
     lvManzilPage: 92,
     sabaq: { mode: 'quarter_page', currentPage: 102, subSlot: 1 },
     sabqiHistory: [
-      { unitShort: 'Halaman 101 (Baris 1–4)', approxPage: 101, mode: 'quarter_page' },
-      { unitShort: 'Halaman 102 (Baris 1–4)', approxPage: 102, mode: 'quarter_page' }
+      { mode: 'quarter_page', approxPage: 101, startLine: 1, endLine: 4, subSlot: 0 },
+      { mode: 'quarter_page', approxPage: 102, startLine: 1, endLine: 4, subSlot: 0 }
     ]
   });
   const rx = h.engine.getPrescription(3, 1, h.now());
@@ -3332,8 +3348,8 @@ test('30. [REGRESI] Split Maghrib <7 Juz (non-kontigu + priorJuz), sf-grid Targe
     assert.ok(onPg.length >= 1);
     const first = onPg[0];
     const last = onPg[onPg.length - 1];
-    const sB = h.ctx.extractSabqiUnitBound({ mode: 'ayah', approxPage: pg, unitShort: `${h.ctx.getSurahByNumber(first.s).name} ${first.s}:${first.a} (1 Ayat)` }, true);
-    const eB = h.ctx.extractSabqiUnitBound({ mode: 'ayah', approxPage: pg, unitShort: `${h.ctx.getSurahByNumber(last.s).name} ${last.s}:${last.a} (1 Ayat)` }, false);
+   const sB = h.ctx.extractSabqiUnitBound({ mode: 'ayah', approxPage: pg, segments: [{ surahNum: first.s, startAyah: first.a, endAyah: first.a }] }, true);
+    const eB = h.ctx.extractSabqiUnitBound({ mode: 'ayah', approxPage: pg, segments: [{ surahNum: last.s, startAyah: last.a, endAyah: last.a }] }, false);
     const sLn = Number(sB.primary.match(/Baris (\d+)/)[1]);
     const eLn = Number(eB.primary.match(/Baris (\d+)/)[1]);
     assert.ok(sLn <= eLn, `Inversi baris pada halaman ${pg}: ${sLn} > ${eLn}`);
@@ -3447,7 +3463,8 @@ test('31. [REGRESI BUG-03, BUG-04, BUG-05, BUG-18] Kontrol Range Hafalan, End Su
 
   const p4b = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'one_page', targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, currentPage: 590, targetStartSurahNum: 78, targetStartAyah: 1, targetEndSurahNum: 114, targetEndAyah: 6 }), 'ayah');
   assert.strictEqual(p4b.targetStartSurahNum, undefined);
-  assert.strictEqual(p4b.surahNum, 85);
+  assert.strictEqual(p4b.surahNum, 84);
+  assert.strictEqual(p4b.startAyah, 25);
 
   const p4c = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'ayah', surahNum: 18, startAyah: 1, currentPage: 1 }), 'one_page');
   assert.strictEqual(p4c.currentPage, 293);
@@ -3559,9 +3576,10 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
     lvManzilPage: 582,
     sabaq: { mode: 'one_page', currentPage: 3, sundayNewSabaq: true },
     sabqiHistory: [
-      { unitShort: 'Halaman 1 Atas (Baris 1–8)', approxPage: 1, mode: 'half_page' },
-      { unitShort: 'Halaman 2', approxPage: 2, mode: 'one_page' }
+      { mode: 'half_page', approxPage: 1, startLine: 2, endLine: 5, subSlot: 0 },
+      { mode: 'one_page', approxPage: 2 }
     ]
+
   });
   const rxPartial = h.engine.getPrescription(3, 1, h.now());
   assert.ok(rxPartial.steps[0].cue.includes('halaman 1') || rxPartial.steps[0].target.includes('halaman 1'));
@@ -3569,8 +3587,8 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
   // getPartialPageSpan scopes conservedPages to rangeStartPage (BUG-13)
   h.engine.setState({
     conservedPartialSpans: {
-      5: { page: 5, from: null, to: null, label: 'Baris 1–8' },
-      585: { page: 585, from: null, to: null, label: 'Baris 1–4' }
+      5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      585: { page: 585, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     },
     sabaq: { mode: 'one_page', targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, currentPage: 587 },
     sabqiHistory: [{ unitShort: 'Halaman 586', approxPage: 586, mode: 'one_page' }]
@@ -3604,7 +3622,7 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
     schemaVersion: 10,
     completedDate: '2026-11-16',
     sabaq: { mode: 'ayah', surahNum: 78, startAyah: 5, targetStartSurahNum: 78, targetStartAyah: 1, targetEndSurahNum: 114, targetEndAyah: 6, targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, ayahsPerDay: 10, currentPage: 582 },
-    conservedPartialSpans: { 582: { page: 582, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 582: { page: 582, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const j30Backfill = h.ctx.buildBackfilledSabqiHistory(h.getState().sabaq, 7);
   assert.strictEqual(j30Backfill.length, 1);
@@ -3632,7 +3650,7 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
     schemaVersion: 10,
     completedDate: '2026-11-16',
     sabaq: { mode: 'ayah', surahNum: 112, startAyah: 1, targetStartSurahNum: 111, targetStartAyah: 3, targetEndSurahNum: 114, targetEndAyah: 6, rangeStartPage: 603, rangeEndPage: 604, currentPage: 604 },
-    sabqiHistory: [{ unitShort: 'Al-Masad 111:3–5 (3 Ayat)', approxPage: 603, mode: 'ayah' }],
+    sabqiHistory: [{ mode: 'ayah', approxPage: 603, segments: [{ surahNum: 111, startAyah: 3, endAyah: 5 }] }],
     conservedPartialSpans: {}
   });
   assert.strictEqual(h.ctx.getPartialPageSpan(h.getState().sabqiHistory, h.getState().sabaq), null);
@@ -3720,7 +3738,7 @@ test('35. [REGRESI BUG-10, BUG-16] Impor JSON Parsial Tidak Membocorkan State La
         gateResultToday: 'passed',
         gateAdvancedDate: '2026-11-16',
         blockTimers: { primary_hifz_window: { startedAtMs: 1000, durSecs: 5400 } },
-        conservedPartialSpans: { 585: { page: 585, from: null, to: null, label: 'Baris 1–8' } },
+        conservedPartialSpans: { 585: { page: 585, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } },
         undoStack: [{ type: 'block', blockId: 'primary_hifz' }]
       }
     }
@@ -3999,7 +4017,7 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
     completedDate: '2026-11-16',
     sabaq: { mode: 'one_page', rangeStartPage: 1, rangeEndPage: 604, currentPage: 18 },
     sabqiHistory: [11, 12, 13, 14, 15, 16, 17].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
   assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
@@ -4008,7 +4026,7 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
     completedDate: '2026-11-16',
     sabaq: { mode: 'one_page', rangeStartPage: 1, rangeEndPage: 604, currentPage: 151 },
     sabqiHistory: [144, 145, 146, 147, 148, 149, 150].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
   assert.strictEqual(h.getState().hifzPhase, 4);
   const rxHv = h.engine.getPrescription(4, 1, h.now());
@@ -4048,8 +4066,8 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
 
   // BUG-33: getValidSabqiHistory filters same-page future ayah items in ayah mode
   const filteredSamePg = h.ctx.getValidSabqiHistory([
-    { unitShort: 'Al-Baqarah 2:142–145 (4 Ayat)', approxPage: 23, mode: 'ayah' },
-    { unitShort: 'Al-Baqarah 2:148–150 (3 Ayat)', approxPage: 23, mode: 'ayah' }
+    { mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 142, endAyah: 145 }] },
+    { mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 148, endAyah: 150 }] }
   ], { mode: 'ayah', surahNum: 2, startAyah: 146, currentPage: 23, targetStartSurahNum: 2, targetStartAyah: 142, rangeStartPage: 22, rangeEndPage: 41 });
   assert.strictEqual(filteredSamePg.length, 1);
   assert.ok(filteredSamePg[0].unitShort.includes('2:142–145'));
@@ -4087,7 +4105,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     lvManzilPage: 11,
     sabaq: { mode: 'half_page', currentPage: 22, subSlot: 0 },
     sabqiHistory: [
-      { unitShort: 'Halaman 15 Atas (Baris 1–8)', approxPage: 15, mode: 'half_page' },
+      { mode: 'half_page', approxPage: 15, startLine: 1, endLine: 8, subSlot: 0 },
       ...[16, 17, 18, 19, 20, 21].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' }))
     ]
   });
@@ -4216,8 +4234,8 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -4232,8 +4250,8 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      3: { page: 3, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      3: { page: 3, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -4251,8 +4269,8 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     sabaq: { mode: 'one_page', currentPage: 25 },
     sabqiHistory: [18, 19, 20, 21, 22, 23, 24].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      5: { page: 5, from: null, to: null, label: 'Baris 1–8' },
-      10: { page: 10, from: null, to: null, label: 'Baris 1–4' }
+      5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      10: { page: 10, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   const rxMulti3 = h.engine.getPrescription(3, 1, h.now());
@@ -4274,8 +4292,8 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     sabaq: { mode: 'one_page', currentPage: 49 },
     sabqiHistory: [42, 43, 44, 45, 46, 47, 48].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      5: { page: 5, from: null, to: null, label: 'Baris 1–8' },
-      25: { page: 25, from: null, to: null, label: 'Baris 1–4' }
+      5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      25: { page: 25, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   const rxMulti4 = h.engine.getPrescription(4, 1, h.now());
@@ -4296,7 +4314,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     lvManzilPage: 1,
     sabaq: { mode: 'one_page', currentPage: 19 },
     sabqiHistory: [12, 13, 14, 15, 16, 17, 18].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 11: { page: 11, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 11: { page: 11, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const rxMag = h.engine.getPrescription(3, 1, h.now());
   assert.strictEqual(rxMag.steps[0].spans.length, 1);
@@ -4327,7 +4345,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     completedDate: '2026-11-16',
     sabaq: { mode: 'half_page', rangeStartPage: 25, rangeEndPage: 604, currentPage: 25, subSlot: 0 },
     sabqiHistory: [],
-    conservedPartialSpans: { 25: { page: 25, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 25: { page: 25, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   assert.deepStrictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq), []);
   assert.strictEqual(h.ctx.getLVManzilContext().partials.length, 0);
@@ -4367,12 +4385,12 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     conservedPartialSpans: {}
   });
   const mixA = [
-    { mode: 'ayah', approxPage: 25, unitShort: `${h.ctx.getSurahByNumber(first25.s).name} ${first25.s}:${first25.a} (1 Ayat)` },
-    { mode: 'quarter_page', approxPage: 25, unitShort: 'Halaman 25 (Baris 9–12)' }
+    { mode: 'ayah', approxPage: 25, segments: [{ surahNum: first25.s, startAyah: first25.a, endAyah: first25.a }] },
+    { mode: 'quarter_page', approxPage: 25, startLine: 9, endLine: 12, subSlot: 2 }
   ];
   h.ctx.syncConservedPartialSpans(mixA, { approxPage: 26, isCompleted: false });
   assert.strictEqual(h.getState().conservedPartialSpans[25].label, 'Baris 1–12');
-  h.ctx.syncConservedPartialSpans([...mixA, { mode: 'quarter_page', approxPage: 25, unitShort: 'Halaman 25 (Baris 13–15)' }], { approxPage: 26, isCompleted: false });
+  h.ctx.syncConservedPartialSpans([...mixA, { mode: 'quarter_page', approxPage: 25, startLine: 13, endLine: 15, subSlot: 3 }], { approxPage: 26, isCompleted: false });
   assert.strictEqual(h.getState().conservedPartialSpans[25], undefined);
 
   h.engine.resetState({
@@ -4382,12 +4400,12 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     conservedPartialSpans: {}
   });
   const mixB = [
-    { mode: 'quarter_page', approxPage: 25, unitShort: 'Halaman 25 (Baris 1–4)' },
-    { mode: 'ayah', approxPage: 25, unitShort: `${h.ctx.getSurahByNumber(mid25.s).name} ${mid25.s}:${mid25.a} (1 Ayat)` }
+    { mode: 'quarter_page', approxPage: 25, startLine: 1, endLine: 4, subSlot: 0 },
+    { mode: 'ayah', approxPage: 25, segments: [{ surahNum: mid25.s, startAyah: mid25.a, endAyah: mid25.a }] }
   ];
   h.ctx.syncConservedPartialSpans(mixB, { approxPage: 26, isCompleted: false });
   assert.ok(h.getState().conservedPartialSpans[25] && h.getState().conservedPartialSpans[25].to.a === mid25.a);
-  h.ctx.syncConservedPartialSpans([...mixB, { mode: 'ayah', approxPage: 25, unitShort: `${h.ctx.getSurahByNumber(last25.s).name} ${last25.s}:${last25.a} (1 Ayat)` }], { approxPage: 26, isCompleted: false });
+  h.ctx.syncConservedPartialSpans([...mixB, { mode: 'ayah', approxPage: 25, segments: [{ surahNum: last25.s, startAyah: last25.a, endAyah: last25.a }] }], { approxPage: 26, isCompleted: false });
   assert.strictEqual(h.getState().conservedPartialSpans[25], undefined);
 
   // 3. Phase 4 splitSingleJuz: partial-only >= 2 pages & gapped full pages + internal partial
@@ -4402,8 +4420,8 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   assert.strictEqual(h.getState().hifzPhase, 3);
@@ -4419,8 +4437,8 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   assert.strictEqual(h.getState().hifzPhase, 4);
@@ -4439,7 +4457,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 29 },
     sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 5: { page: 5, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const rxGap = h.engine.getPrescription(4, 1, h.now());
   assert.strictEqual(rxGap.hvRange.dawnPart.label, 'Juz 1 · halaman 1–4 & 6–11 + halaman 5');
@@ -4471,9 +4489,9 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     completedDate: '2026-11-16',
     sabaq: { mode: 'quarter_page', currentPage: 1, subSlot: 3 },
     sabqiHistory: [
-      { unitShort: 'Halaman 1 (Baris 1–4)', approxPage: 1, mode: 'quarter_page' },
-      { unitShort: 'Halaman 1 (Baris 5–8)', approxPage: 1, mode: 'quarter_page' },
-      { unitShort: 'Halaman 1 (Baris 9–12)', approxPage: 1, mode: 'quarter_page' }
+      { mode: 'quarter_page', approxPage: 1, startLine: 2, endLine: 3, subSlot: 0 },
+      { mode: 'quarter_page', approxPage: 1, startLine: 4, endLine: 5, subSlot: 1 },
+      { mode: 'quarter_page', approxPage: 1, startLine: 6, endLine: 7, subSlot: 2 }
     ]
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -4530,8 +4548,8 @@ test('42. [REGRESI] Pemetaan Tepat Madani Mushaf (604 Hal. x 6.236 Ayat), Monoto
   assertBoundary(61, 15, false, 'Hal. 61 Baris 15', "Juz 3 · Ali 'Imran 91");
   assertBoundary(62, 1, true, 'Hal. 62 Baris 1', "Juz 3 · Ali 'Imran 92");
   assertBoundary(62, 15, false, 'Hal. 62 Baris 15', "Juz 4 · Ali 'Imran 100");
-  assertBoundary(121, 1, true, 'Hal. 121 Baris 1', "Juz 6 · Al-Ma'idah 77");
-  assertBoundary(121, 15, false, 'Hal. 121 Baris 15', "Juz 7 · Al-Ma'idah 82");
+  assertBoundary(121, 1, true, 'Hal. 121 Baris 1', "Juz 6 · Al-Ma'idah 78");
+  assertBoundary(121, 15, false, 'Hal. 121 Baris 15', "Juz 7 · Al-Ma'idah 83");
   assertBoundary(201, 1, true, 'Hal. 201 Baris 1', 'Juz 10 · At-Tawbah 87');
   assertBoundary(201, 15, false, 'Hal. 201 Baris 15', 'Juz 11 · At-Tawbah 93');
   assertBoundary(502, 1, true, 'Hal. 502 Baris 1', 'Juz 25 · Al-Jathiyah 33');
@@ -4694,9 +4712,9 @@ test('44. [REGRESI] Quran Reader Mushaf 15-Baris, Urutan Multi-Surah (Hal. 293 &
         primarySubStep: 0,
         sabaq: { mode: 'half_page', currentPage: 23, subSlot: 1 },
         sabqiHistory: [
-          { unitShort: 'Halaman 22 Atas (Baris 1–8)', approxPage: 22, mode: 'half_page' },
-          { unitShort: 'Halaman 22 Bawah (Baris 9–15)', approxPage: 22, mode: 'half_page' },
-          { unitShort: 'Halaman 23 Atas (Baris 1–8)', approxPage: 23, mode: 'half_page' }
+          { mode: 'half_page', approxPage: 22, startLine: 1, endLine: 8, subSlot: 0 },
+          { mode: 'half_page', approxPage: 22, startLine: 9, endLine: 15, subSlot: 1 },
+          { mode: 'half_page', approxPage: 23, startLine: 1, endLine: 8, subSlot: 0 }
         ]
       }
     },
@@ -4990,13 +5008,14 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
   assert.deepStrictEqual(h.el('selSabaqQuarterSlot').options.map((o) => o.textContent), ['Baris 3–4', 'Baris 5', 'Baris 6–7', 'Baris 8']);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
-  // Uji regresi format 15-baris lama pada Hal. 1 & 2 agar tidak dianggap tamat 1 halaman
+  // Pastikan pembacaan koordinat baris Hal. 1 & 2 murni dari field numerik (tanpa parser regex legacy)
+  assert.strictEqual(h.ctx.parseSabqiPageLineSpan, undefined);
   assert.deepStrictEqual(
-    h.ctx.parseSabqiPageLineSpan({ mode: 'half_page', approxPage: 1, unitShort: 'Halaman 1 Atas (Baris 1–8)' }),
+    h.ctx.getSabqiLineRange(h.ctx.createSabqiRecord({ mode: 'half_page', approxPage: 1, subSlot: 0, unitShort: 'TEKS_BEBAS' })),
     { startLine: 2, endLine: 5 }
   );
   assert.deepStrictEqual(
-    h.ctx.parseSabqiPageLineSpan({ mode: 'quarter_page', approxPage: 2, unitShort: 'Halaman 2 (Baris 5–8)' }),
+    h.ctx.getSabqiLineRange(h.ctx.createSabqiRecord({ mode: 'quarter_page', approxPage: 2, subSlot: 1, unitShort: 'TEKS_BEBAS' })),
     { startLine: 5, endLine: 5 }
   );
 
@@ -5076,28 +5095,28 @@ test('47. [AUDIT HIGHLIGHT] getSabqiItemCumRanges, getPartialSpanCumRanges, Urut
   });
 
   // 1. Uji langsung getSabqiItemCumRanges lintas 5 mode termasuk lintas surah
-  const qItem = h.ctx.getSabqiItemCumRanges({ mode: 'quarter_page', approxPage: 23, unitShort: 'Halaman 23 (Baris 5–8)' });
+  const qItem = h.ctx.getSabqiItemCumRanges({ mode: 'quarter_page', approxPage: 23, startLine: 5, endLine: 8, subSlot: 1 });
   assert.strictEqual(qItem.length, 1);
   assert.ok(qItem[0].startCum <= qItem[0].endCum);
 
-  const ayCross = h.ctx.getSabqiItemCumRanges({ mode: 'ayah', approxPage: 560, unitShort: 'At-Talaq 65:10–12 + At-Tahrim 66:1–2 (5 Ayat)' });
+  const ayCross = h.ctx.getSabqiItemCumRanges({ mode: 'ayah', approxPage: 560, segments: [{ surahNum: 65, startAyah: 10, endAyah: 12 }, { surahNum: 66, startAyah: 1, endAyah: 2 }] });
   assert.deepStrictEqual(ayCross, [{
     startCum: h.ctx.getCumulativeAyahIndex(65, 10),
     endCum: h.ctx.getCumulativeAyahIndex(66, 2)
   }]);
 
-  // 2. Uji langsung getPartialSpanCumRanges untuk from/to dan label baris
+  // 2. Uji langsung getPartialSpanCumRanges untuk from/to dan startLine/endLine
   const psAyah = h.ctx.getPartialSpanCumRanges({ page: 603, from: { s: 109, a: 1 }, to: { s: 111, a: 2 } });
   assert.deepStrictEqual(psAyah, [{
     startCum: h.ctx.getCumulativeAyahIndex(109, 1),
     endCum: h.ctx.getCumulativeAyahIndex(111, 2)
   }]);
-  const psLines = h.ctx.getPartialSpanCumRanges({ page: 23, from: null, to: null, label: 'Baris 1–8' });
+  const psLines = h.ctx.getPartialSpanCumRanges({ page: 23, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' });
   assert.strictEqual(psLines.length, 1);
   assert.ok(psLines[0].startCum === h.ctx.getCumulativeAyahIndex(2, 146) && psLines[0].endCum === h.ctx.getCumulativeAyahIndex(2, 150));
 
   // 3. Uji getPagesAndPartialsHighlight mengurutkan lineRanges sehingga partial page awal (Hal. 1) menjadi targetPage (bukan Hal. 2)
-  const hlSorted = h.ctx.getPagesAndPartialsHighlight([2, 3], [{ page: 1, label: 'Baris 1–4' }]);
+  const hlSorted = h.ctx.getPagesAndPartialsHighlight([2, 3], [{ page: 1, startLine: 1, endLine: 4, label: 'Baris 1–4' }]);
   assert.strictEqual(hlSorted.lineRanges[0].page, 1);
   assert.strictEqual(hlSorted.lineRanges[0].endLine, 4);
 
@@ -5109,7 +5128,7 @@ test('47. [AUDIT HIGHLIGHT] getSabqiItemCumRanges, getPartialSpanCumRanges, Urut
     lvManzilPage: 2,
     sabaq: { mode: 'one_page', currentPage: 12 },
     sabqiHistory: [5, 6, 7, 8, 9, 10, 11].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
@@ -5125,8 +5144,8 @@ test('47. [AUDIT HIGHLIGHT] getSabqiItemCumRanges, getPartialSpanCumRanges, Urut
     primarySubStep: 1,
     sabaq: { mode: 'half_page', currentPage: 23, subSlot: 1 },
     sabqiHistory: [
-      { mode: 'ayah', unitShort: 'Al-Baqarah 2:142–145 (4 Ayat)', approxPage: 22 },
-      { mode: 'half_page', unitShort: 'Halaman 23 Atas (Baris 1–8)', approxPage: 23 }
+      { mode: 'ayah', approxPage: 22, segments: [{ surahNum: 2, startAyah: 142, endAyah: 145 }] },
+      { mode: 'half_page', approxPage: 23, startLine: 1, endLine: 8, subSlot: 0 }
     ]
   });
   const mixedTarget = h.ctx.getActiveQuranHifzTarget(h.now());
@@ -5280,8 +5299,8 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
     sabaq: { mode: 'one_page', currentPage: 25 },
     sabqiHistory: [
       { mode: 'one_page', unitShort: 'Halaman 5', approxPage: 5, sabqiDays: 3 },
-      { mode: 'half_page', unitShort: 'Halaman 12 Atas (Baris 1–8)', approxPage: 12, sabqiDays: 2 },
-      { mode: 'ayah', unitShort: 'Al-Baqarah 2:142–145 (4 Ayat)', approxPage: 22, sabqiDays: 1 }
+      { mode: 'half_page', approxPage: 12, startLine: 1, endLine: 8, subSlot: 0, sabqiDays: 2 },
+      { mode: 'ayah', approxPage: 22, segments: [{ surahNum: 2, startAyah: 142, endAyah: 145 }], sabqiDays: 1 }
     ]
   });
   hr.ctx.saveState(hr.getState());
@@ -5522,9 +5541,9 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
     sabaq: { mode: 'one_page', currentPage: 40 },
     sabqiHistory: [
       ...[34, 35, 36, 37, 38, 39].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-      { unitShort: 'Halaman 25 Bawah (Baris 9–15)', approxPage: 25, mode: 'half_page' }
+      { mode: 'half_page', approxPage: 25, startLine: 9, endLine: 15, subSlot: 1 }
     ],
-    conservedPartialSpans: { 25: { page: 25, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 25: { page: 25, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const lvOut = h.ctx.getLVManzilContext();
   assert.ok(lvOut.pool.includes(24) && !lvOut.pool.includes(25) && lvOut.pool.includes(26) && lvOut.pool.includes(33));
@@ -5560,10 +5579,9 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
     lvManzilPage: 2,
     sabaq: { mode: 'one_page', currentPage: 12 },
     sabqiHistory: [5, 6, 7, 8, 9, 10, 11].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' })),
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
-  const rxP3Lead = h.engine.getPrescription(3, 1, h.now());
-  assert.strictEqual(rxP3Lead.steps[0].startText, 'Hal. 1 Baris 1');
+  const rxP3Lead = h.engine.getPrescription(3, 1, h.now());  assert.strictEqual(rxP3Lead.steps[0].startText, 'Hal. 1 Baris 1');
 
   // [FIX-TEST49] Exclude Juz 8 from priorJuzList because page 146 belongs to Juz 8 (pages 142-161); [2..7,9] keeps >141 pages for Phase 4
   h.engine.resetState({
@@ -5573,10 +5591,10 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
     hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 153 },
     sabqiHistory: [
-      { unitShort: 'Halaman 146 Atas (Baris 1–8)', approxPage: 146, mode: 'half_page' },
+      { mode: 'half_page', approxPage: 146, startLine: 1, endLine: 8, subSlot: 0 },
       ...[147, 148, 149, 150, 151, 152].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page' }))
     ],
-    conservedPartialSpans: { 5: { page: 5, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const hvcMulti = h.ctx.getHVContext();
   const hvRosterMulti = h.ctx.getHighVolumeMemorizedJuzList(
@@ -5752,7 +5770,7 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
     schemaVersion: 10,
     completedDate: '2026-11-16',
     sabaq: { mode: 'ayah', surahNum: 2, startAyah: 150, currentPage: 23 },
-    sabqiHistory: [{ unitShort: 'Al-Baqarah 2:146–149 (4 Ayat)', approxPage: 23, mode: 'ayah' }]
+    sabqiHistory: [{ mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 146, endAyah: 149 }] }]
   });
   h.setInput('selSabaqMode', 'one_page');
   assert.strictEqual(h.getState().sabqiHistory.length, 1);
@@ -5824,9 +5842,9 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
     completedDate: '2026-11-16',
     sabaq: { mode: 'one_page', currentPage: 15 },
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      9: { page: 9, from: null, to: null, label: 'Baris 1–8' },
-      12: { page: 12, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      9: { page: 9, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      12: { page: 12, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -6090,7 +6108,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
     priorJuzList: [],
     lvManzilPage: 1,
     sabaq: { mode: 'half_page', currentPage: 10, subSlot: 1 },
-    sabqiHistory: [{ unitShort: 'Halaman 10 Atas (Baris 1–8)', approxPage: 10, mode: 'half_page', sabqiDays: 6 }],
+    sabqiHistory: [{ mode: 'half_page', approxPage: 10, startLine: 1, endLine: 8, subSlot: 0, sabqiDays: 6 }],
     manzilFailedToday: true,
     sabqiDawnPassedToday: true,
     sabaqFrozen: true
@@ -7321,11 +7339,11 @@ test('58. [DROPDOWN NAMA PANJANG & ANTI-TUMPANG-TINDIH] Jaminan CSS Flexbox, 15 
     sabaq: { mode: 'half_page', currentPage: 45, subSlot: 0 },
     sabqiHistory: [
       { mode: 'one_page', unitShort: 'Halaman 35', approxPage: 35, sabqiDays: 6 },
-      { mode: 'half_page', unitShort: 'Halaman 37 Atas (Baris 1–8)', approxPage: 37, sabqiDays: 5 },
+      { mode: 'half_page', approxPage: 37, startLine: 1, endLine: 8, subSlot: 0, sabqiDays: 5 },
       { mode: 'one_page', unitShort: 'Halaman 39', approxPage: 39, sabqiDays: 4 },
-      { mode: 'half_page', unitShort: 'Halaman 41 Atas (Baris 1–8)', approxPage: 41, sabqiDays: 3 },
+      { mode: 'half_page', approxPage: 41, startLine: 1, endLine: 8, subSlot: 0, sabqiDays: 3 },
       { mode: 'one_page', unitShort: 'Halaman 43', approxPage: 43, sabqiDays: 2 },
-      { mode: 'ayah', unitShort: 'Al-Baqarah 2:260–262 (3 Ayat)', approxPage: 44, sabqiDays: 1 }
+      { mode: 'ayah', approxPage: 44, segments: [{ surahNum: 2, startAyah: 260, endAyah: 262 }], sabqiDays: 1 }
     ]
   });
   h.setNow('2026-11-16T05:10:00+07:00');
@@ -7449,9 +7467,9 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
     completedBlocksToday: ['primary_hifz'],
     sabaq: { mode: 'multi_page', currentPage: 99, pagesPerDay: 14, sundayNewSabaq: true },
     sabqiHistory: Array.from({ length: 7 }, (_, i) => ({
-      unitShort: `Halaman ${1 + i * 14}–${14 + i * 14}`,
-      approxPage: 1 + i * 14,
       mode: 'multi_page',
+      approxPage: 1 + i * 14,
+      endPage: 14 + i * 14,
       sabqiDays: 6 - i
     })),
     customRoutines: []
@@ -7473,8 +7491,8 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
     sabqiDawnPassedToday: true,
     sabaq: { mode: 'one_page', currentPage: 142, sundayNewSabaq: true },
     sabqiHistory: [
-      { unitShort: 'Halaman 1–20', approxPage: 1, mode: 'multi_page', sabqiDays: 6 },
-      { unitShort: 'Halaman 21–40', approxPage: 21, mode: 'multi_page', sabqiDays: 6 },
+      { mode: 'multi_page', approxPage: 1, endPage: 20, sabqiDays: 6 },
+      { mode: 'multi_page', approxPage: 21, endPage: 40, sabqiDays: 6 },
       { unitShort: 'Halaman 41', approxPage: 41, mode: 'one_page', sabqiDays: 6 }
     ],
     customRoutines: []
@@ -7681,8 +7699,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     sabaq: { mode: 'one_page', currentPage: 10 },
     sabqiHistory: [3, 4, 5, 6, 7, 8, 9].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–8' },
-      2: { page: 2, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      2: { page: 2, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
@@ -7704,8 +7722,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     sabaq: { mode: 'one_page', currentPage: 11 },
     sabqiHistory: [4, 5, 6, 7, 8, 9, 10].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–4' },
-      3: { page: 3, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' },
+      3: { page: 3, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2]);
@@ -7729,7 +7747,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     lvManzilPage: 2,
     sabaq: { mode: 'one_page', currentPage: 19 },
     sabqiHistory: [12, 13, 14, 15, 16, 17, 18].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
   const rxP3LeadOnly = h.engine.getPrescription(3, 1, h.now());
   assert.strictEqual(rxP3LeadOnly.steps[0].spans.length, 2);
@@ -7746,8 +7764,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     sabaq: { mode: 'one_page', currentPage: 30 },
     sabqiHistory: [23, 24, 25, 26, 27, 28, 29].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
     conservedPartialSpans: {
-      1: { page: 1, from: null, to: null, label: 'Baris 1–4' },
-      14: { page: 14, from: null, to: null, label: 'Baris 1–4' }
+      1: { page: 1, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' },
+      14: { page: 14, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     },
     customRoutines: []
   });
@@ -7774,7 +7792,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 29 },
     sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
-    conservedPartialSpans: { 5: { page: 5, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 5: { page: 5, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const rxP4GapSpans = h.engine.getPrescription(4, 1, h.now());
   assert.strictEqual(rxP4GapSpans.steps[0].spans.length, 2);
@@ -7792,7 +7810,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     completedBlocksToday: ['primary_hifz'],
     sabaq: { mode: 'one_page', currentPage: 29 },
     sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
-    conservedPartialSpans: { 15: { page: 15, from: null, to: null, label: 'Baris 1–4' } },
+    conservedPartialSpans: { 15: { page: 15, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } },
     customRoutines: []
   });
   const rxP4MagInternal = h.engine.getPrescription(4, 1, h.now());
@@ -8225,7 +8243,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   hTrans.click('manzilDropdownToggleBtn');
   hTrans.click('priorJuzCheckbox_30');
   hTrans.engine.setState({
-    sabqiHistory: [{ unitShort: 'Halaman 1 Atas (Baris 1–8)', approxPage: 1, mode: 'half_page', sabqiDays: 0 }]
+    sabqiHistory: [{ mode: 'half_page', approxPage: 1, startLine: 2, endLine: 5, subSlot: 0, sabqiDays: 0 }]
   });
   hTrans.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
@@ -8319,7 +8337,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
     hvNextJuz: 9,
     sabaq: { mode: 'one_page', currentPage: 164 },
     sabqiHistory: [{ unitShort: 'Halaman 163', approxPage: 163, mode: 'one_page', sabqiDays: 0 }],
-    conservedPartialSpans: { 162: { page: 162, from: null, to: null, label: 'Baris 1–4' } }
+    conservedPartialSpans: { 162: { page: 162, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
   });
   const rxP4SinglePartial = h.engine.getPrescription(4, 1, h.now());
   assert.strictEqual(rxP4SinglePartial.hvRange.j1PartialNote, '');
@@ -8339,8 +8357,8 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
     sabaq: { mode: 'one_page', currentPage: 165 },
     sabqiHistory: [{ unitShort: 'Halaman 164', approxPage: 164, mode: 'one_page', sabqiDays: 0 }],
     conservedPartialSpans: {
-      162: { page: 162, from: null, to: null, label: 'Baris 1–8' },
-      163: { page: 163, from: null, to: null, label: 'Baris 1–4' }
+      162: { page: 162, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' },
+      163: { page: 163, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' }
     }
   });
   const rxP4MultiOnlyPartial = h.engine.getPrescription(4, 1, h.now());
@@ -8377,7 +8395,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
     hvNextJuz: 1,
     sabaq: { mode: 'one_page', currentPage: 29 },
     sabqiHistory: [22, 23, 24, 25, 26, 27, 28].map((p) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 0 })),
-    conservedPartialSpans: { 21: { page: 21, from: null, to: null, label: 'Baris 1–8' } }
+    conservedPartialSpans: { 21: { page: 21, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
   });
   const rx2JuzTrail = h.engine.getPrescription(4, 1, h.now());
   assert.strictEqual(rx2JuzTrail.steps[0].finishText, 'Hal. 21 Baris 8');
@@ -8536,7 +8554,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
     assert.ok(mainSlotCss && /flex:\s*1\s+1\s+0%/i.test(mainSlotCss[0]) && /min-height:\s*0/i.test(mainSlotCss[0]));
     const mainCss = htmlSource.match(/\.shell-main\s*\{[\s\S]*?\}/);
     assert.ok(mainCss && /flex:\s*0\s+1\s+auto/i.test(mainCss[0]) && /overflow:\s*hidden/i.test(mainCss[0]));
-    assert.ok(/border-radius:\s*var\(--radius-md\)/i.test(mainCss[0]) && /background-color:\s*#EAEFE9/i.test(mainCss[0]));
+    assert.ok(/border-radius:\s*2px\b/i.test(mainCss[0]) && /background-color:\s*#EAEFE9/i.test(mainCss[0]));
     const darkMainCss = htmlSource.match(/html\[data-theme="dark"\]\s+\.shell-main\s*\{[\s\S]*?\}/);
     assert.ok(darkMainCss && /background-color:\s*#1A251E/i.test(darkMainCss[0]));
     const mainInnerCss = htmlSource.match(/\.shell-main-inner\s*\{[\s\S]*?\}/);
@@ -8585,6 +8603,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.ok(navLabelCss && /transition:\s*opacity\b[^;]*transform\b/i.test(navLabelCss[0]) && !/(?:max-width|padding|gap)/i.test(navLabelCss[0].match(/transition:[^;]+/i)[0]));
 
   // 4. Transisi Hifz UPCOMING (continuous kiri->kanan) -> ACTIVE Hifz Dawn (discrete 3-step) -> Non-Target (Tier 1 61m continuous kanan->kiri + fast-path hh:mm:ss->mm:ss) -> Dzuhur Hifz -> Sleep Lock
+  h.setNow('2026-11-16T04:40:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
   assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
@@ -8736,7 +8755,7 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
     completedDate: '2026-11-16',
     sabaq: { mode: 'ayah', surahNum: 1, startAyah: 4, ayahsPerDay: 2, currentPage: 1 },
     sabqiHistory: [],
-    conservedPartialSpans: { 1: { page: 1, from: null, to: null, label: 'Baris 2–5' } }
+    conservedPartialSpans: { 1: { page: 1, startLine: 2, endLine: 5, from: null, to: null, label: 'Baris 2–5' } }
   });
   assert.deepStrictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq), []);
   h.engine.setState({ sabaq: { mode: 'ayah', surahNum: 1, startAyah: 5, ayahsPerDay: 2, currentPage: 1 } });
@@ -8837,7 +8856,7 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
       currentPage: 161,
       targetCompleted: true
     },
-    sabqiHistory: [{ unitShort: 'Halaman 142–161', approxPage: 142, mode: 'multi_page', sabqiDays: 6 }],
+    sabqiHistory: [{ mode: 'multi_page', approxPage: 142, endPage: 161, sabqiDays: 6 }],
     customRoutines: []
   });
   assert.strictEqual(h.getState().hifzPhase, 3);
@@ -9170,7 +9189,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
     lvManzilPage: 21,
     sabaq: { mode: 'one_page', currentPage: 585 },
     sabqiHistory: [582, 583, 584].map((p, idx) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 2 - idx })),
-    conservedPartialSpans: { 563: { page: 563, from: null, to: null, label: 'Baris 1–8' } },
+    conservedPartialSpans: { 563: { page: 563, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } },
     customRoutines: []
   });
   // Ubah priorJuzList ke [1] dan graduated Hal. 562, 563 (Baris 1-8), 564-565 agar tepat 3 span pada Day 3
@@ -9183,7 +9202,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
     lvManzilPage: 21,
     sabaq: { mode: 'one_page', targetJuz: 29, rangeStartPage: 562, rangeEndPage: 581, currentPage: 573 },
     sabqiHistory: [566, 567, 568, 569, 570, 571, 572].map((p, idx) => ({ unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 6 - idx })),
-    conservedPartialSpans: { 563: { page: 563, from: null, to: null, label: 'Baris 1–8' } },
+    conservedPartialSpans: { 563: { page: 563, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } },
     customRoutines: []
   });
   h.click('primaryActionBtn');
@@ -9223,8 +9242,8 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   // harus terurut menurut posisi mushaf (Baris 5–8 -> 2:150 Baris 9 -> Hal. 24) dan tidak menyusutkan endLine jika 2:150 tercakup di Baris 5–12
   const mixedSabqiSpans = h.ctx.getSabqiSpans(
     [
-      { mode: 'ayah', approxPage: 23, unitShort: 'Al-Baqarah 2:150 (1 Ayat)' },
-      { mode: 'quarter_page', approxPage: 23, unitShort: 'Halaman 23 (Baris 5–8)' },
+      { mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 150, endAyah: 150 }] },
+      { mode: 'quarter_page', approxPage: 23, startLine: 5, endLine: 8, subSlot: 1 },
       { mode: 'one_page', approxPage: 24, unitShort: 'Halaman 24' }
     ],
     { mode: 'one_page', currentPage: 25 }
@@ -9237,14 +9256,132 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
 
   const containedSabqiSpans = h.ctx.getSabqiSpans(
     [
-      { mode: 'quarter_page', approxPage: 23, unitShort: 'Halaman 23 (Baris 5–12)' },
-      { mode: 'ayah', approxPage: 23, unitShort: 'Al-Baqarah 2:150 (1 Ayat)' }
+      { mode: 'quarter_page', approxPage: 23, startLine: 5, endLine: 12 },
+      { mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 150, endAyah: 150 }] }
     ],
     { mode: 'one_page', currentPage: 25 }
   );
   assert.strictEqual(containedSabqiSpans.length, 1);
   assert.strictEqual(containedSabqiSpans[0].startText, 'Hal. 23 Baris 5');
   assert.strictEqual(containedSabqiSpans[0].finishText, 'Hal. 23 Baris 12');
+});
+
+test('67. [AUDIT REFACTOR NUMERIC & PURE READS] Zero Regex Fallback, Pure Read/Preview Calls, Eviksi Ayah Lintas-Halaman, Urutan byPage & Gate Reader Parity', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
+
+  // 1. Domain math ignores unitShort/label text completely (zero regex fallback)
+  const fakeLabelHalf = h.ctx.createSabqiRecord({
+    mode: 'half_page',
+    approxPage: 25,
+    startLine: 1,
+    endLine: 8,
+    subSlot: 0,
+    unitShort: 'LABEL_ACAK_Bawah_Baris_99-99_K4'
+  });
+  assert.deepStrictEqual(h.ctx.getSabqiLineRange(fakeLabelHalf), { startLine: 1, endLine: 8 });
+  const fakeBounds = h.ctx.extractSabqiUnitBound(fakeLabelHalf, false);
+  assert.strictEqual(fakeBounds.primary, 'Hal. 25 Baris 8');
+
+  const fakeAyah = h.ctx.createSabqiRecord({
+    mode: 'ayah',
+    approxPage: 559,
+    segments: [
+      { surahNum: 65, startAyah: 10, endAyah: 12 },
+      { surahNum: 66, startAyah: 1, endAyah: 2 }
+    ],
+    unitShort: 'TEKS_TIDAK_ADA_ANGKA'
+  });
+  assert.deepStrictEqual(h.ctx.getSabqiItemPageSpan(fakeAyah), { startPage: 559, endPage: 560 });
+  assert.deepStrictEqual(h.ctx.getSabqiItemCumRanges(fakeAyah), [{
+    startCum: h.ctx.getCumulativeAyahIndex(65, 10),
+    endCum: h.ctx.getCumulativeAyahIndex(66, 2)
+  }]);
+
+  // 2. Legacy string-only records without numeric coordinates are cleanly rejected (no regex fallback)
+  assert.strictEqual(h.ctx.normalizeSabqiRecord({ mode: 'half_page', approxPage: 25, unitShort: 'Halaman 25 Atas (Baris 1–8)' }), null);
+  assert.strictEqual(h.ctx.normalizeSabqiRecord({ mode: 'ayah', approxPage: 22, unitShort: 'Al-Baqarah 2:142–145 (4 Ayat)' }), null);
+  assert.strictEqual(h.ctx.normalizeConservedPartialSpan({ page: 25, from: null, to: null, label: 'Baris 1–8' }, 25), null);
+
+  // 3. Pure read/preview calls NEVER mutate lvManzilPage, hvNextJuz, hifzPhase, or conservedPartialSpans
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    hvNextJuz: 1,
+    sabaq: { mode: 'one_page', currentPage: 200 },
+    sabqiHistory: [],
+    conservedPartialSpans: { 170: { page: 170, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' } }
+  });
+  const snapBeforeReads = JSON.stringify({
+    hvNextJuz: h.getState().hvNextJuz,
+    lvManzilPage: h.getState().lvManzilPage,
+    hifzPhase: h.getState().hifzPhase,
+    conserved: h.getState().conservedPartialSpans
+  });
+  h.engine.getPrescription(4, 1, h.now(), 1);
+  h.engine.getSchedule(new Date('2026-11-17T05:00:00+07:00'), 1, true);
+  h.ctx.getPartialPageSpan([{ mode: 'one_page', approxPage: 10 }], h.ctx.describeCurrentSabaqUnit({ mode: 'one_page', currentPage: 11 }));
+  h.ctx.getUnclampedGraduatedNewPage([], h.ctx.describeCurrentSabaqUnit({ mode: 'one_page', currentPage: 11 }), { mode: 'one_page', currentPage: 11 });
+  h.ctx.getGraduatedFullPages([], h.ctx.describeCurrentSabaqUnit({ mode: 'one_page', currentPage: 11 }), { mode: 'one_page', currentPage: 11 });
+  h.ctx.getMaxGraduatedNewPage([], h.ctx.describeCurrentSabaqUnit({ mode: 'one_page', currentPage: 11 }), { mode: 'one_page', currentPage: 11 });
+  assert.strictEqual(JSON.stringify({
+    hvNextJuz: h.getState().hvNextJuz,
+    lvManzilPage: h.getState().lvManzilPage,
+    hifzPhase: h.getState().hifzPhase,
+    conserved: h.getState().conservedPartialSpans
+  }), snapBeforeReads);
+
+  // Even when hvNextJuz/lvManzilPage are manually forced to null in memory, pure getPrescription(ahead=1) does NOT corrupt appState
+  h.getState().hvNextJuz = null;
+  const rxAhead = h.engine.getPrescription(4, 1, h.now(), 1);
+  assert.strictEqual(rxAhead.hvRange.firstJuz, 2);
+  assert.strictEqual(h.getState().hvNextJuz, null);
+
+  // 4. Cross-page ayah eviction clears earlier conservedPartialSpans on startPage <= p < endPg
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaq: { mode: 'ayah', surahNum: 66, startAyah: 3, ayahsPerDay: 5, currentPage: 560 },
+    sabqiHistory: [],
+    conservedPartialSpans: { 559: { page: 559, startLine: 1, endLine: 4, from: null, to: null, label: 'Baris 1–4' } }
+  });
+  h.ctx.conserveEvictedSabqiSpan(fakeAyah, [], h.getState());
+  assert.strictEqual(h.getState().conservedPartialSpans[559], undefined);
+  assert.ok(h.getState().conservedPartialSpans[560] && h.getState().conservedPartialSpans[560].to.s === 66 && h.getState().conservedPartialSpans[560].to.a === 2);
+
+  // 5. Out-of-order byPage in computeConservedPartialSpans / syncConservedPartialSpans processes ascending page order
+  const outOfOrderHist = [
+    h.ctx.createSabqiRecord({ mode: 'ayah', approxPage: 560, segments: [{ surahNum: 66, startAyah: 3, endAyah: 12 }] }),
+    fakeAyah
+  ];
+  h.ctx.syncConservedPartialSpans(outOfOrderHist, { approxPage: 561, isCompleted: false });
+  assert.strictEqual(h.getState().conservedPartialSpans[559], undefined);
+  assert.strictEqual(h.getState().conservedPartialSpans[560], undefined);
+
+  // 6. multi_page backward jump overlap filtering in getValidSabqiHistory
+  const multiOverlap = h.ctx.getValidSabqiHistory(
+    [{ mode: 'multi_page', approxPage: 20, endPage: 24 }],
+    { mode: 'one_page', currentPage: 22 }
+  );
+  assert.strictEqual(multiOverlap.length, 0);
+
+  // 7. getActiveQuranHifzTarget presleep_gate parity when Sabqi was left untouched at dawn
+  h.setNow('2026-11-16T21:20:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1],
+    manzilDawnPassedToday: true,
+    sabqiDawnPassedToday: false,
+    sabqiFailedToday: false,
+    sabaqFrozen: false,
+    sabaq: { mode: 'one_page', currentPage: 25 },
+    sabqiHistory: [{ mode: 'one_page', approxPage: 24, sabqiDays: 0 }]
+  });
+  assert.strictEqual(h.ctx.getDailySabqiStatus(h.getState()).sabqiNotPassed, true);
+  assert.strictEqual(h.el('gateActionGroup').classList.contains('hidden'), true);
+  assert.strictEqual(h.ctx.getActiveQuranHifzTarget(h.now()).badge, 'Sabaq');
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {

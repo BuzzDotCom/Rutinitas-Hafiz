@@ -2637,6 +2637,8 @@ test('23. [REGRESI] Penjaga kebocoran halaman parsial ke Manzil, eviksi gatePass
   });
   const activeQ4 = h.ctx.describeCurrentSabaqUnit({ mode: 'quarter_page', currentPage: 24, subSlot: 3 });
   assert.strictEqual(h.ctx.getMaxGraduatedNewPage(partialHist, activeQ4), 23);
+  assert.deepStrictEqual(h.getState().conservedPartialSpans, {});
+  h.ctx.syncConservedPartialSpans(partialHist, activeQ4);
 
   const agedHist = [
     ...partialHist,
@@ -3461,7 +3463,8 @@ test('31. [REGRESI BUG-03, BUG-04, BUG-05, BUG-18] Kontrol Range Hafalan, End Su
 
   const p4b = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'one_page', targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, currentPage: 590, targetStartSurahNum: 78, targetStartAyah: 1, targetEndSurahNum: 114, targetEndAyah: 6 }), 'ayah');
   assert.strictEqual(p4b.targetStartSurahNum, undefined);
-  assert.strictEqual(p4b.surahNum, 85);
+  assert.strictEqual(p4b.surahNum, 84);
+  assert.strictEqual(p4b.startAyah, 25);
 
   const p4c = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'ayah', surahNum: 18, startAyah: 1, currentPage: 1 }), 'one_page');
   assert.strictEqual(p4c.currentPage, 293);
@@ -4545,8 +4548,8 @@ test('42. [REGRESI] Pemetaan Tepat Madani Mushaf (604 Hal. x 6.236 Ayat), Monoto
   assertBoundary(61, 15, false, 'Hal. 61 Baris 15', "Juz 3 · Ali 'Imran 91");
   assertBoundary(62, 1, true, 'Hal. 62 Baris 1', "Juz 3 · Ali 'Imran 92");
   assertBoundary(62, 15, false, 'Hal. 62 Baris 15', "Juz 4 · Ali 'Imran 100");
-  assertBoundary(121, 1, true, 'Hal. 121 Baris 1', "Juz 6 · Al-Ma'idah 77");
-  assertBoundary(121, 15, false, 'Hal. 121 Baris 15', "Juz 7 · Al-Ma'idah 82");
+  assertBoundary(121, 1, true, 'Hal. 121 Baris 1', "Juz 6 · Al-Ma'idah 78");
+  assertBoundary(121, 15, false, 'Hal. 121 Baris 15', "Juz 7 · Al-Ma'idah 83");
   assertBoundary(201, 1, true, 'Hal. 201 Baris 1', 'Juz 10 · At-Tawbah 87');
   assertBoundary(201, 15, false, 'Hal. 201 Baris 15', 'Juz 11 · At-Tawbah 93');
   assertBoundary(502, 1, true, 'Hal. 502 Baris 1', 'Juz 25 · Al-Jathiyah 33');
@@ -7464,9 +7467,9 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
     completedBlocksToday: ['primary_hifz'],
     sabaq: { mode: 'multi_page', currentPage: 99, pagesPerDay: 14, sundayNewSabaq: true },
     sabqiHistory: Array.from({ length: 7 }, (_, i) => ({
-      unitShort: `Halaman ${1 + i * 14}–${14 + i * 14}`,
-      approxPage: 1 + i * 14,
       mode: 'multi_page',
+      approxPage: 1 + i * 14,
+      endPage: 14 + i * 14,
       sabqiDays: 6 - i
     })),
     customRoutines: []
@@ -8600,6 +8603,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.ok(navLabelCss && /transition:\s*opacity\b[^;]*transform\b/i.test(navLabelCss[0]) && !/(?:max-width|padding|gap)/i.test(navLabelCss[0].match(/transition:[^;]+/i)[0]));
 
   // 4. Transisi Hifz UPCOMING (continuous kiri->kanan) -> ACTIVE Hifz Dawn (discrete 3-step) -> Non-Target (Tier 1 61m continuous kanan->kiri + fast-path hh:mm:ss->mm:ss) -> Dzuhur Hifz -> Sleep Lock
+  h.setNow('2026-11-16T04:40:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
   assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
