@@ -9729,6 +9729,242 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   assert.strictEqual(h.getState().sabqiFailedToday, true);
 });
 
+test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE TRANSITION] Penolakan Struktur Salah, Resumabilitas Bacaan Lintas Reload & Reset Span Antar-Mode', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+
+  // A. Validasi ketat import JSON: menolak seluruh penyimpangan struktur/kunci/tipe tanpa merusak state aktif,
+  // namun tetap menerima bundel penuh hasil ekspor & bundel parsial v10 yang sah.
+  const hSrc = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        phaseDay: 2,
+        priorJuzList: [1],
+        lvMaghribEnabled: true,
+        lvPace: 20,
+        lvManzilPage: 1,
+        sabaq: { mode: 'half_page', currentPage: 25, subSlot: 1 },
+        sabqiHistory: [
+          { mode: 'quarter_page', approxPage: 24, startLine: 1, endLine: 4, subSlot: 0, sabqiDays: 2 },
+          { mode: 'half_page', approxPage: 25, startLine: 1, endLine: 8, subSlot: 0, sabqiDays: 0 }
+        ],
+        conservedPartialSpans: {
+          23: { page: 23, startLine: 1, endLine: 8, from: null, to: null, label: 'Baris 1–8' }
+        }
+      }
+    }
+  });
+  hSrc.click('exportScheduleBtn');
+  const fullExportObj = JSON.parse(hSrc.getLastExportedText());
+
+  const hImp = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        sabaqFrozen: true,
+        sabaqManualFrozen: true,
+        lvMaghribEnabled: true,
+        lvPace: 20,
+        HighVolumeJuzPerDay: 2,
+        HighVolumeMaghribOn: true,
+        sabaq: { mode: 'one_page', currentPage: 10 },
+        customRoutines: [
+          { id: 'keep_me', title: 'Keep Me', anchor: { type: 'fixed', time: '09:00' }, daysOfWeek: [1], enabled: true }
+        ]
+      }
+    }
+  });
+  const fi = hImp.el('importScheduleFileInput');
+
+  const malformedBundles = [
+    { schemaVersion: '10', customRoutines: [] },
+    { schemaVersion: 10, customRoutines: [], hifz: { phaseDay: 1 } },
+    { schemaVersion: 10, customRoutines: [], sabaq: { mode: 'one_page', currentPage: 5 } },
+    { schemaVersion: 10, exportedAt: 12345, customRoutines: [] },
+    { schemaVersion: 10, activeRoutineProfileId: 'profile_99', customRoutines: [] },
+    { schemaVersion: 10, activeRoutineProfileId: 'profile_2', routineProfiles: { profile_1: { customRoutines: [] } } },
+    { schemaVersion: 10, appearanceSettings: [], customRoutines: [] },
+    { schemaVersion: 10, appearanceSettings: {}, customRoutines: [] },
+    { schemaVersion: 10, appearanceSettings: { dark: true }, customRoutines: [] },
+    { schemaVersion: 10, appearanceSettings: { themePreference: 'sepia' }, customRoutines: [] },
+    { schemaVersion: 10, customRoutines: [], hifzProgress: [] },
+    { schemaVersion: 10, customRoutines: [], hifzProgress: null },
+    { schemaVersion: 10, customRoutines: [], hifzProgress: 'broken' },
+    { schemaVersion: 10, customRoutines: [], hifzProgress: {} },
+    { schemaVersion: 10, hifzProgress: { phaseDay: 2, priorJuzList: [1] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqi: [] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, hifzPhase: 3 } },
+    { schemaVersion: 10, hifzProgress: { sabaq: [] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', page: 10 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page' } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'wrong_mode', currentPage: 10 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: '10' } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 605 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'half_page', currentPage: 10, subSlot: 2 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10, subSlot: 1 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'ayah', surahNum: 1, startAyah: 10, currentPage: 1 } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: 'not-array' } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: Array(8).fill({ mode: 'one_page', approxPage: 2 }) } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: [{ mode: 'half_page', approxPage: 5, unitShort: 'Halaman 5 Atas' }] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: [{ mode: 'ayah', approxPage: 5 }] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: [{ mode: 'one_page', approxPage: 9, sabqiDays: 7 }] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, sabqiHistory: [{ mode: 'one_page', approxPage: 50, sabqiDays: 0 }] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, conservedPartialSpans: [] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, conservedPartialSpans: { '1': { page: 1, startLine: 10, endLine: 12, from: null, to: null } } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, conservedPartialSpans: { '5': { page: 4, startLine: 1, endLine: 8, from: null, to: null } } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, conservedPartialSpans: { '5': { page: 5, from: { s: 2, a: 10 }, to: { s: 2, a: 5 } } } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, conservedPartialSpans: { '23': { page: 23, startLine: 1, endLine: 8, from: null, to: null } } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', targetJuz: 30, rangeStartPage: 582, rangeEndPage: 604, currentPage: 590 }, conservedPartialSpans: { '5': { page: 5, startLine: 1, endLine: 8, from: null, to: null } } } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, priorJuzList: '1,2' } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, priorJuzList: [1, 1] } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, lvPace: 15 } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, lvManzilPage: '5' } },
+    { schemaVersion: 10, hifzProgress: { sabaq: { mode: 'one_page', currentPage: 10 }, hvNextJuz: 32 } },
+    { schemaVersion: 10, customRoutines: [], prayerSettings: { gpsLocation: { label: 'NoCoords' } } },
+    { schemaVersion: 10, customRoutines: [], prayerSettings: { manualPrayerTimes: { subuh: '25:99' } } },
+    { schemaVersion: 10, routineProfiles: { profile_99: { customRoutines: [] } } },
+    { schemaVersion: 10, customRoutines: [{ id: 'a', title: 'A', anchor: { type: 'fixed', time: '24:00' } }] },
+    { schemaVersion: 10, customRoutines: [{ id: 'a', title: 'A', anchor: { type: 'fixed', time: '09:00' }, windowMins: 20, durationMins: 30 }] },
+    { schemaVersion: 10, customRoutines: [{ id: 'a', title: 'A', anchor: { type: 'fixed', time: '09:00' }, daysOfWeek: [1, 1] }] }
+  ];
+
+  for (const bad of malformedBundles) {
+    fi.files = [{ _text: JSON.stringify(bad) }];
+    fi.dispatchEvent({ type: 'change', target: fi });
+    assert.ok(
+      hImp.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:'),
+      `Struktur salah seharusnya ditolak: ${JSON.stringify(bad)}`
+    );
+    assert.strictEqual(hImp.getState().sabaq.currentPage, 10);
+    assert.strictEqual(hImp.getState().customRoutines[0].id, 'keep_me');
+  }
+
+  // Impor parsial tanpa flag opsional tidak membocorkan flag lama (sabaqFrozen, lvPace, dll.)
+  fi.files = [{
+    _text: JSON.stringify({
+      schemaVersion: 10,
+      activeRoutineProfileId: 'profile_2',
+      customRoutines: [],
+      hifzProgress: {
+        phaseDay: 1,
+        sabaq: { mode: 'one_page', currentPage: 15 }
+      }
+    })
+  }];
+  fi.dispatchEvent({ type: 'change', target: fi });
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.getState().activeRoutineProfileId, 'profile_2');
+  assert.strictEqual(hImp.getState().sabaq.currentPage, 15);
+  assert.strictEqual(hImp.getState().sabaqFrozen, false);
+  assert.strictEqual(hImp.getState().sabaqManualFrozen, false);
+  assert.strictEqual(hImp.getState().lvMaghribEnabled, false);
+  assert.strictEqual(hImp.getState().lvPace, 10);
+  assert.strictEqual(hImp.getState().HighVolumeJuzPerDay, 1);
+
+  // Impor bundel penuh hasil ekspor mengembalikan seluruh progres Hifz
+  fi.files = [{ _text: JSON.stringify(fullExportObj) }];
+  fi.dispatchEvent({ type: 'change', target: fi });
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.getState().sabaq.mode, 'half_page');
+  assert.strictEqual(hImp.getState().sabaq.currentPage, 25);
+  assert.strictEqual(hImp.getState().sabaq.subSlot, 1);
+  assert.strictEqual(hImp.getState().sabqiHistory.length, 2);
+  assert.strictEqual(hImp.getState().conservedPartialSpans[23].label, 'Baris 1–8');
+  assert.deepStrictEqual(Array.from(hImp.getState().priorJuzList), [1]);
+
+  // B. Reload setelah memilih Span 2 via Beranda & membaca halaman dalam Span 2 harus tetap melanjutkan lastTargetPage
+  let hRel = createHifzHarness({
+    fixedNowIso: '2026-11-16T04:40:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        phaseDay: 3,
+        priorJuzList: [1],
+        lvPace: 10,
+        lvMaghribEnabled: false,
+        lvManzilPage: 21,
+        sabaq: { mode: 'one_page', targetJuz: 29, rangeStartPage: 562, rangeEndPage: 581, currentPage: 572 },
+        sabqiHistory: [565, 566, 567, 568, 569, 570, 571].map((p, idx) => ({
+          unitShort: `Halaman ${p}`, approxPage: p, mode: 'one_page', sabqiDays: 6 - idx
+        }))
+      }
+    },
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  hRel.click('previewSpanNextBtn');
+  assert.strictEqual(hRel.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
+  hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(hRel.el('quranPagePicker').value, '562');
+  hRel.click('quranNextPageBtn');
+  assert.strictEqual(hRel.el('quranPagePicker').value, '563');
+  hRel = hRel.reload();
+  hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(hRel.el('quranPagePicker').value, '563');
+
+  // C. Pergantian bolak-balik mode customView (repeat_manzil <-> repeat_both) selalu mereset part & span ke awal
+  const hChv = createHifzHarness({
+    fixedNowIso: '2026-12-01T19:35:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-12-01',
+        completedBlocksToday: ['primary_hifz', 'daily_dzuhur_hifz', 'lv_maghrib_manzil'],
+        priorJuzList: [2],
+        lvMaghribEnabled: true,
+        lvPace: 20,
+        lvManzilPage: 22,
+        manzilFailedToday: true,
+        sabqiDawnPassedToday: true,
+        sabaqFrozen: true,
+        sabaq: { mode: 'one_page', currentPage: 5 },
+        sabqiHistory: [{ unitShort: 'Halaman 4', approxPage: 4, mode: 'one_page', sabqiDays: 0 }],
+        customRoutines: [{
+          id: 'malam_hifz',
+          title: 'Penguatan Malam',
+          anchor: { type: 'fixed', time: '19:30' },
+          windowMins: 30,
+          durationMins: 30,
+          isFlexible: false,
+          startGated: false,
+          includeHifzTarget: true,
+          conflictPolicy: 'strict',
+          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+          enabled: true
+        }]
+      }
+    }
+  });
+  hChv.click('primaryInlineNextBtn');
+  assert.strictEqual(hChv.el('rxStartVal').textContent, 'Hal. 32 Baris 1');
+  hChv.engine.setState({ sabqiFailedToday: true, sabqiDawnPassedToday: false });
+  hChv.engine.render();
+  assert.strictEqual(hChv.el('prescriptionKicker').textContent, '1. ULANGI MANZIL');
+  assert.strictEqual(hChv.el('rxStartVal').textContent, 'Hal. 22 Baris 1');
+  assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, '>');
+  hChv.click('primaryInlineNextBtn');
+  assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, 'SABQI');
+  hChv.click('primaryInlineNextBtn');
+  assert.strictEqual(hChv.el('prescriptionKicker').textContent, '2. ULANGI SABQI');
+  hChv.engine.setState({ sabqiFailedToday: false, sabqiDawnPassedToday: true });
+  hChv.engine.render();
+  assert.strictEqual(hChv.el('prescriptionKicker').textContent, 'ULANGI MANZIL');
+  assert.strictEqual(hChv.el('rxStartVal').textContent, 'Hal. 22 Baris 1');
+  assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, '>');
+});
+
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
   let seed = 0x5EED2026;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };

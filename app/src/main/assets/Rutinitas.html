@@ -15889,6 +15889,9 @@ const toFiniteNum = (v) => {
             );
             appState.customRoutines = appState.routineProfiles[targetProfId].customRoutines.map(normalizeCustomRoutine);
           } else if (Array.isArray(parsed.customRoutines)) {
+            if (ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)) {
+              appState.activeRoutineProfileId = targetProfId;
+            }
             appState.customRoutines = parsed.customRoutines.map(normalizeCustomRoutine);
             syncActiveRoutineProfileStore(appState);
           }
@@ -15896,25 +15899,28 @@ const toFiniteNum = (v) => {
           if (parsed.hifzProgress && typeof parsed.hifzProgress === 'object') {
             const hp = parsed.hifzProgress;
             if (typeof hp.hifzEnabled === 'boolean') appState.hifzEnabled = hp.hifzEnabled;
-            if (Number.isFinite(Number(hp.phaseDay))) appState.phaseDay = Math.max(1, Math.round(Number(hp.phaseDay)));
+            appState.phaseDay = (typeof hp.phaseDay === 'number' && Number.isInteger(hp.phaseDay)) ? Math.max(1, hp.phaseDay) : 1;
             if (hp.sabaq) appState.sabaq = normalizeSabaqState(hp.sabaq);
             appState.sabqiHistory = Array.isArray(hp.sabqiHistory) ? hp.sabqiHistory.slice(-7) : [];
             appState.conservedPartialSpans = (hp.conservedPartialSpans && typeof hp.conservedPartialSpans === 'object' && !Array.isArray(hp.conservedPartialSpans))
               ? hp.conservedPartialSpans
               : {};
             appState.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
+            // [FIX-IMPORT-NO-FLAG-LEAK] Reset flag opsional ke default bila tidak disertakan dalam JSON parsial.
             if (typeof hp.sabaqManualFrozen === 'boolean') {
               appState.sabaqManualFrozen = hp.sabaqManualFrozen;
             } else if (typeof hp.sabaqFrozen === 'boolean') {
               appState.sabaqManualFrozen = hp.sabaqFrozen;
+            } else {
+              appState.sabaqManualFrozen = false;
             }
-            if (typeof hp.sabaqFrozen === 'boolean') appState.sabaqFrozen = hp.sabaqFrozen;
-            if (typeof hp.lvMaghribEnabled === 'boolean') appState.lvMaghribEnabled = hp.lvMaghribEnabled;
-            if (hp.lvPace === 10 || hp.lvPace === 20) appState.lvPace = (appState.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
-            if (hp.HighVolumeJuzPerDay === 1 || hp.HighVolumeJuzPerDay === 2) appState.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay;
-            if (typeof hp.HighVolumeMaghribOn === 'boolean') appState.HighVolumeMaghribOn = hp.HighVolumeMaghribOn;
-            appState.lvManzilPage = (hp.lvManzilPage !== null && hp.lvManzilPage !== undefined && Number.isInteger(Number(hp.lvManzilPage))) ? Number(hp.lvManzilPage) : null;
-            appState.hvNextJuz = (hp.hvNextJuz !== null && hp.hvNextJuz !== undefined && Number.isInteger(Number(hp.hvNextJuz))) ? Number(hp.hvNextJuz) : null;
+            appState.sabaqFrozen = typeof hp.sabaqFrozen === 'boolean' ? hp.sabaqFrozen : appState.sabaqManualFrozen;
+            appState.lvMaghribEnabled = typeof hp.lvMaghribEnabled === 'boolean' ? hp.lvMaghribEnabled : false;
+            appState.lvPace = (appState.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
+            appState.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay === 2 ? 2 : 1;
+            appState.HighVolumeMaghribOn = appState.HighVolumeJuzPerDay === 2 ? true : Boolean(hp.HighVolumeMaghribOn);
+            appState.lvManzilPage = (typeof hp.lvManzilPage === 'number' && Number.isInteger(hp.lvManzilPage)) ? hp.lvManzilPage : null;
+            appState.hvNextJuz = (typeof hp.hvNextJuz === 'number' && Number.isInteger(hp.hvNextJuz)) ? hp.hvNextJuz : null;
           }
 
           if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
@@ -15944,6 +15950,14 @@ const toFiniteNum = (v) => {
           appState.manzilMaghribPassedToday = false;
           appState.sabqiDawnPassedToday = false;
           appState.undoStack = [];
+          // [FIX-IMPORT-UI-NAV-RESET] Reset kursor navigasi Beranda agar tidak membawa posisi span lama pasca-impor.
+          stateMutationEpoch += 1;
+          previewSubStep = 0;
+          activeSpanIndex = 0;
+          lastSpanContextKey = '';
+          customHifzPartIndex = 0;
+          lastCustomHifzContextKey = '';
+          pendingNavToLastSpan = false;
           firedAlarmKeys.clear();
           syncWakeLock(false);
           sanitizeLoadedState(appState);
@@ -16211,6 +16225,13 @@ const toFiniteNum = (v) => {
       },
       resetState: (fresh) => {
         stateMutationEpoch += 1;
+        // [FIX-RESET-UI-NAV] Bersihkan kursor navigasi UI sementara agar resetState tidak mewarisi indeks span/step lama.
+        previewSubStep = 0;
+        activeSpanIndex = 0;
+        lastSpanContextKey = '';
+        customHifzPartIndex = 0;
+        lastCustomHifzContextKey = '';
+        pendingNavToLastSpan = false;
         _captureHostProtos(fresh);
         firedAlarmKeys.clear();
         const freshObj = fresh ? hydrateCanonicalState(JSON.parse(JSON.stringify(fresh))) : getDefaultState();
@@ -16262,6 +16283,10 @@ const toFiniteNum = (v) => {
     let quranSuppressScrollSyncUntilMs = 0;
     let quranLastRenderKey = '';
     let quranLastFitWidth = 0;
+    // [FIX-NAVBAR-SPAN-RELOAD] Simpan span terakhir yang dibuka dari Beranda hanya di memori sesi (bukan localStorage).
+    // Kursor span di Beranda selalu reset ke 0 saat reload/cold boot; jika disimpan di localStorage,
+    // reload setelah membaca halaman lanjutan atau perpindahan target akan salah memicu loncatan ke span 0 dan menimpa lastTargetPage.
+    let quranLastOpenedHomeSpanKey = '';
     const quranPrefs = (() => {
       try {
         const saved = JSON.parse(localStorage.getItem(QURAN_PREFS_KEY) || '{}');
@@ -16275,11 +16300,10 @@ const toFiniteNum = (v) => {
           lastRead: { surah: Number(lastRead.surah) || 1, ayah: Number(lastRead.ayah) || 1 },
           lastTargetPage: (Number.isInteger(lastTargetPage) && lastTargetPage >= 1 && lastTargetPage <= 604) ? lastTargetPage : 0,
           lastTargetRef,
-          lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : '',
-          lastHomeSpanKey: typeof (saved && saved.lastHomeSpanKey) === 'string' ? saved.lastHomeSpanKey : ''
+          lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : ''
         };
       } catch (_) {
-        return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: '', lastHomeSpanKey: '' };
+        return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: '' };
       }
     })();
 
@@ -17212,8 +17236,8 @@ const toFiniteNum = (v) => {
       const hasExplicitHomeSpanMove = Boolean(
         isHomeSpanFresh
         && homeSpan
-        && homeSpanFp !== quranPrefs.lastHomeSpanKey
-        && (lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranPrefs.lastHomeSpanKey))
+        && homeSpanFp !== quranLastOpenedHomeSpanKey
+        && (lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranLastOpenedHomeSpanKey))
       );
 
       // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah
@@ -17271,10 +17295,8 @@ const toFiniteNum = (v) => {
         }
         // [FIX-MULAI-SCROLL-RESET] Saat dibuka dari kotak MULAI (jumpOverride) atau berpindah span di Beranda, selalu render ulang agar scroll kembali ke awal span.
         if (!jumpOverride && !hasExplicitHomeSpanMove && quranReaderDom.ayahList.childElementCount > 0 && quranCurrentPage === initialDest.openPage && quranLastRenderKey === nextRenderKey) {
-          if (isHomeSpanFresh && quranPrefs.lastHomeSpanKey !== homeSpanFp) {
-            quranPrefs.lastHomeSpanKey = homeSpanFp;
-            saveQuranPrefs();
-          }
+          if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
+          else if (prevTargetKey !== nextTargetKey) quranLastOpenedHomeSpanKey = '';
           const curW = quranReaderDom.scroll ? Number(quranReaderDom.scroll.clientWidth) || 0 : 0;
           if (curW > 0 && curW !== quranLastFitWidth) {
             fitQuranMushafLines();
@@ -17285,7 +17307,8 @@ const toFiniteNum = (v) => {
           setQuranCurrentRef(quranCurrentRef, false);
           return;
         }
-        if (isHomeSpanFresh) quranPrefs.lastHomeSpanKey = homeSpanFp;
+        if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
+        else if (prevTargetKey !== nextTargetKey) quranLastOpenedHomeSpanKey = '';
         renderQuranPage(initialDest.openPage, initialDest.focusRef);
         return;
       }
@@ -17304,7 +17327,8 @@ const toFiniteNum = (v) => {
         quranActiveHighlight = getActiveQuranHifzTarget(new Date());
         const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
         const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
-        if (isHomeSpanFresh) quranPrefs.lastHomeSpanKey = homeSpanFp;
+        if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
+        else if (prevTargetKey !== loadedTargetKey) quranLastOpenedHomeSpanKey = '';
         renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
       } catch (error) {
         quranLastRenderKey = '';
