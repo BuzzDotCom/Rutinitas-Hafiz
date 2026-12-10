@@ -1,9 +1,9 @@
 import { getLocalDateString } from '../lib/time.js';
 import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
 import { appState, pushUndoAction, clearPrimaryHifzTimers, activeSpanIndex, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setCustomHifzPartIndex, setPendingNavToLastSpan } from '../state/store.js';
-import { normalizeSabaqState, getPageLineBounds, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
-import { createSabqiRecord, getSabqiLineRange, syncConservedPartialSpans, conserveEvictedSabqiSpan, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiItems } from '../domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getLVManzilContext, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeHighVolumeCursor } from '../domain/manzil-engine.js';
+import { normalizeTargetRange, insertMemorizedUnit, deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
+import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from '../domain/sabqi-engine.js';
+import { resolveAutoHifzPhase, getLVManzilContext, getManzilPageCursor, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeManzilCursor } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { applyStoppedDayProgression } from '../domain/rollover.js';
 import { saveState } from '../state/persistence.js';
@@ -259,13 +259,12 @@ export function handleNavSpanStep(delta) {
 
 export function handleGateDecision(decisionType) {
   const now = new Date();
-  const prevPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+  const prevPhase = resolveAutoHifzPhase(appState);
   const isSunday = now.getDay() === 0;
   const prevSubStep = appState.primarySubStep;
   const prevDay = appState.phaseDay;
-  const prevSabaq = normalizeSabaqState(appState.sabaq);
-  const prevHistory = JSON.parse(JSON.stringify(appState.sabqiHistory || []));
-  const prevConservedSpans = JSON.parse(JSON.stringify(appState.conservedPartialSpans || {}));
+  const prevTargetRange = normalizeTargetRange(appState.targetRange);
+  const prevMemorizedUnits = JSON.parse(JSON.stringify(appState.memorizedUnits || []));
   const prevPriorJuzList = [...(appState.priorJuzList || [])];
   const prevFrozen = Boolean(appState.sabaqFrozen);
   const prevFrozenForNextDay = Boolean(appState.sabaqFrozenForNextDay);
@@ -278,14 +277,11 @@ export function handleGateDecision(decisionType) {
   const prevSabqiDawnPassed = Boolean(appState.sabqiDawnPassedToday);
   const prevGateResult = appState.gateResultToday;
   const prevGateAdvancedDate = appState.gateAdvancedDate;
-  const prevHVNextJuz = appState.hvNextJuz;
-  const prevLVManzilPage = appState.lvManzilPage;
+  const prevManzilCursor = appState.manzilCursor ? { ...appState.manzilCursor } : null;
   const alreadyCompletedGate = appState.completedBlocksToday.includes('presleep_gate');
 
   if (!alreadyCompletedGate) appState.completedBlocksToday.push('presleep_gate');
 
-  // Penjaga keras aturan wajib MANZIL SELESAI & SABQI SELESAI: jika sesi Manzil atau Sabqi hari ini belum ditandai lulus,
-  // hentikan evaluasi Sabaq menjadi stopped_done agar tidak bisa memajukan Sabaq, Manzil, atau menua Sabqi secara paksa.
   const mGateStatus = getDailyManzilStatus(appState, now);
   const sGateStatus = getDailySabqiStatus(appState);
   let effectiveDecision = decisionType;
@@ -294,85 +290,58 @@ export function handleGateDecision(decisionType) {
     effectiveDecision = 'stopped_done';
   }
 
-  // [FIX-FIRST-MANZIL-POOL] Catat apakah hari ini sudah memiliki kolam Manzil sebelum graduasi Sabqi agar kolam perdana >= 11 halaman dimulai dari Hal. 1.
   const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext().pool.length > 0;
   const prevHV = prevPhase === 4 ? getHVContext() : null;
   const hadHVRosterBefore = prevPhase === 4
-    && getHighVolumeMemorizedJuzList(prevHV.grad, prevHV.partial, prevHV.priorList, prevHV.targetRange, prevHV.conservedMap, prevHV.sabqiPages).length > 0;
+    && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
 
   const advanceManzilCursorForNextDay = (autoGraduatedJuz) => {
     if (appState.hifzPhase === 4) {
       if (prevPhase === 3 || !hadHVRosterBefore) {
-        appState.hvNextJuz = null;
-        normalizeHighVolumeCursor();
+        appState.manzilCursor = null;
+        normalizeManzilCursor();
       } else {
         advanceHighVolumeManzilCursor();
       }
     } else if (!hadLVPoolBefore) {
-      appState.lvManzilPage = alignLVManzilCursor(getLVManzilContext(), appState.lvManzilPage);
+      const lvCtx = getLVManzilContext();
+      const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor());
+      appState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
     } else {
       if (autoGraduatedJuz !== null) {
-        appState.lvManzilPage = alignLVManzilCursor(getLVManzilContext(), appState.lvManzilPage);
+        const lvCtx = getLVManzilContext();
+        const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor());
+        appState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
       }
       advanceLowVolumeManzilCursor();
     }
   };
 
-  const prevHistLen = Array.isArray(appState.sabqiHistory) ? appState.sabqiHistory.length : 0;
+  const prevSabqiCount = getSabqiUnits(appState, appState.targetRange).length;
 
   if (effectiveDecision === 'passed') {
     appState.gateResultToday = 'passed';
     appState.gateAdvancedDate = getLocalDateString(now);
     appState.phaseDay += 1;
 
-    // 1. Graduasi murni 7-hari di Sabqi (independen dari apakah Sabaq ditambah atau tidak).
-    if (!appState.sabqiFailedToday && prevHistLen > 0) {
-      graduateAgedSabqiItems(appState);
+    if (!appState.sabqiFailedToday && prevSabqiCount > 0) {
+      graduateAgedSabqiUnits(appState);
     }
 
-    // 2. Tambahkan unit Sabaq hari ini dengan sabqiDays: 0 jika Sabaq aktif.
     if (!appState.sabaqFrozen) {
-      const curSabaq = normalizeSabaqState(appState.sabaq);
-      const sunAuditOnly = isSunday && !curSabaq.sundayNewSabaq;
-      const curDesc = describeCurrentSabaqUnit(curSabaq);
-
+      const curFrontier = deriveActiveFrontier(appState);
+      const sunAuditOnly = isSunday && !curFrontier.sundayNewSabaq;
+      const curDesc = describeCurrentSabaqUnit(curFrontier);
       if (!sunAuditOnly && !curDesc.isCompleted) {
-        if (!appState.conservedPartialSpans || typeof appState.conservedPartialSpans !== 'object') appState.conservedPartialSpans = {};
-        const completedPg = Number(curDesc.approxPage);
-        const nextSabaqPreview = normalizeSabaqState(curDesc.nextState());
-        if (Number.isFinite(completedPg)) {
-          const isCompletedEnd = nextSabaqPreview.sabaqCompleted || nextSabaqPreview.targetCompleted;
-          const compBounds = getPageLineBounds(completedPg);
-          const compSpanEnd = (curDesc.mode === 'quarter_page' || curDesc.mode === 'half_page')
-            ? getSabqiLineRange(curDesc).endLine
-            : 0;
-          const clearFullUnit = Boolean(curDesc.isFullPage)
-            || (curDesc.mode === 'quarter_page' && compSpanEnd >= compBounds.totalLines)
-            || (curDesc.mode === 'half_page' && Number(curSabaq.subSlot) === 1 && compSpanEnd >= compBounds.totalLines)
-            || isCompletedEnd;
-          const nextPg = Number(nextSabaqPreview.currentPage);
-          if (isCompletedEnd || nextPg === completedPg) {
-            if (clearFullUnit) {
-              for (let p = completedPg; p <= nextPg; p += 1) delete appState.conservedPartialSpans[p];
-            }
-          } else if (nextPg > completedPg) {
-            for (let p = completedPg; p < nextPg; p += 1) delete appState.conservedPartialSpans[p];
-          }
+        const newUnit = curDesc.createMemorizedUnit();
+        if (newUnit) {
+          appState.memorizedUnits = insertMemorizedUnit(appState.memorizedUnits, newUnit);
         }
-        const newRec = createSabqiRecord(curDesc, 0);
-        const nextHist = newRec
-          ? [...(appState.sabqiHistory || []), newRec]
-          : [...(appState.sabqiHistory || [])];
-        const trimmedHist = nextHist.slice(-7);
-        if (nextHist.length > 7) conserveEvictedSabqiSpan(nextHist[0], trimmedHist, appState);
-        appState.sabqiHistory = trimmedHist;
-        appState.sabaq = nextSabaqPreview;
       }
     }
 
-    syncConservedPartialSpans(appState.sabqiHistory, describeCurrentSabaqUnit(appState.sabaq), appState);
-    const autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevHistLen, appState);
-    appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+    const autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, appState);
+    appState.hifzPhase = resolveAutoHifzPhase(appState);
     advanceManzilCursorForNextDay(autoGraduatedJuz);
     appState.sabaqFrozen = Boolean(appState.sabaqManualFrozen);
     appState.sabaqFrozenForNextDay = Boolean(appState.sabaqManualFrozen);
@@ -383,18 +352,14 @@ export function handleGateDecision(decisionType) {
     appState.manzilMaghribPassedToday = false;
     appState.sabqiDawnPassedToday = false;
   } else if (effectiveDecision === 'sabaq_repeat') {
-    // [FIX-GATE-SABAQ-REPEAT] Gerbang 21:15 khusus menilai Sabaq:
-    // target Sabaq diulang besok, Sabqi tetap menua 1 hari dan bergraduasi jika genap 7 hari
-    // (tidak prematur lulus di hari ke-2), serta Manzil maju karena sudah lulus di fajar.
     appState.gateResultToday = 'failed';
     appState.gateAdvancedDate = getLocalDateString(now);
     appState.phaseDay += 1;
-    if (!appState.sabqiFailedToday && prevHistLen > 0) {
-      graduateAgedSabqiItems(appState);
-      syncConservedPartialSpans(appState.sabqiHistory, describeCurrentSabaqUnit(appState.sabaq), appState);
+    if (!appState.sabqiFailedToday && prevSabqiCount > 0) {
+      graduateAgedSabqiUnits(appState);
     }
-    const autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevHistLen, appState);
-    appState.hifzPhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+    const autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, appState);
+    appState.hifzPhase = resolveAutoHifzPhase(appState);
     advanceManzilCursorForNextDay(autoGraduatedJuz);
     appState.manzilFailedToday = false;
     appState.sabqiFailedToday = false;
@@ -402,8 +367,6 @@ export function handleGateDecision(decisionType) {
     appState.manzilMaghribPassedToday = false;
     appState.sabqiDawnPassedToday = false;
   } else if (effectiveDecision === 'stopped_done') {
-    // [FIX-GATE-STOPPED-DONE] Menutup hari yang Sabaq-nya dihentikan di fajar, Maghrib, atau Pengaturan:
-    // Manzil hanya maju bila semua sesi Manzil lulus; Sabqi menua bila Sabqi lulus di Subuh.
     applyStoppedDayProgression(appState, now);
     appState.gateAdvancedDate = getLocalDateString(now);
     appState.gateResultToday = appState.sabaqManualFrozen ? 'sabaq_frozen' : 'passed';
@@ -427,10 +390,10 @@ export function handleGateDecision(decisionType) {
   };
   pushUndoAction({
     type: 'gate', label: gateLabels[effectiveDecision] || 'EVALUASI',
-    prevPhase, prevSubStep, prevDay, prevSabaq, prevHistory, prevConservedSpans, prevPriorJuzList,
+    prevPhase, prevSubStep, prevDay, prevTargetRange, prevMemorizedUnits, prevPriorJuzList,
     prevFrozen, prevFrozenForNextDay, prevFrozenExternal, prevManualFrozen,
     prevManzilFailed, prevSabqiFailed, prevManzilDawnPassed, prevManzilMaghribPassed, prevSabqiDawnPassed,
-    prevGateResult, prevGateAdvancedDate, prevHVNextJuz, prevLVManzilPage,
+    prevGateResult, prevGateAdvancedDate, prevManzilCursor,
     addedBlock: !alreadyCompletedGate
   });
 

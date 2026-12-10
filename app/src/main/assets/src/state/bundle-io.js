@@ -1,7 +1,8 @@
 import { SCHEMA_VERSION, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './constants.js';
 import { getSurahByNumber, getCumulativeAyahIndex } from '../data/mushaf.js';
-import { normalizeSabaqState, getPageLineBounds, normalizeConservedPartialSpan } from '../domain/sabaq-engine.js';
-import { normalizeSabqiRecord, getValidSabqiHistory } from '../domain/sabqi-engine.js';
+import { toGlobalLineIndex } from '../data/mushaf-line-map.js';
+import { normalizeTargetRange, getPageLineBounds, normalizeMemorizedUnit, normalizeMemorizedUnits, getUnitSortKey } from '../domain/sabaq-engine.js';
+import { getSabqiUnits } from '../domain/sabqi-engine.js';
 
 // [FIX-STRICT-BUNDLE-VALIDATION] Helper lintas-realm (aman terhadap VM/test harness tanpa instanceof Object).
 export function isPlainJsonObject(val) {
@@ -169,28 +170,24 @@ export function validateScheduleBundle(bundle) {
     else checkRoutineArray(bundle.customRoutines, 'customRoutines');
   }
 
-  // [FIX-STRICT-BUNDLE-VALIDATION] Validasi menyeluruh hifzProgress (kunci, tipe, rentang, sabqiHistory, conservedPartialSpans)
-  // agar JSON yang keliru tidak pernah lolos validasi lalu hilang diam-diam saat di-import/di-sanitize.
   if (bundle.hifzProgress !== undefined) {
     const hp = bundle.hifzProgress;
     const ALLOWED_HIFZ_KEYS = new Set([
-      'hifzEnabled', 'phaseDay', 'sabaq', 'sabqiHistory', 'conservedPartialSpans',
+      'hifzEnabled', 'phaseDay', 'sabaqMode', 'targetRange', 'pagesPerDay',
+      'ayahsPerDay', 'sundayNewSabaq', 'memorizedUnits', 'readingCursor',
       'priorJuzList', 'sabaqFrozen', 'sabaqManualFrozen',
       'lvPace', 'lvMaghribEnabled', 'HighVolumeJuzPerDay', 'HighVolumeMaghribOn',
-      'lvManzilPage', 'hvNextJuz'
+      'manzilCursor'
     ]);
-    const ALLOWED_SABAQ_KEYS = new Set([
-      'mode', 'currentPage', 'subSlot', 'pagesPerDay', 'surahNum', 'startAyah',
-      'targetStartSurahNum', 'targetStartAyah', 'targetEndSurahNum', 'targetEndAyah',
-      'targetJuz', 'rangeStartPage', 'rangeEndPage', 'ayahsPerDay',
-      'sundayNewSabaq', 'sabaqCompleted', 'targetCompleted'
+    const ALLOWED_RANGE_KEYS = new Set([
+      'targetJuz', 'startPage', 'endPage', 'startSurah', 'startAyah', 'endSurah', 'endAyah'
     ]);
-    const ALLOWED_SABQI_KEYS = new Set([
-      'mode', 'approxPage', 'startPage', 'endPage', 'startLine', 'endLine',
-      'subSlot', 'isFullPage', 'segments', 'ayahCount', 'sabqiDays', 'unitShort'
+    const ALLOWED_UNIT_KEYS = new Set([
+      'kind', 'startLineIdx', 'endLineIdx', 'startCum', 'endCum', 'status', 'sabqiPasses', 'unitMode'
     ]);
-    const ALLOWED_SPAN_KEYS = new Set(['page', 'startLine', 'endLine', 'from', 'to', 'label']);
     const VALID_MODES = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
+    const VALID_LINE_MODES = ['quarter_page', 'half_page', 'one_page', 'multi_page'];
+    const maxGlobalLine = toGlobalLineIndex(604, getPageLineBounds(604).totalLines);
 
     if (!isPlainJsonObject(hp) || Object.keys(hp).length === 0) {
       errors.push('hifzProgress harus berupa objek tidak kosong.');
@@ -198,7 +195,7 @@ export function validateScheduleBundle(bundle) {
       const unknownHp = Object.keys(hp).filter((k) => !ALLOWED_HIFZ_KEYS.has(k));
       if (unknownHp.length > 0) errors.push(`hifzProgress: kunci tidak dikenal (${unknownHp.join(', ')}).`);
 
-      ['hifzEnabled', 'sabaqFrozen', 'sabaqManualFrozen', 'lvMaghribEnabled', 'HighVolumeMaghribOn'].forEach((bk) => {
+      ['hifzEnabled', 'sundayNewSabaq', 'sabaqFrozen', 'sabaqManualFrozen', 'lvMaghribEnabled', 'HighVolumeMaghribOn'].forEach((bk) => {
         if (hp[bk] !== undefined && typeof hp[bk] !== 'boolean') {
           errors.push(`hifzProgress.${bk} harus bertipe boolean.`);
         }
@@ -206,17 +203,20 @@ export function validateScheduleBundle(bundle) {
       if (hp.phaseDay !== undefined && !isStrictInt(hp.phaseDay, 1, 9999)) {
         errors.push('hifzProgress.phaseDay harus bilangan bulat 1..9999.');
       }
+      if (typeof hp.sabaqMode !== 'string' || !VALID_MODES.includes(hp.sabaqMode)) {
+        errors.push('hifzProgress.sabaqMode wajib bernilai mode target yang valid.');
+      }
+      if (hp.pagesPerDay !== undefined && !isStrictInt(hp.pagesPerDay, 1, 20)) {
+        errors.push('hifzProgress.pagesPerDay harus bilangan bulat 1..20.');
+      }
+      if (hp.ayahsPerDay !== undefined && !isStrictInt(hp.ayahsPerDay, 1, 150)) {
+        errors.push('hifzProgress.ayahsPerDay harus bilangan bulat 1..150.');
+      }
       if (hp.lvPace !== undefined && hp.lvPace !== 10 && hp.lvPace !== 20) {
         errors.push('hifzProgress.lvPace harus bernilai 10 atau 20.');
       }
       if (hp.HighVolumeJuzPerDay !== undefined && hp.HighVolumeJuzPerDay !== 1 && hp.HighVolumeJuzPerDay !== 2) {
         errors.push('hifzProgress.HighVolumeJuzPerDay harus bernilai 1 atau 2.');
-      }
-      if (hp.lvManzilPage !== undefined && hp.lvManzilPage !== null && !isStrictInt(hp.lvManzilPage, 1, 604)) {
-        errors.push('hifzProgress.lvManzilPage harus null atau bilangan bulat 1..604.');
-      }
-      if (hp.hvNextJuz !== undefined && hp.hvNextJuz !== null && !isStrictInt(hp.hvNextJuz, 1, 31)) {
-        errors.push('hifzProgress.hvNextJuz harus null atau bilangan bulat 1..31.');
       }
       if (hp.priorJuzList !== undefined) {
         const validPrior = Array.isArray(hp.priorJuzList)
@@ -225,226 +225,142 @@ export function validateScheduleBundle(bundle) {
         if (!validPrior) errors.push('hifzProgress.priorJuzList harus array bilangan bulat unik 1..30.');
       }
 
-      if (!isPlainJsonObject(hp.sabaq) || Object.keys(hp.sabaq).length === 0) {
-        errors.push('hifzProgress.sabaq wajib berupa objek yang valid.');
+      if (!isPlainJsonObject(hp.targetRange) || Object.keys(hp.targetRange).length === 0) {
+        errors.push('hifzProgress.targetRange wajib berupa objek rentang yang valid.');
       } else {
-        const sb = hp.sabaq;
-        const unknownSb = Object.keys(sb).filter((k) => !ALLOWED_SABAQ_KEYS.has(k));
-        if (unknownSb.length > 0) errors.push(`hifzProgress.sabaq: kunci tidak dikenal (${unknownSb.join(', ')}).`);
-        if (typeof sb.mode !== 'string' || !VALID_MODES.includes(sb.mode)) {
-          errors.push('hifzProgress.sabaq.mode tidak valid.');
-        } else {
-          const maxSlot = sb.mode === 'quarter_page' ? 3 : (sb.mode === 'half_page' ? 1 : 0);
-          if (sb.subSlot !== undefined && !isStrictInt(sb.subSlot, 0, maxSlot)) {
-            errors.push(`hifzProgress.sabaq.subSlot tidak valid untuk mode ${sb.mode}.`);
-          }
+        const tr = hp.targetRange;
+        const unknownTr = Object.keys(tr).filter((k) => !ALLOWED_RANGE_KEYS.has(k));
+        if (unknownTr.length > 0) errors.push(`hifzProgress.targetRange: kunci tidak dikenal (${unknownTr.join(', ')}).`);
+        if (tr.targetJuz !== undefined && !isStrictInt(tr.targetJuz, 0, 30)) {
+          errors.push('hifzProgress.targetRange.targetJuz harus bilangan bulat 0..30.');
         }
-        if (sb.currentPage === undefined && sb.surahNum === undefined && sb.rangeStartPage === undefined
-            && !isStrictInt(sb.targetJuz, 1, 30)) {
-          errors.push('hifzProgress.sabaq wajib memuat posisi hafalan (currentPage/surahNum/rangeStartPage/targetJuz).');
+        if (!isStrictInt(tr.startPage, 1, 604) || !isStrictInt(tr.endPage, tr.startPage, 604)) {
+          errors.push('hifzProgress.targetRange.startPage/endPage tidak valid.');
         }
-        ['currentPage', 'rangeStartPage', 'rangeEndPage'].forEach((pk) => {
-          if (sb[pk] !== undefined && !isStrictInt(sb[pk], 1, 604)) {
-            errors.push(`hifzProgress.sabaq.${pk} harus bilangan bulat 1..604.`);
-          }
-        });
-        if (sb.pagesPerDay !== undefined && !isStrictInt(sb.pagesPerDay, 1, 20)) {
-          errors.push('hifzProgress.sabaq.pagesPerDay harus bilangan bulat 1..20.');
+        if (tr.startSurah !== undefined && !isStrictInt(tr.startSurah, 1, 114)) {
+          errors.push('hifzProgress.targetRange.startSurah tidak valid.');
         }
-        if (sb.ayahsPerDay !== undefined && !isStrictInt(sb.ayahsPerDay, 1, 150)) {
-          errors.push('hifzProgress.sabaq.ayahsPerDay harus bilangan bulat 1..150.');
+        if (tr.endSurah !== undefined && !isStrictInt(tr.endSurah, 1, 114)) {
+          errors.push('hifzProgress.targetRange.endSurah tidak valid.');
         }
-        if (sb.targetJuz !== undefined && !isStrictInt(sb.targetJuz, 0, 30)) {
-          errors.push('hifzProgress.sabaq.targetJuz harus bilangan bulat 0..30.');
+        if (tr.startAyah !== undefined) {
+          const maxSA = isStrictInt(tr.startSurah, 1, 114) ? getSurahByNumber(tr.startSurah).ayahs : 286;
+          if (!isStrictInt(tr.startAyah, 1, maxSA)) errors.push('hifzProgress.targetRange.startAyah tidak valid.');
         }
-        ['surahNum', 'targetStartSurahNum', 'targetEndSurahNum'].forEach((sk) => {
-          if (sb[sk] !== undefined && !isStrictInt(sb[sk], 1, 114)) {
-            errors.push(`hifzProgress.sabaq.${sk} harus bilangan bulat 1..114.`);
-          }
-        });
-        [
-          ['startAyah', 'surahNum'],
-          ['targetStartAyah', 'targetStartSurahNum'],
-          ['targetEndAyah', 'targetEndSurahNum']
-        ].forEach(([ak, sk]) => {
-          if (sb[ak] !== undefined) {
-            const maxA = isStrictInt(sb[sk], 1, 114) ? getSurahByNumber(sb[sk]).ayahs : 286;
-            if (!isStrictInt(sb[ak], 1, maxA)) errors.push(`hifzProgress.sabaq.${ak} harus bilangan bulat 1..${maxA}.`);
-          }
-        });
-        ['sundayNewSabaq', 'sabaqCompleted', 'targetCompleted'].forEach((bk) => {
-          if (sb[bk] !== undefined && typeof sb[bk] !== 'boolean') {
-            errors.push(`hifzProgress.sabaq.${bk} harus bertipe boolean.`);
-          }
-        });
+        if (tr.endAyah !== undefined) {
+          const maxEA = isStrictInt(tr.endSurah, 1, 114) ? getSurahByNumber(tr.endSurah).ayahs : 286;
+          if (!isStrictInt(tr.endAyah, 1, maxEA)) errors.push('hifzProgress.targetRange.endAyah tidak valid.');
+        }
+        if (isStrictInt(tr.startSurah, 1, 114) && isStrictInt(tr.startAyah, 1, 286)
+            && isStrictInt(tr.endSurah, 1, 114) && isStrictInt(tr.endAyah, 1, 286)
+            && getCumulativeAyahIndex(tr.startSurah, tr.startAyah) > getCumulativeAyahIndex(tr.endSurah, tr.endAyah)) {
+          errors.push('hifzProgress.targetRange: batas awal ayat melebihi batas akhir ayat.');
+        }
       }
 
-      if (hp.sabqiHistory !== undefined) {
-        if (!Array.isArray(hp.sabqiHistory)) {
-          errors.push('hifzProgress.sabqiHistory harus berupa array.');
-        } else if (hp.sabqiHistory.length > 7) {
-          errors.push('hifzProgress.sabqiHistory maksimal 7 item.');
+      if (hp.manzilCursor !== undefined && hp.manzilCursor !== null) {
+        if (!isPlainJsonObject(hp.manzilCursor)) {
+          errors.push('hifzProgress.manzilCursor harus null atau objek.');
         } else {
-          hp.sabqiHistory.forEach((item, idx) => {
+          const unkMc = Object.keys(hp.manzilCursor).filter((k) => k !== 'kind' && k !== 'value');
+          if (unkMc.length > 0) errors.push(`hifzProgress.manzilCursor: kunci tidak dikenal (${unkMc.join(', ')}).`);
+          if (hp.manzilCursor.kind === 'page') {
+            if (!isStrictInt(hp.manzilCursor.value, 1, 604)) errors.push('hifzProgress.manzilCursor.value halaman harus 1..604.');
+          } else if (hp.manzilCursor.kind === 'juz') {
+            if (!isStrictInt(hp.manzilCursor.value, 1, 31)) errors.push('hifzProgress.manzilCursor.value juz harus 1..31.');
+          } else {
+            errors.push('hifzProgress.manzilCursor.kind harus bernilai page atau juz.');
+          }
+        }
+      }
+
+      if (hp.readingCursor !== undefined && hp.readingCursor !== null) {
+        if (!isPlainJsonObject(hp.readingCursor)) {
+          errors.push('hifzProgress.readingCursor harus null atau objek.');
+        } else {
+          const unkRc = Object.keys(hp.readingCursor).filter((k) => !['kind', 'pos', 'completed'].includes(k));
+          if (unkRc.length > 0) errors.push(`hifzProgress.readingCursor: kunci tidak dikenal (${unkRc.join(', ')}).`);
+          if (hp.readingCursor.kind === 'line') {
+            if (!isStrictInt(hp.readingCursor.pos, 0, maxGlobalLine)) errors.push('hifzProgress.readingCursor.pos baris tidak valid.');
+          } else if (hp.readingCursor.kind === 'ayah') {
+            if (!isStrictInt(hp.readingCursor.pos, 0, 6235)) errors.push('hifzProgress.readingCursor.pos ayat tidak valid.');
+          } else {
+            errors.push('hifzProgress.readingCursor.kind harus bernilai line atau ayah.');
+          }
+          if (hp.readingCursor.completed !== undefined && typeof hp.readingCursor.completed !== 'boolean') {
+            errors.push('hifzProgress.readingCursor.completed harus boolean.');
+          }
+        }
+      }
+
+      if (hp.memorizedUnits !== undefined) {
+        if (!Array.isArray(hp.memorizedUnits)) {
+          errors.push('hifzProgress.memorizedUnits harus berupa array.');
+        } else {
+          let sabqiCount = 0;
+          const parsedUnits = [];
+          hp.memorizedUnits.forEach((item, idx) => {
             if (!isPlainJsonObject(item)) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}]: harus berupa objek.`);
+              errors.push(`hifzProgress.memorizedUnits[${idx}]: harus berupa objek.`);
               return;
             }
-            const unknownIt = Object.keys(item).filter((k) => !ALLOWED_SABQI_KEYS.has(k));
-            if (unknownIt.length > 0) errors.push(`hifzProgress.sabqiHistory[${idx}]: kunci tidak dikenal (${unknownIt.join(', ')}).`);
-            if (typeof item.mode !== 'string' || !VALID_MODES.includes(item.mode)) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}].mode tidak valid.`);
+            const unkU = Object.keys(item).filter((k) => !ALLOWED_UNIT_KEYS.has(k));
+            if (unkU.length > 0) errors.push(`hifzProgress.memorizedUnits[${idx}]: kunci tidak dikenal (${unkU.join(', ')}).`);
+            if (item.status === 'sabqi') {
+              sabqiCount += 1;
+              if (!isStrictInt(item.sabqiPasses, 0, 6)) errors.push(`hifzProgress.memorizedUnits[${idx}].sabqiPasses harus 0..6.`);
+            } else if (item.status === 'manzil') {
+              if (item.sabqiPasses !== 7) errors.push(`hifzProgress.memorizedUnits[${idx}].sabqiPasses wajib 7 untuk status manzil.`);
             } else {
-              const maxItemSlot = item.mode === 'quarter_page' ? 3 : (item.mode === 'half_page' ? 1 : 0);
-              if (item.subSlot !== undefined && !isStrictInt(item.subSlot, 0, maxItemSlot)) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}].subSlot tidak valid.`);
+              errors.push(`hifzProgress.memorizedUnits[${idx}].status tidak valid.`);
+            }
+            if (item.kind === 'line') {
+              if (item.startCum !== undefined || item.endCum !== undefined) {
+                errors.push(`hifzProgress.memorizedUnits[${idx}]: unit line tidak memakai startCum/endCum.`);
               }
-            }
-            ['approxPage', 'startPage', 'endPage'].forEach((pk) => {
-              if (item[pk] !== undefined && !isStrictInt(item[pk], 1, 604)) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}].${pk} tidak valid.`);
+              if (!isStrictInt(item.startLineIdx, 0, maxGlobalLine) || !isStrictInt(item.endLineIdx, item.startLineIdx, maxGlobalLine)) {
+                errors.push(`hifzProgress.memorizedUnits[${idx}]: rentang startLineIdx/endLineIdx tidak valid.`);
               }
-            });
-            if (item.sabqiDays !== undefined && !isStrictInt(item.sabqiDays, 0, 6)) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}].sabqiDays harus bilangan bulat 0..6.`);
-            }
-            if (item.unitShort !== undefined && (typeof item.unitShort !== 'string' || !item.unitShort.trim())) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}].unitShort harus string tidak kosong.`);
-            }
-            if (item.isFullPage !== undefined && typeof item.isFullPage !== 'boolean') {
-              errors.push(`hifzProgress.sabqiHistory[${idx}].isFullPage harus bertipe boolean.`);
-            }
-            if (item.ayahCount !== undefined && !isStrictInt(item.ayahCount, item.mode === 'ayah' ? 1 : 0, 6236)) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}].ayahCount tidak valid.`);
-            }
-            if (item.mode === 'ayah') {
-              if ((item.startLine !== undefined && item.startLine !== null) || (item.endLine !== undefined && item.endLine !== null)) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}]: mode ayah tidak memakai startLine/endLine.`);
+              if (item.unitMode !== undefined && !VALID_LINE_MODES.includes(item.unitMode)) {
+                errors.push(`hifzProgress.memorizedUnits[${idx}].unitMode tidak valid.`);
               }
-              if (!Array.isArray(item.segments) || item.segments.length === 0) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}]: mode ayah wajib memiliki array segments tidak kosong.`);
-              } else {
-                item.segments.forEach((seg, sIdx) => {
-                  if (!isPlainJsonObject(seg)) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}].segments[${sIdx}] harus objek.`);
-                    return;
-                  }
-                  const unkSeg = Object.keys(seg).filter((k) => !['surahNum', 'startAyah', 'endAyah'].includes(k));
-                  if (unkSeg.length > 0) errors.push(`hifzProgress.sabqiHistory[${idx}].segments[${sIdx}] kunci tidak dikenal.`);
-                  if (!isStrictInt(seg.surahNum, 1, 114)) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}].segments[${sIdx}].surahNum tidak valid.`);
-                    return;
-                  }
-                  const maxA = getSurahByNumber(seg.surahNum).ayahs;
-                  if (!isStrictInt(seg.startAyah, 1, maxA) || !isStrictInt(seg.endAyah, seg.startAyah, maxA)) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}].segments[${sIdx}] rentang ayat tidak valid.`);
-                  }
-                });
+            } else if (item.kind === 'ayah') {
+              if (item.startLineIdx !== undefined || item.endLineIdx !== undefined || item.unitMode !== undefined) {
+                errors.push(`hifzProgress.memorizedUnits[${idx}]: unit ayah tidak memakai field baris/unitMode.`);
+              }
+              if (!isStrictInt(item.startCum, 0, 6235) || !isStrictInt(item.endCum, item.startCum, 6235)) {
+                errors.push(`hifzProgress.memorizedUnits[${idx}]: rentang startCum/endCum tidak valid.`);
               }
             } else {
-              if (item.segments !== undefined && item.segments !== null) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}]: mode non-ayah tidak memakai segments.`);
-              }
-              const sPg = item.startPage !== undefined ? item.startPage : item.approxPage;
-              if (!isStrictInt(sPg, 1, 604)) {
-                errors.push(`hifzProgress.sabqiHistory[${idx}]: wajib memiliki startPage atau approxPage 1..604.`);
-              } else {
-                const pgTotal = getPageLineBounds(sPg).totalLines;
-                if (item.mode === 'multi_page') {
-                  if (!isStrictInt(item.endPage, sPg, 604)) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}]: mode multi_page wajib memiliki endPage >= startPage.`);
-                  }
-                } else if (item.mode === 'quarter_page' || item.mode === 'half_page') {
-                  const hasLines = isStrictInt(item.startLine, 1, pgTotal) && isStrictInt(item.endLine, item.startLine, pgTotal);
-                  const maxSlot = item.mode === 'quarter_page' ? 3 : 1;
-                  const hasSlot = isStrictInt(item.subSlot, 0, maxSlot);
-                  if (!hasLines && !hasSlot) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}]: mode ${item.mode} wajib memiliki koordinat baris/slot yang valid.`);
-                  }
-                  if ((item.startLine !== undefined && item.startLine !== null && !isStrictInt(item.startLine, 1, pgTotal))
-                      || (item.endLine !== undefined && item.endLine !== null && !isStrictInt(item.endLine, 1, pgTotal))) {
-                    errors.push(`hifzProgress.sabqiHistory[${idx}]: baris melebihi batas halaman.`);
-                  }
+              errors.push(`hifzProgress.memorizedUnits[${idx}].kind harus bernilai line atau ayah.`);
+            }
+            const normU = normalizeMemorizedUnit(item);
+            if (!normU) errors.push(`hifzProgress.memorizedUnits[${idx}]: unit kanonik tidak valid.`);
+            else parsedUnits.push(normU);
+          });
+          if (sabqiCount > 7) {
+            errors.push('hifzProgress.memorizedUnits maksimal memuat 7 entri status sabqi.');
+          }
+          if (errors.length === 0 && parsedUnits.length > 0) {
+            const normalized = normalizeMemorizedUnits(parsedUnits);
+            if (normalized.length !== parsedUnits.length) {
+              errors.push('hifzProgress.memorizedUnits tidak boleh tumpang tindih atau belum tergabung.');
+            } else {
+              for (let i = 1; i < parsedUnits.length; i += 1) {
+                const ka = getUnitSortKey(parsedUnits[i - 1]);
+                const kb = getUnitSortKey(parsedUnits[i]);
+                if (kb.lineIdx < ka.lineIdx || (kb.lineIdx === ka.lineIdx && kb.kindRank < ka.kindRank)) {
+                  errors.push('hifzProgress.memorizedUnits harus berurutan menaik.');
+                  break;
                 }
               }
             }
-            if (!normalizeSabqiRecord(item, null)) {
-              errors.push(`hifzProgress.sabqiHistory[${idx}]: format entri Sabqi v10 tidak valid.`);
-            }
-          });
-        }
-      }
-
-      if (hp.conservedPartialSpans !== undefined) {
-        if (!isPlainJsonObject(hp.conservedPartialSpans)) {
-          errors.push('hifzProgress.conservedPartialSpans harus berupa objek.');
-        } else {
-          Object.entries(hp.conservedPartialSpans).forEach(([pgKey, spVal]) => {
-            if (!/^[1-9]\d*$/.test(pgKey) || !isStrictInt(Number(pgKey), 1, 604)) {
-              errors.push(`hifzProgress.conservedPartialSpans.${pgKey}: kunci halaman harus 1..604.`);
-              return;
-            }
-            const pg = Number(pgKey);
-            const pgTotal = getPageLineBounds(pg).totalLines;
-            if (!isPlainJsonObject(spVal)) {
-              errors.push(`hifzProgress.conservedPartialSpans.${pgKey}: nilai harus berupa objek.`);
-              return;
-            }
-            const unkSp = Object.keys(spVal).filter((k) => !ALLOWED_SPAN_KEYS.has(k));
-            if (unkSp.length > 0) errors.push(`hifzProgress.conservedPartialSpans.${pgKey}: kunci tidak dikenal (${unkSp.join(', ')}).`);
-            if (spVal.page !== undefined && spVal.page !== pg) {
-              errors.push(`hifzProgress.conservedPartialSpans.${pgKey}.page tidak cocok dengan kunci.`);
-            }
-            if (spVal.label !== undefined && (typeof spVal.label !== 'string' || !spVal.label.trim())) {
-              errors.push(`hifzProgress.conservedPartialSpans.${pgKey}.label tidak valid.`);
-            }
-            const hasLineBounds = isStrictInt(spVal.startLine, 1, pgTotal) && isStrictInt(spVal.endLine, spVal.startLine, pgTotal)
-              && (spVal.from === undefined || spVal.from === null) && (spVal.to === undefined || spVal.to === null);
-            let hasAyahBounds = false;
-            if (isPlainJsonObject(spVal.from) && isPlainJsonObject(spVal.to)
-                && Object.keys(spVal.from).every((k) => k === 's' || k === 'a')
-                && Object.keys(spVal.to).every((k) => k === 's' || k === 'a')
-                && (spVal.startLine === undefined || spVal.startLine === null)
-                && (spVal.endLine === undefined || spVal.endLine === null)
-                && isStrictInt(spVal.from.s, 1, 114) && isStrictInt(spVal.to.s, 1, 114)) {
-              const maxFromA = getSurahByNumber(spVal.from.s).ayahs;
-              const maxToA = getSurahByNumber(spVal.to.s).ayahs;
-              if (isStrictInt(spVal.from.a, 1, maxFromA) && isStrictInt(spVal.to.a, 1, maxToA)
-                  && getCumulativeAyahIndex(spVal.from.s, spVal.from.a) <= getCumulativeAyahIndex(spVal.to.s, spVal.to.a)) {
-                hasAyahBounds = true;
+            if (errors.length === 0 && isPlainJsonObject(hp.targetRange)) {
+              const normTr = normalizeTargetRange(hp.targetRange);
+              if (getSabqiUnits(parsedUnits, normTr).length !== sabqiCount) {
+                errors.push('hifzProgress.memorizedUnits (sabqi) berada di luar targetRange.');
               }
             }
-            if ((!hasLineBounds && !hasAyahBounds) || !normalizeConservedPartialSpan(spVal, pg)) {
-              errors.push(`hifzProgress.conservedPartialSpans.${pgKey}: wajib memiliki rentang baris atau ayat yang valid.`);
-            }
-          });
-        }
-      }
-
-      if (errors.length === 0 && isPlainJsonObject(hp.sabaq) && VALID_MODES.includes(hp.sabaq.mode)) {
-        const rawRS = hp.sabaq.rangeStartPage;
-        const rawRE = hp.sabaq.rangeEndPage;
-        const canCheckScope = (rawRS === undefined && rawRE === undefined)
-          || (isStrictInt(rawRS, 1, 604) && isStrictInt(rawRE, rawRS, 604));
-        if (canCheckScope) {
-          const normSabaq = normalizeSabaqState(hp.sabaq);
-          if (Array.isArray(hp.sabqiHistory) && hp.sabqiHistory.length > 0) {
-            const normSabqi = hp.sabqiHistory.map((item) => normalizeSabqiRecord(item, null)).filter(Boolean);
-            if (normSabqi.length !== hp.sabqiHistory.length
-                || getValidSabqiHistory(normSabqi, normSabaq).length !== hp.sabqiHistory.length) {
-              errors.push('hifzProgress.sabqiHistory tidak konsisten dengan rentang atau posisi sabaq.');
-            }
-          }
-          if (isPlainJsonObject(hp.conservedPartialSpans)) {
-            const maxConservedPg = (normSabaq.sabaqCompleted || normSabaq.targetCompleted)
-              ? normSabaq.rangeEndPage
-              : normSabaq.currentPage;
-            Object.keys(hp.conservedPartialSpans).forEach((pgKey) => {
-              const pg = Number(pgKey);
-              if (isStrictInt(pg, 1, 604) && (pg < normSabaq.rangeStartPage || pg > maxConservedPg)) {
-                errors.push(`hifzProgress.conservedPartialSpans.${pgKey}: berada di luar posisi hafalan sabaq (${normSabaq.rangeStartPage}–${maxConservedPg}).`);
-              }
-            });
           }
         }
       }

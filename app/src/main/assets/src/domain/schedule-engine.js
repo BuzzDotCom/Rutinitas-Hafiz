@@ -3,12 +3,10 @@ import { PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS } from '../state/cons
 import { appState, withAppState } from '../state/store.js';
 import { normalizeCustomRoutine, getActiveCustomRoutinesForDay, resolveAnchorStartMins, blocksOverlap, getAfterBlockDescendantIds, getEffectiveRoutineDisplay } from './routine-model.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
-import { normalizeSabaqState } from './sabaq-engine.js';
-import { getValidSabqiHistory } from './sabqi-engine.js';
+import { deriveActiveFrontier } from './sabaq-engine.js';
+import { getSabqiUnits } from './sabqi-engine.js';
 import { resolveAutoHifzPhase, getMaghribManzilWindow, getHifzPrescription, formatManzilReadingTarget } from './manzil-engine.js';
 
-// [FIX-MANDATORY-MANZIL] Memeriksa kelengkapan MANZIL SELESAI pada sesi Subuh dan sesi Maghrib (jika ada).
-// Evaluasi Sabaq pukul 21:15 dan kemajuan kursor Manzil hanya diizinkan bila tidak ada sesi Manzil yang terlewat atau gagal.
 export function getDailyManzilStatus(targetState = appState, dateObj = new Date()) {
   if (!targetState || !targetState.hifzEnabled) {
     return {
@@ -21,7 +19,7 @@ export function getDailyManzilStatus(targetState = appState, dateObj = new Date(
   }
   return withAppState(targetState, () => {
     const pt = getActivePrayerTimes(dateObj);
-    const phase = resolveAutoHifzPhase(targetState.sabaq, targetState.sabqiHistory, targetState.priorJuzList, targetState);
+    const phase = resolveAutoHifzPhase(targetState);
     const hifz = getHifzPrescription(phase, targetState.phaseDay, dateObj, pt, 0, false);
     const hasDawnManzil = Boolean(hifz && hifz.steps && hifz.steps[0] && hifz.steps[0].hasManzilTarget);
     const hasMaghribManzil = Boolean(hifz && hifz.maghribPart);
@@ -30,18 +28,15 @@ export function getDailyManzilStatus(targetState = appState, dateObj = new Date(
     const missingMaghribManzil = hasMaghribManzil && !targetState.manzilMaghribPassedToday;
     const manzilNotPassed = Boolean(hasAnyManzil && (targetState.manzilFailedToday || missingDawnManzil || missingMaghribManzil));
     return { hasDawnManzil, hasMaghribManzil, missingDawnManzil, missingMaghribManzil, manzilNotPassed };
-      });
+  });
 }
 
-// [FIX-MANDATORY-SABQI] Memeriksa kelengkapan SABQI SELESAI di Subuh bila hari ini ada item Sabqi.
-// Jika Sabqi tersisa belum dikerjakan hingga gerbang 21:15 (baik Manzil lulus maupun gagal),
-// gerbang 21:15 wajib menghentikan evaluasi Sabaq dan menahan Sabqi agar tidak ikut menua/graduasi.
 export function getDailySabqiStatus(targetState = appState) {
   if (!targetState || !targetState.hifzEnabled) {
     return { validSabqiCount: 0, sabqiDone: false, missingDawnSabqi: false, sabqiNotPassed: false };
   }
-  const sabaqNorm = normalizeSabaqState(targetState.sabaq);
-  const validSabqiCount = getValidSabqiHistory(targetState.sabqiHistory, sabaqNorm).length;
+  const frontier = deriveActiveFrontier(targetState);
+  const validSabqiCount = getSabqiUnits(targetState, frontier.targetRange, frontier).length;
   const dawnCompleted = Array.isArray(targetState.completedBlocksToday) && targetState.completedBlocksToday.includes('primary_hifz');
   const sabqiDone = !targetState.sabqiFailedToday && Boolean(targetState.sabqiDawnPassedToday || dawnCompleted);
   const missingDawnSabqi = validSabqiCount > 0 && !targetState.sabqiFailedToday && !sabqiDone;
@@ -103,7 +98,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
 
   const isHifzActive = Boolean(appState && appState.hifzEnabled);
   const prayerTimes = getActivePrayerTimes(dateObj);
-  const activePhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+  const activePhase = resolveAutoHifzPhase(appState);
   const hifz = getHifzPrescription(activePhase, appState.phaseDay, dateObj, prayerTimes, manzilAhead, isPreview);
   const magWin = getMaghribManzilWindow(prayerTimes);
   // [NON-HIFZ-MODE] Tanpa gerbang evaluasi 21:15, batas harian mengikuti waktu tidur 22:00.

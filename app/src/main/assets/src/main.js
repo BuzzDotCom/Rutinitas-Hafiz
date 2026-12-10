@@ -1,16 +1,17 @@
 import { getLocalDateString } from './lib/time.js';
 import { SCHEMA_VERSION, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './state/constants.js';
 import { uiHooks } from './state/ui-hooks.js';
-import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getSabaqJuzPresetPatch, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
+import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
+import { fromGlobalLineIndex } from './data/mushaf-line-map.js';
 import { quranMushafData, quranLoadPromise, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
 import { appState, lockScreenSurfaceEnabled, notificationSurfaceEnabled, markSettingsPanelsDirty, pushUndoAction, clearPrimaryHifzTimers, previewSubStep, activeSettingsCategory, setAppState, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, bumpStateMutationEpoch, setActiveHifzListTabState, setSelectedScheduleDay } from './state/store.js';
 import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore } from './domain/routine-model.js';
 import { getActivePrayerTimes } from './domain/prayer-calc.js';
-import { parsePriorJuzList, normalizeSabaqState, normalizeConservedPartialSpan, describeCurrentSabaqUnit, getCustomPageRangePatch, computeModeSwitchPatch } from './domain/sabaq-engine.js';
-import { normalizeSabqiRecord, getValidSabqiHistory } from './domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeHighVolumeCursor, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
+import { parsePriorJuzList, normalizeTargetRange, normalizeTargetConfig, normalizeMemorizedUnits, deriveActiveFrontier, describeCurrentSabaqUnit, getTargetRangeFromJuzPreset, getCustomPageRangePatch, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
+import { getSabqiUnits } from './domain/sabqi-engine.js';
+import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
 import { buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
-import { syncManzilAndConservedState, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from './domain/rollover.js';
+import { syncManzilAndCursorState, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from './domain/rollover.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { validateScheduleBundle } from './state/bundle-io.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
@@ -165,13 +166,14 @@ dom.primaryActionBtn.addEventListener('click', () => {
     delete appState.blockTimers[block.id];
     if (!appState.completedBlocksToday.includes(block.id)) appState.completedBlocksToday.push(block.id);
     // [NON-HIFZ-MODE] Saat Mode Bacaan aktif, menyelesaikan blok Subuh memajukan Target Bacaan dan menyimpan prevSabaq untuk undo.
-    let prevSabaqSnap = null;
+    let hadPrevReadingCursor = false;
+    let prevReadingCursorSnap = null;
     if (block.id === 'primary_hifz' && !appState.hifzEnabled) {
-      const curSabaq = normalizeSabaqState(appState.sabaq);
-      const curDesc = describeCurrentSabaqUnit(curSabaq);
+      const curDesc = describeCurrentSabaqUnit(deriveActiveFrontier(appState));
       if (!curDesc.isCompleted) {
-        prevSabaqSnap = curSabaq;
-        appState.sabaq = normalizeSabaqState(curDesc.nextState());
+        hadPrevReadingCursor = true;
+        prevReadingCursorSnap = appState.readingCursor ? { ...appState.readingCursor } : null;
+        appState.readingCursor = curDesc.nextReadingCursor();
       }
     }
     pushUndoAction({
@@ -179,7 +181,8 @@ dom.primaryActionBtn.addEventListener('click', () => {
       label: (block.id === 'primary_hifz' && !appState.hifzEnabled) ? 'BACAAN SELESAI' : 'SELESAI',
       blockId: block.id,
       timerRec: prevTimer,
-      prevSabaq: prevSabaqSnap
+      hadPrevReadingCursor,
+      prevReadingCursor: prevReadingCursorSnap
     });
   }
 
@@ -221,15 +224,14 @@ dom.undoBtn.addEventListener('click', () => {
   } else if (act.type === 'block') {
     appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
     if (act.timerRec) appState.blockTimers[act.blockId] = act.timerRec;
-    if (act.prevSabaq) appState.sabaq = normalizeSabaqState(act.prevSabaq);
+    if (act.hadPrevReadingCursor) appState.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
     if (act.prevManzilMaghribPassed !== undefined) appState.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
   } else if (act.type === 'gate') {
     if (act.prevPhase !== undefined) appState.hifzPhase = act.prevPhase;
     if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
     appState.phaseDay = act.prevDay;
-    if (act.prevSabaq) appState.sabaq = normalizeSabaqState(act.prevSabaq);
-    if (act.prevHistory) appState.sabqiHistory = act.prevHistory;
-    if (act.prevConservedSpans) appState.conservedPartialSpans = act.prevConservedSpans;
+    if (act.prevTargetRange) appState.targetRange = normalizeTargetRange(act.prevTargetRange);
+    if (act.prevMemorizedUnits) appState.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
     if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
     if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
     if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
@@ -242,8 +244,7 @@ dom.undoBtn.addEventListener('click', () => {
     if (act.prevSabqiDawnPassed !== undefined) appState.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
     appState.gateResultToday = act.prevGateResult !== undefined ? act.prevGateResult : null;
     appState.gateAdvancedDate = act.prevGateAdvancedDate !== undefined ? act.prevGateAdvancedDate : null;
-    if (act.prevHVNextJuz !== undefined) appState.hvNextJuz = act.prevHVNextJuz;
-    if (act.prevLVManzilPage !== undefined) appState.lvManzilPage = act.prevLVManzilPage;
+    if (act.prevManzilCursor !== undefined) appState.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
     if (act.addedBlock) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== 'presleep_gate');
   } else if (act.type === 'sabqi_freeze'|| act.type === 'manzil_freeze'|| act.type === 'sabqi_repeat_complete'|| act.type === 'manzil_maghrib_repeat') {
     if (act.blockId) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
@@ -303,8 +304,8 @@ if (dom.confirmJuzSwitchOkBtn) {
     const pending = pendingJuzSwitch;
     closeJuzSwitchConfirmModal(false);
     if (!pending) return;
-    const preset = getSabaqJuzPresetPatch(pending.nextJuz);
-    updateDetachedSabaq(preset, true, pending.nextJuz ? `TARGET JUZ ${pending.nextJuz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH', true);
+    const targetRange = getTargetRangeFromJuzPreset(pending.nextJuz);
+    updateDetachedSabaq({ targetRange }, true, pending.nextJuz ? `TARGET JUZ ${pending.nextJuz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH', true);
   });
 }
 
@@ -385,46 +386,49 @@ if (dom.manzilDropdownToggleBtn) {
 })();
 
 dom.decDayBtn.addEventListener('click', () => {
-  const p = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+  const p = resolveAutoHifzPhase(appState);
   if (p === 3) {
     shiftLowVolumeManzilCursor(-1);
     const lvCtx = getLVManzilContext();
-    const slice = getLVManzilSlice(lvCtx, appState.lvManzilPage);
+    const curPg = getManzilPageCursor(appState);
+    const slice = getLVManzilSlice(lvCtx, curPg);
     appState.phaseDay = slice.passNo;
     saveState(appState);
     syncSettingsDrawerUI();
     render();
-    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${appState.lvManzilPage}` : 'MANZIL HARI 1/1');
+    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
     return;
   }
   const hvc = getHVContext();
-  const cur = appState.hvNextJuz || getHighVolumeDailyRange(appState.phaseDay, hvPace(), hvc.grad, null, hvc.partial, 0, hvc.priorList, hvc.targetRange, hvc.conservedMap, hvc.sabqiPages).firstJuz;
-  appState.hvNextJuz = getHighVolumePrevCursor(hvPace(), hvc.grad, cur, hvc.partial, hvc.priorList, hvc.targetRange, hvc.conservedMap, hvc.sabqiPages);
+  const cur = getManzilJuzCursor(appState) || getHighVolumeDailyRange(appState.phaseDay, hvPace(), hvc.fullPages, null, hvc.partial, 0, hvc.priorList, hvc.targetRange).firstJuz;
+  const prevJ = getHighVolumePrevCursor(hvPace(), hvc.fullPages, cur, hvc.partial, hvc.priorList, hvc.targetRange);
+  appState.manzilCursor = prevJ ? { kind: 'juz', value: prevJ } : null;
   appState.phaseDay = Math.max(1, appState.phaseDay - 1);
   saveState(appState);
   syncSettingsDrawerUI();
   render();
-  showDrawerToast(appState.hvNextJuz ? `MANZIL · JUZ ${appState.hvNextJuz}` : 'MANZIL HARI 1/1');
+  showDrawerToast(prevJ ? `MANZIL · JUZ ${prevJ}` : 'MANZIL HARI 1/1');
 });
 
 dom.incDayBtn.addEventListener('click', () => {
-  const p = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
+  const p = resolveAutoHifzPhase(appState);
   if (p === 3) {
     advanceLowVolumeManzilCursor();
     const lvCtx = getLVManzilContext();
-    const slice = getLVManzilSlice(lvCtx, appState.lvManzilPage);
+    const curPg = getManzilPageCursor(appState);
+    const slice = getLVManzilSlice(lvCtx, curPg);
     appState.phaseDay = slice.passNo;
     saveState(appState);
     syncSettingsDrawerUI();
     render();
-    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${appState.lvManzilPage}` : 'MANZIL HARI 1/1');
+    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
     return;
   }
   const hvc = getHVContext();
-  const roster = getHighVolumeMemorizedJuzList(hvc.grad, hvc.partial, hvc.priorList, hvc.targetRange, hvc.conservedMap, hvc.sabqiPages);
+  const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange);
   if (roster.length === 0) {
     appState.phaseDay = 1;
-    appState.hvNextJuz = null;
+    appState.manzilCursor = null;
   } else {
     advanceHighVolumeManzilCursor();
     appState.phaseDay += 1;
@@ -432,117 +436,133 @@ dom.incDayBtn.addEventListener('click', () => {
   saveState(appState);
   syncSettingsDrawerUI();
   render();
-  showDrawerToast(appState.hvNextJuz ? `MANZIL · JUZ ${appState.hvNextJuz}` : 'MANZIL HARI 1/1');
+  const curJ = getManzilJuzCursor(appState);
+  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : 'MANZIL HARI 1/1');
 });
 
 dom.settingsPhaseDayInput.addEventListener('change', () => setManzilDayDirect(dom.settingsPhaseDayInput.value));
 
 dom.selSabaqTargetJuz.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
   const juz = Number(dom.selSabaqTargetJuz.value) || 0;
-  const validSabqi = getValidSabqiHistory(appState.sabqiHistory, cur);
-  // [FIX-BACAAN-JUZ-MODAL] Modal peringatan antrean Sabqi hanya relevan pada Mode Hafalan.
-  if (appState.hifzEnabled && cur.targetJuz > 0 && juz !== cur.targetJuz && validSabqi.length > 0) {
+  const validSabqi = getSabqiUnits(appState, cur.targetRange, cur);
+  if (appState.hifzEnabled && cur.targetRange.targetJuz > 0 && juz !== cur.targetRange.targetJuz && validSabqi.length > 0) {
     openJuzSwitchConfirmModal(cur, juz, validSabqi.length);
     return;
   }
-  const preset = getSabaqJuzPresetPatch(juz);
-  updateDetachedSabaq(preset, true, juz ? `TARGET JUZ ${juz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH', true);
+  const targetRange = getTargetRangeFromJuzPreset(juz);
+  updateDetachedSabaq({ targetRange }, true, juz ? `TARGET JUZ ${juz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH', true);
 });
 
 dom.inpSabaqRangeStart.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   let start = Math.round(Number(dom.inpSabaqRangeStart.value));
-  if (!Number.isFinite(start)) start = cur.rangeStartPage;
-  start = Math.max(1, Math.min(cur.rangeEndPage, start));
-  if (start === cur.rangeStartPage) { syncSettingsDrawerUI(); return; }
-  const patch = getCustomPageRangePatch(start, cur.rangeEndPage);
-  patch.rangeEndPage = cur.rangeEndPage;
-  patch.targetEndSurahNum = cur.targetEndSurahNum;
-  patch.targetEndAyah = cur.targetEndAyah;
-  const keepProgress = cur.currentPage >= start && !cur.sabaqCompleted && !(cur.targetCompleted && start < cur.rangeStartPage);
+  if (!Number.isFinite(start)) start = tr.startPage;
+  start = Math.max(1, Math.min(tr.endPage, start));
+  if (start === tr.startPage) { syncSettingsDrawerUI(); return; }
+  const edgeS = getPageEdgeAyah(start, 'start');
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: 0,
+    startPage: start,
+    startSurah: edgeS.s,
+    startAyah: edgeS.a
+  });
+  const keepProgress = cur.currentPage >= start && !cur.sabaqCompleted && !(cur.targetCompleted && start < tr.startPage);
   if (keepProgress) {
-    patch.currentPage = cur.currentPage;
-    patch.surahNum = cur.surahNum;
-    patch.startAyah = cur.startAyah;
-    patch.subSlot = cur.subSlot;
-    patch.targetCompleted = cur.targetCompleted;
+    const startCum = getCumulativeAyahIndex(nextRange.startSurah, nextRange.startAyah);
+    appState.memorizedUnits = normalizeMemorizedUnits((appState.memorizedUnits || []).filter((u) => {
+      if (u.status !== 'sabqi') return true;
+      if (u.kind === 'ayah') return u.endCum >= startCum;
+      return fromGlobalLineIndex(u.endLineIdx).page >= start;
+    }));
+    updateDetachedSabaq({ targetRange: nextRange }, false, `TARGET MULAI HALAMAN ${start}`, false);
+    return;
   }
-  updateDetachedSabaq(patch, !keepProgress, `TARGET MULAI HALAMAN ${start}`, !keepProgress);
+  updateDetachedSabaq({
+    targetRange: nextRange,
+    jumpFrontier: { mode: cur.mode, currentPage: start, subSlot: 0, surahNum: edgeS.s, startAyah: edgeS.a }
+  }, true, `TARGET MULAI HALAMAN ${start}`, true);
 });
 
 dom.inpSabaqRangeEnd.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   let end = Math.round(Number(dom.inpSabaqRangeEnd.value));
-  if (!Number.isFinite(end)) end = cur.rangeEndPage;
-  end = Math.max(cur.rangeStartPage, Math.min(604, end));
-  if (end === cur.rangeEndPage) { syncSettingsDrawerUI(); return; }
-  const patch = getCustomPageRangePatch(cur.rangeStartPage, end);
-  patch.targetStartSurahNum = cur.targetStartSurahNum;
-  patch.targetStartAyah = cur.targetStartAyah;
+  if (!Number.isFinite(end)) end = tr.endPage;
+  end = Math.max(tr.startPage, Math.min(604, end));
+  if (end === tr.endPage) { syncSettingsDrawerUI(); return; }
+  const edgeE = getPageEdgeAyah(end, 'end');
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: 0,
+    endPage: end,
+    endSurah: edgeE.s,
+    endAyah: edgeE.a
+  });
   const clamped = cur.currentPage > end;
   if (clamped) {
-    const edgeRef = getPageEdgeAyah(end, 'start');
-    patch.currentPage = end;
-    patch.surahNum = edgeRef.s;
-    patch.startAyah = edgeRef.a;
-    patch.subSlot = 0;
-  } else {
-    patch.currentPage = cur.currentPage;
-    patch.surahNum = cur.surahNum;
-    patch.startAyah = cur.startAyah;
-    patch.subSlot = cur.subSlot;
+    const edgeAtEnd = getPageEdgeAyah(end, 'start');
+    updateDetachedSabaq({
+      targetRange: nextRange,
+      jumpFrontier: { mode: cur.mode, currentPage: end, subSlot: 0, surahNum: edgeAtEnd.s, startAyah: edgeAtEnd.a }
+    }, true, `TARGET SAMPAI HALAMAN ${end}`, false);
+    return;
   }
-  const expandedCompleted = cur.targetCompleted && !cur.sabaqCompleted && end > cur.rangeEndPage;
+  const expandedCompleted = !appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && end > tr.endPage;
   if (expandedCompleted) {
-    // [FIX-RANGE-EXPAND-AYAH] Pada mode ayat, lanjutkan tepat 1 ayat sesudah batas akhir sebelumnya
-    // agar tidak melewatkan sisa ayat di halaman tengah maupun mengulang ayat awal halaman bersama (mis. 3:92).
     if (cur.mode === 'ayah') {
-      const endSurahObj = getSurahByNumber(cur.targetEndSurahNum);
-      const nextAy = cur.targetEndAyah < endSurahObj.ayahs
-        ? { s: cur.targetEndSurahNum, a: cur.targetEndAyah + 1 }
-        : (cur.targetEndSurahNum < 114 ? { s: cur.targetEndSurahNum + 1, a: 1 } : { s: 114, a: 6 });
-      patch.surahNum = nextAy.s;
-      patch.startAyah = nextAy.a;
-      patch.currentPage = Math.max(cur.rangeStartPage, Math.min(end, estimatePageForSurahAyah(nextAy.s, nextAy.a)));
+      const endSurahObj = getSurahByNumber(tr.endSurah);
+      const nextAy = tr.endAyah < endSurahObj.ayahs
+        ? { s: tr.endSurah, a: tr.endAyah + 1 }
+        : (tr.endSurah < 114 ? { s: tr.endSurah + 1, a: 1 } : { s: 114, a: 6 });
+      const nextPg = Math.max(tr.startPage, Math.min(end, estimatePageForSurahAyah(nextAy.s, nextAy.a)));
+      updateDetachedSabaq({
+        targetRange: nextRange,
+        jumpFrontier: { mode: cur.mode, currentPage: nextPg, subSlot: 0, surahNum: nextAy.s, startAyah: nextAy.a }
+      }, false, `TARGET SAMPAI HALAMAN ${end}`, false);
     } else {
       const resumePg = Math.min(end, cur.currentPage + 1);
       const resumeRef = getPageEdgeAyah(resumePg, 'start');
-      patch.currentPage = resumePg;
-      patch.surahNum = resumeRef.s;
-      patch.startAyah = resumeRef.a;
+      updateDetachedSabaq({
+        targetRange: nextRange,
+        jumpFrontier: { mode: cur.mode, currentPage: resumePg, subSlot: 0, surahNum: resumeRef.s, startAyah: resumeRef.a }
+      }, false, `TARGET SAMPAI HALAMAN ${end}`, false);
     }
-    patch.subSlot = 0;
+    return;
   }
-  const unchangedEnd = end === cur.rangeEndPage;
-  patch.sabaqCompleted = Boolean(cur.sabaqCompleted && unchangedEnd);
-  patch.targetCompleted = Boolean(cur.targetCompleted && !cur.sabaqCompleted && unchangedEnd);
-  updateDetachedSabaq(patch, clamped, `TARGET SAMPAI HALAMAN ${end}`, false);
+  updateDetachedSabaq({ targetRange: nextRange }, false, `TARGET SAMPAI HALAMAN ${end}`, false);
 });
 
 dom.inpSabaqPage.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   let pg = Math.round(Number(dom.inpSabaqPage.value));
   if (!Number.isFinite(pg)) pg = cur.currentPage;
-  pg = Math.max(cur.rangeStartPage, Math.min(cur.rangeEndPage, pg));
+  pg = Math.max(tr.startPage, Math.min(tr.endPage, pg));
   const changedPage = pg !== cur.currentPage;
   const edgeRef = changedPage ? getPageEdgeAyah(pg, 'start') : { s: cur.surahNum, a: cur.startAyah };
   const pagePrefix = appState.hifzEnabled ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN';
   updateDetachedSabaq({
-    currentPage: pg,
-    subSlot: changedPage ? 0 : cur.subSlot,
-    surahNum: edgeRef.s,
-    startAyah: edgeRef.a,
-    sabaqCompleted: false,
-    targetCompleted: false
+    jumpFrontier: {
+      mode: cur.mode,
+      currentPage: pg,
+      subSlot: changedPage ? 0 : cur.subSlot,
+      surahNum: edgeRef.s,
+      startAyah: edgeRef.a
+    }
   }, true, `${pagePrefix} ${pg} DIATUR`);
 });
 
 document.querySelectorAll('#sabaqHalfSlotRow .sslot-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    const cur = deriveActiveFrontier(appState);
     const slot = Number(btn.getAttribute('data-sslot')) || 0;
     const posLabel = appState.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
-    updateDetachedSabaq({ subSlot: slot, sabaqCompleted: false, targetCompleted: false }, true, posLabel);
+    updateDetachedSabaq({
+      jumpFrontier: { mode: cur.mode, currentPage: cur.currentPage, subSlot: slot, surahNum: cur.surahNum, startAyah: cur.startAyah }
+    }, true, posLabel);
   });
 });
 
@@ -554,61 +574,75 @@ dom.inpSabaqPagesPerDay.addEventListener('change', () => {
 });
 
 dom.selSabaqSurah.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   const sNum = Number(dom.selSabaqSurah.value) || 1;
-  if (sNum > cur.targetEndSurahNum || (sNum === cur.targetEndSurahNum && 1 > cur.targetEndAyah)) {
+  if (sNum > tr.endSurah || (sNum === tr.endSurah && 1 > tr.endAyah)) {
     showDrawerToast('SURAH MULAI HARUS SEBELUM SURAH AKHIR TARGET');
     syncSettingsDrawerUI();
     return;
   }
   const estPg = estimatePageForSurahAyah(sNum, 1);
-  const inTarget = sNum > cur.targetStartSurahNum || (sNum === cur.targetStartSurahNum && 1 >= cur.targetStartAyah);
-  const patch = {
-    surahNum: sNum,
-    startAyah: 1,
-    targetStartSurahNum: inTarget ? cur.targetStartSurahNum : sNum,
-    targetStartAyah: inTarget ? cur.targetStartAyah : 1,
-    targetJuz: inTarget ? cur.targetJuz : 0,
-    rangeStartPage: inTarget ? cur.rangeStartPage : Math.max(1, Math.min(cur.rangeEndPage, estPg)),
-    currentPage: Math.max(inTarget ? cur.rangeStartPage : 1, Math.min(cur.rangeEndPage, estPg)),
-    sabaqCompleted: false,
-    targetCompleted: false
-  };
-  updateDetachedSabaq(patch, true, `${getSurahByNumber(sNum).name.toUpperCase()} DIPILIH`, !inTarget);
+  const inTarget = sNum > tr.startSurah || (sNum === tr.startSurah && 1 >= tr.startAyah);
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: inTarget ? tr.targetJuz : 0,
+    startPage: inTarget ? tr.startPage : Math.max(1, Math.min(tr.endPage, estPg)),
+    startSurah: inTarget ? tr.startSurah : sNum,
+    startAyah: inTarget ? tr.startAyah : 1
+  });
+  updateDetachedSabaq({
+    targetRange: nextRange,
+    jumpFrontier: {
+      mode: cur.mode,
+      currentPage: Math.max(nextRange.startPage, Math.min(nextRange.endPage, estPg)),
+      subSlot: 0,
+      surahNum: sNum,
+      startAyah: 1
+    }
+  }, true, `${getSurahByNumber(sNum).name.toUpperCase()} DIPILIH`, !inTarget);
 });
 
 dom.inpSabaqStartAyah.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   const maxA = getSurahByNumber(cur.surahNum).ayahs;
   let a = Math.round(Number(dom.inpSabaqStartAyah.value));
   if (!Number.isFinite(a) || a < 1) a = 1;
   if (a > maxA) a = maxA;
-  if (cur.surahNum > cur.targetEndSurahNum || (cur.surahNum === cur.targetEndSurahNum && a > cur.targetEndAyah)) {
+  if (cur.surahNum > tr.endSurah || (cur.surahNum === tr.endSurah && a > tr.endAyah)) {
     showDrawerToast('AYAT MULAI HARUS SEBELUM AYAT AKHIR TARGET');
     syncSettingsDrawerUI();
     return;
   }
   const estPg = estimatePageForSurahAyah(cur.surahNum, a);
-  const inTarget = cur.surahNum > cur.targetStartSurahNum || (cur.surahNum === cur.targetStartSurahNum && a >= cur.targetStartAyah);
-  const patch = {
-    startAyah: a,
-    targetStartSurahNum: inTarget ? cur.targetStartSurahNum : cur.surahNum,
-    targetStartAyah: inTarget ? cur.targetStartAyah : a,
-    targetJuz: inTarget ? cur.targetJuz : 0,
-    rangeStartPage: inTarget ? cur.rangeStartPage : Math.max(1, Math.min(cur.rangeEndPage, estPg)),
-    currentPage: Math.max(inTarget ? cur.rangeStartPage : 1, Math.min(cur.rangeEndPage, estPg)),
-    sabaqCompleted: false,
-    targetCompleted: false
-  };
-  updateDetachedSabaq(patch, true, `AYAT MULAI ${a} DIATUR`, !inTarget);
+  const inTarget = cur.surahNum > tr.startSurah || (cur.surahNum === tr.startSurah && a >= tr.startAyah);
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: inTarget ? tr.targetJuz : 0,
+    startPage: inTarget ? tr.startPage : Math.max(1, Math.min(tr.endPage, estPg)),
+    startSurah: inTarget ? tr.startSurah : cur.surahNum,
+    startAyah: inTarget ? tr.startAyah : a
+  });
+  updateDetachedSabaq({
+    targetRange: nextRange,
+    jumpFrontier: {
+      mode: cur.mode,
+      currentPage: Math.max(nextRange.startPage, Math.min(nextRange.endPage, estPg)),
+      subSlot: 0,
+      surahNum: cur.surahNum,
+      startAyah: a
+    }
+  }, true, `AYAT MULAI ${a} DIATUR`, !inTarget);
 });
 
 dom.selSabaqEndSurah.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   const endSurah = Number(dom.selSabaqEndSurah.value) || 114;
   const maxAyah = getSurahByNumber(endSurah).ayahs;
-  const endAyah = endSurah === cur.targetEndSurahNum ? Math.min(cur.targetEndAyah, maxAyah) : maxAyah;
-  const beforeStart = endSurah < cur.targetStartSurahNum || (endSurah === cur.targetStartSurahNum && endAyah < cur.targetStartAyah);
+  const endAyah = endSurah === tr.endSurah ? Math.min(tr.endAyah, maxAyah) : maxAyah;
+  const beforeStart = endSurah < tr.startSurah || (endSurah === tr.startSurah && endAyah < tr.startAyah);
   const beforeCur = cur.mode === 'ayah' && (endSurah < cur.surahNum || (endSurah === cur.surahNum && endAyah < cur.startAyah));
   if (beforeStart || beforeCur) {
     showDrawerToast('SURAH AKHIR HARUS SETELAH POSISI SAAT INI');
@@ -616,62 +650,71 @@ dom.selSabaqEndSurah.addEventListener('change', () => {
     return;
   }
   const endPage = estimatePageForSurahAyah(endSurah, endAyah);
-  const unchangedEnd = endSurah === cur.targetEndSurahNum && endAyah === cur.targetEndAyah;
-  const patch = {
-    targetEndSurahNum: endSurah,
-    targetEndAyah: endAyah,
-    targetJuz: unchangedEnd ? cur.targetJuz : 0,
-    rangeEndPage: unchangedEnd ? cur.rangeEndPage : Math.max(cur.rangeStartPage, endPage),
-    sabaqCompleted: Boolean(cur.sabaqCompleted && unchangedEnd),
-    targetCompleted: Boolean(cur.targetCompleted && !cur.sabaqCompleted && unchangedEnd)
-  };
-  const expandedDone = cur.targetCompleted && !cur.sabaqCompleted
-    && (endSurah > cur.targetEndSurahNum || (endSurah === cur.targetEndSurahNum && endAyah > cur.targetEndAyah));
+  const unchangedEnd = endSurah === tr.endSurah && endAyah === tr.endAyah;
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: unchangedEnd ? tr.targetJuz : 0,
+    endSurah,
+    endAyah,
+    endPage: unchangedEnd ? tr.endPage : Math.max(tr.startPage, endPage)
+  });
+  const expandedDone = !appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted
+    && (endSurah > tr.endSurah || (endSurah === tr.endSurah && endAyah > tr.endAyah));
+  const patch = { targetRange: nextRange };
   if (expandedDone) {
-    const sPrev = getSurahByNumber(cur.targetEndSurahNum);
-    const nxt = cur.targetEndAyah < sPrev.ayahs
-      ? { s: cur.targetEndSurahNum, a: cur.targetEndAyah + 1 }
-      : (cur.targetEndSurahNum < 114 ? { s: cur.targetEndSurahNum + 1, a: 1 } : null);
+    const sPrev = getSurahByNumber(tr.endSurah);
+    const nxt = tr.endAyah < sPrev.ayahs
+      ? { s: tr.endSurah, a: tr.endAyah + 1 }
+      : (tr.endSurah < 114 ? { s: tr.endSurah + 1, a: 1 } : null);
     if (nxt) {
-      patch.surahNum = nxt.s;
-      patch.startAyah = nxt.a;
-      patch.currentPage = estimatePageForSurahAyah(nxt.s, nxt.a);
+      patch.jumpFrontier = {
+        mode: cur.mode,
+        currentPage: estimatePageForSurahAyah(nxt.s, nxt.a),
+        subSlot: 0,
+        surahNum: nxt.s,
+        startAyah: nxt.a
+      };
     }
   }
   updateDetachedSabaq(patch, false, `TARGET AKHIR ${getSurahByNumber(endSurah).name.toUpperCase()} DIATUR`, false);
 });
 
 dom.inpSabaqEndAyah.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
-  const maxAyah = getSurahByNumber(cur.targetEndSurahNum).ayahs;
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
+  const maxAyah = getSurahByNumber(tr.endSurah).ayahs;
   let endAyah = Math.round(Number(dom.inpSabaqEndAyah.value));
   if (!Number.isFinite(endAyah) || endAyah < 1) endAyah = 1;
   endAyah = Math.min(maxAyah, endAyah);
-  const beforeStart = cur.targetEndSurahNum < cur.targetStartSurahNum|| (cur.targetEndSurahNum === cur.targetStartSurahNum && endAyah < cur.targetStartAyah);
-  const beforeCur = cur.mode === 'ayah' && (cur.targetEndSurahNum < cur.surahNum|| (cur.targetEndSurahNum === cur.surahNum && endAyah < cur.startAyah));
+  const beforeStart = tr.endSurah < tr.startSurah || (tr.endSurah === tr.startSurah && endAyah < tr.startAyah);
+  const beforeCur = cur.mode === 'ayah' && (tr.endSurah < cur.surahNum || (tr.endSurah === cur.surahNum && endAyah < cur.startAyah));
   if (beforeStart || beforeCur) {
     showDrawerToast('AYAT AKHIR HARUS SETELAH POSISI SAAT INI');
     syncSettingsDrawerUI();
     return;
   }
-  const endPage = estimatePageForSurahAyah(cur.targetEndSurahNum, endAyah);
-  const unchangedEnd = endAyah === cur.targetEndAyah;
-  const patch = {
-    targetEndAyah: endAyah,
-    targetJuz: unchangedEnd ? cur.targetJuz : 0,
-    rangeEndPage: unchangedEnd ? cur.rangeEndPage : Math.max(cur.rangeStartPage, endPage),
-    sabaqCompleted: Boolean(cur.sabaqCompleted && unchangedEnd),
-    targetCompleted: Boolean(cur.targetCompleted && !cur.sabaqCompleted && unchangedEnd)
-  };
-  if (cur.targetCompleted && !cur.sabaqCompleted && endAyah > cur.targetEndAyah) {
-    const sPrev = getSurahByNumber(cur.targetEndSurahNum);
-    const nxt = cur.targetEndAyah < sPrev.ayahs
-      ? { s: cur.targetEndSurahNum, a: cur.targetEndAyah + 1 }
-      : (cur.targetEndSurahNum < 114 ? { s: cur.targetEndSurahNum + 1, a: 1 } : null);
+  const endPage = estimatePageForSurahAyah(tr.endSurah, endAyah);
+  const unchangedEnd = endAyah === tr.endAyah;
+  const nextRange = normalizeTargetRange({
+    ...tr,
+    targetJuz: unchangedEnd ? tr.targetJuz : 0,
+    endAyah,
+    endPage: unchangedEnd ? tr.endPage : Math.max(tr.startPage, endPage)
+  });
+  const patch = { targetRange: nextRange };
+  if (!appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && endAyah > tr.endAyah) {
+    const sPrev = getSurahByNumber(tr.endSurah);
+    const nxt = tr.endAyah < sPrev.ayahs
+      ? { s: tr.endSurah, a: tr.endAyah + 1 }
+      : (tr.endSurah < 114 ? { s: tr.endSurah + 1, a: 1 } : null);
     if (nxt) {
-      patch.surahNum = nxt.s;
-      patch.startAyah = nxt.a;
-      patch.currentPage = estimatePageForSurahAyah(nxt.s, nxt.a);
+      patch.jumpFrontier = {
+        mode: cur.mode,
+        currentPage: estimatePageForSurahAyah(nxt.s, nxt.a),
+        subSlot: 0,
+        surahNum: nxt.s,
+        startAyah: nxt.a
+      };
     }
   }
   updateDetachedSabaq(patch, false, `AYAT AKHIR ${endAyah} DIATUR`, false);
@@ -685,32 +728,36 @@ dom.inpSabaqAyahsPerDay.addEventListener('change', () => {
 });
 
 dom.inpSabaqApproxPage.addEventListener('change', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
+  const cur = deriveActiveFrontier(appState);
+  const tr = cur.targetRange;
   let pg = Math.round(Number(dom.inpSabaqApproxPage.value));
   if (!Number.isFinite(pg)) pg = cur.currentPage;
-  pg = Math.max(cur.rangeStartPage, Math.min(cur.rangeEndPage, pg));
+  pg = Math.max(tr.startPage, Math.min(tr.endPage, pg));
   if (cur.mode === 'ayah') {
     const onPage = getAyahsOnPage(pg);
     if (onPage.length > 0) {
       const clamped = onPage.filter((x) =>
-        (x.s > cur.targetStartSurahNum || (x.s === cur.targetStartSurahNum && x.a >= cur.targetStartAyah))
-        && (x.s < cur.targetEndSurahNum || (x.s === cur.targetEndSurahNum && x.a <= cur.targetEndAyah))
+        (x.s > tr.startSurah || (x.s === tr.startSurah && x.a >= tr.startAyah))
+        && (x.s < tr.endSurah || (x.s === tr.endSurah && x.a <= tr.endAyah))
       );
       const pick = clamped.length
         ? clamped[0]
-        : (pg <= estimatePageForSurahAyah(cur.targetStartSurahNum, cur.targetStartAyah)
-            ? { s: cur.targetStartSurahNum, a: cur.targetStartAyah }
-            : { s: cur.targetEndSurahNum, a: cur.targetEndAyah });
-      updateDetachedSabaq({ surahNum: pick.s, startAyah: pick.a, currentPage: pg, sabaqCompleted: false, targetCompleted: false }, true, `HALAMAN PERKIRAAN ${pg} DIATUR`);
+        : (pg <= estimatePageForSurahAyah(tr.startSurah, tr.startAyah)
+            ? { s: tr.startSurah, a: tr.startAyah }
+            : { s: tr.endSurah, a: tr.endAyah });
+      updateDetachedSabaq({
+        jumpFrontier: { mode: cur.mode, currentPage: pg, subSlot: 0, surahNum: pick.s, startAyah: pick.a }
+      }, true, `HALAMAN PERKIRAAN ${pg} DIATUR`);
       return;
     }
   }
-  updateDetachedSabaq({ currentPage: pg, sabaqCompleted: false, targetCompleted: false }, true, `HALAMAN PERKIRAAN ${pg} DIATUR`);
+  updateDetachedSabaq({
+    jumpFrontier: { mode: cur.mode, currentPage: pg, subSlot: 0, surahNum: cur.surahNum, startAyah: cur.startAyah }
+  }, true, `HALAMAN PERKIRAAN ${pg} DIATUR`);
 });
 
 dom.toggleSundaySabaqBtn.addEventListener('click', () => {
-  const cur = normalizeSabaqState(appState.sabaq);
-  const nextSun = !cur.sundayNewSabaq;
+  const nextSun = !Boolean(appState.sundayNewSabaq);
   updateDetachedSabaq({ sundayNewSabaq: nextSun }, false, nextSun ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
 });
 
@@ -751,7 +798,7 @@ if (hifzModeToggleBtnEl) {
         delete appState.blockTimers.hv_maghrib_manzil;
       }
     }
-    syncManzilAndConservedState(appState, { syncConserved: false });
+    syncManzilAndCursorState(appState);
     saveState(appState);
     syncSettingsDrawerUI();
     render();
@@ -768,8 +815,9 @@ dom.lvMaghribToggle.addEventListener('click', () => {
   appState.lvMaghribEnabled = nextMag;
   if (!nextMag) appState.lvPace = 10;
   const lvCtx = getLVManzilContext();
-  appState.lvManzilPage = alignLVManzilCursor(lvCtx, appState.lvManzilPage);
-  const slice = getLVManzilSlice(lvCtx, appState.lvManzilPage);
+  const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(appState));
+  appState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+  const slice = getLVManzilSlice(lvCtx, aligned);
   appState.phaseDay = slice.passNo;
   saveState(appState);
   syncSettingsDrawerUI();
@@ -783,11 +831,13 @@ document.querySelectorAll('.lvpace-opt').forEach((btn) => {
     if (nextPace === 20 && !appState.lvMaghribEnabled) { showDrawerToast('AKTIFKAN MANZIL MAGHRIB UNTUK 20 HALAMAN/HARI'); return; }
     appState.lvPace = nextPace;
     const lvCtx = getLVManzilContext();
+    let aligned = getManzilPageCursor(appState);
     if (lvCtx.pool.length > 0) {
-      const curIdx = resolveLVManzilIndex(lvCtx, appState.lvManzilPage);
-      appState.lvManzilPage = lvCtx.pool[Math.floor(curIdx / nextPace) * nextPace];
+      const curIdx = resolveLVManzilIndex(lvCtx, aligned);
+      aligned = lvCtx.pool[Math.floor(curIdx / nextPace) * nextPace];
+      appState.manzilCursor = { kind: 'page', value: aligned };
     }
-    const slice = getLVManzilSlice(lvCtx, appState.lvManzilPage);
+    const slice = getLVManzilSlice(lvCtx, aligned);
     appState.phaseDay = slice.passNo;
     saveState(appState);
     syncSettingsDrawerUI();
@@ -795,6 +845,7 @@ document.querySelectorAll('.lvpace-opt').forEach((btn) => {
     showDrawerToast(`TARGET MANZIL < 7 JUZ: ${nextPace} HALAMAN/HARI`);
   });
 });
+
 
 dom.hvMaghribToggle.addEventListener('click', () => {
   if (hvPace() === 2) { showDrawerToast('2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB'); return; }
@@ -946,9 +997,13 @@ dom.exportScheduleBtn.addEventListener('click', () => {
     hifzProgress: {
       hifzEnabled: Boolean(appState.hifzEnabled),
       phaseDay: appState.phaseDay,
-      sabaq: appState.sabaq,
-      sabqiHistory: appState.sabqiHistory,
-      conservedPartialSpans: appState.conservedPartialSpans || {},
+      sabaqMode: appState.sabaqMode,
+      targetRange: normalizeTargetRange(appState.targetRange),
+      pagesPerDay: appState.pagesPerDay,
+      ayahsPerDay: appState.ayahsPerDay,
+      sundayNewSabaq: Boolean(appState.sundayNewSabaq),
+      memorizedUnits: normalizeMemorizedUnits(appState.memorizedUnits),
+      readingCursor: appState.readingCursor ? { ...appState.readingCursor } : null,
       priorJuzList: parsePriorJuzList(appState.priorJuzList),
       sabaqFrozen: appState.sabaqFrozen,
       sabaqManualFrozen: Boolean(appState.sabaqManualFrozen),
@@ -956,8 +1011,7 @@ dom.exportScheduleBtn.addEventListener('click', () => {
       lvMaghribEnabled: Boolean(appState.lvMaghribEnabled),
       HighVolumeJuzPerDay: appState.HighVolumeJuzPerDay,
       HighVolumeMaghribOn: appState.HighVolumeMaghribOn,
-      lvManzilPage: appState.lvManzilPage ?? null,
-      hvNextJuz: appState.hvNextJuz ?? null
+      manzilCursor: appState.manzilCursor ? { ...appState.manzilCursor } : null
     },
     prayerSettings: {
       prayerSource: appState.prayerSource,
@@ -1019,13 +1073,15 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
         const hp = parsed.hifzProgress;
         if (typeof hp.hifzEnabled === 'boolean') appState.hifzEnabled = hp.hifzEnabled;
         appState.phaseDay = (typeof hp.phaseDay === 'number' && Number.isInteger(hp.phaseDay)) ? Math.max(1, hp.phaseDay) : 1;
-        if (hp.sabaq) appState.sabaq = normalizeSabaqState(hp.sabaq);
-        appState.sabqiHistory = Array.isArray(hp.sabqiHistory) ? hp.sabqiHistory.slice(-7) : [];
-        appState.conservedPartialSpans = (hp.conservedPartialSpans && typeof hp.conservedPartialSpans === 'object' && !Array.isArray(hp.conservedPartialSpans))
-          ? hp.conservedPartialSpans
-          : {};
+        const hpCfg = normalizeTargetConfig(hp);
+        appState.sabaqMode = hpCfg.sabaqMode;
+        appState.targetRange = hpCfg.targetRange;
+        appState.pagesPerDay = hpCfg.pagesPerDay;
+        appState.ayahsPerDay = hpCfg.ayahsPerDay;
+        appState.sundayNewSabaq = hpCfg.sundayNewSabaq;
+        appState.memorizedUnits = Array.isArray(hp.memorizedUnits) ? normalizeMemorizedUnits(hp.memorizedUnits) : [];
+        appState.readingCursor = hp.readingCursor ? { ...hp.readingCursor } : null;
         appState.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
-        // [FIX-IMPORT-NO-FLAG-LEAK] Reset flag opsional ke default bila tidak disertakan dalam JSON parsial.
         if (typeof hp.sabaqManualFrozen === 'boolean') {
           appState.sabaqManualFrozen = hp.sabaqManualFrozen;
         } else if (typeof hp.sabaqFrozen === 'boolean') {
@@ -1038,8 +1094,7 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
         appState.lvPace = (appState.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
         appState.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay === 2 ? 2 : 1;
         appState.HighVolumeMaghribOn = appState.HighVolumeJuzPerDay === 2 ? true : Boolean(hp.HighVolumeMaghribOn);
-        appState.lvManzilPage = (typeof hp.lvManzilPage === 'number' && Number.isInteger(hp.lvManzilPage)) ? hp.lvManzilPage : null;
-        appState.hvNextJuz = (typeof hp.hvNextJuz === 'number' && Number.isInteger(hp.hvNextJuz)) ? hp.hvNextJuz : null;
+        appState.manzilCursor = hp.manzilCursor ? { ...hp.manzilCursor } : null;
       }
 
       if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
@@ -1080,7 +1135,7 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
       firedAlarmKeys.clear();
       syncWakeLock(false);
       sanitizeLoadedState(appState);
-      normalizeHighVolumeCursor();
+      normalizeManzilCursor();
       applyThemePreference();
       saveState(appState);
       syncSettingsDrawerUI();
@@ -1182,23 +1237,21 @@ dom.resetTodayBtn.addEventListener('click', () => {
         if (act.prevPhase !== undefined) appState.hifzPhase = act.prevPhase;
         if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
         appState.phaseDay = act.prevDay;
-        if (act.prevSabaq) appState.sabaq = normalizeSabaqState(act.prevSabaq);
-        if (act.prevHistory) appState.sabqiHistory = act.prevHistory;
-        if (act.prevConservedSpans) appState.conservedPartialSpans = act.prevConservedSpans;
+        if (act.prevTargetRange) appState.targetRange = normalizeTargetRange(act.prevTargetRange);
+        if (act.prevMemorizedUnits) appState.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
         if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
         if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
         if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
         if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
         if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-        if (act.prevHVNextJuz !== undefined) appState.hvNextJuz = act.prevHVNextJuz;
-        if (act.prevLVManzilPage !== undefined) appState.lvManzilPage = act.prevLVManzilPage;
+        if (act.prevManzilCursor !== undefined) appState.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
       } else if (act && (act.type === 'sabqi_freeze'|| act.type === 'manzil_freeze'|| act.type === 'sabqi_repeat_complete'|| act.type === 'manzil_maghrib_repeat')) {
         if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
         if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
         if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
         if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-      } else if (act && act.type === 'block' && act.prevSabaq) {
-        appState.sabaq = normalizeSabaqState(act.prevSabaq);
+      } else if (act && act.type === 'block' && act.hadPrevReadingCursor) {
+        appState.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
       }
     }
   }
@@ -1333,27 +1386,21 @@ globalThis.__ROUTINE_ENGINE__ = {
         appState.sabqiFailedToday = false;
       }
     }
-    if (patch && (patch.sabqiHistory !== undefined || patch.sabaq !== undefined)) {
-      appState.sabaq = normalizeSabaqState(appState.sabaq);
-      if (Array.isArray(appState.sabqiHistory)) {
-        appState.sabqiHistory = appState.sabqiHistory
-          .map((item) => normalizeSabqiRecord(item, null))
-          .filter(Boolean);
+    if (patch && (patch.targetRange !== undefined || patch.sabaqMode !== undefined || patch.pagesPerDay !== undefined
+        || patch.ayahsPerDay !== undefined || patch.sundayNewSabaq !== undefined || patch.memorizedUnits !== undefined)) {
+      const cfg = normalizeTargetConfig(appState);
+      appState.sabaqMode = cfg.sabaqMode;
+      appState.targetRange = cfg.targetRange;
+      appState.pagesPerDay = cfg.pagesPerDay;
+      appState.ayahsPerDay = cfg.ayahsPerDay;
+      appState.sundayNewSabaq = cfg.sundayNewSabaq;
+      if (Array.isArray(appState.memorizedUnits)) {
+        appState.memorizedUnits = normalizeMemorizedUnits(appState.memorizedUnits);
+      } else {
+        appState.memorizedUnits = [];
       }
     }
-    if (patch && patch.conservedPartialSpans !== undefined) {
-      const nextC = {};
-      const rawC = appState.conservedPartialSpans || {};
-      Object.keys(rawC).forEach((k) => {
-        const norm = normalizeConservedPartialSpan(rawC[k], Number(k));
-        if (norm) nextC[norm.page] = norm;
-      });
-      appState.conservedPartialSpans = nextC;
-    }
-    const shouldSyncConserved = Boolean(
-      patch && (patch.sabqiHistory !== undefined || patch.sabaq !== undefined) && patch.conservedPartialSpans === undefined
-    );
-    syncManzilAndConservedState(appState, { syncConserved: shouldSyncConserved });
+    syncManzilAndCursorState(appState);
     if (patch && patch.customRoutines && !patch.routineProfiles) syncActiveRoutineProfileStore(appState);
     markSettingsPanelsDirty();
     return appState;
@@ -1534,18 +1581,25 @@ if (quranReaderDom.surahPicker) {
   if (selSabaqModeEl) {
     selSabaqModeEl.addEventListener('change', () => {
       const newMode = selSabaqModeEl.value;
-      const cur = normalizeSabaqState(appState.sabaq);
       const modePrefix = appState.hifzEnabled ? 'MODE SABAQ' : 'MODE BACAAN';
-      updateDetachedSabaq(computeModeSwitchPatch(cur, newMode), false, `${modePrefix}: ${newMode.replace('_', ' ').toUpperCase()}`);
+      const switched = computeModeSwitchFrontier(appState, newMode);
+      const patch = { sabaqMode: newMode };
+      if (!appState.hifzEnabled) {
+        patch.jumpFrontier = switched;
+      }
+      updateDetachedSabaq(patch, false, `${modePrefix}: ${newMode.replace('_', ' ').toUpperCase()}`);
     });
   }
 
   const selSabaqQuarterSlotEl = document.getElementById('selSabaqQuarterSlot');
   if (selSabaqQuarterSlotEl) {
     selSabaqQuarterSlotEl.addEventListener('change', () => {
+      const cur = deriveActiveFrontier(appState);
       const slot = Number(selSabaqQuarterSlotEl.value) || 0;
       const posLabel = appState.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
-      updateDetachedSabaq({ subSlot: slot, sabaqCompleted: false, targetCompleted: false }, true, posLabel);
+      updateDetachedSabaq({
+        jumpFrontier: { mode: cur.mode, currentPage: cur.currentPage, subSlot: slot, surahNum: cur.surahNum, startAyah: cur.startAyah }
+      }, true, posLabel);
     });
   }
 

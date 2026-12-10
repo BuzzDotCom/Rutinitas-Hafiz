@@ -2,7 +2,7 @@ import { toMinutes, formatHMS } from '../lib/time.js';
 import { PRIMARY_HIFZ_WINDOW_SECS, SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { uiHooks } from '../state/ui-hooks.js';
 import { appState, storageWarning, previewSubStep, activeSpanIndex, lastSpanContextKey, customHifzPartIndex, lastCustomHifzContextKey, pendingNavToLastSpan, stateMutationEpoch, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setLastRenderedSpanMeta } from '../state/store.js';
-import { normalizeSabaqState, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
+import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { rolloverIfNewDay } from '../domain/rollover.js';
@@ -258,7 +258,7 @@ export function render() {
       setCustomHifzPartIndex(0);
       setLastCustomHifzContextKey('');
       // [FIX-GATE-DISPLAY] Gerbang 21:15 mewajibkan Manzil (Subuh & Maghrib) dan Sabqi (bila ada antrean) selesai sebelum evaluasi Sabaq.
-      const curGateSabaq = normalizeSabaqState(appState.sabaq);
+      const curGateSabaq = deriveActiveFrontier(appState);
       const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
       const sunAuditOnly = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
       const mGateStatus = getDailyManzilStatus(appState, now);
@@ -448,8 +448,7 @@ export function render() {
           customHifzNav: null
         });
 
-        // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
-        const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
+        const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(appState) : null;
         const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
         const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
 
@@ -665,7 +664,7 @@ export function render() {
     dom.liveTimer.textContent = formatHMS(selection.targetSecs);
   }
 
-  const curSabaqGate = normalizeSabaqState(appState.sabaq);
+  const curSabaqGate = deriveActiveFrontier(appState);
   const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
   const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
   const mGateFooterStatus = getDailyManzilStatus(appState, now);

@@ -3,7 +3,7 @@ import { SURAHS_114, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START
 import { quranMushafData, getMushafPageLines, ensureQuranAssetsLoaded } from '../data/mushaf-loader.js';
 import { getStaticPageLineBounds, getStaticLineBoundaryAyah } from '../data/mushaf-line-map.js';
 import { appState, previewSubStep, customHifzPartIndex, stateMutationEpoch, lastRenderedSpanMeta, activeSettingsCategory } from '../state/store.js';
-import { getDefaultSabaqState, normalizeSabaqState, resolveMushafLineRangeForPage, mergeCumRanges, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
+import { deriveActiveFrontier, resolveMushafLineRangeForPage, mergeCumRanges, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom, quranReaderDom } from './dom-refs.js';
@@ -271,8 +271,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
   };
 
   if (!appState || !appState.hifzEnabled) {
-    // [NON-HIFZ-MODE] Pembaca Al-Qur'an menyorot Target Bacaan hari ini tanpa Manzil atau Sabqi.
-    const sabaqNorm = normalizeSabaqState((appState && appState.sabaq) || getDefaultSabaqState());
+    const sabaqNorm = deriveActiveFrontier(appState);
     const sabaqHl = getSabaqHighlight(sabaqNorm);
     const sabaqCum = getSabaqCumRanges(sabaqNorm);
     const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan', 'reading');
@@ -311,7 +310,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
     const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
     const res = buildTarget(stepObj, names[idx] || 'Hafalan', keys[idx] || 'manzil');
     if (res) return attachOtherTodayTargets(res, activeHifz);
-    const sabaqNorm = normalizeSabaqState(appState.sabaq);
+    const sabaqNorm = deriveActiveFrontier(appState);
     const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm).approxPage : sabaqNorm.currentPage;
     const clampedFb = Math.max(1, Math.min(604, Number(fbPage) || 1));
     // [FIX-READER-SABAQ-DONE-BADGE] Bedakan Langkah 3 yang sudah tuntas ('Sabaq (selesai)') dari Manzil/Sabqi yang kosong.
@@ -384,11 +383,10 @@ export function getActiveQuranHifzTarget(now = new Date()) {
   }
 
   if (block && block.id === 'presleep_gate' && isActiveNow) {
-    const curGateSabaq = normalizeSabaqState(appState.sabaq);
+    const curGateSabaq = deriveActiveFrontier(appState);
     const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
     const sunAuditGate = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
     const mGateStatus = getDailyManzilStatus(appState, now);
-    // [FIX-GATE-TARGET-PARITY] Samakan pengecekan gerbang dengan render() dan handleGateDecision() memakai sabqiNotPassed.
     const sGateStatus = getDailySabqiStatus(appState);
     const sabaqStoppedAtGate = Boolean(mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || appState.sabaqFrozen);
     if (!sabaqStoppedAtGate && !curGateDesc.isCompleted && schedule.hifz.steps.length >= 3) {
@@ -399,10 +397,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
     }
   }
 
-  // [FIX-NO-PROMPT-DEFAULT-SABAQ] Ketika tidak ada target Hifz yang ditampilkan ke pengguna di Beranda
-  // (mis. aktivitas jeda di antara Subuh & Manzil Maghrib, atau presleep_gate masih UPCOMING),
-  // default sorotan pembaca diarahkan ke Sabaq (jika ada), bukan melompat ke Manzil Maghrib.
-  const sabaqNormDay = normalizeSabaqState(appState.sabaq);
+  const sabaqNormDay = deriveActiveFrontier(appState);
   const sunAuditDay = now.getDay() === 0 && !sabaqNormDay.sundayNewSabaq;
   if (!appState.sabaqFrozen && !sunAuditDay && schedule.hifz.steps.length >= 3) {
     const resSabaqDefault = buildTarget(schedule.hifz.steps[2], 'Sabaq', 'sabaq');
