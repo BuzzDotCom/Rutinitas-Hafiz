@@ -1,0 +1,953 @@
+    /* Bilah Atas Ringkas & Bersih */
+    .shell-header {
+      width: 100%;
+      max-width: var(--shell-max);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0 0.85rem;
+      border-bottom: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Jam & shalat 1 baris ketat memakai JetBrains Mono agar waktu shalat selaras dengan jam utama. */
+    .top-clock-prayer {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.66rem, 2.95vw, 0.75rem);
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.4;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      gap: 0.25rem 0.35rem;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .top-clock-val {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      color: var(--text-primary);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .top-prayer-next {
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Susunan zona atas tetap (status -> garis langkah -> slot judul -> grid timer -> block)
+       agar posisi 'block' konsisten dan tidak bergeser oleh panjang judul, tinggi footer, deskripsi, atau banner. */
+    .shell-top-fixed {
+      width: 100%;
+      max-width: var(--shell-max);
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      flex-shrink: 0;
+    }
+
+    .shell-status-strip {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0.5rem 0 0;
+      flex-shrink: 0;
+    }
+
+    .shell-block-fixed {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    /* [UI-LOG-WELL] Slot fleksibel menjaga posisi #shellBlockFixed tetap di atas meski blok log kosong/tersembunyi.
+       Di dalamnya .shell-main (#shellLogBox) tampil sebagai kartu log cekung sejajar --shell-max, hanya setinggi isinya. */
+    .shell-main-slot {
+      width: 100%;
+      max-width: var(--shell-max);
+      flex: 1 1 0%;
+      min-height: 0;
+      margin-top: 0.65rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* [UI-LOG-WELL-CLIP] .shell-main berperan sebagai bingkai (overflow: hidden) agar sudut lengkung memotong rapi;
+       area gulir diletakkan pada .shell-main-inner di bawah header LOG sehingga scrollbar tidak keluar dari bingkai. */
+    .shell-main {
+      width: 100%;
+      flex: 0 1 auto;
+      min-height: 0;
+      max-height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-family: var(--font-mono);
+      background-color: #EAEFE9;
+      border: 1px solid var(--border-mid);
+      border-radius: 2px;
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.045);
+    }
+
+    html[data-theme="dark"] .shell-main {
+      background-color: #1A251E;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .shell-log-head {
+      padding: 0.38rem 0.85rem;
+      background-color: #E2E9E1;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    html[data-theme="dark"] .shell-log-head {
+      background-color: #202D25;
+    }
+
+    .shell-main-inner {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      padding: 0.65rem 0.85rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
+    }
+
+    .shell-main-inner::-webkit-scrollbar { width: 3px; }
+    .shell-main-inner::-webkit-scrollbar-track { background: transparent; }
+    .shell-main-inner::-webkit-scrollbar-thumb {
+      background: var(--border-mid);
+      border-radius: 9999px;
+    }
+
+    @media (max-height: 580px) {
+      body {
+        height: auto;
+        min-height: 100dvh;
+        overflow-y: auto;
+      }
+      .shell-main-slot {
+        flex: 0 0 auto;
+      }
+      .shell-main {
+        flex: 0 0 auto;
+        max-height: none;
+        overflow: visible;
+      }
+      .shell-main-inner {
+        flex: 0 0 auto;
+        overflow-y: visible;
+      }
+    }
+
+    .state-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.28rem 0.75rem;
+      border-radius: 9999px;
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      color: var(--accent-text);
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 1;
+    }
+
+    .state-badge.is-next {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-hairline);
+      color: var(--text-secondary);
+    }
+
+    .state-badge.is-next .state-dot {
+      background-color: var(--text-muted);
+      animation: none;
+    }
+
+    .state-dot {
+      width: 0.42rem;
+      height: 0.42rem;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      flex-shrink: 0;
+      animation: subtlePulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes subtlePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.78; }
+    }
+
+    .freeze-banner {
+      padding: 0.7rem 0.95rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--accent-border);
+      background-color: var(--accent-soft);
+      font-size: 0.76rem;
+      line-height: 1.4;
+      color: var(--text-primary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+    }
+
+    .freeze-banner.is-sabaq-only {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-mid);
+    }
+
+    /* [UI-SCHED-BANNER] Spanduk peringatan jadwal interaktif terpisah di bawah #freezeBanner */
+    .freeze-banner.is-schedule-warn {
+      width: 100%;
+      text-align: left;
+      background-color: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .freeze-banner.is-schedule-warn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent);
+    }
+
+    .freeze-banner.is-schedule-warn .freeze-day-text {
+      color: var(--accent-text);
+    }
+
+    .freeze-reason-text {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .freeze-day-text {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--accent-text);
+      flex-shrink: 0;
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Slot judul tinggi tetap 2 baris (dengan setTextZoom(100))
+       agar seluruh judul jadwal muat tanpa menggeser kotak Timer maupun Block. */
+    .block-title-slot {
+      --title-fs: clamp(1.06rem, 4.75vw, 1.32rem);
+      width: 100%;
+      height: calc(var(--title-fs) * 2.4 + 2px);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .block-title {
+      width: 100%;
+      font-size: var(--title-fs);
+      font-family: var(--font-mono);
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      overflow-wrap: anywhere;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+
+    /* Penahap Berurutan Hafalan */
+    .stepper-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .stepper-bars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .stepper-bars.two-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* [UI-CONTINUOUS-STEPPER] Untuk aktivitas non-Hafalan Subuh maupun mode menunggu/pratinjau,
+       garis langkah tampil sebagai 1 bilah progres kontinu (mengisi kiri->kanan saat menunggu, mengosong kanan->kiri saat timer). */
+    .stepper-bars.is-continuous {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .stepper-bars.is-continuous #stepBar1,
+    .stepper-bars.is-continuous #stepBar2 {
+      display: none;
+    }
+
+    /* [UI-HOME-FIXED-BLOCK] Pertahankan ruang 4px garis langkah agar transisi mode tidak menggeser judul & Block. */
+    #stepperBars.hidden {
+      display: grid !important;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .step-bar {
+      height: 4px;
+      border-radius: 9999px;
+      background-color: var(--border-hairline);
+      overflow: hidden;
+      transition: background-color 0.2s ease;
+    }
+
+    .step-bar.active {
+      background-color: var(--accent);
+    }
+
+    .stepper-bars.is-continuous .step-bar {
+      background-color: var(--border-hairline);
+    }
+
+    .step-bar-fill {
+      display: none;
+      width: 0%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      transition: width 0.25s linear;
+    }
+
+    .stepper-bars.is-continuous .step-bar-fill {
+      display: block;
+    }
+
+    .substep-card {
+      padding: 1.15rem 1.25rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .substep-card.is-preview-tap {
+      cursor: pointer;
+      border-style: dashed;
+      border-color: var(--border-mid);
+      box-shadow: none;
+    }
+
+    .substep-card.is-preview-tap:active {
+      background-color: var(--bg-subtle);
+    }
+
+    .substep-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+    }
+
+    .substep-label {
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.4;
+      color: var(--accent-text);
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .substep-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Kartu Mulai & Selesai di Dalam Kartu Utama */
+    .sf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+      gap: 0.5rem;
+      margin-top: 0.35rem;
+    }
+
+    .sf-pill {
+      padding: 0.72rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+      min-width: 0;
+    }
+
+    .sf-pill.is-finish {
+      border-color: var(--text-primary);
+    }
+
+    .sf-kicker {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .sf-pill.is-finish .sf-kicker {
+      color: var(--text-primary);
+    }
+
+    .sf-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text-primary);
+      overflow-wrap: break-word;
+    }
+
+    .sf-sub {
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-primary);
+      opacity: 0.75;
+      overflow-wrap: break-word;
+    }
+
+    .sf-sub:empty {
+      display: none;
+    }
+
+    /* [MULTI-SPAN-START-BTN] Jadikan kotak MULAI interaktif seperti kartu .sf-pill tanpa mengubah tata letak grid. */
+    .sf-pill.is-jumpable {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .sf-pill.is-jumpable:hover {
+      border-color: var(--accent);
+    }
+
+    .sf-pill.is-jumpable:active {
+      background-color: var(--bg-hover);
+      transform: scale(0.99);
+    }
+
+    .substep-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .sabqi-freeze-inline-btn {
+      margin-top: 0.45rem;
+      width: 100%;
+      min-height: 40px;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-pure);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: center;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sabqi-freeze-inline-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .sabqi-freeze-inline-btn:active {
+      background-color: var(--bg-press);
+    }
+
+    .sabqi-freeze-inline-btn.is-frozen {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    /* Rincian Aktivitas Standar */
+    .detail-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .prescription-box {
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .prescription-box.is-preview-box,
+    .block-protocol.is-preview-box {
+      border: 1px dashed var(--border-mid);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      padding: 0.85rem 1rem;
+      box-shadow: none;
+    }
+
+    .prescription-kicker {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--accent-text);
+    }
+
+    .prescription-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+
+    .block-protocol {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* [UI-DUAL-TIMER-CARDS] Lebar kotak timer menyesuaikan konten (mm:ss ringkas, hh:mm:ss melebar) dan rata kanan
+       (timer normal menempel kanan saat tunggal, atau tepat di kiri kotak Rentang 90 Menit saat ganda; isi kotak tetap rata kiri).
+       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel tidak menggeser Block. */
+    .timers-grid {
+      width: 100%;
+      direction: ltr;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: 0.55rem;
+    }
+
+    .timers-grid.is-single {
+      gap: 0;
+    }
+
+    .timer-wrap {
+      flex: 0 1 auto;
+      width: fit-content;
+      min-width: 0;
+      max-width: 100%;
+      height: 4.5rem;
+      padding: 0.55rem 0.85rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.16rem;
+      overflow: hidden;
+    }
+
+    .timer-card-main {
+      flex-shrink: 0;
+    }
+
+    .timer-label {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .timer-label.is-expired {
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+
+    .btn-reset-timer {
+      width: 100%;
+      min-height: 36px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-reset-timer:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-subtle);
+      border-color: var(--border-mid);
+    }
+
+    .btn-reset-timer:active {
+      background-color: var(--bg-press);
+    }
+
+    .live-timer {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.65rem, 5.2vw, 2.05rem);
+      line-height: 1.05;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .live-timer.is-expired {
+      color: var(--accent-text);
+      animation: subtlePulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    .window-subtimer {
+      text-align: left;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .window-subtimer.is-overrun {
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+    }
+
+    .window-subtimer.is-overrun .window-subtimer-kicker {
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+
+    .window-subtimer-kicker {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.6rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .window-subtimer-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.1rem, 3.6vw, 1.25rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    /* Kontrol Tombol Bawah (Zona Ibu Jari, dinamis ke atas) */
+    .shell-footer {
+      width: 100%;
+      max-width: var(--shell-max);
+      padding-top: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 50px;
+      padding: 0.7rem 1.25rem;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 0.88rem;
+      letter-spacing: -0.005em;
+      line-height: 1.35;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px var(--accent-shadow);
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      box-shadow: 0 3px 10px var(--accent-shadow-strong);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn-primary.is-preview-inspect {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-mid);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-primary.is-preview-inspect:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+    }
+
+    .btn-primary:disabled {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      border-color: var(--border-hairline);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .gate-group {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .btn-gate-pass {
+      width: 100%;
+      min-height: 48px;
+      padding: 0.6rem 1rem;
+      border-radius: var(--radius-md);
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 0.84rem;
+      line-height: 1.35;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px var(--accent-shadow);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+   .btn-gate-pass:hover { background-color: var(--accent-hover); }
+    .btn-gate-pass:active { transform: scale(0.99); }
+
+    /* [MULTI-SPAN-NAV] Baris navigasi rentang < / > menggantikan tombol SELESAI saat >1 span (serta pratinjau tanpa SELESAI). */
+    .span-nav-row {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+
+    .span-nav-row > .btn-span-nav,
+    .span-nav-row > .btn-primary,
+    .span-nav-row > .btn-gate-pass {
+      flex: 1 1 0;
+      width: 0;
+      min-width: 0;
+    }
+
+    .btn-span-nav.is-step-label {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+      padding: 0.55rem 0.75rem;
+    }
+
+    .btn-span-nav {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0.55rem 0.9rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-xs);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-span-nav:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-span-nav:active:not(:disabled) {
+      transform: scale(0.98);
+      background-color: var(--bg-press);
+    }
+
+    .btn-span-nav:disabled {
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      color: var(--disabled-text);
+      box-shadow: none;
+      cursor: default;
+    }
+
+
+
+    .btn-gate-freeze {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-mid);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 0.8rem;
+      line-height: 1.35;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-xs);
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+    .btn-gate-freeze:active { background-color: var(--bg-press); }
+
+    .btn-gate-fail {
+      width: 100%;
+      min-height: 42px;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+      font-weight: 500;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-gate-fail:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-undo {
+      margin-top: 0;
+      min-height: 2.15rem;
+      padding: 0.3rem 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.35;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-radius: 9999px;
+      transition: color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-undo.hidden {
+      display: inline-flex !important;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .btn-undo:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-subtle);
+    }
+
+    
+

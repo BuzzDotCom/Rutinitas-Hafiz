@@ -4,12 +4,66 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const assert = require('assert');
+const rawAssert = require('assert');
+
+function normalizeRealmValue(val, seen = new WeakMap()) {
+  if (!val || typeof val !== 'object') return val;
+  if (seen.has(val)) return seen.get(val);
+  if (typeof val.getAttribute === 'function' && typeof val.appendChild === 'function') return val;
+  const tag = Object.prototype.toString.call(val);
+  if (val instanceof Date || tag === '[object Date]') return new Date(val.getTime());
+  if (val instanceof RegExp || tag === '[object RegExp]') return new RegExp(val.source, val.flags);
+  if (tag === '[object Set]') {
+    const outSet = new Set();
+    seen.set(val, outSet);
+    val.forEach((v) => outSet.add(normalizeRealmValue(v, seen)));
+    return outSet;
+  }
+  if (tag === '[object Map]') {
+    const outMap = new Map();
+    seen.set(val, outMap);
+    val.forEach((v, k) => outMap.set(normalizeRealmValue(k, seen), normalizeRealmValue(v, seen)));
+    return outMap;
+  }
+  if (Array.isArray(val) || tag === '[object Array]') {
+    const outArr = new Array(val.length);
+    seen.set(val, outArr);
+    for (let i = 0; i < val.length; i += 1) {
+      if (Object.prototype.hasOwnProperty.call(val, i)) {
+        outArr[i] = normalizeRealmValue(val[i], seen);
+      }
+    }
+    return outArr;
+  }
+  const proto = Object.getPrototypeOf(val);
+  const isPlain = proto === null || proto === Object.prototype || (proto && Object.getPrototypeOf(proto) === null);
+  if (!isPlain) return val;
+  const outObj = proto === null ? Object.create(null) : {};
+  seen.set(val, outObj);
+  for (const key of Object.keys(val)) {
+    outObj[key] = normalizeRealmValue(val[key], seen);
+  }
+  return outObj;
+}
+
+const assert = Object.assign(
+  (...args) => rawAssert(...args),
+  rawAssert,
+  {
+    deepStrictEqual(actual, expected, message) {
+      return rawAssert.deepStrictEqual(normalizeRealmValue(actual), normalizeRealmValue(expected), message);
+    },
+    notDeepStrictEqual(actual, expected, message) {
+      return rawAssert.notDeepStrictEqual(normalizeRealmValue(actual), normalizeRealmValue(expected), message);
+    }
+  }
+);
 
 const candidatePaths = [
   process.argv[2],
   path.join(__dirname, 'Rutinitas.html'),
-  path.join(__dirname, 'assets', 'Rutinitas.html')
+  path.join(__dirname, 'assets', 'Rutinitas.html'),
+  path.join(__dirname, 'dist', 'Rutinitas.html')
 ].filter(Boolean);
 
 const htmlPath = candidatePaths.find((p) => fs.existsSync(p));
@@ -987,7 +1041,9 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'quranBookmarkBtn', 'quranFontDownBtn', 'quranFontUpBtn',
     'quranBottomPageBar', 'quranBottomPrevPageBtn', 'quranBottomPageLabel', 'quranBottomNextPageBtn',
     'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint',
-    'blockWindow', 'subStepTime', 'detachedSabaqTitle', 'presetBandungBtn'
+    'blockWindow', 'subStepTime', 'detachedSabaqTitle', 'presetBandungBtn',
+    'openScheduleSheetBtn', 'scheduleHandleSummary', 'sheetDragZone',
+    'closeSettingsBtn', 'protocolCatBar', 'unifiedDayGroup'
   ]) {
     assert.strictEqual(htmlIds.includes(remId), false, `Elemen terhapus #${remId} masih ada di HTML`);
   }
@@ -1024,9 +1080,9 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   for (const id of htmlIds) assert.ok(h.el(id), `Elemen #${id} hilang`);
 
   const optionCounts = [
-    ['.cat-tab-btn', 4], ['.smode-opt', 5], ['.sslot-opt', 6],
-    ['.lvpace-opt', 2], ['.hvpace-opt', 2], ['.psrc-opt', 2], ['.soff-opt', 5],
-    ['.uday-opt', 7], ['.uanchor-opt', 3], ['.ucday-opt', 7], ['.nav-pill-btn', 6]
+    ['.cat-tab-btn', 0], ['.smode-opt', 0], ['.sslot-opt', 2],
+    ['.lvpace-opt', 2], ['.hvpace-opt', 2], ['.psrc-opt', 0], ['.soff-opt', 0],
+    ['.uday-opt', 0], ['.uanchor-opt', 0], ['.ucday-opt', 7], ['.nav-pill-btn', 6]
   ];
   for (const [sel, expected] of optionCounts) {
     assert.strictEqual(h.document.querySelectorAll(sel).length, expected, `Jumlah elemen salah untuk ${sel}`);
@@ -1037,8 +1093,8 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
   for (const cat of ['schedule', 'hifz', 'prayer', 'system']) {
     h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === cat);
-    const activeTab = h.document.querySelectorAll('.cat-tab-btn').find((b) => b.dataset.scat === cat);
-    assert.ok(activeTab.classList.contains('selected'));
+    const activeNav = h.document.querySelectorAll('.nav-pill-btn').find((b) => b.dataset.navView === cat);
+    assert.ok(activeNav && activeNav.classList.contains('is-active'));
     const visiblePanels = h.document.querySelectorAll('.protocol-cat-panel').filter((p) => !p.classList.contains('hidden'));
     assert.strictEqual(visiblePanels.length, 1);
     assert.strictEqual(visiblePanels[0].dataset.catPanel, cat);
@@ -2324,7 +2380,9 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
   hUp.engine.render();
   assert.strictEqual(hUp.el('primaryActionBtn').disabled, true);
   assert.strictEqual(hUp.el('primaryActionBtn').textContent, 'TERKUNCI');
-  assert.ok(hUp.el('scheduleHandleSummary').textContent.includes('BERIKUTNYA 16:00'));
+  assert.strictEqual(hUp.el('scheduleHandleSummary'), undefined);
+  assert.strictEqual(hUp.engine.getSelection(hUp.now()).block.id, 'sore_test');
+  assert.strictEqual(hUp.el('stateLabel').textContent, 'BERIKUTNYA · 16:00 → 17:00');
 
   hUp.engine.setState({ completedBlocksToday: ['primary_hifz', 'sore_test'] });
   hUp.setNow('2026-11-16T21:00:00+07:00');
@@ -2941,6 +2999,7 @@ test('28. Floating Pill Nav (6 tampilan), gestur swipe sheet, Pembaca Al-Quran o
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
@@ -2952,23 +3011,12 @@ test('28. Floating Pill Nav (6 tampilan), gestur swipe sheet, Pembaca Al-Quran o
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
-  h.el('openScheduleSheetBtn').dispatchEvent({ type: 'touchstart', touches: [{ clientY: 700 }] });
-  h.el('openScheduleSheetBtn').dispatchEvent({ type: 'touchend', changedTouches: [{ clientY: 680 }] });
-  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('openScheduleSheetBtn'), undefined);
+  assert.strictEqual(h.el('sheetDragZone'), undefined);
 
-  h.el('openScheduleSheetBtn').dispatchEvent({ type: 'touchstart', touches: [{ clientY: 700 }] });
-  h.el('openScheduleSheetBtn').dispatchEvent({ type: 'touchend', changedTouches: [{ clientY: 640 }] });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
-
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchstart', touches: [{ clientY: 100 }] });
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchmove', touches: [{ clientY: 160 }] });
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchend', changedTouches: [{ clientY: 160 }] });
-  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('settingsSheetModal').style.transform, 'translateY(0px)');
-
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchstart', touches: [{ clientY: 100 }] });
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchmove', touches: [{ clientY: 220 }] });
-  h.el('sheetDragZone').dispatchEvent({ type: 'touchend', changedTouches: [{ clientY: 220 }] });
+  h.el('settingsOverlay').click();
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -3788,6 +3836,7 @@ test('36. [REGRESI BUG-11] Offline Quran Reader 15-Baris: BOM, Basmala, Layout J
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  hErr.ctx.setMushafLineMapFromPagesForTest(JSON.parse(bomPayload.slice(1)).pages);
   hErr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.ok(hErr.el('quranLoadMessage').classList.contains('is-error'));
@@ -4044,14 +4093,14 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
   assert.strictEqual(rxHv.hvRange.spans[1].startText, 'Hal. 2 Baris 1');
   assert.strictEqual(rxHv.hvRange.spans[1].finishText, 'Hal. 21 Baris 15');
 
-  // BUG-30: .sslot-opt unlocks completed targets
+  // BUG-30: selSabaqQuarterSlot unlocks completed targets
   h.engine.resetState({
     schemaVersion: 10,
     completedDate: '2026-11-16',
     sabaq: { mode: 'quarter_page', targetJuz: 1, rangeStartPage: 1, rangeEndPage: 21, currentPage: 21, subSlot: 0, targetCompleted: true }
   });
   h.engine.syncSettingsDrawerUI();
-  h.clickSelector('#sabaqQuarterSlotRow .sslot-opt', (b) => b.getAttribute('data-sslot') === '1');
+  h.pickCustomSelect('selSabaqQuarterSlot', '1');
   assert.strictEqual(h.getState().sabaq.subSlot, 1);
   assert.strictEqual(h.getState().sabaq.targetCompleted, false);
 
@@ -4733,6 +4782,7 @@ test('44. [REGRESI] Quran Reader Mushaf 15-Baris, Urutan Multi-Surah (Hal. 293 &
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Langkah 0 (Manzil Subuh: Hal. 1–10 dari pool 1..21 dengan Maghrib split Hal. 11–21)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -4876,6 +4926,7 @@ test('45. [REGRESI] Struktur 3 Bagian Pengaturan Hafalan, Dropdown Sabaq/Manzil 
 
 test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9–12/13–15 & 1–8/9–15), Pembelahan Ayat, Hal. 1–2 (8 Baris) & Mode Ayat', async () => {
   const mushafJson = buildSyntheticQuranMushafJson();
+  let fetchCalls = 0;
   const h = createHifzHarness({
     fixedNowIso: '2026-11-16T05:10:00+07:00',
     initialStorage: {
@@ -4888,14 +4939,49 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
       }
     },
     fetchBehavior: async (url) => {
-      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      if (String(url).includes('quran-mushaf.json')) {
+        fetchCalls += 1;
+        return { ok: true, status: 200, async text() { return mushafJson; } };
+      }
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  const snapshotDomainBoundaries = () => ({
+    bounds1: h.ctx.getPageLineBounds(1),
+    bounds2: h.ctx.getPageLineBounds(2),
+    bounds23: h.ctx.getPageLineBounds(23),
+    bounds582: h.ctx.getPageLineBounds(582),
+    res1: h.ctx.resolveMushafLineRangeForPage(1, 1, 8),
+    res23: h.ctx.resolveMushafLineRangeForPage(23, 5, 8),
+    bAyah23End8: h.ctx.getMushafLineBoundaryAyah(23, 8, false),
+    bAyah23Start9: h.ctx.getMushafLineBoundaryAyah(23, 9, true),
+    find150Start: h.ctx.findMushafAyahLine(23, 2, 150, true),
+    find150End: h.ctx.findMushafAyahLine(23, 2, 150, false),
+    find78Start: h.ctx.findMushafAyahLine(582, 78, 1, true),
+    ref23_8: h.ctx.getBoundaryRefForPageLine(23, 8, false),
+    pStart582: h.ctx.getPartialStartLine({ page: 582, from: { s: 78, a: 1 } }),
+    pEnd23: h.ctx.getPartialEndLine({ page: 23, to: { s: 2, a: 150 } }),
+    sabqiBound: h.ctx.extractSabqiUnitBound({ mode: 'ayah', approxPage: 23, segments: [{ surahNum: 2, startAyah: 150, endAyah: 150 }] }, true),
+    modeSwitchToAyah: h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'quarter_page', currentPage: 23, subSlot: 2 }), 'ayah'),
+    modeSwitchFromAyah: h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'ayah', surahNum: 2, startAyah: 151, currentPage: 23 }), 'quarter_page'),
+    activeTarget: h.ctx.getActiveQuranHifzTarget(h.now())
+  });
+
+  // Verifikasi kalkulasi domain tetap identik sebelum vs. sesudah fetch('quran-mushaf.json') selesai
+  assert.strictEqual(fetchCalls, 0);
+  const realMapBeforeFetch = snapshotDomainBoundaries();
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+  const synthBeforeFetch = snapshotDomainBoundaries();
+  h.ctx.setMushafLineMapFromPagesForTest(null);
 
   // Muat aset mushaf sekali
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(fetchCalls, 1);
+  assert.deepStrictEqual(snapshotDomainBoundaries(), realMapBeforeFetch);
+
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+  assert.deepStrictEqual(snapshotDomainBoundaries(), synthBeforeFetch);
   h.click('quranHeaderSearchBtn');
   h.click('quranCloseBtn');
 
@@ -5086,7 +5172,7 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
   h.click('quranHeaderSearchBtn');
   h.click('quranCloseBtn');
 
-  // 5. Uji computeModeSwitchPatch presisi saat quranMushafData aktif (quarter_page slot 2 Hal. 23 -> ayah -> quarter_page)
+  // 5. Uji computeModeSwitchPatch presisi via peta baris statis (quarter_page slot 2 Hal. 23 -> ayah -> quarter_page)
   const pToAy = h.ctx.computeModeSwitchPatch(h.ctx.normalizeSabaqState({ mode: 'quarter_page', currentPage: 23, subSlot: 2 }), 'ayah');
   assert.strictEqual(pToAy.surahNum, 2);
   assert.strictEqual(pToAy.startAyah, 150);
@@ -5103,6 +5189,7 @@ test('47. [AUDIT HIGHLIGHT] getSabqiItemCumRanges, getPartialSpanCumRanges, Urut
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Uji langsung getSabqiItemCumRanges lintas 5 mode termasuk lintas surah
   const qItem = h.ctx.getSabqiItemCumRanges({ mode: 'quarter_page', approxPage: 23, startLine: 5, endLine: 8, subSlot: 1 });
@@ -5212,6 +5299,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Verifikasi penempatan Sumber QUL di bagian akhir panel 04 · Tampilan & Pengaturan, dan label Loncat Kepada Target
   const sysIdx = htmlSource.indexOf('data-cat-panel="system"');
@@ -5342,6 +5430,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   hr.pickCustomSelect('quranPagePicker', '500');
   assert.strictEqual(JSON.parse(hr.storageMap.get('rutinitas_quran_reader_v1')).lastTargetPage, 12);
   hr = hr.reload();
+  hr.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.strictEqual(hr.el('quranPagePicker').value, '12');
@@ -5627,6 +5716,7 @@ test('50. [BACAAN DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, Gre
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Default fresh install harus Mode Bacaan
   assert.strictEqual(h.getState().hifzEnabled, false);
@@ -5729,6 +5819,7 @@ test('51. [PAGE-SIDE] Header Pembaca Al-Qur\'an Menampilkan Kanan (Ganjil) & Kir
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
@@ -6569,6 +6660,7 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Pukul 10:00 (Kerja Siang aktif, ada aktivitas jeda Olahraga sebelum Manzil Maghrib 18:30, tidak ada prompt Hifz di Beranda):
   // pembaca default ke Sabaq (Hal. 25 Baris 1-8), BUKAN Manzil Maghrib, serta targetPicker menampilkan target hari ini lainnya.
@@ -7050,7 +7142,7 @@ test('57. [AUDIT KARTU JADWAL & TIMER MANUAL] Matriks Klasifikasi Pil 2 Sumber S
 
       const expectedDawnTitle = cfg.hifz ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh';
       for (let dow = 0; dow < 7; dow += 1) {
-        h.clickSelector('.uday-opt', (b) => b.dataset.uday === String(dow));
+        h.pickCustomSelect('selUnifiedDay', String(dow));
         const rows = h.document.querySelectorAll('#unifiedTimelineList .timeline-row');
         const dawnRow = rows.find((r) => r.querySelector('.routine-item-title').textContent === expectedDawnTitle);
         assert.ok(dawnRow, `Blok Subuh hilang pada ${pSrc} ${cfg.name} hari ${dow}`);
@@ -7137,7 +7229,7 @@ test('57. [AUDIT KARTU JADWAL & TIMER MANUAL] Matriks Klasifikasi Pil 2 Sumber S
   const expectedPolMap = { strict: 'Tetap Meski Bentrok', shift: 'Geser Jika Bentrok', skip_if_busy: 'Lewati Jika Bentrok' };
   let customCardChecks = 0;
 
-  h.clickSelector('.uday-opt', (b) => b.dataset.uday === '1');
+  h.pickCustomSelect('selUnifiedDay', '1');
   for (const pSrc of ['manual', 'gps']) {
     for (const hifzOn of [false, true]) {
       for (const cDef of customCombos) {
@@ -7217,6 +7309,7 @@ test('58. [DROPDOWN NAMA PANJANG & ANTI-TUMPANG-TINDIH] Jaminan CSS Flexbox, 15 
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 2. Isi 15 aktivitas dengan nama panjang termasuk contoh persis dari laporan pengguna + kata panjang tanpa spasi
   const longRoutines = [
@@ -8075,6 +8168,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   h.click('primaryActionBtn');
   assert.strictEqual(h.engine.getSelection(h.now()).timerRunning, true);
@@ -8144,7 +8238,8 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   // Ketuk #scheduleWarnBanner -> langsung membuka tab Jadwal, pil overflow di kartu Subuh, & 1 kotak waktu pada kartu yang tidak bergeser
   hBanner.click('scheduleWarnBanner');
   assert.strictEqual(hBanner.el('settingsOverlay').classList.contains('hidden'), false);
-  assert.ok(hBanner.document.querySelectorAll('.cat-tab-btn').find((b) => b.dataset.scat === 'schedule').classList.contains('selected'));
+  assert.ok(hBanner.document.querySelectorAll('.nav-pill-btn').find((b) => b.dataset.navView === 'schedule').classList.contains('is-active'));
+  assert.strictEqual(hBanner.document.querySelector('.protocol-cat-panel[data-cat-panel="schedule"]').classList.contains('hidden'), false);
   const hifzRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row')
     .find((r) => r.querySelector('.routine-item-title').textContent === 'Hafalan Al-Quran Subuh');
   assert.ok(hifzRow.querySelectorAll('.rcat-pill.is-status-warn').some((p) => p.textContent === 'Melebihi Waktu Tidur'));
@@ -8161,7 +8256,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
       { id: 'tue_skip', title: 'Olahraga Selasa', anchor: { type: 'fixed', time: '10:00' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [2], enabled: true }
     ]
   });
-  hBanner.clickSelector('.uday-opt', (b) => b.dataset.uday === '2');
+  hBanner.pickCustomSelect('selUnifiedDay', '2');
   const skipTueRow = hBanner.document.querySelectorAll('#unifiedTimelineList .timeline-row.is-skipped')[0];
   assert.strictEqual(skipTueRow.querySelector('.rt-pill.is-actual .rt-pill-kicker').textContent, 'STATUS JADWAL');
 
@@ -8310,6 +8405,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Pembukaan kunci sabaqFreezeToggleBtn setelah target gagal di Subuh dihapus dari Pengaturan (+ Undo)
   h.engine.resetState({
@@ -8654,7 +8750,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.ok(prayerPanelHtml && !prayerPanelHtml[0].includes('value="fixed"') && !/Jadwal\s+Tetap/i.test(prayerPanelHtml[0]));
   assert.strictEqual(htmlSource.includes('data-psrc="fixed"'), false);
   assert.strictEqual(h.el('selPrayerSource').options.some((o) => o.value === 'fixed' || /Jadwal Tetap/i.test(o.textContent)), false);
-  assert.strictEqual(h.document.querySelectorAll('.psrc-opt').some((b) => b.getAttribute('data-psrc') === 'fixed' || /Jadwal Tetap/i.test(b.textContent)), false);
+  assert.strictEqual(h.document.querySelectorAll('.psrc-opt').length, 0);
   assert.strictEqual(h.getState().prayerSource, 'manual');
 
   // Audit animasi navbar ringan: hanya transform & opacity yang ditransisikan (nol reflow max-width/padding/gap/box-shadow)
@@ -8809,6 +8905,7 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Bug #2: Sebelum quran-mushaf.json dimuat, sabaq ayah 1:4 di Hal. 1 (Baris 5) tidak boleh membocorkan Baris 2-5 (Atas) ke Manzil
   h.engine.resetState({
@@ -8820,13 +8917,18 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
   });
   assert.deepStrictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq), []);
   h.engine.setState({ sabaq: { mode: 'ayah', surahNum: 1, startAyah: 5, ayahsPerDay: 2, currentPage: 1 } });
-  assert.strictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq).length, 1);
+  const beforeFetchPartials = h.ctx.getAllPartialPageSpans([], h.getState().sabaq);
+  const beforeFetch582Start = h.ctx.getPartialStartLine({ page: 582, from: { s: 78, a: 1 } });
+  assert.strictEqual(beforeFetchPartials.length, 1);
+  assert.strictEqual(beforeFetch582Start, 3);
 
-  // Muat quran-mushaf.json lalu tutup pembaca
+  // Muat quran-mushaf.json lalu tutup pembaca & pastikan hasil domain identik sebelum vs. sesudah fetch
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   h.click('quranHeaderSearchBtn');
   h.click('quranCloseBtn');
+  assert.deepStrictEqual(h.ctx.getAllPartialPageSpans([], h.getState().sabaq), beforeFetchPartials);
+  assert.strictEqual(h.ctx.getPartialStartLine({ page: 582, from: { s: 78, a: 1 } }), beforeFetch582Start);
 
   // 2. Bug #1: 13 hari alur tombol UI penuh mode ayah (5 ayat/hari) di Juz 30 Hal. 582 (30 ayat) pada Fase 4 split Maghrib
   const day0Ms = new Date('2026-11-16T05:10:00+07:00').getTime();
@@ -9066,8 +9168,10 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Sebelum timer mulai (menunggu MULAI LANGKAH 1): menampilkan Span 1 (Hal. 21), tidak ada badge 1/2 di kartu,
+
   //    dan tombol < / > belum tampil (SHOW_SPAN_NAV_BEFORE_START = false)
   assert.strictEqual(h.el('subStepLabel').textContent, '1. MANZIL (4 HALAMAN)');
   assert.strictEqual(h.el('subStepLabel').textContent.includes('1/2'), false);
@@ -9574,6 +9678,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
   // 1. Audit CSS 50/50 untuk .span-nav-row (tidak ada penyusutan 3.75rem lagi)
   assert.strictEqual(/\.span-nav-row\.has-pass-btn\s+\.btn-span-nav\.is-prev\s*\{[^}]*3\.75rem/i.test(htmlSource), false);
@@ -9902,6 +10007,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
       return { ok: false, status: 404, async text() { return ''; } };
     }
   });
+  hRel.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
   hRel.click('previewSpanNextBtn');
   assert.strictEqual(hRel.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
   hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -9910,6 +10016,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   hRel.click('quranNextPageBtn');
   assert.strictEqual(hRel.el('quranPagePicker').value, '563');
   hRel = hRel.reload();
+  hRel.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
   hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.strictEqual(hRel.el('quranPagePicker').value, '563');
