@@ -211,7 +211,7 @@ export function handleNavSpanStep(delta) {
     const spans = Array.isArray(meta.spans) ? meta.spans : [];
     if (delta > 0) {
       if (activeSpanIndex < spans.length - 1) {
-        activeSpanIndex += 1;
+        setActiveSpanIndex(activeSpanIndex + 1);
         render();
       } else if (curStepIdx < totalSteps - 1) {
         setPreviewSubStep(curStepIdx + 1);
@@ -220,7 +220,7 @@ export function handleNavSpanStep(delta) {
       }
     } else if (delta < 0) {
       if (activeSpanIndex > 0) {
-        activeSpanIndex -= 1;
+        setActiveSpanIndex(activeSpanIndex - 1);
         render();
       } else if (curStepIdx > 0) {
         setPreviewSubStep(curStepIdx - 1);
@@ -235,7 +235,7 @@ export function handleNavSpanStep(delta) {
     const spans = Array.isArray(meta.spans) ? meta.spans : [];
     if (delta > 0) {
       if (activeSpanIndex < spans.length - 1) {
-        activeSpanIndex += 1;
+        setActiveSpanIndex(activeSpanIndex + 1);
         render();
       } else if (curPartIdx < parts.length - 1) {
         setCustomHifzPartIndex(curPartIdx + 1);
@@ -244,7 +244,7 @@ export function handleNavSpanStep(delta) {
       }
     } else if (delta < 0) {
       if (activeSpanIndex > 0) {
-        activeSpanIndex -= 1;
+        setActiveSpanIndex(activeSpanIndex - 1);
         render();
       } else if (curPartIdx > 0) {
         setCustomHifzPartIndex(curPartIdx - 1);
