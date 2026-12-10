@@ -1,0 +1,233 @@
+    @font-face {
+      font-family: "Rutinitas Inter";
+      src: url("fonts/Inter-Regular.otf") format("opentype");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Rutinitas Inter";
+      src: url("fonts/Inter-SemiBold.otf") format("opentype");
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Rutinitas Mono";
+      src: url("fonts/JetBrainsMono-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Rutinitas Mono";
+      src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype");
+      font-weight: 600 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "UthmanicHafs";
+      src: url("fonts/UthmanicHafs.woff2") format("woff2"), url("UthmanicHafs.woff2") format("woff2");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: light;
+      /* Kanvas hangat, permukaan tenang, aksen hijau yang konsisten. */
+      --bg-pure: #F5F7F3;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #EFF3EF;
+      --bg-hover: #E7ECE8;
+      --bg-press: #DEE6E0;
+
+      --border-hairline: #E3E9E3;
+      --border-mid: #C9D4CA;
+      --border-strong: #94A596;
+
+      --text-primary: #17231D;
+      --text-secondary: #44574C;
+      --text-muted: #6B7E72;
+
+      --accent: #15745A;
+      --accent-text: #15745A;
+      --accent-hover: #105F49;
+      --accent-ink: #FFFFFF;
+      --accent-soft: #E8F4ED;
+      --accent-border: #CDE7D9;
+      --accent-shadow: rgba(21, 116, 90, 0.16);
+      --accent-shadow-strong: rgba(21, 116, 90, 0.2);
+      --ink: #17231D;
+      --on-ink: #FFFFFF;
+      --disabled-bg: #E9EEEA;
+      --disabled-border: #D3DDD5;
+      --disabled-text: #6B7E72;
+      --scrim: rgba(23, 35, 29, 0.38);
+      --nav-glass: rgba(255, 255, 255, 0.86);
+      --nav-active-shadow: rgba(21, 116, 90, 0.16);
+
+      --shadow-xs: 0 1px 2px rgba(24, 48, 34, 0.035);
+      --shadow-sm: 0 1px 3px rgba(24, 48, 34, 0.045), 0 1px 2px rgba(24, 48, 34, 0.025);
+      --shadow-md: 0 4px 16px rgba(24, 48, 34, 0.055), 0 1px 3px rgba(24, 48, 34, 0.035);
+      --shadow-sheet: 0 -8px 32px rgba(24, 48, 34, 0.11);
+
+      --radius-sm: 0.5rem;
+      --radius-md: 0.75rem;
+      --radius-lg: 1rem;
+      --radius-xl: 1.35rem;
+      --shell-max: 480px;
+      --sheet-max: 560px;
+
+      --font-sans: "Rutinitas Inter", Roboto, "Noto Sans", Arial, sans-serif;
+      --font-mono: "Rutinitas Mono", "JetBrains Mono", monospace;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-pure: #0F1612;
+      --bg-surface: #17211B;
+      --bg-subtle: #1D2A22;
+      --bg-hover: #25342B;
+      --bg-press: #2C3D32;
+      --border-hairline: #26372D;
+      --border-mid: #3A5142;
+      --border-strong: #718A78;
+      --text-primary: #EEF4EF;
+      --text-secondary: #C6D3C8;
+      --text-muted: #95A899;
+      --accent: #63C69A;
+      --accent-text: #63C69A;
+      --accent-hover: #7BD2AA;
+      --accent-ink: #0B2619;
+      --accent-soft: #1A3829;
+      --accent-border: #315B43;
+      --accent-shadow: rgba(99, 198, 154, 0.22);
+      --accent-shadow-strong: rgba(99, 198, 154, 0.26);
+      --ink: #EEF4EF;
+      --on-ink: #0F1612;
+      --disabled-bg: #1D2A22;
+      --disabled-border: #2E4236;
+      --disabled-text: #95A899;
+      --scrim: rgba(0, 0, 0, 0.62);
+      --nav-glass: rgba(23, 33, 27, 0.92);
+      --nav-active-shadow: rgba(0, 0, 0, 0.3);
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.14);
+      --shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.16);
+      --shadow-md: 0 5px 16px rgba(0, 0, 0, 0.2);
+      --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    html[data-theme="dark"] input,
+    html[data-theme="dark"] select,
+    html[data-theme="dark"] textarea {
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      background-color: var(--bg-pure);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: auto;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding-left: 1.25rem;
+      padding-right: 1.25rem;
+      padding-top: max(0.9rem, env(safe-area-inset-top));
+      padding-bottom: max(0.9rem, env(safe-area-inset-bottom));
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    input, select, textarea {
+      font: inherit;
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius-sm);
+      color-scheme: light;
+      user-select: auto;
+      box-shadow: var(--shadow-xs);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    .hidden { display: none !important; }
+
+    /* [UI-MONO-TIME-DURATION] Seluruh tampilan jam, rentang waktu, dan durasi memakai JetBrains Mono + tabular-nums secara konsisten. */
+    .font-mono-tabular,
+    .top-clock-val,
+    .substep-time,
+    .sf-kicker,
+    .live-timer,
+    .window-subtimer-val,
+    .num-input,
+    .day-block-axis,
+    .timeline-time,
+    .routine-dur-text,
+    .rt-pill-kicker,
+    .rt-pill-val,
+    .prayer-time-input,
+    .prayer-pill-val,
+    .stepper-btn,
+    .day-type-input,
+    .stepper-max,
+    .hv-row-top,
+    #vizDayLabel,
+    #vizLoadBreakdown,
+    #selSubuhOffset + .cselect-trigger {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
