@@ -45,9 +45,7 @@ store.subscribe((_nextState, _prevState, action) => {
   if (type === 'SET_THEME' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE') {
     applyThemePreference();
   }
-  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
-    syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
-  }
+  syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
   render();
 });
 

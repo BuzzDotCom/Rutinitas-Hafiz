@@ -1269,7 +1269,7 @@ test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sa
       assert.strictEqual(d.isCompleted, false);
       assert.ok(d.startText && d.startSub && d.finishText && d.finishSub);
       sim.memorizedUnits = h.ctx.insertMemorizedUnit(sim.memorizedUnits, d.createMemorizedUnit());
-      h.ctx.graduateAgedSabqiUnits(sim);
+      sim.memorizedUnits = h.ctx.graduateAgedSabqiUnits(sim);
     }
     const cur = h.ctx.deriveActiveFrontier(sim);
     assert.strictEqual(cur.sabaqCompleted, true);
@@ -1286,7 +1286,7 @@ test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sa
     const d = h.ctx.describeCurrentSabaqUnit(juz30Sim);
     assert.strictEqual(d.cue, 'Target · Juz 30 (Hal. 582–604)');
     juz30Sim.memorizedUnits = h.ctx.insertMemorizedUnit(juz30Sim.memorizedUnits, d.createMemorizedUnit());
-    h.ctx.graduateAgedSabqiUnits(juz30Sim);
+    juz30Sim.memorizedUnits = h.ctx.graduateAgedSabqiUnits(juz30Sim);
   }
   const juz30Cur = h.ctx.deriveActiveFrontier(juz30Sim);
   assert.strictEqual(juz30Cur.targetCompleted, true);
@@ -1301,7 +1301,7 @@ test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sa
   while (!h.ctx.deriveActiveFrontier(ayahSim).sabaqCompleted && ayahSteps < 300) {
     const d = h.ctx.describeCurrentSabaqUnit(ayahSim);
     ayahSim.memorizedUnits = h.ctx.insertMemorizedUnit(ayahSim.memorizedUnits, d.createMemorizedUnit());
-    h.ctx.graduateAgedSabqiUnits(ayahSim);
+    ayahSim.memorizedUnits = h.ctx.graduateAgedSabqiUnits(ayahSim);
     ayahSteps += 1;
   }
   const ayahCur = h.ctx.deriveActiveFrontier(ayahSim);
@@ -1315,7 +1315,7 @@ test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sa
     while (!h.ctx.deriveActiveFrontier(jSim).targetCompleted && !h.ctx.deriveActiveFrontier(jSim).sabaqCompleted && jGuard < 400) {
       const d = h.ctx.describeCurrentSabaqUnit(jSim);
       jSim.memorizedUnits = h.ctx.insertMemorizedUnit(jSim.memorizedUnits, d.createMemorizedUnit());
-      h.ctx.graduateAgedSabqiUnits(jSim);
+      jSim.memorizedUnits = h.ctx.graduateAgedSabqiUnits(jSim);
       jGuard += 1;
     }
     const jCur = h.ctx.deriveActiveFrontier(jSim);
@@ -1331,7 +1331,7 @@ test('04. Khatam 1 -> 604 & Target Juz (5 mode), batas pace, 125 mode switch, sa
   h.engine.setState({ phaseDay: 1 });
   h.setInput('selSabaqMode', 'multi_page');
   h.setInput('inpSabaqPagesPerDay', 3);
-  assert.match(h.engine.getPrescription(3, 1, h.now()).steps[2].cue, /rawan tidak lancar/i);
+  assert.match(h.engine.getPrescription(h.now()).steps[2].cue, /rawan tidak lancar/i);
 
   const allModes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
   const ayahAnchors = {
@@ -1468,7 +1468,7 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
   const expectedLines = [null, null, null, null, null, null, null, 'Baris 1–4', 'Baris 1–8', 'Baris 1–12', null];
 
   for (let step = 0; step < expectedLines.length; step += 1) {
-    h.ctx.graduateAgedSabqiUnits(sim);
+    sim.memorizedUnits = h.ctx.graduateAgedSabqiUnits(sim);
     const desc = h.ctx.describeCurrentSabaqUnit(sim);
     sim.memorizedUnits = h.ctx.insertMemorizedUnit(sim.memorizedUnits, desc.createMemorizedUnit());
     const partial = h.ctx.getPartialPageSpan(sim);
@@ -1519,12 +1519,11 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
       // Langsung tambahkan hari 26..31 agar Hal. 25 Atas ada di sabqiPasses: 6, lalu klik gatePassBtn untuk Hal. 32
       let units = [...h.getState().memorizedUnits];
       for (let k = 0; k < 6; k += 1) {
-        h.ctx.graduateAgedSabqiUnits({ memorizedUnits: units });
-        const dObj = { memorizedUnits: units };
-        h.ctx.graduateAgedSabqiUnits(dObj);
-        units = dObj.memorizedUnits;
+        units = h.ctx.graduateAgedSabqiUnits(units);
+        units = h.ctx.graduateAgedSabqiUnits(units);
         units = h.ctx.insertMemorizedUnit(units, tFullPages(h, 26 + k, 26 + k, 'sabqi', 0));
       }
+
       // Cara sederhana & akurat: uji 7 langkah gatePassBtn langsung dengan mengisi 25 Bawah tidak dilakukan,
       // menggunakan insertMemorizedUnit untuk P26..P31 (sabqiPasses 5..0) dan P25 Atas (sabqiPasses 6), lalu gatePassBtn.
       h.engine.setState({
@@ -1576,8 +1575,9 @@ test('05. Konservasi halaman parsial (quarter/half/campuran/ayah multi-segmen), 
     }
     const st = h.getState();
     assert.strictEqual(h.ctx.getSabqiUnits(st).length, 7, `Sabqi queue terpotong pada mode ${testMode}`);
-    const rx = h.engine.getPrescription(st.hifzPhase, st.phaseDay, h.now());
+    const rx = h.engine.getPrescription(h.now());
     assert.ok(rx.steps[1].startText && rx.steps[1].startSub && rx.steps[1].finishText && rx.steps[1].finishSub);
+
   }
 });
 
@@ -1612,7 +1612,7 @@ test('06. Manzil >7 Juz sapuan penuh (540 grad x 2 parsial x 2 pace x seluruh ku
   const startHvMs = new Date('2026-11-16T21:20:00+07:00').getTime();
   for (let d = 0; d < 6; d += 1) {
     h.setNow(startHvMs + (d * 86400000));
-    seen.push(h.engine.getPrescription(4, d + 1, h.now()).hvRange.firstJuz);
+    seen.push(h.engine.getPrescription(h.now()).hvRange.firstJuz);
     h.engine.setState({
       sabaqManualFrozen: true,
       sabaqFrozen: true,
@@ -1951,19 +1951,20 @@ test('10. Multi-step LIFO undoStack seluruh 7 tipe aksi (restorasi mendalam) & b
   h.setNow('2026-11-16T21:20:00+07:00');
   h.click('primaryActionBtn');
 
-  assert.strictEqual(st.undoStack.length, 10);
-  const seenTypes = new Set(st.undoStack.map((a) => a.type));
+  assert.strictEqual(h.getState().undoStack.length, 10);
+  const seenTypes = new Set(h.getState().undoStack.map((a) => a.type));
   for (const reqType of ['start_timer', 'reset_timer', 'substep', 'substep_complete', 'block', 'gate', 'sabqi_freeze']) {
     assert.ok(seenTypes.has(reqType), `Tipe undo hilang: ${reqType}`);
   }
-  while (st.undoStack.length > 0) h.click('undoBtn');
-  assert.deepStrictEqual(stripMeta(st), snap);
-  assert.ok(st.updatedAt > 0);
+  while (h.getState().undoStack.length > 0) h.click('undoBtn');
+  assert.deepStrictEqual(stripMeta(h.getState()), snap);
+  assert.ok(h.getState().updatedAt > 0);
 
-  for (let i = 0; i < 35; i += 1) h.ctx.pushUndoAction({ type: 'block', blockId: `b_${i}` });
-  assert.strictEqual(st.undoStack.length, 30);
-  assert.strictEqual(st.undoStack[0].blockId, 'b_5');
-  assert.strictEqual(st.undoStack[29].blockId, 'b_34');
+  let stack = h.getState().undoStack;
+  for (let i = 0; i < 35; i += 1) stack = h.ctx.pushUndo(stack, { type: 'block', blockId: `b_${i}` });
+  assert.strictEqual(stack.length, 30);
+  assert.strictEqual(stack[0].blockId, 'b_5');
+  assert.strictEqual(stack[29].blockId, 'b_34');
 });
 
 test('11. Batas bangun dinamis (03:59..22:00), hitung mundur Subuh & pratinjau besok 2-step/3-step dengan sf-grid di SLEEP_LOCK/TOMORROW', () => {
@@ -2122,52 +2123,51 @@ test('13. Progresi penuh 604 hari: Otomatis <7 Juz -> >7 Juz di Hal. 142 -> Khat
       }
     }
   });
-  const st = h.getState();
-  assert.strictEqual(st.hifzPhase, 3);
+  assert.strictEqual(h.getState().hifzPhase, 3);
 
-  st.sundayNewSabaq = false;
+  h.engine.setState({ sundayNewSabaq: false });
   h.setNow('2026-11-22T21:20:00+07:00');
   h.click('gatePassBtn');
-  assert.strictEqual(h.ctx.deriveActiveFrontier(st).currentPage, 1);
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, 1);
   h.click('undoBtn');
-  st.sundayNewSabaq = true;
+  h.engine.setState({ sundayNewSabaq: true });
 
   let dayOffset = 0;
   for (let pg = 1; pg <= 141; pg += 1) {
     h.setNow(startMs + (dayOffset * 86400000));
     dayOffset += 1;
-    assert.strictEqual(h.ctx.deriveActiveFrontier(st).currentPage, pg);
-    assert.strictEqual(st.hifzPhase, 3);
+    assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, pg);
+    assert.strictEqual(h.getState().hifzPhase, 3);
     passManzilAndSabqiForTest(h);
     h.click('gatePassBtn');
-    if (pg <= 7) assert.strictEqual(h.ctx.getLVManzilContext().maxGrad, 0);
+    if (pg <= 7) assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).maxGrad, 0);
     if (pg === 8) {
-      assert.strictEqual(h.ctx.getLVManzilContext().maxGrad, 1);
-      assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [1]);
+      assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).maxGrad, 1);
+      assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext(h.getState()).pool), [1]);
     }
   }
-  assert.strictEqual(h.ctx.deriveActiveFrontier(st).currentPage, 142);
-  assert.strictEqual(st.hifzPhase, 4);
-  assert.strictEqual(h.ctx.getSabqiUnits(st).length, 7);
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, 142);
+  assert.strictEqual(h.getState().hifzPhase, 4);
+  assert.strictEqual(h.ctx.getSabqiUnits(h.getState()).length, 7);
 
   for (let pg = 142; pg <= 604; pg += 1) {
     h.setNow(startMs + (dayOffset * 86400000));
     dayOffset += 1;
-    assert.strictEqual(h.ctx.deriveActiveFrontier(st).currentPage, pg);
+    assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, pg);
     passManzilAndSabqiForTest(h);
     h.click('gatePassBtn');
   }
-  assert.strictEqual(h.ctx.deriveActiveFrontier(st).sabaqCompleted, true);
-  assert.strictEqual(h.ctx.deriveActiveFrontier(st).currentPage, 604);
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).sabaqCompleted, true);
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, 604);
 
   for (let rem = 6; rem >= 0; rem -= 1) {
     h.setNow(startMs + (dayOffset * 86400000));
     dayOffset += 1;
     passManzilAndSabqiForTest(h);
     h.click('gatePassBtn');
-    assert.strictEqual(h.ctx.getSabqiUnits(st).length, rem);
+    assert.strictEqual(h.ctx.getSabqiUnits(h.getState()).length, rem);
   }
-  assert.strictEqual(h.ctx.getHighVolumeMemorizedJuzList(h.ctx.getGraduatedFullPages(st), null, [], { startPage: 1, endPage: 604 }).length, 30);
+  assert.strictEqual(h.ctx.getHighVolumeMemorizedJuzList(h.ctx.getGraduatedFullPages(h.getState()), null, [], { startPage: 1, endPage: 604 }).length, 30);
 
   h.setNow('2026-11-16T21:20:00+07:00');
   h.engine.resetState({
@@ -2265,7 +2265,7 @@ test('14. Freeze saat subStep 2 (alarmFired reset & durSecs dinamis), auto-thaw 
   });
   h.setNow('2026-11-18T21:20:00+07:00');
   for (let rem = 6; rem >= 0; rem -= 1) {
-    h.getState().completedBlocksToday = [];
+    h.engine.setState({ completedBlocksToday: [] });
     passManzilAndSabqiForTest(h);
     h.click('gatePassBtn');
     assert.strictEqual(h.ctx.getSabqiUnits(h.getState()).length, rem);
@@ -2274,7 +2274,8 @@ test('14. Freeze saat subStep 2 (alarmFired reset & durSecs dinamis), auto-thaw 
 test('15. Manzil <7 Juz sapuan penuh tanpa & dengan priorJuz [30] (49.095 cek), kolam kosong, Maghrib split & stepper', () => {
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
 
-  const rxEmpty = h.engine.getPrescription(3, 1, h.now());
+  const rxEmpty = h.engine.getPrescription(h.now());
+
   assert.strictEqual(rxEmpty.steps[0].startText, null);
   assert.strictEqual(rxEmpty.steps[0].finishText, null);
   assert.ok(rxEmpty.steps[0].cue.includes('Belum ada Manzil'));
@@ -2318,15 +2319,16 @@ test('15. Manzil <7 Juz sapuan penuh tanpa & dengan priorJuz [30] (49.095 cek), 
         ...Array.from({ length: 7 }, (_, i) => tFullPages(h, maxGrad + 1 + i, maxGrad + 1 + i, 'sabqi', 6 - i))
       ];
       h.engine.setState({ priorJuzList: [], lvMaghribEnabled: pace === 20, lvPace: pace, manzilCursor: { kind: 'page', value: 1 }, sabaqMode: 'one_page', memorizedUnits: units });
-      const ctx = h.ctx.getLVManzilContext();
+      let simState = { ...h.getState(), manzilCursor: { kind: 'page', value: 1 } };
+      const ctx = h.ctx.getLVManzilContext(simState);
       const covered = new Set();
       const cycleDays = Math.ceil(ctx.pool.length / pace);
       for (let d = 0; d < cycleDays; d += 1) {
-        const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
+        const sl = h.ctx.getLVManzilSlice(ctx, simState.manzilCursor.value, 0, pace);
         assert.strictEqual(sl.passNo, d + 1);
         assert.strictEqual(sl.cycleDays, cycleDays);
         sl.pages.forEach((p) => covered.add(p));
-        h.ctx.advanceLowVolumeManzilCursor();
+        simState = { ...simState, manzilCursor: h.ctx.advanceLowVolumeManzilCursor(simState) };
         lvChecks += 3;
       }
       assert.strictEqual(covered.size, ctx.pool.length);
@@ -2344,17 +2346,19 @@ test('15. Manzil <7 Juz sapuan penuh tanpa & dengan priorJuz [30] (49.095 cek), 
         ...Array.from({ length: 7 }, (_, i) => tFullPages(h, maxGrad + 1 + i, maxGrad + 1 + i, 'sabqi', 6 - i))
       ];
       h.engine.setState({ priorJuzList: [30], lvMaghribEnabled: pace === 20, lvPace: pace, manzilCursor: { kind: 'page', value: 1 }, sabaqMode: 'one_page', memorizedUnits: units });
-      const ctx = h.ctx.getLVManzilContext();
+      let simState = { ...h.getState(), manzilCursor: { kind: 'page', value: 1 } };
+      const ctx = h.ctx.getLVManzilContext(simState);
       const covered = new Set();
       const cycleDays = Math.ceil(ctx.pool.length / pace);
       for (let d = 0; d < cycleDays; d += 1) {
-        const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
+        const sl = h.ctx.getLVManzilSlice(ctx, simState.manzilCursor.value, 0, pace);
         assert.strictEqual(sl.passNo, d + 1);
         assert.strictEqual(sl.cycleDays, cycleDays);
         sl.pages.forEach((p) => covered.add(p));
-        h.ctx.advanceLowVolumeManzilCursor();
+        simState = { ...simState, manzilCursor: h.ctx.advanceLowVolumeManzilCursor(simState) };
         lvChecks += 3;
       }
+
       assert.strictEqual(covered.size, ctx.pool.length);
       for (let idx = 0; idx < ctx.pool.length; idx += 1) {
         const sl = h.ctx.getLVManzilSlice(ctx, ctx.pool[idx], 0, pace);
@@ -2409,7 +2413,12 @@ test('16. Lonceng WebAudio multi-timer, mute saat nonaktif, resume suspended, Wa
 
   h.click('toggleTimerAlarmBtn');
   assert.strictEqual(h.getState().timerAlarmEnabled, false);
-  h.getState().blockTimers.extra_mute = { startedAtMs: h.now().getTime() - 70000, durSecs: 60 };
+  h.engine.setState({
+    blockTimers: {
+      ...h.getState().blockTimers,
+      extra_mute: { startedAtMs: h.now().getTime() - 70000, durSecs: 60 }
+    }
+  });
   h.engine.evaluateAlarms(h.now());
   assert.strictEqual(h.getOscillatorCount(), 12);
 
@@ -2878,9 +2887,7 @@ test('23. [REGRESI] Penjaga kebocoran halaman parsial ke Manzil, eviksi gatePass
   let simUnits = hGate.getState().memorizedUnits;
   for (let d = 0; d < 7; d += 1) {
     hGate.setNow(`2026-11-${19 + d}T21:20:00+07:00`);
-    const tmpState = { memorizedUnits: simUnits };
-    hGate.ctx.graduateAgedSabqiUnits(tmpState);
-    simUnits = hGate.ctx.insertMemorizedUnit(tmpState.memorizedUnits, tFullPages(hGate, 25 + d, 25 + d, 'sabqi', 0));
+    simUnits = hGate.ctx.insertMemorizedUnit(hGate.ctx.graduateAgedSabqiUnits(simUnits), tFullPages(hGate, 25 + d, 25 + d, 'sabqi', 0));
   }
   hGate.engine.setState({ memorizedUnits: simUnits });
   const evSpan = hGate.ctx.getPartialPageSpan(hGate.getState());
@@ -2890,9 +2897,7 @@ test('23. [REGRESI] Penjaga kebocoran halaman parsial ke Manzil, eviksi gatePass
   // Selesaikan slot terakhir halaman 24 (Baris 13–15) dan luluskan 7 hari hingga masuk Manzil -> halaman 24 menjadi penuh
   let finalUnits = hGate.ctx.insertMemorizedUnit(hGate.getState().memorizedUnits, tLineUnit(hGate, 24, 13, 24, 15, 'sabqi', 0, 'quarter_page'));
   for (let d = 0; d < 7; d += 1) {
-    const tmp = { memorizedUnits: finalUnits };
-    hGate.ctx.graduateAgedSabqiUnits(tmp);
-    finalUnits = tmp.memorizedUnits;
+    finalUnits = hGate.ctx.graduateAgedSabqiUnits(finalUnits);
   }
   hGate.engine.setState({ memorizedUnits: finalUnits });
   assert.strictEqual(hGate.ctx.getPartialPageSpan(hGate.getState()), null);
@@ -2912,11 +2917,10 @@ test('24. [REGRESI] Siklus penuh Langkah 0->1->2, freeze inline, pelestarian ren
       }
     }
   });
-  const st = h.getState();
   h.click('primaryActionBtn');
-  assert.ok(st.blockTimers.primary_hifz_window);
+  assert.ok(h.getState().blockTimers.primary_hifz_window);
   h.click('resetTimerBtn');
-  assert.strictEqual(st.blockTimers.primary_hifz_window, undefined);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_window, undefined);
 
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
@@ -2928,25 +2932,25 @@ test('24. [REGRESI] Siklus penuh Langkah 0->1->2, freeze inline, pelestarian ren
   h.click('dawnStepPassBtn');
   h.advanceMs(1800000);
   h.click('primaryActionBtn');
-  const winStart = st.blockTimers.primary_hifz_window.startedAtMs;
+  const winStart = h.getState().blockTimers.primary_hifz_window.startedAtMs;
 
   h.click('resetTimerBtn');
-  assert.strictEqual(st.blockTimers.primary_hifz_step_2, undefined);
-  assert.strictEqual(st.blockTimers.primary_hifz_window.startedAtMs, winStart);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_2, undefined);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_window.startedAtMs, winStart);
 
   h.click('primaryActionBtn');
-  const s2Start = st.blockTimers.primary_hifz_step_2.startedAtMs;
+  const s2Start = h.getState().blockTimers.primary_hifz_step_2.startedAtMs;
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.click('sabaqFreezeToggleBtn');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-  assert.strictEqual(st.sabaqFrozen, true);
-  assert.strictEqual(st.primarySubStep, 1);
-  assert.strictEqual(st.blockTimers.primary_hifz_step_2, undefined);
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+  assert.strictEqual(h.getState().primarySubStep, 1);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_2, undefined);
 
   h.click('undoBtn');
-  assert.strictEqual(st.sabaqFrozen, false);
-  assert.strictEqual(st.primarySubStep, 2);
-  assert.strictEqual(st.blockTimers.primary_hifz_step_2.startedAtMs, s2Start);
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+  assert.strictEqual(h.getState().primarySubStep, 2);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_2.startedAtMs, s2Start);
 });
 
 test('25. [REGRESI] Batas keras Evaluasi 21:15 pada keterlambatan ekstrem & preemption blok ketat atas flex/Hifz', () => {
@@ -3433,7 +3437,7 @@ test('29. [AUDIT PROGRESI LANJUTAN & AUTO-ROLLOVER CARRIED-GATE] Cold-Boot 6 Kas
   assert.strictEqual(finalSabqi.length, 4);
   assert.strictEqual(hSeq.ctx.getAllPartialPageSpans(finalSt).some((p) => p.page === 15 && p.label === 'Baris 1–4'), true);
   assert.ok(finalSabqi.every((x) => x.sabqiPasses >= 0 && x.sabqiPasses <= 6));
-  const finalPool = hSeq.ctx.getLVManzilContext().pool;
+  const finalPool = hSeq.ctx.getLVManzilContext(hSeq.getState()).pool;
   assert.ok(finalPool.includes(13) && finalPool.includes(14));
   assert.strictEqual(finalPool.includes(15), false);
 
@@ -3506,7 +3510,7 @@ test('30. [REGRESI] Split Maghrib <7 Juz (non-kontigu + priorJuz), sf-grid Targe
       tLineUnit(h, 102, 1, 102, 4, 'sabqi', 0, 'quarter_page')
     ]
   });
-  const rx = h.engine.getPrescription(3, 1, h.now());
+  const rx = h.engine.getPrescription(h.now());
   assert.strictEqual(rx.phase, 3);
   assert.strictEqual(rx.steps[0].spans.length, 2);
   assert.strictEqual(rx.steps[0].spans[0].startText, 'Hal. 92 Baris 1');
@@ -3792,7 +3796,7 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
       tFullPages(h, 2, 2, 'sabqi', 0)
     ]
   });
-  const rxPartial = h.engine.getPrescription(3, 1, h.now());
+  const rxPartial = h.engine.getPrescription(h.now());
   assert.ok(rxPartial.steps[0].cue.includes('halaman 1') || rxPartial.steps[0].target.includes('halaman 1'));
 
   h.engine.setState({
@@ -3821,9 +3825,7 @@ test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Pa
   // Luluskan unit 106:1..111:2 selama 7 hari ke Manzil
   let units603 = h.getState().memorizedUnits;
   for (let d = 0; d < 7; d += 1) {
-    const tmp = { memorizedUnits: units603 };
-    h.ctx.graduateAgedSabqiUnits(tmp);
-    units603 = tmp.memorizedUnits;
+    units603 = h.ctx.graduateAgedSabqiUnits(units603);
   }
   h.engine.setState({ memorizedUnits: units603 });
   const end603 = h.ctx.getPartialPageSpan(h.getState());
@@ -4082,7 +4084,7 @@ test('37. [REGRESI BUG-08, BUG-12, BUG-14, BUG-19] Rantai Transitive after_block
   assert.ok(afterSel.options.some((o) => o.value === 'chain_1'));
   assert.strictEqual(afterSel.value, 'chain_1');
 
-  const rxTomorrow = h.engine.getPrescription(4, 1, h.now(), 1);
+  const rxTomorrow = h.engine.getPrescription(h.now(), 1);
   assert.strictEqual(rxTomorrow.hvRange.firstJuz, 2);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -4223,7 +4225,7 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
       ...[11, 12, 13, 14, 15, 16, 17].map((p, idx) => tFullPages(h, p, p, 'sabqi', 6 - idx))
     ]
   });
-  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext(h.getState()).pool), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -4236,7 +4238,7 @@ test('39. [REGRESI BUG-28..BUG-34] Normalizer Sync, Partial Sebelum Full Lulus, 
     ]
   });
   assert.strictEqual(h.getState().hifzPhase, 4);
-  const rxHv = h.engine.getPrescription(4, 1, h.now());
+  const rxHv = h.engine.getPrescription(h.now());
   assert.strictEqual(rxHv.hvRange.spans.length, 2);
   assert.strictEqual(rxHv.hvRange.spans[0].startText, 'Hal. 1 Baris 2');
   assert.strictEqual(rxHv.hvRange.spans[0].finishText, 'Hal. 1 Baris 4');
@@ -4326,7 +4328,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
       ...[16, 17, 18, 19, 20, 21].map((p, idx) => tFullPages(h, p, p, 'sabqi', 5 - idx))
     ]
   });
-  const rxScr = h.engine.getPrescription(3, 2, h.now());
+  const rxScr = h.engine.getPrescription(h.now());
   assert.deepStrictEqual(Array.from(rxScr.manzilSlice.pages), [11, 12, 13, 14]);
   assert.strictEqual(rxScr.manzilSlice.nextPage, 1);
   assert.strictEqual(rxScr.steps[0].label, '1. MANZIL (4 HALAMAN)');
@@ -4370,20 +4372,21 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
           ...Array.from({ length: 7 }, (_, i) => tFullPages(h, maxG + 1 + i, maxG + 1 + i, 'sabqi', 6 - i))
         ]
       });
-      const ctx = h.ctx.getLVManzilContext();
+      let simState = { ...h.getState(), manzilCursor: { kind: 'page', value: 1 } };
+      const ctx = h.ctx.getLVManzilContext(simState);
       const fwd = [];
       for (let d = 0; d < cycleDays; d += 1) {
-        const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
+        const sl = h.ctx.getLVManzilSlice(ctx, simState.manzilCursor.value, 0, pace);
         assert.ok(sl.startPage <= sl.endPage);
         assert.strictEqual(sl.passNo, d + 1);
-        fwd.push(h.getState().manzilCursor.value);
-        h.ctx.advanceLowVolumeManzilCursor();
+        fwd.push(simState.manzilCursor.value);
+        simState = { ...simState, manzilCursor: h.ctx.advanceLowVolumeManzilCursor(simState) };
       }
-      assert.strictEqual(h.getState().manzilCursor.value, 1);
+      assert.strictEqual(simState.manzilCursor.value, 1);
       const rev = [];
       for (let d = 0; d < cycleDays; d += 1) {
-        h.ctx.shiftLowVolumeManzilCursor(-1);
-        rev.push(h.getState().manzilCursor.value);
+        simState = { ...simState, manzilCursor: h.ctx.shiftLowVolumeManzilCursor(simState, -1) };
+        rev.push(simState.manzilCursor.value);
       }
       assert.deepStrictEqual(rev.reverse(), fwd);
     }
@@ -4421,7 +4424,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
   h.click('priorJuzCheckbox_1');
   h.click('priorJuzDropdownBtn');
   assert.strictEqual(h.getState().manzilCursor.value, 21);
-  const rx39a = h.engine.getPrescription(3, 1, h.now());
+  const rx39a = h.engine.getPrescription(h.now());
   assert.deepStrictEqual(Array.from(rx39a.manzilSlice.pages), [21, 582, 583, 584, 585, 586, 587, 588, 589, 590]);
 
   for (const pace of [10, 20]) {
@@ -4438,7 +4441,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     for (let d = 0; d < 141; d += 1) {
       h.setNow(new Date('2026-11-16T21:20:00+07:00').getTime() + d * 86400000);
       if (h.getState().hifzPhase === 3) {
-        const ctx = h.ctx.getLVManzilContext();
+        const ctx = h.ctx.getLVManzilContext(h.getState());
         const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
         const expectedChunk = ctx.pool.slice((sl.passNo - 1) * pace, sl.passNo * pace);
         assert.deepStrictEqual(Array.from(sl.pages), expectedChunk);
@@ -4499,7 +4502,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
       ...[18, 19, 20, 21, 22, 23, 24].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxMulti3 = h.engine.getPrescription(3, 1, h.now());
+  const rxMulti3 = h.engine.getPrescription(h.now());
   assert.strictEqual(rxMulti3.steps[0].spans.length, 3);
   assert.strictEqual(rxMulti3.steps[0].spans[0].startText, 'Hal. 1 Baris 1');
   assert.strictEqual(rxMulti3.steps[0].spans[0].finishText, 'Hal. 5 Baris 8');
@@ -4525,7 +4528,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
       ...[42, 43, 44, 45, 46, 47, 48].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxMulti4 = h.engine.getPrescription(4, 1, h.now());
+  const rxMulti4 = h.engine.getPrescription(h.now());
   assert.strictEqual(rxMulti4.steps[0].spans.length, 2);
   assert.strictEqual(rxMulti4.steps[0].spans[0].finishText, 'Hal. 5 Baris 8');
   assert.strictEqual(rxMulti4.steps[0].spans[1].startText, 'Hal. 6 Baris 1');
@@ -4547,7 +4550,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
       ...[12, 13, 14, 15, 16, 17, 18].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxMag = h.engine.getPrescription(3, 1, h.now());
+  const rxMag = h.engine.getPrescription(h.now());
   assert.strictEqual(rxMag.steps[0].spans.length, 1);
   assert.strictEqual(rxMag.steps[0].finishText, 'Hal. 11 Baris 8');
 
@@ -4577,7 +4580,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     memorizedUnits: [tLineUnit(h, 25, 1, 25, 8, 'sabqi', 0, 'half_page')]
   });
   assert.deepStrictEqual(h.ctx.getAllPartialPageSpans(h.getState()), []);
-  assert.strictEqual(h.ctx.getLVManzilContext().partials.length, 0);
+  assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).partials.length, 0);
 
   const pg299Ayahs = h.ctx.getAyahsOnPage(299);
   const pg299Start = pg299Ayahs[0];
@@ -4644,7 +4647,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     ]
   });
   assert.strictEqual(h.getState().hifzPhase, 3);
-  assert.strictEqual(h.engine.getPrescription(4, 1, h.now()).hvRange, undefined);
+  assert.strictEqual(h.engine.getPrescription(h.now()).hvRange, undefined);
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -4661,7 +4664,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     ]
   });
   assert.strictEqual(h.getState().hifzPhase, 4);
-  const rxPartialOnly = h.engine.getPrescription(4, 1, h.now());
+  const rxPartialOnly = h.engine.getPrescription(h.now());
   assert.strictEqual(rxPartialOnly.hvRange.dawnPart.startText, 'Hal. 1 Baris 2');
   assert.strictEqual(rxPartialOnly.hvRange.dawnPart.finishText, 'Hal. 1 Baris 5');
   assert.strictEqual(rxPartialOnly.hvRange.maghribPart.startText, 'Hal. 2 Baris 3');
@@ -4682,7 +4685,7 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
       ...[22, 23, 24, 25, 26, 27, 28].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxGap = h.engine.getPrescription(4, 1, h.now());
+  const rxGap = h.engine.getPrescription(h.now());
   assert.strictEqual(rxGap.hvRange.dawnPart.label, 'Juz 1 · halaman 1–4 & 6–11 + halaman 5');
   assert.ok(rxGap.hvRange.dawnPart.ayahRange.includes('halaman 5 · Baris 1–8'));
   assert.strictEqual(rxGap.hvRange.maghribPart.label, 'Juz 1 · halaman 12–21');
@@ -4849,7 +4852,7 @@ test('43. [REGRESI] Auto-Graduasi Mode 1-Juz ke priorJuzList saat Sabqi Kosong, 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.setInput('selSabaqTargetJuz', '29');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [30]);
-  assert.ok(h.ctx.getLVManzilContext().pool.includes(582) && h.ctx.getLVManzilContext().pool.includes(604));
+  assert.ok(h.ctx.getLVManzilContext(h.getState()).pool.includes(582) && h.ctx.getLVManzilContext(h.getState()).pool.includes(604));
 
   // 6. Uji checkbox dropdown: Pilih Semua, Uncheck manual tidak dipaksa re-add, & tutup klik luar
   h.click('priorJuzDropdownBtn');
@@ -5302,7 +5305,7 @@ test('46. [MUSHAF 15-BARIS] Sorotan Tepat 1/4 & 1/2 Halaman (Baris 1–4/5–8/9
     passManzilAndSabqiForTest(h);
     h.click('gatePassBtn');
     if (Object.prototype.hasOwnProperty.call(expectedPartialTrace, d)) {
-      const lv = h.ctx.getLVManzilContext();
+      const lv = h.ctx.getLVManzilContext(h.getState());
       assert.deepStrictEqual(
         Array.from(lv.partials).map((p) => ({ page: p.page, label: p.label })),
         expectedPartialTrace[d],
@@ -5816,7 +5819,7 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
       ...[34, 35, 36, 37, 38, 39].map((p, i) => tFullPages(h, p, p, 'sabqi', 5 - i))
     ]
   });
-  const lvOut = h.ctx.getLVManzilContext();
+  const lvOut = h.ctx.getLVManzilContext(h.getState());
   assert.ok(lvOut.pool.includes(24) && !lvOut.pool.includes(25) && lvOut.pool.includes(26) && lvOut.pool.includes(33));
   assert.ok(lvOut.partials.some((ps) => ps.page === 25 && ps.label === 'Baris 1–8'));
 
@@ -5853,7 +5856,7 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
       ...[5, 6, 7, 8, 9, 10, 11].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxP3Lead = h.engine.getPrescription(3, 1, h.now());
+  const rxP3Lead = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP3Lead.steps[0].startText, 'Hal. 1 Baris 2');
 
   h.engine.resetState({
@@ -5870,7 +5873,7 @@ test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Con
       ...[147, 148, 149, 150, 151, 152].map((p, i) => tFullPages(h, p, p, 'sabqi', 5 - i))
     ]
   });
-  const hvcMulti = h.ctx.getHVContext();
+  const hvcMulti = h.ctx.getHVContext(h.getState());
   const hvRosterMulti = h.ctx.getHighVolumeMemorizedJuzList(
     hvcMulti.fullPages, hvcMulti.partial, hvcMulti.priorList, hvcMulti.targetRange
   );
@@ -6071,7 +6074,7 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
   passManzilAndSabqiForTest(h, true);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().manzilCursor.value, 1);
-  assert.strictEqual(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).displayDay, 1);
+  assert.strictEqual(h.engine.getPrescription(h.now()).displayDay, 1);
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -6085,7 +6088,7 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
   passManzilAndSabqiForTest(h, true);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().manzilCursor.value, 22);
-  assert.strictEqual(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).displayDay, 1);
+  assert.strictEqual(h.engine.getPrescription(h.now()).displayDay, 1);
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -6100,12 +6103,12 @@ test('52. [REGRESI BUG PROGRESI] Sabqi Lintas Mode (BUG-SABQI-SWITCH), Wrap Hari
   passManzilAndSabqiForTest(h, true);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().manzilCursor.value, 21);
-  assert.strictEqual(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).displayDay, 3);
+  assert.strictEqual(h.engine.getPrescription(h.now()).displayDay, 3);
   h.setNow('2026-11-17T21:20:00+07:00');
   passManzilAndSabqiForTest(h, true);
   h.click('gatePassBtn');
   assert.strictEqual(h.getState().manzilCursor.value, 1);
-  assert.strictEqual(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).displayDay, 1);
+  assert.strictEqual(h.engine.getPrescription(h.now()).displayDay, 1);
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -7162,8 +7165,8 @@ test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sab
     const prevPhaseDay = before.phaseDay;
     const prevSabqiSnap = hSim.ctx.getSabqiUnits(before);
     const hadManzil = before.hifzPhase === 4
-      ? hSim.ctx.getHVContext().fullPages.length > 0
-      : hSim.ctx.getLVManzilContext().pool.length > 0;
+      ? hSim.ctx.getHVContext(before).fullPages.length > 0
+      : hSim.ctx.getLVManzilContext(before).pool.length > 0;
     const hadSabqi = prevSabqiSnap.length > 0;
 
     const wantManualStop = (d % 29 === 10);
@@ -7651,7 +7654,7 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
     }
 
     h.setNow(day0Ms + 7 * 86400000);
-    assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
+    assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).pool.length, 0);
     h.click('primaryActionBtn');
     h.click('dawnStepPassBtn');
     h.click('primaryActionBtn');
@@ -7669,7 +7672,7 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
     for (let c = 0; c < cycleDays; c += 1) {
       const curDayMs = day0Ms + (8 + c) * 86400000;
       h.setNow(curDayMs);
-      const rx = h.engine.getPrescription(3, h.getState().phaseDay, h.now());
+      const rx = h.engine.getPrescription(h.now());
       assert.strictEqual(rx.manzilSlice.passNo, c + 1);
       rx.manzilSlice.pages.forEach((p) => seenFirstCycle.add(p));
       h.click('primaryActionBtn');
@@ -7711,7 +7714,7 @@ test('59. [AUDIT PROGRESI FIRST-POOL & RESET-OVERFLOW] Matriks 20 Hari multi_pag
   });
   h.setNow(day0Ms + 86400000);
   assert.strictEqual(h.getState().manzilCursor.value, 1);
-  assert.deepStrictEqual(Array.from(h.engine.getPrescription(3, h.getState().phaseDay, h.now()).manzilSlice.pages), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepStrictEqual(Array.from(h.engine.getPrescription(h.now()).manzilSlice.pages), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   h.setNow(day0Ms);
   h.engine.resetState({
@@ -7953,10 +7956,10 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     priorJuzList: [],
     sabaqMode: 'one_page'
   });
-  const rxP3Empty = h.engine.getPrescription(3, 1, new Date('2026-12-06T05:10:00+07:00'));
+  const rxP3Empty = h.engine.getPrescription(new Date('2026-12-06T05:10:00+07:00'));
   assert.strictEqual(rxP3Empty.steps[0].label, '1. MANZIL (BELUM ADA)');
   assert.strictEqual(rxP3Empty.targetShort, 'Audit Minggu (Belum ada Manzil)');
-  const rxP3EmptyMon = h.engine.getPrescription(3, 1, new Date('2026-12-07T05:10:00+07:00'));
+  const rxP3EmptyMon = h.engine.getPrescription(new Date('2026-12-07T05:10:00+07:00'));
   assert.strictEqual(rxP3EmptyMon.targetShort, 'Halaman 1');
 
   h.engine.resetState({
@@ -7970,8 +7973,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
       ...[3, 4, 5, 6, 7, 8, 9].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  assert.strictEqual(h.ctx.getLVManzilContext().pool.length, 0);
-  const rxP3PartialOnly = h.engine.getPrescription(3, 1, h.now());
+  assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).pool.length, 0);
+  const rxP3PartialOnly = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP3PartialOnly.steps[0].label, '1. MANZIL (2 HALAMAN PARSIAL)');
   assert.ok(rxP3PartialOnly.targetShort.includes('+ Manzil Halaman 1 & 2'));
   assert.strictEqual(rxP3PartialOnly.targetShort.includes('Belum ada'), false);
@@ -7994,8 +7997,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
       ...[4, 5, 6, 7, 8, 9, 10].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext().pool), [2]);
-  const rxP3MixedGap = h.engine.getPrescription(3, 1, h.now());
+  assert.deepStrictEqual(Array.from(h.ctx.getLVManzilContext(h.getState()).pool), [2]);
+  const rxP3MixedGap = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP3MixedGap.steps[0].label, '1. MANZIL (1 HALAMAN)');
   assert.strictEqual(rxP3MixedGap.targetShort, 'Halaman 11 + Manzil Halaman 2 + halaman 1 & halaman 3');
   assert.strictEqual(rxP3MixedGap.steps[0].spans.length, 2);
@@ -8019,7 +8022,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
       ...[12, 13, 14, 15, 16, 17, 18].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxP3LeadOnly = h.engine.getPrescription(3, 1, h.now());
+  const rxP3LeadOnly = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP3LeadOnly.steps[0].spans.length, 2);
   assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), true);
 
@@ -8041,7 +8044,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     ],
     customRoutines: []
   });
-  const rxP3MagLead = h.engine.getPrescription(3, 1, h.now());
+  const rxP3MagLead = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP3MagLead.steps[0].spans.length, 2);
   assert.ok(rxP3MagLead.steps[0].cue.startsWith('Maghrib · '));
   assert.strictEqual(rxP3MagLead.maghribPart.spans.length, 2);
@@ -8069,7 +8072,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
       ...[22, 23, 24, 25, 26, 27, 28].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rxP4GapSpans = h.engine.getPrescription(4, 1, h.now());
+  const rxP4GapSpans = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP4GapSpans.steps[0].spans.length, 2);
   assert.strictEqual(rxP4GapSpans.steps[0].spans[0].finishText, 'Hal. 5 Baris 8');
   assert.strictEqual(rxP4GapSpans.steps[0].spans[1].startText, 'Hal. 6 Baris 1');
@@ -8092,7 +8095,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     ],
     customRoutines: []
   });
-  const rxP4MagInternal = h.engine.getPrescription(4, 1, h.now());
+  const rxP4MagInternal = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP4MagInternal.steps[0].spans.length, 1);
   assert.strictEqual(rxP4MagInternal.maghribPart.spans.length, 2);
   assert.strictEqual(rxP4MagInternal.maghribPart.spans[0].finishText, 'Hal. 15 Baris 4');
@@ -8119,8 +8122,8 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
           ...Array.from({ length: 7 }, (_, i) => tFullPages(h, poolSize + 1 + i, poolSize + 1 + i, 'sabqi', 6 - i))
         ]
       });
-      assert.strictEqual(h.ctx.getLVManzilContext().pool.length, gradPages.length);
-      const rxSplit = h.engine.getPrescription(3, 1, h.now());
+      assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).pool.length, gradPages.length);
+      const rxSplit = h.engine.getPrescription(h.now());
       const expectedDawnCount = Math.ceil(Math.min(poolSize, pace) / 2);
       assert.strictEqual(rxSplit.steps[0].label, `1. MANZIL (${expectedDawnCount} HALAMAN · SUBUH)`);
       splitLabelChecks += 1;
@@ -8135,10 +8138,10 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
     sabaqMode: 'one_page',
     memorizedUnits: [tFullPages(h, 1, 141, 'sabqi', 0)]
   });
-  const rxP4EmptySun = h.engine.getPrescription(4, 1, new Date('2026-12-06T05:10:00+07:00'));
+  const rxP4EmptySun = h.engine.getPrescription(new Date('2026-12-06T05:10:00+07:00'));
   assert.strictEqual(rxP4EmptySun.steps[0].label, '1. MANZIL (BELUM ADA)');
   assert.strictEqual(rxP4EmptySun.targetShort, 'Audit Minggu (Belum ada Manzil)');
-  const rxP4EmptyMon = h.engine.getPrescription(4, 1, new Date('2026-12-07T05:10:00+07:00'));
+  const rxP4EmptyMon = h.engine.getPrescription(new Date('2026-12-07T05:10:00+07:00'));
   assert.strictEqual(rxP4EmptyMon.targetShort, 'Halaman 142');
 
   h.setNow('2026-12-01T05:00:00+07:00');
@@ -8618,7 +8621,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
       tFullPages(h, 163, 163, 'sabqi', 0)
     ]
   });
-  const rxP4SinglePartial = h.engine.getPrescription(4, 1, h.now());
+  const rxP4SinglePartial = h.engine.getPrescription(h.now());
   assert.strictEqual(rxP4SinglePartial.hvRange.j1PartialNote, '');
   assert.strictEqual(rxP4SinglePartial.steps[0].cue, '');
   assert.strictEqual(rxP4SinglePartial.steps[0].startText, 'Hal. 162 Baris 1');
@@ -8641,7 +8644,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
       tFullPages(h, 164, 164, 'sabqi', 0)
     ]
   });
-  const rxP4MultiOnlyPartial = h.engine.getPrescription(4, 1, h.now());
+  const rxP4MultiOnlyPartial = h.engine.getPrescription(h.now());
   assert.deepStrictEqual(rxP4MultiOnlyPartial.steps[0].lineRanges, [
     { page: 162, startLine: 1, endLine: 8 },
     { page: 163, startLine: 1, endLine: 4 }
@@ -8680,7 +8683,7 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
       ...[22, 23, 24, 25, 26, 27, 28].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
     ]
   });
-  const rx2JuzTrail = h.engine.getPrescription(4, 1, h.now());
+  const rx2JuzTrail = h.engine.getPrescription(h.now());
   assert.strictEqual(rx2JuzTrail.steps[0].finishText, 'Hal. 21 Baris 8');
   assert.strictEqual(rx2JuzTrail.hvRange.j1PartialNote, '');
   assert.strictEqual(rx2JuzTrail.steps[0].cue, 'Maghrib · Juz 2 · Halaman 22–41.');
@@ -8715,8 +8718,8 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
     const beforeFrontier = h.ctx.deriveActiveFrontier(before);
     const isSundayAudit = new Date(dayStartMs).getDay() === 0 && !before.sundayNewSabaq;
     const hasManzil = before.hifzPhase === 4
-      ? h.ctx.getHVContext().fullPages.length > 0
-      : h.ctx.getLVManzilContext().pool.length > 0;
+      ? h.ctx.getHVContext(before).fullPages.length > 0
+      : h.ctx.getLVManzilContext(before).pool.length > 0;
     const prevSabqiSnap = h.ctx.getSabqiUnits(before);
     const hasSabqi = prevSabqiSnap.length > 0;
 
@@ -9100,7 +9103,7 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
 
     if (d === 8) {
       h.engine.setState({ manzilCursor: { kind: 'juz', value: 30 } });
-      const rx9 = h.engine.getPrescription(4, h.getState().phaseDay, h.now());
+      const rx9 = h.engine.getPrescription(h.now());
       assert.strictEqual(rx9.hvRange.firstJuz, 30);
       assert.strictEqual(rx9.hvRange.dawnPart.startText, 'Hal. 582 Baris 3');
       assert.ok(rx9.hvRange.dawnPart.lineRanges.every((r) => r.startLine >= 3));
@@ -9125,7 +9128,7 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
 
   const stAfter13 = h.getState();
   assert.strictEqual(h.ctx.getAllPartialPageSpans(stAfter13).some((p) => p.page === 582), false);
-  const hvCtx13 = h.ctx.getHVContext();
+  const hvCtx13 = h.ctx.getHVContext(h.getState());
   const juz30Roster = h.ctx.getHighVolumeMemorizedJuzList(
     hvCtx13.fullPages, hvCtx13.partial, hvCtx13.priorList, hvCtx13.targetRange
   ).find((j) => j.juz === 30);
@@ -9460,7 +9463,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
     ],
     customRoutines: []
   });
-  const rxHvPg1 = h.engine.getPrescription(4, 1, h.now());
+  const rxHvPg1 = h.engine.getPrescription(h.now());
   assert.strictEqual(rxHvPg1.hvRange.dawnPart.startText, 'Hal. 1 Baris 2');
   assert.strictEqual(rxHvPg1.hvRange.dawnPart.finishText, 'Hal. 1 Baris 5');
   assert.strictEqual(rxHvPg1.hvRange.maghribPart.startText, 'Hal. 1 Baris 6');
@@ -9587,7 +9590,7 @@ test('67. [AUDIT REFACTOR NUMERIC & PURE READS] Zero Regex Fallback, Pure Read/P
     hifzPhase: h.getState().hifzPhase,
     memorizedUnits: h.getState().memorizedUnits
   });
-  h.engine.getPrescription(4, 1, h.now(), 1);
+  h.engine.getPrescription(h.now(), 1);
   h.engine.getSchedule(new Date('2026-11-17T05:00:00+07:00'), 1, true);
   h.ctx.getPartialPageSpan(h.getState());
   h.ctx.getUnclampedGraduatedNewPage(h.getState());
@@ -9600,10 +9603,10 @@ test('67. [AUDIT REFACTOR NUMERIC & PURE READS] Zero Regex Fallback, Pure Read/P
     memorizedUnits: h.getState().memorizedUnits
   }), snapBeforeReads);
 
-  h.getState().manzilCursor = null;
-  const rxAhead = h.engine.getPrescription(4, 1, h.now(), 1);
+  const nullCursorState = { ...h.getState(), manzilCursor: null };
+  const rxAhead = h.ctx.getHifzPrescription(nullCursorState, h.now(), 1);
   assert.strictEqual(rxAhead.hvRange.firstJuz, 2);
-  assert.strictEqual(h.getState().manzilCursor, null);
+  assert.strictEqual(nullCursorState.manzilCursor, null);
 
   const crossGradUnits = h.ctx.normalizeMemorizedUnits([
     tAyahUnit(h, 1, 1, 65, 9, 'manzil', 7),
@@ -9670,7 +9673,7 @@ test('68. [REGRESI OVERLAP & MERGE HAL 1-2] Skenario Hal. 1-6 (Merge Hal. 1+2 Ba
   });
 
 
-  const rx = h.engine.getPrescription(3, 1, h.now());
+  const rx = h.engine.getPrescription(h.now());
   // Manzil: Hal. 1 (1-8) + Hal. 2 (3-6) sengaja digabung karena Hal. 2 adalah 8 baris dengan ayat pertama di Baris 3;
   // Hal. 3 (1-15) + Hal. 4 (1-8) digabung; Hal. 5 (1-8) dan Hal. 6 (5-8) TIDAK boleh muncul di Manzil.
   assert.strictEqual(rx.steps[0].spans.length, 2);
@@ -9679,7 +9682,7 @@ test('68. [REGRESI OVERLAP & MERGE HAL 1-2] Skenario Hal. 1-6 (Merge Hal. 1+2 Ba
   assert.strictEqual(rx.steps[0].spans[1].startText, 'Hal. 3 Baris 1');
   assert.strictEqual(rx.steps[0].spans[1].finishText, 'Hal. 4 Baris 8');
   assert.deepStrictEqual(Array.from(rx.manzilSlice.pages), [1, 3]);
-  assert.strictEqual(h.ctx.getLVManzilContext().partials.some((ps) => ps.page === 5 || ps.page === 6), false);
+  assert.strictEqual(h.ctx.getLVManzilContext(h.getState()).partials.some((ps) => ps.page === 5 || ps.page === 6), false);
 
   // Sabqi: hanya Hal. 5 (1-8) dan Hal. 6 (5-8)
   assert.strictEqual(rx.steps[1].spans.length, 2);
@@ -9731,7 +9734,7 @@ test('68. [REGRESI OVERLAP & MERGE HAL 1-2] Skenario Hal. 1-6 (Merge Hal. 1+2 Ba
       ...[154, 155, 156, 157, 158, 159].map((p, i) => tFullPages(h, p, p, 'sabqi', 5 - i))
     ]
   });
-  const hvCtx145 = h.ctx.getHVContext();
+  const hvCtx145 = h.ctx.getHVContext(h.getState());
   const hvRoster145 = h.ctx.getHighVolumeMemorizedJuzList(
     hvCtx145.fullPages, hvCtx145.partial, hvCtx145.priorList, hvCtx145.targetRange
   );

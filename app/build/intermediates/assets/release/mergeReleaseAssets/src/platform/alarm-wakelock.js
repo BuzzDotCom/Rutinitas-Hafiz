@@ -1,6 +1,5 @@
 import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
-import { appState } from '../state/store.js';
-import { saveState } from '../state/persistence.js';
+import { store } from '../state/store.js';
 
 export let audioCtx = null;
 
@@ -34,7 +33,8 @@ export function unlockAudioContext() {
 }
 
 export function playTimerClockChime(forceTest = false) {
-  if (!forceTest && !appState.timerAlarmEnabled) return;
+  const state = store.getState();
+  if (!forceTest && !(state && state.timerAlarmEnabled)) return;
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try { navigator.vibrate([180, 100, 180, 120, 320]); } catch (_) {}
   }
@@ -92,7 +92,8 @@ export async function syncWakeLock(shouldKeepAwake) {
       wakeLockPending = true;
       const sentinel = await navigator.wakeLock.request('screen');
       wakeLockPending = false;
-      const hasActive = appState && appState.blockTimers && Object.keys(appState.blockTimers).length > 0;
+      const stNow = store.getState();
+      const hasActive = stNow && stNow.blockTimers && Object.keys(stNow.blockTimers).length > 0;
       if (document.visibilityState !== 'visible' || !hasActive) {
         await sentinel.release();
         return;
@@ -110,29 +111,30 @@ export async function syncWakeLock(shouldKeepAwake) {
 }
 
 export function evaluateStartGatedAlarms(now) {
-  const entries = Object.entries(appState.blockTimers || {});
+  const state = store.getState();
+  const entries = Object.entries((state && state.blockTimers) || {});
   const hasAnyRunningTimer = entries.length > 0;
   syncWakeLock(hasAnyRunningTimer);
 
-  if (!appState.timerAlarmEnabled || !hasAnyRunningTimer) return;
+  if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;
 
-  let stateMutated = false;
+  const firedKeys = [];
   for (const [tKey, rec] of entries) {
     if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
     const alarmInstanceId = `${tKey}_${rec.startedAtMs}`;
     if (firedAlarmKeys.has(alarmInstanceId)) {
-      rec.alarmFired = true;
-      stateMutated = true;
+      firedKeys.push(tKey);
       continue;
     }
     const elapsedSecs = Math.floor((now.getTime() - rec.startedAtMs) / 1000);
     const durSecs = Number(rec.durSecs) || 0;
     if (durSecs > 0 && elapsedSecs >= durSecs) {
       firedAlarmKeys.add(alarmInstanceId);
-      rec.alarmFired = true;
-      stateMutated = true;
+      firedKeys.push(tKey);
       playTimerClockChime(false);
     }
   }
-  if (stateMutated) saveState(appState);
+  if (firedKeys.length > 0) {
+    store.dispatch({ type: 'MARK_ALARMS_FIRED', keys: firedKeys, meta: { skipNotify: true } });
+  }
 }

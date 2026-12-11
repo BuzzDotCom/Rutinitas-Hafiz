@@ -1,6 +1,5 @@
 import { minutesToHHMM } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES, PRAYER_METHODS } from '../state/constants.js';
-import { appState } from '../state/store.js';
 
 export function computeAstronomicalPrayerTimes(dateObj, lat, lon, methodKey = 'kemenag', tzOverride = null) {
   const d2r = (d) => (d * Math.PI) / 180;
@@ -71,14 +70,14 @@ export function computeAstronomicalPrayerTimes(dateObj, lat, lon, methodKey = 'k
   };
 }
 
-export function getActivePrayerTimes(dateObj = new Date()) {
-  const src = (appState && appState.prayerSource) || 'manual';
+export function getActivePrayerTimes(state, dateObj = new Date()) {
+  const src = (state && state.prayerSource) || 'manual';
   if (src === 'gps') {
-    const loc = (appState && appState.gpsLocation) || { lat: -6.9175, lon: 107.6191, tzOffsetHours: 7, hasFix: false };
+    const loc = (state && state.gpsLocation) || { lat: -6.9175, lon: 107.6191, tzOffsetHours: 7, hasFix: false };
     const tz = loc.hasFix ? null : (typeof loc.tzOffsetHours === 'number' ? loc.tzOffsetHours : 7);
-    return computeAstronomicalPrayerTimes(dateObj, loc.lat, loc.lon, (appState && appState.gpsMethod) || 'kemenag', tz);
+    return computeAstronomicalPrayerTimes(dateObj, loc.lat, loc.lon, (state && state.gpsMethod) || 'kemenag', tz);
   }
-  const m = (appState && appState.manualPrayerTimes) || {};
+  const m = (state && state.manualPrayerTimes) || {};
   return {
     subuh: m.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh,
     dzuhur: m.dzuhur || DEFAULT_MANUAL_PRAYER_TIMES.dzuhur,

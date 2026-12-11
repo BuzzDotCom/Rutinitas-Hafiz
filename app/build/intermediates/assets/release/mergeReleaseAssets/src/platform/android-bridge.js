@@ -1,4 +1,4 @@
-import { appState, lockScreenSurfaceEnabled, notificationSurfaceEnabled, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState } from '../state/store.js';
+import { store, lockScreenSurfaceEnabled, notificationSurfaceEnabled, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState } from '../state/store.js';
 import { dom } from '../ui/dom-refs.js';
 
 export function syncAndroidSurfacePreferences() {
@@ -38,9 +38,11 @@ export function syncAndroidSurfacePreferences() {
 }
 
 export function applyThemePreference() {
-  const preference = ['system', 'light', 'dark'].includes(appState.themePreference)
-    ? appState.themePreference
+  const state = store.getState();
+  const preference = state && ['system', 'light', 'dark'].includes(state.themePreference)
+    ? state.themePreference
     : 'system';
+
   let systemDark = false;
   const androidBridge = window.RutinitasAndroid;
   if (androidBridge && typeof androidBridge.isSystemDarkMode === 'function') {

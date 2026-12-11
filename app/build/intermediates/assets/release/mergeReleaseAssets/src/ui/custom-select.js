@@ -1,5 +1,10 @@
-import { uiHooks } from '../state/ui-hooks.js';
 import { dom } from './dom-refs.js';
+
+let priorJuzPopoverCloser = null;
+
+export function setPriorJuzPopoverCloser(fn) {
+  priorJuzPopoverCloser = typeof fn === 'function' ? fn : null;
+}
 
 /* Custom Select Dropdown Controller (Zero-Dependency, Synced 2-Arah dengan <select>) */
 export let activeCustomSelect = null;
@@ -213,7 +218,7 @@ export function enhanceAllCustomSelects() {
       const pjPop = document.getElementById('priorJuzPopover');
       if (pjPop && !pjPop.classList.contains('hidden')) {
         const insidePj = (pjPop.contains && pjPop.contains(ev.target))|| (dom.priorJuzDropdownBtn && dom.priorJuzDropdownBtn.contains && dom.priorJuzDropdownBtn.contains(ev.target));
-        if (!insidePj) uiHooks.closePriorJuzPopover();
+        if (!insidePj && priorJuzPopoverCloser) priorJuzPopoverCloser();
       }
     });
     document.addEventListener('keydown', (ev) => {
@@ -222,14 +227,14 @@ export function enhanceAllCustomSelects() {
     if (dom.drawerScrollBody) {
       dom.drawerScrollBody.addEventListener('scroll', () => {
         closeCustomSelectPopover();
-        uiHooks.closePriorJuzPopover();
+        if (priorJuzPopoverCloser) priorJuzPopoverCloser();
       }, { passive: true });
     }
     const quranScroll = document.getElementById('quranReaderScroll');
     if (quranScroll) quranScroll.addEventListener('scroll', () => closeCustomSelectPopover(), { passive: true });
     window.addEventListener('resize', () => {
       closeCustomSelectPopover();
-      uiHooks.closePriorJuzPopover();
+      if (priorJuzPopoverCloser) priorJuzPopoverCloser();
     });
   }
 }

@@ -342,17 +342,27 @@ export function validateScheduleBundle(bundle) {
             errors.push('hifzProgress.memorizedUnits maksimal memuat 7 entri status sabqi.');
           }
           if (errors.length === 0 && parsedUnits.length > 0) {
-            const normalized = normalizeMemorizedUnits(parsedUnits);
-            if (normalized.length !== parsedUnits.length) {
-              errors.push('hifzProgress.memorizedUnits tidak boleh tumpang tindih atau belum tergabung.');
-            } else {
-              for (let i = 1; i < parsedUnits.length; i += 1) {
-                const ka = getUnitSortKey(parsedUnits[i - 1]);
-                const kb = getUnitSortKey(parsedUnits[i]);
-                if (kb.lineIdx < ka.lineIdx || (kb.lineIdx === ka.lineIdx && kb.kindRank < ka.kindRank)) {
-                  errors.push('hifzProgress.memorizedUnits harus berurutan menaik.');
-                  break;
-                }
+            let outOfOrder = false;
+            for (let i = 1; i < parsedUnits.length; i += 1) {
+              const ka = getUnitSortKey(parsedUnits[i - 1]);
+              const kb = getUnitSortKey(parsedUnits[i]);
+              if (kb.lineIdx < ka.lineIdx || (kb.lineIdx === ka.lineIdx && kb.kindRank < ka.kindRank)) {
+                errors.push('hifzProgress.memorizedUnits harus berurutan menaik.');
+                outOfOrder = true;
+                break;
+              }
+            }
+            if (!outOfOrder) {
+              const normalized = normalizeMemorizedUnits(parsedUnits);
+              const unitsModified = normalized.length !== parsedUnits.length
+                || normalized.some((nu, i) => {
+                  const pu = parsedUnits[i];
+                  return !pu || nu.kind !== pu.kind || nu.status !== pu.status || nu.sabqiPasses !== pu.sabqiPasses
+                    || nu.startLineIdx !== pu.startLineIdx || nu.endLineIdx !== pu.endLineIdx
+                    || nu.startCum !== pu.startCum || nu.endCum !== pu.endCum;
+                });
+              if (unitsModified) {
+                errors.push('hifzProgress.memorizedUnits tidak boleh tumpang tindih atau belum tergabung.');
               }
             }
             if (errors.length === 0 && isPlainJsonObject(hp.targetRange)) {
