@@ -1,5 +1,6 @@
 import { getLocalDateString } from '../lib/time.js';
 import { MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './constants.js';
+import { createDefaultState, normalizeState, validateAndParseBundle } from './schema.js';
 import { fromGlobalLineIndex } from '../data/mushaf-line-map.js';
 import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore, cascadeSyncAfterBlockChildren } from '../domain/routine-model.js';
 import { parsePriorJuzList, normalizeTargetRange, normalizeTargetConfig, normalizeMemorizedUnits, insertMemorizedUnit, deriveActiveFrontier, describeCurrentSabaqUnit, rebuildMemorizedUnitsUpToFrontier, buildReadingCursorFromFrontier } from '../domain/sabaq-engine.js';
@@ -827,67 +828,36 @@ function reduceImportState(state, action) {
   const parsed = action.bundle;
   if (!parsed || typeof parsed !== 'object') return state;
   const now = action.now || new Date();
-  let next = { ...state };
+  const patch = action.parsedPatch
+    ? action.parsedPatch
+    : validateAndParseBundle(parsed, { getSabqiUnits }).statePatch;
+  if (!patch) return state;
 
-  const targetProfId = ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)
-    ? parsed.activeRoutineProfileId
-    : (next.activeRoutineProfileId || 'profile_1');
-  if (parsed.routineProfiles && typeof parsed.routineProfiles === 'object') {
+  let next = {
+    ...state,
+    ...patch,
+    manualPrayerTimes: patch.manualPrayerTimes
+      ? { ...(state.manualPrayerTimes || {}), ...patch.manualPrayerTimes }
+      : state.manualPrayerTimes,
+    gpsLocation: patch.gpsLocation
+      ? { ...(state.gpsLocation || {}), ...patch.gpsLocation }
+      : state.gpsLocation
+  };
+  const targetProfId = ROUTINE_PROFILE_IDS.includes(patch.activeRoutineProfileId)
+    ? patch.activeRoutineProfileId
+    : (state.activeRoutineProfileId || 'profile_1');
+  if (patch.routineProfiles) {
     next.activeRoutineProfileId = targetProfId;
     next.routineProfiles = normalizeRoutineProfilesMap(
-      parsed.routineProfiles,
-      Array.isArray(parsed.customRoutines) ? parsed.customRoutines : next.customRoutines,
+      patch.routineProfiles,
+      Array.isArray(patch.customRoutines) ? patch.customRoutines : next.customRoutines,
       targetProfId
     );
     next.customRoutines = next.routineProfiles[targetProfId].customRoutines.map(normalizeCustomRoutine);
-  } else if (Array.isArray(parsed.customRoutines)) {
-    if (ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)) {
-      next.activeRoutineProfileId = targetProfId;
-    }
-    next.customRoutines = parsed.customRoutines.map(normalizeCustomRoutine);
+  } else if (patch.customRoutines) {
+    next.activeRoutineProfileId = targetProfId;
+    next.customRoutines = patch.customRoutines.map(normalizeCustomRoutine);
     next = syncActiveRoutineProfileStore(next);
-  }
-
-  if (parsed.hifzProgress && typeof parsed.hifzProgress === 'object') {
-    const hp = parsed.hifzProgress;
-    if (typeof hp.hifzEnabled === 'boolean') next.hifzEnabled = hp.hifzEnabled;
-    next.phaseDay = (typeof hp.phaseDay === 'number' && Number.isInteger(hp.phaseDay)) ? Math.max(1, hp.phaseDay) : 1;
-    const hpCfg = normalizeTargetConfig(hp);
-    next.sabaqMode = hpCfg.sabaqMode;
-    next.targetRange = hpCfg.targetRange;
-    next.pagesPerDay = hpCfg.pagesPerDay;
-    next.ayahsPerDay = hpCfg.ayahsPerDay;
-    next.sundayNewSabaq = hpCfg.sundayNewSabaq;
-    next.memorizedUnits = Array.isArray(hp.memorizedUnits) ? normalizeMemorizedUnits(hp.memorizedUnits) : [];
-    next.readingCursor = hp.readingCursor ? { ...hp.readingCursor } : null;
-    next.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
-    if (typeof hp.sabaqManualFrozen === 'boolean') {
-      next.sabaqManualFrozen = hp.sabaqManualFrozen;
-    } else if (typeof hp.sabaqFrozen === 'boolean') {
-      next.sabaqManualFrozen = hp.sabaqFrozen;
-    } else {
-      next.sabaqManualFrozen = false;
-    }
-    next.sabaqFrozen = typeof hp.sabaqFrozen === 'boolean' ? hp.sabaqFrozen : next.sabaqManualFrozen;
-    next.lvMaghribEnabled = typeof hp.lvMaghribEnabled === 'boolean' ? hp.lvMaghribEnabled : false;
-    next.lvPace = (next.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
-    next.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay === 2 ? 2 : 1;
-    next.HighVolumeMaghribOn = next.HighVolumeJuzPerDay === 2 ? true : Boolean(hp.HighVolumeMaghribOn);
-    next.manzilCursor = hp.manzilCursor ? { ...hp.manzilCursor } : null;
-  }
-
-  if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
-    const ps = parsed.prayerSettings;
-    if (['manual', 'gps'].includes(ps.prayerSource)) next.prayerSource = ps.prayerSource;
-    else if (ps.prayerSource === 'fixed') next.prayerSource = 'manual';
-    if (ps.manualPrayerTimes) next.manualPrayerTimes = { ...next.manualPrayerTimes, ...ps.manualPrayerTimes };
-    if (ps.gpsLocation) next.gpsLocation = { ...next.gpsLocation, ...ps.gpsLocation };
-    if (PRAYER_METHODS[ps.gpsMethod]) next.gpsMethod = ps.gpsMethod;
-    if (Number.isFinite(Number(ps.subuhOffsetMins))) next.subuhOffsetMins = Number(ps.subuhOffsetMins);
-  }
-
-  if (parsed.appearanceSettings && ['system', 'light', 'dark'].includes(parsed.appearanceSettings.themePreference)) {
-    next.themePreference = parsed.appearanceSettings.themePreference;
   }
 
   next.completedDate = getLocalDateString(now);
@@ -903,7 +873,7 @@ function reduceImportState(state, action) {
   next.manzilMaghribPassedToday = false;
   next.sabqiDawnPassedToday = false;
   next.undoStack = [];
-  next = sanitizeLoadedState(next);
+  next = syncManzilAndCursorState(normalizeState(next));
   return { ...next, manzilCursor: normalizeManzilCursor(next) };
 }
 
@@ -1256,7 +1226,7 @@ export function reduce(state, action) {
     case 'RESET_ENGINE_STATE': {
       return action.fresh
         ? hydrateCanonicalState(JSON.parse(JSON.stringify(action.fresh)))
-        : getDefaultState();
+        : createDefaultState();
     }
 
     default:

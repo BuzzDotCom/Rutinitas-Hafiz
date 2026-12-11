@@ -1,15 +1,15 @@
 import { getLocalDateString } from './lib/time.js';
-import { SCHEMA_VERSION, ROUTINE_PROFILE_IDS } from './state/constants.js';
+import { ROUTINE_PROFILE_IDS } from './state/constants.js';
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
 import { quranMushafData, quranLoadPromise, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
 import { store, lockScreenSurfaceEnabled, notificationSurfaceEnabled, previewSubStep, activeSettingsCategory, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setActiveHifzListTabState, setSelectedScheduleDay, markSettingsPanelsDirty } from './state/store.js';
 import { syncActiveRoutineProfileStore } from './domain/routine-model.js';
-import { parsePriorJuzList, normalizeTargetRange, normalizeMemorizedUnits, deriveActiveFrontier, getTargetRangeFromJuzPreset, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
+import { normalizeTargetRange, deriveActiveFrontier, getTargetRangeFromJuzPreset, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
 import { getSabqiUnits } from './domain/sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getLVManzilSlice, getHighVolumeMemorizedJuzList, getHVContext, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
 import { buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
-import { validateScheduleBundle } from './state/bundle-io.js';
+import { validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
 import { applyThemePreference } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms } from './platform/alarm-wakelock.js';
@@ -785,40 +785,7 @@ document.getElementById('toggleUnifiedCommuteBtn').addEventListener('click', () 
 
 dom.exportScheduleBtn.addEventListener('click', () => {
   const syncedState = syncActiveRoutineProfileStore(store.getState());
-  const exportPayload = {
-    schemaVersion: SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    appearanceSettings: { themePreference: syncedState.themePreference || 'system' },
-    activeRoutineProfileId: syncedState.activeRoutineProfileId,
-    routineProfiles: syncedState.routineProfiles,
-    customRoutines: syncedState.customRoutines,
-    hifzProgress: {
-      hifzEnabled: Boolean(syncedState.hifzEnabled),
-      phaseDay: syncedState.phaseDay,
-      sabaqMode: syncedState.sabaqMode,
-      targetRange: normalizeTargetRange(syncedState.targetRange),
-      pagesPerDay: syncedState.pagesPerDay,
-      ayahsPerDay: syncedState.ayahsPerDay,
-      sundayNewSabaq: Boolean(syncedState.sundayNewSabaq),
-      memorizedUnits: normalizeMemorizedUnits(syncedState.memorizedUnits),
-      readingCursor: syncedState.readingCursor ? { ...syncedState.readingCursor } : null,
-      priorJuzList: parsePriorJuzList(syncedState.priorJuzList),
-      sabaqFrozen: syncedState.sabaqFrozen,
-      sabaqManualFrozen: Boolean(syncedState.sabaqManualFrozen),
-      lvPace: getActiveLVPace(syncedState),
-      lvMaghribEnabled: Boolean(syncedState.lvMaghribEnabled),
-      HighVolumeJuzPerDay: syncedState.HighVolumeJuzPerDay,
-      HighVolumeMaghribOn: syncedState.HighVolumeMaghribOn,
-      manzilCursor: syncedState.manzilCursor ? { ...syncedState.manzilCursor } : null
-    },
-    prayerSettings: {
-      prayerSource: syncedState.prayerSource,
-      manualPrayerTimes: syncedState.manualPrayerTimes,
-      gpsLocation: syncedState.gpsLocation,
-      gpsMethod: syncedState.gpsMethod,
-      subuhOffsetMins: syncedState.subuhOffsetMins
-    }
-  };
+  const exportPayload = buildExportBundle(syncedState, getActiveLVPace(syncedState));
   const filename = `rutin-schedule-${getLocalDateString()}.json`;
   if (window.RutinitasAndroid && typeof window.RutinitasAndroid.saveJson === 'function') {
     window.RutinitasAndroid.saveJson(filename, JSON.stringify(exportPayload, null, 2));
@@ -845,8 +812,8 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
-      const errors = validateScheduleBundle(parsed);
-      if (errors.length > 0) { showDrawerToast(`UPLOAD GAGAL: ${errors[0]}`); return; }
+      const result = validateAndParseBundle(parsed, { getSabqiUnits });
+      if (!result.ok) { showDrawerToast(`UPLOAD GAGAL: ${result.errors[0]}`); return; }
 
       setPreviewSubStep(0);
       setActiveSpanIndex(0);
@@ -856,7 +823,7 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
       setPendingNavToLastSpan(false);
       firedAlarmKeys.clear();
       syncWakeLock(false);
-      store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, now: new Date() });
+      store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, parsedPatch: result.statePatch, now: new Date() });
       showDrawerToast('JADWAL DIUPLOAD & TERVALIDASI');
     } catch (err) {
       showDrawerToast('KESALAHAN PARSING JSON');

@@ -1814,6 +1814,11 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
 
   const h2 = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
   const fi = h2.el('importScheduleFileInput');
+  const parsedExportCheck = h2.ctx.validateAndParseBundle(JSON.parse(exported), { getSabqiUnits: h2.ctx.getSabqiUnits });
+  assert.strictEqual(parsedExportCheck.ok, true);
+  assert.strictEqual(parsedExportCheck.errors.length, 0);
+  assert.ok(parsedExportCheck.statePatch && parsedExportCheck.statePatch.targetRange.targetJuz === 30);
+
   const badVectors = [
     '{broken',
     '[]',
@@ -1859,6 +1864,7 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
   fi.files = [{ _text: emptyBundle }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(h2.getState().manzilCursor, null);
+  assert.deepStrictEqual(h2.ctx.buildExportBundle(h2.getState(), h2.ctx.getActiveLVPace(h2.getState())).hifzProgress.manzilCursor, null);
 });
 test('09. Nol-migrasi v1-v9, tie-break updatedAt window.name vs localStorage, IndexedDB async hydration, content:// & QuotaExceededError', async () => {
   const hLegacyKeys = createAppHarness({
@@ -3946,7 +3952,7 @@ test('35. [REGRESI BUG-10, BUG-16] Impor JSON Parsial Tidak Membocorkan State La
     }
   });
   const fi = h.el('importScheduleFileInput');
-  const partialImport = JSON.stringify({
+  const partialImportObj = {
     schemaVersion: 10,
     hifzProgress: {
       phaseDay: 1,
@@ -3956,8 +3962,12 @@ test('35. [REGRESI BUG-10, BUG-16] Impor JSON Parsial Tidak Membocorkan State La
       HighVolumeJuzPerDay: 2,
       HighVolumeMaghribOn: false
     }
-  });
-  fi.files = [{ _text: partialImport }];
+  };
+  const partialParsed = h.ctx.validateAndParseBundle(partialImportObj, { getSabqiUnits: h.ctx.getSabqiUnits });
+  assert.strictEqual(partialParsed.ok, true);
+  assert.strictEqual(partialParsed.statePatch.HighVolumeMaghribOn, true);
+
+  fi.files = [{ _text: JSON.stringify(partialImportObj) }];
   fi.dispatchEvent({ type: 'change', target: fi });
 
   const st = h.getState();
@@ -10030,7 +10040,29 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
     { schemaVersion: 10, customRoutines: [{ id: 'a', title: 'A', anchor: { type: 'fixed', time: '09:00' }, daysOfWeek: [1, 1] }] }
   ];
 
+  const defFromSchema = hImp.ctx.createDefaultState();
+  assert.strictEqual(defFromSchema.schemaVersion, 10);
+  assert.strictEqual(defFromSchema.activeRoutineProfileId, 'profile_1');
+  const clampedFromSchema = hImp.ctx.normalizeState({
+    phaseDay: -5,
+    pagesPerDay: 999,
+    ayahsPerDay: 0,
+    subuhOffsetMins: 300,
+    HighVolumeJuzPerDay: 2,
+    HighVolumeMaghribOn: false,
+    themePreference: 'invalid_theme'
+  });
+  assert.strictEqual(clampedFromSchema.phaseDay, 1);
+  assert.strictEqual(clampedFromSchema.pagesPerDay, 20);
+  assert.strictEqual(clampedFromSchema.ayahsPerDay, 10);
+  assert.strictEqual(clampedFromSchema.subuhOffsetMins, 120);
+  assert.strictEqual(clampedFromSchema.HighVolumeMaghribOn, true);
+  assert.strictEqual(clampedFromSchema.themePreference, 'system');
+
   for (const bad of malformedBundles) {
+    const res = hImp.ctx.validateAndParseBundle(bad, { getSabqiUnits: hImp.ctx.getSabqiUnits });
+    assert.strictEqual(res.ok, false, `validateAndParseBundle harus menolak: ${JSON.stringify(bad)}`);
+    assert.ok(res.errors.length > 0 && typeof res.errors[0] === 'string' && res.errors[0].length > 0);
     fi.files = [{ _text: JSON.stringify(bad) }];
     fi.dispatchEvent({ type: 'change', target: fi });
     assert.ok(
@@ -10041,19 +10073,19 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
     assert.strictEqual(hImp.getState().customRoutines[0].id, 'keep_me');
   }
 
-  fi.files = [{
-    _text: JSON.stringify({
-      schemaVersion: 10,
-      activeRoutineProfileId: 'profile_2',
-      customRoutines: [],
-      hifzProgress: {
-        phaseDay: 1,
-        sabaqMode: 'one_page',
-        targetRange: defTr70,
-        memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 195, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
-      }
-    })
-  }];
+  const partialValidBundle = {
+    schemaVersion: 10,
+    activeRoutineProfileId: 'profile_2',
+    customRoutines: [],
+    hifzProgress: {
+      phaseDay: 1,
+      sabaqMode: 'one_page',
+      targetRange: defTr70,
+      memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 195, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
+    }
+  };
+  assert.strictEqual(hImp.ctx.validateAndParseBundle(partialValidBundle, { getSabqiUnits: hImp.ctx.getSabqiUnits }).ok, true);
+  fi.files = [{ _text: JSON.stringify(partialValidBundle) }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
   assert.strictEqual(hImp.getState().activeRoutineProfileId, 'profile_2');
@@ -10166,7 +10198,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, '>');
 });
 
-test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x 12 invarian = 600.000 cek + targetJuz + custom range + priorJuz + CRUD + reload)', () => {
+test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + mode + undo + resetToday + rollover 7 hari + reload)', () => {
   let seed = 0x5EED2026;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
   const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -10174,13 +10206,175 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
   let h = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
   const profs = ['profile_1', 'profile_2', 'profile_3'];
   const modes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
+  const targetJuzChoices = [0, 1, 2, 5, 8, 29, 30];
   const pSrcs = ['manual', 'gps'];
   const priors = [[], [30], [29, 30], [1, 2, 3, 4, 5, 6, 7, 8]];
 
+  const pageAyahLinePrefix = new Array(605).fill(0);
+  for (let pg = 1; pg <= 604; pg += 1) {
+    const b = h.ctx.getPageLineBounds(pg);
+    pageAyahLinePrefix[pg] = pageAyahLinePrefix[pg - 1] + (b.totalLines - b.firstAyahLine + 1);
+  }
+
+  const countPhysicalLines = (gS, gE) => {
+    const p1 = h.ctx.fromGlobalLineIndex(gS);
+    const p2 = h.ctx.fromGlobalLineIndex(gE);
+    if (p1.page === p2.page) return p2.line - p1.line + 1;
+    const b1 = h.ctx.getPageLineBounds(p1.page);
+    const b2 = h.ctx.getPageLineBounds(p2.page);
+    return (b1.totalLines - p1.line + 1)
+      + (pageAyahLinePrefix[p2.page - 1] - pageAyahLinePrefix[p1.page])
+      + (p2.line - b2.firstAyahLine + 1);
+  };
+
+  const assertStrictConservation = (step) => {
+    const st = h.getState();
+    const tr = st.targetRange;
+    const fr = h.ctx.deriveActiveFrontier(st);
+    const units = Array.isArray(st.memorizedUnits) ? st.memorizedUnits : [];
+
+    // 1. Structural & non-overlap checks across all memorizedUnits
+    let prevLineEnd = -1;
+    let prevAyahEnd = -1;
+    for (const u of units) {
+      if (u.kind === 'line') {
+        assert.ok(u.startLineIdx > prevLineEnd, `Step ${step}: overlap/out-of-order line unit`);
+        prevLineEnd = u.endLineIdx;
+      } else {
+        assert.ok(u.startCum > prevAyahEnd, `Step ${step}: overlap/out-of-order ayah unit`);
+        prevAyahEnd = u.endCum;
+      }
+    }
+
+    // 2. Projected Manzil ∩ Sabqi === ∅ (full pages, partial physical lines, partial ayahs)
+    const gradSet = new Set(h.ctx.getGraduatedFullPages(st));
+    const sabqiUnits = h.ctx.getSabqiUnits(st, tr);
+    const sabqiPageSet = h.ctx.getSabqiCoveredPageSet(units, tr);
+    const partials = h.ctx.getAllPartialPageSpans(st);
+
+    for (const gp of gradSet) {
+      assert.strictEqual(sabqiPageSet.has(gp), false, `Step ${step}: full page ${gp} in both Manzil and Sabqi`);
+    }
+    for (const ps of partials) {
+      assert.strictEqual(gradSet.has(ps.page), false, `Step ${step}: page ${ps.page} in both full Manzil and partial Manzil`);
+      const sabOnPg = sabqiUnits.filter((su) => {
+        const sp = h.ctx.getSabqiUnitPageSpan(su);
+        return sp.startPage <= ps.page && ps.page <= sp.endPage;
+      });
+      if (ps.from && ps.to) {
+        const psS = h.ctx.getCumulativeAyahIndex(ps.from.s, ps.from.a);
+        const psE = h.ctx.getCumulativeAyahIndex(ps.to.s, ps.to.a);
+        for (const su of sabOnPg) {
+          for (const sr of h.ctx.getSabqiUnitCumRanges(su)) {
+            assert.strictEqual(psS <= sr.endCum && sr.startCum <= psE, false,
+              `Step ${step}: partial ayah page ${ps.page} overlaps Sabqi`);
+          }
+        }
+      } else {
+        const psSL = h.ctx.getPartialStartLine(ps);
+        const psEL = h.ctx.getPartialEndLine(ps);
+        for (const su of sabOnPg) {
+          if (su.kind === 'line') {
+            const sr = (su.unitMode === 'one_page' || su.unitMode === 'multi_page')
+              ? { startLine: 1, endLine: h.ctx.getPageLineBounds(ps.page).totalLines }
+              : h.ctx.getSabqiUnitLineRange(su);
+            assert.strictEqual(psSL <= sr.endLine && sr.startLine <= psEL, false,
+              `Step ${step}: partial physical lines page ${ps.page} (${psSL}-${psEL}) overlap Sabqi (${sr.startLine}-${sr.endLine})`);
+          }
+        }
+      }
+    }
+
+    // 3. Exact Ayah Conservation inside TotalTargetScope: Manzil ∩ Sabqi === ∅ & Manzil ∪ Sabqi ∪ Unmemorized === TotalTargetScope
+    const scopeStartCum = st.sabaqMode === 'ayah'
+      ? h.ctx.getCumulativeAyahIndex(tr.startSurah, tr.startAyah)
+      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.startPage];
+    const scopeEndCum = st.sabaqMode === 'ayah'
+      ? h.ctx.getCumulativeAyahIndex(tr.endSurah, tr.endAyah)
+      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.endPage + 1] - 1;
+    const totalAyahScope = scopeEndCum - scopeStartCum + 1;
+
+    const rawManzilAyahs = [];
+    const rawSabqiAyahs = [];
+    for (const u of units) {
+      for (const [s, e] of h.ctx.getUnitCoveredAyahRanges(u, scopeStartCum, scopeEndCum)) {
+        if (u.status === 'manzil') rawManzilAyahs.push([s, e]);
+        else rawSabqiAyahs.push([s, e]);
+      }
+    }
+    const countDisjoint = (pairs) => {
+      pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let total = 0;
+      for (let i = 0; i < pairs.length; i += 1) {
+        if (i > 0) assert.ok(pairs[i][0] > pairs[i - 1][1], `Step ${step}: duplicated ayah range`);
+        total += (pairs[i][1] - pairs[i][0] + 1);
+      }
+      return total;
+    };
+    const manzilAyahCount = countDisjoint(rawManzilAyahs);
+    const sabqiAyahCount = countDisjoint(rawSabqiAyahs);
+
+    let mi = 0;
+    let si = 0;
+    while (mi < rawManzilAyahs.length && si < rawSabqiAyahs.length) {
+      const m = rawManzilAyahs[mi];
+      const s = rawSabqiAyahs[si];
+      assert.strictEqual(m[0] <= s[1] && s[0] <= m[1], false, `Step ${step}: Manzil ∩ Sabqi != ∅ in ayah space`);
+      if (m[1] < s[1]) mi += 1;
+      else si += 1;
+    }
+
+    const allAyahPairs = [...rawManzilAyahs, ...rawSabqiAyahs].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const mergedAyahs = [];
+    for (const [s, e] of allAyahPairs) {
+      const last = mergedAyahs[mergedAyahs.length - 1];
+      if (last && s <= last[1] + 1) last[1] = Math.max(last[1], e);
+      else mergedAyahs.push([s, e]);
+    }
+    assert.ok(mergedAyahs.length <= 1, `Step ${step}: interior ayah gap detected in TotalTargetScope`);
+    if (mergedAyahs.length === 1) {
+      assert.strictEqual(mergedAyahs[0][0], scopeStartCum, `Step ${step}: missing ayah prefix at start of TotalTargetScope`);
+    }
+    const unmemorizedAyahCount = totalAyahScope - (manzilAyahCount + sabqiAyahCount);
+    assert.ok(unmemorizedAyahCount >= 0);
+    assert.strictEqual(manzilAyahCount + sabqiAyahCount + unmemorizedAyahCount, totalAyahScope);
+
+    // 4. Exact Physical-Line Conservation inside TotalTargetScope: zero lost or duplicated lines
+    const totalLineScope = pageAyahLinePrefix[tr.endPage] - pageAyahLinePrefix[tr.startPage - 1];
+    const lineKindPairs = [];
+    const allLinePairs = [];
+    for (const u of units) {
+      for (const [s, e] of h.ctx.getUnitCoveredLineRanges(u, tr.startPage, tr.endPage)) {
+        if (u.kind === 'line') lineKindPairs.push([s, e]);
+        allLinePairs.push([s, e]);
+      }
+    }
+    lineKindPairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let i = 1; i < lineKindPairs.length; i += 1) {
+      assert.ok(lineKindPairs[i][0] > lineKindPairs[i - 1][1], `Step ${step}: duplicated physical line in line units`);
+    }
+    allLinePairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const mergedLines = [];
+    for (const [s, e] of allLinePairs) {
+      const last = mergedLines[mergedLines.length - 1];
+      if (last && h.ctx.areGlobalLinesContiguous(last[1], s)) last[1] = Math.max(last[1], e);
+      else mergedLines.push([s, e]);
+    }
+    assert.ok(mergedLines.length <= 1, `Step ${step}: interior physical-line gap detected in TotalTargetScope`);
+    const coveredLineCount = mergedLines.length === 1 ? countPhysicalLines(mergedLines[0][0], mergedLines[0][1]) : 0;
+    const unmemorizedLineCount = totalLineScope - coveredLineCount;
+    assert.ok(coveredLineCount >= 0 && unmemorizedLineCount >= 0);
+    assert.strictEqual(coveredLineCount + unmemorizedLineCount, totalLineScope);
+  };
+
   for (let step = 0; step < 50000; step += 1) {
     const r = rand();
-    if (r < 0.22) h.advanceMs(randInt(15, 180) * 60 * 1000);
-    else if (r < 0.44) {
+    if (r < 0.03) {
+      h.advanceMs(randInt(1, 7) * 86400000);
+      h.tick();
+    } else if (r < 0.22) {
+      h.advanceMs(randInt(15, 180) * 60 * 1000);
+    } else if (r < 0.44) {
       if (!h.el('dawnStepChoiceGroup').classList.contains('hidden')) {
         if (!h.el('dawnSpanNextBtn').classList.contains('hidden')) h.click('dawnSpanNextBtn');
         else if (rand() < 0.8 || h.el('dawnStepRepeatBtn').classList.contains('hidden')) h.click('dawnStepPassBtn');
@@ -10193,58 +10387,81 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
       }
     } else if (r < 0.56) {
       if (!h.el('gateActionGroup').classList.contains('hidden')) {
-        if (rand() < 0.7 || h.el('gateFailBtn').classList.contains('hidden')) h.click('gatePassBtn');
+        if (rand() < 0.72 || h.el('gateFailBtn').classList.contains('hidden')) h.click('gatePassBtn');
         else h.click('gateFailBtn');
       } else if (h.engine.getSelection(h.now()).block.id === 'presleep_gate'
           && !h.el('primaryActionBtn').classList.contains('hidden')
           && !h.el('primaryActionBtn').disabled) {
         h.click('primaryActionBtn');
       }
-    } else if (r < 0.66) {
+    } else if (r < 0.64) {
       if (!h.el('undoBtn').classList.contains('hidden')) h.click('undoBtn');
-    } else if (r < 0.86) {
+    } else if (r < 0.90) {
       const sub = rand();
-      if (sub < 0.16) {
+      if (sub < 0.14) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
         h.setInput('selRoutineProfile', profs[randInt(0, 2)]);
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.32) {
+      } else if (sub < 0.28) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
         if ((rand() < 0.5) !== h.getState().sabaqFrozen) h.click('sabaqFreezeToggleBtn');
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.48) {
+      } else if (sub < 0.44) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        if (rand() < 0.7) {
-          h.setInput('selSabaqTargetJuz', String([0, 1, 10, 30][randInt(0, 3)]));
-        } else {
-          const rs = randInt(1, 580);
-          const re = randInt(rs, Math.min(604, rs + 25));
-          h.setInput('inpSabaqRangeStart', String(rs));
-          h.setInput('inpSabaqRangeEnd', String(re));
+        const nextJuz = targetJuzChoices[randInt(0, targetJuzChoices.length - 1)];
+        h.setInput('selSabaqTargetJuz', String(nextJuz));
+        if (!h.el('confirmJuzSwitchOverlay').classList.contains('hidden')) {
+          h.click(rand() < 0.75 ? 'confirmJuzSwitchOkBtn' : 'confirmJuzSwitchCancelBtn');
         }
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.62) {
+      } else if (sub < 0.56) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
         h.click('priorJuzClearAllBtn');
         for (const j of priors[randInt(0, priors.length - 1)]) h.click(`priorJuzCheckbox_${j}`);
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.78) {
+      } else if (sub < 0.72) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-        h.setInput('selSabaqMode', modes[randInt(0, 4)]);
+        const nextMode = modes[randInt(0, modes.length - 1)];
+        h.setInput('selSabaqMode', nextMode);
+        if (nextMode === 'multi_page') h.setInput('inpSabaqPagesPerDay', String(randInt(1, 3)));
+        else if (nextMode === 'ayah') h.setInput('inpSabaqAyahsPerDay', String(randInt(1, 15)));
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-      } else if (sub < 0.90) {
+      } else if (sub < 0.86) {
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+        const curSt = h.getState();
+        const curTr = curSt.targetRange;
+        const curFr = h.ctx.deriveActiveFrontier(curSt);
+        if (!curFr.sabaqCompleted && !curFr.targetCompleted) {
+          if (curFr.mode === 'quarter_page' && curFr.subSlot > 0 && (curFr.currentPage === curTr.startPage || rand() < 0.4)) {
+            h.setInput('selSabaqQuarterSlot', String(randInt(0, curFr.subSlot - 1)));
+          } else if (curFr.mode === 'half_page' && curFr.subSlot > 0 && (curFr.currentPage === curTr.startPage || rand() < 0.4)) {
+            h.clickSelector('#sabaqHalfSlotRow .sslot-opt', (b) => b.getAttribute('data-sslot') === '0');
+          } else if (curFr.mode !== 'ayah' && curFr.currentPage > curTr.startPage) {
+            h.setInput('inpSabaqPage', String(randInt(curTr.startPage, curFr.currentPage - 1)));
+          } else if (curFr.mode === 'ayah' && curFr.currentPage > curTr.startPage) {
+            h.setInput('inpSabaqApproxPage', String(randInt(curTr.startPage, curFr.currentPage - 1)));
+          } else if (curFr.mode === 'ayah' && curFr.startAyah > curTr.startAyah) {
+            h.setInput('inpSabaqStartAyah', String(randInt(curTr.startAyah, curFr.startAyah - 1)));
+          } else if (curFr.mode === 'ayah' && curFr.surahNum > curTr.startSurah + (curTr.startAyah > 1 ? 1 : 0)) {
+            h.setInput('selSabaqSurah', String(randInt(curTr.startSurah + (curTr.startAyah > 1 ? 1 : 0), curFr.surahNum - 1)));
+          }
+        }
+        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+      } else if (sub < 0.93) {
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
         h.setInput('selPrayerSource', pSrcs[randInt(0, 1)]);
         h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
       } else {
-        h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-        if (h.getState().customRoutines.length < 4) {
-          h.click('openUnifiedBlockEditorBtn');
-          h.setInput('inpUnifiedTitle', `Fuzz ${step}`);
-          h.setInput('inpUnifiedFixedTime', `${String(randInt(7, 20)).padStart(2, '0')}:00`);
-          h.setInput('inpUnifiedWindowMins', String(randInt(15, 60)));
-          h.setInput('inpUnifiedTimerMins', '15');
-          h.click('saveUnifiedBlockBtn');
+        if (h.getState().customRoutines.length < 3 || rand() < 0.5) {
+          h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+          if (h.getState().customRoutines.length < 4) {
+            h.click('openUnifiedBlockEditorBtn');
+            h.setInput('inpUnifiedTitle', `Fuzz ${step}`);
+            h.setInput('inpUnifiedFixedTime', `${String(randInt(7, 20)).padStart(2, '0')}:00`);
+            h.setInput('inpUnifiedWindowMins', String(randInt(15, 60)));
+            h.setInput('inpUnifiedTimerMins', '15');
+            h.click('saveUnifiedBlockBtn');
+          }
         } else {
           h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
           h.click('resetTodayBtn');
@@ -10271,6 +10488,8 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
     assert.ok(st.targetRange.startPage >= 1 && st.targetRange.endPage <= 604 && st.targetRange.startPage <= st.targetRange.endPage);
     assert.ok(fr.currentPage >= st.targetRange.startPage && fr.currentPage <= st.targetRange.endPage);
     assert.ok(fr.surahNum >= 1 && fr.surahNum <= 114 && fr.startAyah >= 1 && fr.startAyah <= h.ctx.getSurahByNumber(fr.surahNum).ayahs);
+
+    assertStrictConservation(step);
 
     const sel = h.engine.getSelection(h.now());
     assert.ok(sel && sel.block && Number.isFinite(sel.targetSecs) && sel.targetSecs >= 0);

@@ -1,4 +1,5 @@
-import { STORAGE_KEY, WINDOW_NAME_PREFIX, SCHEMA_VERSION, IDB_DB_NAME, IDB_STORE_NAME } from './constants.js';
+import { STORAGE_KEY, WINDOW_NAME_PREFIX, IDB_DB_NAME, IDB_STORE_NAME } from './constants.js';
+import { isCanonicalSchemaObject } from './schema.js';
 import { store, markSettingsPanelsDirty, setStorageWarning, setIdbAvailable } from './store.js';
 import { syncActiveRoutineProfileStore } from '../domain/routine-model.js';
 import { rolloverIfNewDay, getDefaultState, hydrateCanonicalState } from '../domain/rollover.js';
@@ -29,25 +30,19 @@ export function writeBackupIDB(serialized) {
     .catch(() => {});
 }
 
-export function isCanonicalObject(obj) {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
-  if (obj.schemaVersion !== undefined && obj.schemaVersion !== null && Number(obj.schemaVersion) !== SCHEMA_VERSION) return false;
-  return true;
-}
-
 export function readCanonicalPersistedObject() {
   const candidates = [];
   try {
     const rawLocal = localStorage.getItem(STORAGE_KEY);
     if (rawLocal) {
       const obj = JSON.parse(rawLocal);
-      if (isCanonicalObject(obj)) candidates.push(obj);
+      if (isCanonicalSchemaObject(obj)) candidates.push(obj);
     }
   } catch (_) {}
   try {
     if (typeof window !== 'undefined' && typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) {
       const obj = JSON.parse(window.name.slice(WINDOW_NAME_PREFIX.length));
-      if (isCanonicalObject(obj)) candidates.push(obj);
+      if (isCanonicalSchemaObject(obj)) candidates.push(obj);
     }
   } catch (_) {}
 
@@ -111,7 +106,7 @@ export function restoreFromIndexedDBIfNeeded(onHydrated = null) {
         if (typeof idbRaw === 'string' && idbRaw.length > 2) {
           try {
             const parsed = JSON.parse(idbRaw);
-            if (!isCanonicalObject(parsed)) return;
+            if (!isCanonicalSchemaObject(parsed)) return;
             const idbHydrated = hydrateCanonicalState(parsed);
             const curState = store.getState();
             const curTs = Number(curState && curState.updatedAt) || 0;

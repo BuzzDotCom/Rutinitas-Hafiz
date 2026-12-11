@@ -1,5 +1,21 @@
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getJuzNumberForSurahAyah, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah, getSabaqJuzPresetPatch } from '../data/mushaf.js';
 import { getStaticPageLineBounds, getStaticLineBoundaryAyah, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
+import {
+  hasFiniteNumber,
+  parsePriorJuzTokens,
+  mergeSchemaCumRanges,
+  areSchemaLinesContiguous,
+  getSchemaUnitLineRanges,
+  getSchemaUnitAyahRanges,
+  getSchemaUnitSortKey,
+  subtractSchemaUnitCoverage,
+  canonicalizeMemorizedUnitList,
+  TARGET_RANGE_SCHEMA,
+  TARGET_CONFIG_SCHEMA,
+  MEMORIZED_UNIT_SCHEMA,
+  createDefaultFromSchema,
+  normalizeFromSchema
+} from '../state/schema.js';
 
 /**
  * ============================================================================
@@ -7,125 +23,23 @@ import { getStaticPageLineBounds, getStaticLineBoundaryAyah, findStaticAyahLine,
  * ============================================================================
  */
 export function parsePriorJuzList(raw) {
-  if (Array.isArray(raw)) {
-    return Array.from(new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30))).sort((a, b) => a - b);
-  }
-  if (typeof raw !== 'string') return [];
-  const out = new Set();
-  raw.split(/[,\s;]+/).forEach((tok) => {
-    const t = tok.trim();
-    if (!t) return;
-    const rangeMatch = t.match(/^(\d{1,2})[–-](\d{1,2})$/);
-    if (rangeMatch) {
-      const a = Math.max(1, Math.min(30, Number(rangeMatch[1])));
-      const b = Math.max(1, Math.min(30, Number(rangeMatch[2])));
-      for (let j = Math.min(a, b); j <= Math.max(a, b); j += 1) out.add(j);
-    } else {
-      const n = Number(t);
-      if (Number.isInteger(n) && n >= 1 && n <= 30) out.add(n);
-    }
-  });
-  return Array.from(out).sort((a, b) => a - b);
-}
-
-export function hasFiniteNumber(v) {
-  if (v === null || v === undefined || typeof v === 'boolean') return false;
-  if (typeof v === 'string' && !v.trim()) return false;
-  return Number.isFinite(Number(v));
+  return parsePriorJuzTokens(raw);
 }
 
 export function getDefaultTargetRange() {
-  return {
-    targetJuz: 0,
-    startPage: 1,
-    endPage: 604,
-    startSurah: 1,
-    startAyah: 1,
-    endSurah: 114,
-    endAyah: 6
-  };
+  return createDefaultFromSchema(TARGET_RANGE_SCHEMA);
 }
 
 export function getDefaultTargetConfig() {
-  return {
-    sabaqMode: 'half_page',
-    targetRange: getDefaultTargetRange(),
-    pagesPerDay: 2,
-    ayahsPerDay: 10,
-    sundayNewSabaq: false
-  };
+  return createDefaultFromSchema(TARGET_CONFIG_SCHEMA);
 }
 
 export function normalizeTargetRange(raw) {
-  const def = getDefaultTargetRange();
-  const src = (raw && typeof raw === 'object') ? raw : {};
-  const toFiniteNum = (v) => (hasFiniteNumber(v) ? Number(v) : null);
-  const isPosNum = (v) => {
-    const n = toFiniteNum(v);
-    return n !== null && n >= 1;
-  };
-  const cmpAyah = (s1, a1, s2, a2) => (s1 < s2 || (s1 === s2 && a1 < a2) ? -1 : (s1 > s2 || (s1 === s2 && a1 > a2) ? 1 : 0));
-
-  const hasExplicitRS = isPosNum(src.startPage);
-  const hasExplicitRE = isPosNum(src.endPage);
-  const hasExplicitTS = isPosNum(src.startSurah);
-  const hasExplicitTE = isPosNum(src.endSurah);
-
-  let startSurah = hasExplicitTS ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.startSurah)))) : def.startSurah;
-  let startAyah = def.startAyah;
-  if (hasExplicitTS) {
-    const rawSA = toFiniteNum(src.startAyah);
-    const maxSA = getSurahByNumber(startSurah).ayahs;
-    startAyah = Math.max(1, Math.min(maxSA, (rawSA !== null && rawSA >= 1) ? Math.round(rawSA) : 1));
-  }
-
-  let endSurah = hasExplicitTE ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.endSurah)))) : def.endSurah;
-  let endAyah = def.endAyah;
-  if (hasExplicitTE) {
-    const rawEA = toFiniteNum(src.endAyah);
-    const maxEA = getSurahByNumber(endSurah).ayahs;
-    endAyah = Math.max(1, Math.min(maxEA, (rawEA !== null && rawEA >= 1) ? Math.round(rawEA) : maxEA));
-  }
-
-  const inferredRS = (!hasExplicitRS && hasExplicitTS)
-    ? estimatePageForSurahAyah(startSurah, startAyah)
-    : (hasExplicitRS ? toFiniteNum(src.startPage) : 1);
-  const startPage = Math.max(1, Math.min(604, Math.round(inferredRS)));
-  const inferredRE = (!hasExplicitRE && hasExplicitTE)
-    ? estimatePageForSurahAyah(endSurah, endAyah)
-    : (hasExplicitRE ? toFiniteNum(src.endPage) : 604);
-  const endPage = Math.max(startPage, Math.min(604, Math.round(inferredRE)));
-
-  if (!hasExplicitTS) {
-    const edgeS = getPageEdgeAyah(startPage, 'start');
-    startSurah = edgeS.s;
-    startAyah = edgeS.a;
-  }
-  if (!hasExplicitTE) {
-    const edgeE = getPageEdgeAyah(endPage, 'end');
-    endSurah = edgeE.s;
-    endAyah = edgeE.a;
-  }
-  if (cmpAyah(startSurah, startAyah, endSurah, endAyah) > 0) {
-    startSurah = endSurah;
-    startAyah = endAyah;
-  }
-
-  const targetJuz = Math.max(0, Math.min(30, Math.round(toFiniteNum(src.targetJuz) || 0)));
-  return { targetJuz, startPage, endPage, startSurah, startAyah, endSurah, endAyah };
+  return normalizeFromSchema(TARGET_RANGE_SCHEMA, raw);
 }
 
 export function normalizeTargetConfig(raw) {
-  const def = getDefaultTargetConfig();
-  const src = (raw && typeof raw === 'object') ? raw : {};
-  const validModes = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
-  const rawMode = src.sabaqMode || src.mode;
-  const sabaqMode = validModes.includes(rawMode) ? rawMode : def.sabaqMode;
-  const pagesPerDay = Math.max(1, Math.min(20, Math.round((hasFiniteNumber(src.pagesPerDay) ? Number(src.pagesPerDay) : def.pagesPerDay) || 2)));
-  const ayahsPerDay = Math.max(1, Math.min(150, Math.round((hasFiniteNumber(src.ayahsPerDay) ? Number(src.ayahsPerDay) : def.ayahsPerDay) || 10)));
-  const sundayNewSabaq = Boolean(src.sundayNewSabaq);
-  const targetRange = normalizeTargetRange(src.targetRange ? src.targetRange : src);
-  return { sabaqMode, targetRange, pagesPerDay, ayahsPerDay, sundayNewSabaq };
+  return normalizeFromSchema(TARGET_CONFIG_SCHEMA, raw);
 }
 
 export function getTargetRangeFromJuzPreset(juzNumber) {
@@ -432,22 +346,7 @@ export function getPageLineCumRange(startPage, startLine, endPage, endLine) {
 }
 
 export function mergeCumRanges(ranges) {
-  if (!Array.isArray(ranges) || !ranges.length) return [];
-  const sorted = ranges
-    .filter((r) => r && Number.isFinite(r.startCum) && Number.isFinite(r.endCum) && r.startCum <= r.endCum)
-    .map((r) => ({ startCum: Math.max(0, Math.floor(r.startCum)), endCum: Math.min(6235, Math.floor(r.endCum)) }))
-    .sort((a, b) => a.startCum - b.startCum || a.endCum - b.endCum);
-  if (!sorted.length) return [];
-  const merged = [sorted[0]];
-  for (let i = 1; i < sorted.length; i += 1) {
-    const last = merged[merged.length - 1];
-    if (sorted[i].startCum <= last.endCum + 1) {
-      last.endCum = Math.max(last.endCum, sorted[i].endCum);
-    } else {
-      merged.push(sorted[i]);
-    }
-  }
-  return merged;
+  return mergeSchemaCumRanges(ranges);
 }
 
 export function getPartialSpanCumRanges(ps) {
@@ -582,13 +481,7 @@ export function getPartialEndLine(ps) {
 }
 
 export function areGlobalLinesContiguous(endIdxA, startIdxB) {
-  if (startIdxB <= endIdxA + 1) return true;
-  const pEnd = fromGlobalLineIndex(endIdxA);
-  const pStart = fromGlobalLineIndex(startIdxB);
-  if (pStart.page !== pEnd.page + 1) return false;
-  const bEnd = getPageLineBounds(pEnd.page);
-  const bStart = getPageLineBounds(pStart.page);
-  return pEnd.line >= bEnd.totalLines && pStart.line <= bStart.firstAyahLine;
+  return areSchemaLinesContiguous(endIdxA, startIdxB);
 }
 
 export function nextAyahLineAfter(lineIdx, maxLineIdx) {
@@ -657,296 +550,27 @@ export function formatMemorizedUnitShort(unit, includeCount = true) {
 }
 
 export function getUnitCoveredLineRanges(unit, minPage = 1, maxPage = 604) {
-  if (!unit || typeof unit !== 'object') return [];
-  const pMin = Math.max(1, Math.min(604, Math.round(Number(minPage) || 1)));
-  const pMax = Math.max(pMin, Math.min(604, Math.round(Number(maxPage) || 604)));
-  const minG = toGlobalLineIndex(pMin, getPageLineBounds(pMin).firstAyahLine);
-  const maxG = toGlobalLineIndex(pMax, getPageLineBounds(pMax).totalLines);
-  if (unit.kind === 'line') {
-    const s = Math.max(minG, unit.startLineIdx);
-    const e = Math.min(maxG, unit.endLineIdx);
-    return s <= e ? [[s, e]] : [];
-  }
-  if (unit.kind === 'ayah') {
-    const fRef = getSurahAyahFromCumIndex(unit.startCum);
-    const lRef = getSurahAyahFromCumIndex(unit.endCum);
-    const pFirst = Math.max(pMin, estimatePageForSurahAyah(fRef.s, fRef.a));
-    const pLast = Math.min(pMax, estimatePageForSurahAyah(lRef.s, lRef.a));
-    if (pFirst > pLast) return [];
-    const out = [];
-    for (let pg = pFirst; pg <= pLast; pg += 1) {
-      const bounds = getPageLineBounds(pg);
-      const pgStartCum = MUSHAF_PAGE_START_CUM[pg];
-      const pgEndCum = MUSHAF_PAGE_START_CUM[pg + 1] - 1;
-      const cStart = Math.max(unit.startCum, pgStartCum);
-      const cEnd = Math.min(unit.endCum, pgEndCum);
-      if (cStart > cEnd) continue;
-      let sLn;
-      if (cStart <= pgStartCum) {
-        sLn = bounds.firstAyahLine;
-      } else {
-        const prevRef = getSurahAyahFromCumIndex(cStart - 1);
-        const startRef = getSurahAyahFromCumIndex(cStart);
-        const prevEndLn = findStaticAyahLine(pg, prevRef.s, prevRef.a, false);
-        const curStartLn = findStaticAyahLine(pg, startRef.s, startRef.a, true);
-        sLn = (prevEndLn !== null && curStartLn !== null && prevEndLn === curStartLn)
-          ? curStartLn + 1
-          : (curStartLn !== null ? curStartLn : bounds.firstAyahLine);
-      }
-      let eLn;
-      if (cEnd >= pgEndCum) {
-        eLn = bounds.totalLines;
-      } else {
-        const endRef = getSurahAyahFromCumIndex(cEnd);
-        const nextRef = getSurahAyahFromCumIndex(cEnd + 1);
-        const curEndLn = findStaticAyahLine(pg, endRef.s, endRef.a, false);
-        const nextStartLn = findStaticAyahLine(pg, nextRef.s, nextRef.a, true);
-        eLn = (curEndLn !== null && nextStartLn !== null && curEndLn === nextStartLn)
-          ? curEndLn - 1
-          : (curEndLn !== null ? curEndLn : bounds.totalLines);
-      }
-      if (sLn <= eLn) {
-        const gS = toGlobalLineIndex(pg, sLn);
-        const gE = toGlobalLineIndex(pg, eLn);
-        if (out.length && areGlobalLinesContiguous(out[out.length - 1][1], gS)) {
-          out[out.length - 1][1] = Math.max(out[out.length - 1][1], gE);
-        } else {
-          out.push([gS, gE]);
-        }
-      }
-    }
-    return out;
-  }
-  return [];
+  return getSchemaUnitLineRanges(unit, minPage, maxPage);
 }
 
 export function getUnitCoveredAyahRanges(unit, minCum = 0, maxCum = 6235) {
-  if (!unit || typeof unit !== 'object') return [];
-  const lo = Math.max(0, Math.min(6235, Math.floor(Number(minCum) || 0)));
-  const hi = Math.max(lo, Math.min(6235, Math.floor(Number(maxCum) || 6235)));
-  if (unit.kind === 'ayah') {
-    const s = Math.max(lo, unit.startCum);
-    const e = Math.min(hi, unit.endCum);
-    return s <= e ? [[s, e]] : [];
-  }
-  if (unit.kind === 'line') {
-    const p1L1 = fromGlobalLineIndex(unit.startLineIdx);
-    const p2L2 = fromGlobalLineIndex(unit.endLineIdx);
-    const b1 = getStaticLineBoundaryAyah(p1L1.page, p1L1.line, true);
-    const b2 = getStaticLineBoundaryAyah(p2L2.page, p2L2.line, false);
-    if (!b1 || !b2) return [];
-    let c1 = getCumulativeAyahIndex(b1.s, b1.a);
-    const b1Start = findStaticAyahLine(p1L1.page, b1.s, b1.a, true);
-    if (p1L1.line > getPageLineBounds(p1L1.page).firstAyahLine && b1Start !== null && b1Start < p1L1.line) {
-      c1 += 1;
-    }
-    let c2 = getCumulativeAyahIndex(b2.s, b2.a);
-    const b2End = findStaticAyahLine(p2L2.page, b2.s, b2.a, false);
-    if (b2End !== null && b2End > p2L2.line) {
-      c2 -= 1;
-    }
-    const s = Math.max(lo, c1);
-    const e = Math.min(hi, c2);
-    return s <= e ? [[s, e]] : [];
-  }
-  return [];
+  return getSchemaUnitAyahRanges(unit, minCum, maxCum);
 }
 
 export function normalizeMemorizedUnit(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const maxGlobalLine = toGlobalLineIndex(604, getPageLineBounds(604).totalLines);
-  const isManzil = raw.status === 'manzil' || (hasFiniteNumber(raw.sabqiPasses) && Number(raw.sabqiPasses) >= 7);
-  const status = isManzil ? 'manzil' : 'sabqi';
-  const sabqiPasses = isManzil
-    ? 7
-    : (hasFiniteNumber(raw.sabqiPasses) ? Math.max(0, Math.min(6, Math.round(Number(raw.sabqiPasses)))) : 0);
-
-  if (raw.kind === 'line') {
-    if (!hasFiniteNumber(raw.startLineIdx) || !hasFiniteNumber(raw.endLineIdx)) return null;
-    let sIdx = Math.max(0, Math.min(maxGlobalLine, Math.round(Number(raw.startLineIdx))));
-    let eIdx = Math.max(0, Math.min(maxGlobalLine, Math.round(Number(raw.endLineIdx))));
-    if (sIdx > eIdx) return null;
-
-    const p1L1 = fromGlobalLineIndex(sIdx);
-    const b1 = getPageLineBounds(p1L1.page);
-    if (p1L1.line < b1.firstAyahLine) {
-      sIdx = toGlobalLineIndex(p1L1.page, b1.firstAyahLine);
-    }
-    const p2L2 = fromGlobalLineIndex(eIdx);
-    const b2 = getPageLineBounds(p2L2.page);
-    if (p2L2.line < b2.firstAyahLine) {
-      if (p2L2.page <= 1) return null;
-      const prevB = getPageLineBounds(p2L2.page - 1);
-      eIdx = toGlobalLineIndex(p2L2.page - 1, prevB.totalLines);
-    }
-    if (sIdx > eIdx) return null;
-
-    const normStart = fromGlobalLineIndex(sIdx);
-    const normEnd = fromGlobalLineIndex(eIdx);
-    const validLineModes = ['quarter_page', 'half_page', 'one_page', 'multi_page'];
-    let unitMode = validLineModes.includes(raw.unitMode) ? raw.unitMode : null;
-    if (!unitMode) {
-      if (normEnd.page > normStart.page) {
-        unitMode = 'multi_page';
-      } else {
-        const sb = getPageLineBounds(normStart.page);
-        if (normStart.line <= sb.firstAyahLine && normEnd.line >= sb.totalLines) unitMode = 'one_page';
-        else if ((normEnd.line - normStart.line + 1) >= 6) unitMode = 'half_page';
-        else unitMode = 'quarter_page';
-      }
-    }
-    return { kind: 'line', startLineIdx: sIdx, endLineIdx: eIdx, status, sabqiPasses, unitMode };
-  }
-
-  if (raw.kind === 'ayah') {
-    if (!hasFiniteNumber(raw.startCum) || !hasFiniteNumber(raw.endCum)) return null;
-    const sCum = Math.max(0, Math.min(6235, Math.round(Number(raw.startCum))));
-    const eCum = Math.max(0, Math.min(6235, Math.round(Number(raw.endCum))));
-    if (sCum > eCum) return null;
-    return { kind: 'ayah', startCum: sCum, endCum: eCum, status, sabqiPasses };
-  }
-
-  return null;
+  return normalizeFromSchema(MEMORIZED_UNIT_SCHEMA, raw);
 }
 
 export function getUnitSortKey(unit) {
-  if (!unit) return { lineIdx: 0, kindRank: 0, cum: 0 };
-  if (unit.kind === 'line') return { lineIdx: unit.startLineIdx, kindRank: 0, cum: 0 };
-  const fRef = getSurahAyahFromCumIndex(unit.startCum);
-  const pg = estimatePageForSurahAyah(fRef.s, fRef.a);
-  const ln = findStaticAyahLine(pg, fRef.s, fRef.a, true) || getPageLineBounds(pg).firstAyahLine;
-  return { lineIdx: toGlobalLineIndex(pg, ln), kindRank: 1, cum: unit.startCum };
+  return getSchemaUnitSortKey(unit);
 }
 
 export function subtractUnitCoverage(existingUnits, candidate) {
-  if (!candidate) return [];
-  const lineRangesClaimed = [];
-  const ayahRangesClaimed = [];
-  (existingUnits || []).forEach((u) => {
-    getUnitCoveredLineRanges(u, 1, 604).forEach((r) => lineRangesClaimed.push(r));
-    getUnitCoveredAyahRanges(u, 0, 6235).forEach((r) => ayahRangesClaimed.push(r));
-  });
-
-  if (candidate.kind === 'line') {
-    let rem = [[candidate.startLineIdx, candidate.endLineIdx]];
-    lineRangesClaimed.forEach(([s, e]) => {
-      rem = rem.flatMap((pair) => {
-        if (e < pair[0] || s > pair[1]) return [pair];
-        const parts = [];
-        if (pair[0] < s) parts.push([pair[0], s - 1]);
-        if (e < pair[1]) parts.push([e + 1, pair[1]]);
-        return parts;
-      });
-    });
-    return rem
-      .map(([s, e]) => {
-        const sP = fromGlobalLineIndex(s);
-        const eP = fromGlobalLineIndex(e);
-        const partialClip = (s !== candidate.startLineIdx || e !== candidate.endLineIdx) && sP.page === eP.page;
-        const unitMode = partialClip && (candidate.unitMode === 'one_page' || candidate.unitMode === 'multi_page')
-          ? 'quarter_page'
-          : candidate.unitMode;
-        return normalizeMemorizedUnit({
-          kind: 'line',
-          startLineIdx: s,
-          endLineIdx: e,
-          status: candidate.status,
-          sabqiPasses: candidate.sabqiPasses,
-          unitMode
-        });
-      })
-      .filter(Boolean);
-  }
-
-  if (candidate.kind === 'ayah') {
-    let rem = [[candidate.startCum, candidate.endCum]];
-    ayahRangesClaimed.forEach(([s, e]) => {
-      rem = rem.flatMap((pair) => {
-        if (e < pair[0] || s > pair[1]) return [pair];
-        const parts = [];
-        if (pair[0] < s) parts.push([pair[0], s - 1]);
-        if (e < pair[1]) parts.push([e + 1, pair[1]]);
-        return parts;
-      });
-    });
-    return rem
-      .map(([s, e]) => normalizeMemorizedUnit({
-        kind: 'ayah',
-        startCum: s,
-        endCum: e,
-        status: candidate.status,
-        sabqiPasses: candidate.sabqiPasses
-      }))
-      .filter(Boolean);
-  }
-  return [];
+  return subtractSchemaUnitCoverage(existingUnits, candidate);
 }
 
 export function normalizeMemorizedUnits(list) {
-  const rawList = Array.isArray(list) ? list : [];
-  const parsed = rawList.map(normalizeMemorizedUnit).filter(Boolean);
-  if (!parsed.length) return [];
-
-  // Beri prioritas yang sudah lebih matang ('manzil' > 'sabqi' passes lebih tinggi) agar tidak tertimpa duplikasi.
-  const indexed = parsed.map((u, idx) => ({ u, idx }));
-  indexed.sort((a, b) => (b.u.sabqiPasses - a.u.sabqiPasses) || (a.idx - b.idx));
-
-  const nonOverlapping = [];
-  indexed.forEach(({ u }) => {
-    const pieces = subtractUnitCoverage(nonOverlapping, u);
-    pieces.forEach((pc) => nonOverlapping.push(pc));
-  });
-
-  const mergeManzilList = (arr) => {
-    const manzilLines = arr.filter((u) => u.status === 'manzil' && u.kind === 'line').sort((a, b) => a.startLineIdx - b.startLineIdx);
-    const mergedLines = [];
-    manzilLines.forEach((cur) => {
-      const prev = mergedLines[mergedLines.length - 1];
-      if (prev && areGlobalLinesContiguous(prev.endLineIdx, cur.startLineIdx)) {
-        prev.endLineIdx = Math.max(prev.endLineIdx, cur.endLineIdx);
-        const sP = fromGlobalLineIndex(prev.startLineIdx);
-        const eP = fromGlobalLineIndex(prev.endLineIdx);
-        prev.unitMode = eP.page > sP.page ? 'multi_page' : (prev.startLineIdx === cur.startLineIdx ? prev.unitMode : 'one_page');
-      } else {
-        mergedLines.push({ ...cur });
-      }
-    });
-
-    const manzilAyahs = arr.filter((u) => u.status === 'manzil' && u.kind === 'ayah').sort((a, b) => a.startCum - b.startCum);
-    const mergedAyahs = [];
-    manzilAyahs.forEach((cur) => {
-      const prev = mergedAyahs[mergedAyahs.length - 1];
-      if (prev && cur.startCum <= prev.endCum + 1) {
-        prev.endCum = Math.max(prev.endCum, cur.endCum);
-      } else {
-        mergedAyahs.push({ ...cur });
-      }
-    });
-
-    const sabqis = arr.filter((u) => u.status === 'sabqi').map((u) => ({ ...u }));
-    return [...mergedLines, ...mergedAyahs, ...sabqis];
-  };
-
-  let combined = mergeManzilList(nonOverlapping);
-  const sabqis = combined.filter((u) => u.status === 'sabqi');
-  if (sabqis.length > 7) {
-    sabqis.sort((a, b) => {
-      if (b.sabqiPasses !== a.sabqiPasses) return b.sabqiPasses - a.sabqiPasses;
-      const ka = getUnitSortKey(a);
-      const kb = getUnitSortKey(b);
-      return ka.lineIdx - kb.lineIdx || ka.cum - kb.cum;
-    });
-    const excessCount = sabqis.length - 7;
-    const promoteSet = new Set(sabqis.slice(0, excessCount));
-    combined = mergeManzilList(combined.map((u) => (promoteSet.has(u) ? { ...u, status: 'manzil', sabqiPasses: 7 } : u)));
-  }
-
-  combined.sort((a, b) => {
-    const ka = getUnitSortKey(a);
-    const kb = getUnitSortKey(b);
-    return ka.lineIdx - kb.lineIdx || ka.kindRank - kb.kindRank || ka.cum - kb.cum;
-  });
-  return combined;
+  return canonicalizeMemorizedUnitList(list);
 }
 
 export function insertMemorizedUnit(existingUnits, newUnit) {
@@ -1722,28 +1346,6 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
   }
 
   const sabqiBackfill = buildBackfilledMemorizedUnits(targetF, 7);
-  const preSabqiLineIdx = (() => {
-    if (mode === 'ayah') {
-      if (sabqiBackfill.length > 0 && sabqiBackfill[0].kind === 'ayah') {
-        const ref = getSurahAyahFromCumIndex(sabqiBackfill[0].startCum);
-        const pg = Math.max(tr.startPage, estimatePageForSurahAyah(ref.s, ref.a));
-        const ln = findStaticAyahLine(pg, ref.s, ref.a, true) || getPageLineBounds(pg).firstAyahLine;
-        return toGlobalLineIndex(pg, ln);
-      }
-      const pg = Math.max(tr.startPage, estimatePageForSurahAyah(targetF.surahNum, targetF.startAyah));
-      const ln = findStaticAyahLine(pg, targetF.surahNum, targetF.startAyah, true) || getPageLineBounds(pg).firstAyahLine;
-      return toGlobalLineIndex(pg, ln);
-    }
-    if (sabqiBackfill.length > 0 && sabqiBackfill[0].kind === 'line') {
-      return sabqiBackfill[0].startLineIdx;
-    }
-    const bounds = getPageLineBounds(targetF.currentPage);
-    const divStart = (mode === 'quarter_page' || mode === 'half_page')
-      ? getPageDivisionLineRange(targetF.currentPage, mode, targetF.subSlot).startLine
-      : bounds.firstAyahLine;
-    return toGlobalLineIndex(targetF.currentPage, divStart);
-  })();
-
   const rStartG = toGlobalLineIndex(tr.startPage, getPageLineBounds(tr.startPage).firstAyahLine);
   const rEndG = toGlobalLineIndex(tr.endPage, getPageLineBounds(tr.endPage).totalLines);
   const rStartC = getCumulativeAyahIndex(tr.startSurah, tr.startAyah);
@@ -1765,17 +1367,51 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
   })();
   const cutCum = getCumulativeAyahIndex(targetF.surahNum, targetF.startAyah);
 
+  let preSabqiLineIdx = cutLineIdx;
+  let preSabqiCum = cutCum;
+  if (sabqiBackfill.length > 0) {
+    const firstSab = sabqiBackfill[0];
+    if (firstSab.kind === 'ayah') {
+      preSabqiCum = firstSab.startCum;
+      const lr = getUnitCoveredLineRanges(firstSab, tr.startPage, tr.endPage);
+      if (lr.length > 0) {
+        preSabqiLineIdx = lr[0][0];
+      } else {
+        const ref = getSurahAyahFromCumIndex(preSabqiCum);
+        const pg = Math.max(tr.startPage, estimatePageForSurahAyah(ref.s, ref.a));
+        const ln = findStaticAyahLine(pg, ref.s, ref.a, true) || getPageLineBounds(pg).firstAyahLine;
+        preSabqiLineIdx = toGlobalLineIndex(pg, ln);
+      }
+    } else {
+      preSabqiLineIdx = firstSab.startLineIdx;
+      const pPre = fromGlobalLineIndex(preSabqiLineIdx);
+      const bPre = getStaticLineBoundaryAyah(pPre.page, pPre.line, true) || getPageEdgeAyah(pPre.page, 'start');
+      let cPre = getCumulativeAyahIndex(bPre.s, bPre.a);
+      const bPreStart = findStaticAyahLine(pPre.page, bPre.s, bPre.a, true);
+      if (pPre.line > getPageLineBounds(pPre.page).firstAyahLine && bPreStart !== null && bPreStart < pPre.line) {
+        cPre += 1;
+      }
+      preSabqiCum = Math.max(rStartC, Math.min(cutCum, cPre));
+    }
+  }
+
   const preserved = [];
+  let lineUnitClippedInAyahMode = false;
   normalizeMemorizedUnits(existingUnits).forEach((u) => {
     if (u.kind === 'line') {
       if (u.endLineIdx < rStartG || u.startLineIdx > rEndG) {
         preserved.push(u);
         return;
       }
-      if (u.status !== 'manzil') return;
-      if (u.startLineIdx < preSabqiLineIdx) {
+      if (u.startLineIdx < preSabqiLineIdx && (u.status === 'manzil' || u.status === 'sabqi')) {
         const clippedEnd = Math.min(u.endLineIdx, preSabqiLineIdx - 1);
-        const norm = normalizeMemorizedUnit({ ...u, endLineIdx: clippedEnd });
+        if (mode === 'ayah' && u.endLineIdx >= preSabqiLineIdx) lineUnitClippedInAyahMode = true;
+        const norm = normalizeMemorizedUnit({
+          ...u,
+          status: 'manzil',
+          sabqiPasses: 7,
+          endLineIdx: clippedEnd
+        });
         if (norm) preserved.push(norm);
       }
     } else {
@@ -1783,22 +1419,20 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
         preserved.push(u);
         return;
       }
-      if (u.status !== 'manzil') return;
-      const preSabqiCum = sabqiBackfill.length > 0 && sabqiBackfill[0].kind === 'ayah'
-        ? sabqiBackfill[0].startCum
-        : cutCum;
-      if (u.startCum < preSabqiCum) {
+      if (u.startCum < preSabqiCum && (u.status === 'manzil' || u.status === 'sabqi')) {
         const clippedEnd = Math.min(u.endCum, preSabqiCum - 1);
-        const norm = normalizeMemorizedUnit({ ...u, endCum: clippedEnd });
+        const norm = normalizeMemorizedUnit({
+          ...u,
+          status: 'manzil',
+          sabqiPasses: 7,
+          endCum: clippedEnd
+        });
         if (norm) preserved.push(norm);
       }
     }
   });
 
   if (mode === 'ayah') {
-    const preSabqiCum = sabqiBackfill.length > 0 && sabqiBackfill[0].kind === 'ayah'
-      ? sabqiBackfill[0].startCum
-      : cutCum;
     if (preSabqiCum > rStartC) {
       const priorInRange = preserved.filter((u) => {
         if (u.kind === 'ayah') return u.endCum >= rStartC && u.startCum < preSabqiCum;
@@ -1809,20 +1443,20 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
         preserved.push({ kind: 'ayah', startCum: rStartC, endCum: preSabqiCum - 1, status: 'manzil', sabqiPasses: 7 });
       } else {
         let maxExistingPg = tr.startPage - 1;
+        let maxCoveredCum = rStartC - 1;
         priorInRange.forEach((u) => {
           if (u.kind === 'line') maxExistingPg = Math.max(maxExistingPg, fromGlobalLineIndex(u.endLineIdx).page);
           else {
             const ref = getSurahAyahFromCumIndex(u.endCum);
             maxExistingPg = Math.max(maxExistingPg, estimatePageForSurahAyah(ref.s, ref.a));
           }
+          getUnitCoveredAyahRanges(u, rStartC, preSabqiCum - 1).forEach(([, eC]) => {
+            if (eC > maxCoveredCum) maxCoveredCum = eC;
+          });
         });
         const preStartPg = estimatePageForSurahAyah(getSurahAyahFromCumIndex(preSabqiCum).s, getSurahAyahFromCumIndex(preSabqiCum).a);
-        if (maxExistingPg < preStartPg - 1) {
-          const fillEdge = getPageEdgeAyah(maxExistingPg + 1, 'start');
-          const fillCum = Math.max(rStartC, getCumulativeAyahIndex(fillEdge.s, fillEdge.a));
-          if (fillCum < preSabqiCum) {
-            preserved.push({ kind: 'ayah', startCum: fillCum, endCum: preSabqiCum - 1, status: 'manzil', sabqiPasses: 7 });
-          }
+        if ((maxExistingPg < preStartPg - 1 || lineUnitClippedInAyahMode) && maxCoveredCum < preSabqiCum - 1) {
+          preserved.push({ kind: 'ayah', startCum: maxCoveredCum + 1, endCum: preSabqiCum - 1, status: 'manzil', sabqiPasses: 7 });
         }
       }
     }
@@ -1844,25 +1478,31 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
       if (normFill) preserved.push(normFill);
     } else {
       let maxExistingPg = tr.startPage - 1;
+      let maxCoveredLineIdx = rStartG - 1;
       priorInRange.forEach((u) => {
         if (u.kind === 'line') maxExistingPg = Math.max(maxExistingPg, fromGlobalLineIndex(u.endLineIdx).page);
         else {
           const ref = getSurahAyahFromCumIndex(u.endCum);
           maxExistingPg = Math.max(maxExistingPg, estimatePageForSurahAyah(ref.s, ref.a));
         }
+        getUnitCoveredLineRanges(u, tr.startPage, tr.endPage).forEach(([, eL]) => {
+          if (eL <= preSabqiLineIdx - 1 && eL > maxCoveredLineIdx) maxCoveredLineIdx = eL;
+        });
       });
       const preStartPg = fromGlobalLineIndex(preSabqiLineIdx).page;
       if (maxExistingPg < preStartPg - 1) {
-        const fillStartG = toGlobalLineIndex(maxExistingPg + 1, getPageLineBounds(maxExistingPg + 1).firstAyahLine);
-        const normFill = normalizeMemorizedUnit({
-          kind: 'line',
-          startLineIdx: fillStartG,
-          endLineIdx: preSabqiLineIdx - 1,
-          status: 'manzil',
-          sabqiPasses: 7,
-          unitMode: 'multi_page'
-        });
-        if (normFill) preserved.push(normFill);
+        const fillStartG = nextAyahLineAfter(maxCoveredLineIdx, preSabqiLineIdx - 1);
+        if (fillStartG !== null && fillStartG <= preSabqiLineIdx - 1) {
+          const normFill = normalizeMemorizedUnit({
+            kind: 'line',
+            startLineIdx: fillStartG,
+            endLineIdx: preSabqiLineIdx - 1,
+            status: 'manzil',
+            sabqiPasses: 7,
+            unitMode: 'multi_page'
+          });
+          if (normFill) preserved.push(normFill);
+        }
       }
     }
   }
@@ -1875,7 +1515,7 @@ export function rebuildMemorizedUnitsUpToFrontier(existingUnits, stateOrConfig, 
       return u.endLineIdx < cutLineIdx;
     }
     if (u.endCum < rStartC || u.startCum > rEndC) return true;
-    return mode === 'ayah' ? u.endCum < cutCum : true;
+    return u.endCum < cutCum;
   });
 }
 

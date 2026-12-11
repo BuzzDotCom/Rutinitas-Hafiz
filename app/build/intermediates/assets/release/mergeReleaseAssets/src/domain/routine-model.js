@@ -1,111 +1,38 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
 import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
+import {
+  ANCHOR_SCHEMA,
+  SCHEDULE_BLOCK_SCHEMA,
+  CUSTOM_ROUTINE_SCHEMA,
+  ROUTINE_PROFILES_SCHEMA,
+  STATE_FIELDS,
+  createDefaultFromSchema,
+  normalizeFromSchema
+} from '../state/schema.js';
 
 export function normalizeAnchor(rawBlock) {
   const a = (rawBlock && rawBlock.anchor && typeof rawBlock.anchor === 'object') ? rawBlock.anchor : {};
-  if (a.type === 'prayer') {
-    const validPrayers = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
-    const prayer = validPrayers.includes(a.prayer) ? a.prayer : 'dzuhur';
-    const offsetMins = Number.isFinite(Number(a.offsetMins))
-      ? Math.max(-120, Math.min(240, Math.round(Number(a.offsetMins))))
-      : 0;
-    return { type: 'prayer', prayer, offsetMins };
-  }
-  if (a.type === 'after_block') {
-    const blockId = typeof a.blockId === 'string' && a.blockId.trim() ? a.blockId.trim() : 'primary_hifz';
-    const offsetMins = Number.isFinite(Number(a.offsetMins)) ? Math.max(0, Math.min(240, Math.round(Number(a.offsetMins)))) : 10;
-    return { type: 'after_block', blockId, offsetMins };
-  }
-  const t = typeof a.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : '09:00';
-  return { type: 'fixed', time: t };
+  return normalizeFromSchema(ANCHOR_SCHEMA, a);
 }
 
 export function normalizeScheduleBlock(raw, fallbackLayer = 'custom') {
-  const b = raw && typeof raw === 'object' ? raw : {};
-  const anchor = normalizeAnchor(b);
-  let winMins = Number(b.windowMins);
-  if (!Number.isFinite(winMins) || winMins <= 0) winMins = 30;
-  winMins = Math.max(5, Math.min(480, Math.round(winMins)));
-
-  let durMins = Number(b.durationMins);
-  if (!Number.isFinite(durMins) || durMins <= 0) durMins = winMins;
-  durMins = Math.max(1, Math.min(winMins, Math.round(durMins)));
-
-  const isCommute = Boolean(b.isCommute);
-  const validPolicies = ['shift', 'skip_if_busy', 'strict'];
-  const isFlexible = isCommute ? false : (typeof b.isFlexible === 'boolean' ? b.isFlexible : false);
-  const conflictPolicy = isCommute
-    ? 'strict'
-    : (validPolicies.includes(b.conflictPolicy) ? b.conflictPolicy : (isFlexible ? 'shift' : 'strict'));
-  const startGated = isCommute
-    ? false
-    : (typeof b.startGated === 'boolean' ? b.startGated : isFlexible);
-  const includeHifzTarget = isCommute ? false : Boolean(b.includeHifzTarget);
-
-  return {
-    id: (typeof b.id === 'string' && b.id.trim()) ? b.id.trim() : `blk_${Math.random().toString(36).slice(2, 8)}`,
-    title: (typeof b.title === 'string' && b.title.trim()) ? b.title.trim() : 'Aktivitas Tanpa Judul',
-    protocol: typeof b.protocol === 'string' ? b.protocol : '',
-    anchor,
-    windowMins: winMins,
-    durationMins: durMins,
-    isFlexible,
-    startGated,
-    includeHifzTarget,
-    isCommute,
-    conflictPolicy,
-    layer: b.layer || fallbackLayer
-  };
+  return normalizeFromSchema(SCHEDULE_BLOCK_SCHEMA, raw, { fallbackLayer });
 }
 
 export function normalizeCustomRoutine(raw) {
-  const base = normalizeScheduleBlock(raw, 'custom');
-  const days = Array.isArray(raw && raw.daysOfWeek)
-    ? raw.daysOfWeek.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-    : [0, 1, 2, 3, 4, 5, 6];
-  return {
-    ...base,
-    layer: 'custom',
-    daysOfWeek: days.length ? Array.from(new Set(days)).sort() : [0, 1, 2, 3, 4, 5, 6],
-    enabled: raw && typeof raw.enabled === 'boolean' ? raw.enabled : true
-  };
+  return normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, raw);
 }
 
 export function getDefaultRoutineProfiles(initialProfile1Routines = DEFAULT_CUSTOM_ROUTINES) {
-  return {
-    profile_1: { name: 'Profil 1', customRoutines: (initialProfile1Routines || []).map(normalizeCustomRoutine) },
-    profile_2: { name: 'Profil 2', customRoutines: [] },
-    profile_3: { name: 'Profil 3', customRoutines: [] }
-  };
+  return normalizeFromSchema(ROUTINE_PROFILES_SCHEMA, null, { initialProfile1Routines });
 }
 
 export function normalizeRoutineProfilesMap(rawProfiles, fallbackActiveRoutines, activeId = 'profile_1') {
-  const defaults = getDefaultRoutineProfiles(fallbackActiveRoutines);
-  if (!rawProfiles || typeof rawProfiles !== 'object' || Array.isArray(rawProfiles)) {
-    return defaults;
-  }
-  const out = {};
-  ROUTINE_PROFILE_IDS.forEach((pid, idx) => {
-    const rawP = rawProfiles[pid];
-    if (rawP && typeof rawP === 'object' && Array.isArray(rawP.customRoutines)) {
-      out[pid] = {
-        name: typeof rawP.name === 'string' && rawP.name.trim() ? rawP.name.trim() : `Profil ${idx + 1}`,
-        customRoutines: rawP.customRoutines.map(normalizeCustomRoutine)
-      };
-    } else if (pid === activeId && Array.isArray(fallbackActiveRoutines)) {
-      out[pid] = {
-        name: `Profil ${idx + 1}`,
-        customRoutines: fallbackActiveRoutines.map(normalizeCustomRoutine)
-      };
-    } else {
-      out[pid] = defaults[pid];
-    }
-  });
-  return out;
+  return normalizeFromSchema(ROUTINE_PROFILES_SCHEMA, rawProfiles, { fallbackActiveRoutines, activeId });
 }
 
 export function cloneDefaultCustomRoutines() {
-  return JSON.parse(JSON.stringify(DEFAULT_CUSTOM_ROUTINES)).map(normalizeCustomRoutine);
+  return createDefaultFromSchema(STATE_FIELDS.customRoutines);
 }
 
 export function syncActiveRoutineProfileStore(stateObj) {
