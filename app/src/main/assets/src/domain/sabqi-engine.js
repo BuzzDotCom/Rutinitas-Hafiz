@@ -1,7 +1,7 @@
 import { getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getJuzNumberForPage } from '../data/mushaf.js';
 import { getStaticPageLineBounds, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
 import { appState } from '../state/store.js';
-import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, mergeCumRanges, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, normalizeMemorizedUnit, normalizeMemorizedUnits, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
+import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, mergeCumRanges, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, normalizeMemorizedUnit, normalizeMemorizedUnits, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
 
 function resolveUnitsAndScope(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
   const isStateObj = stateOrUnits && !Array.isArray(stateOrUnits) && typeof stateOrUnits === 'object';
@@ -78,18 +78,9 @@ export function getSabqiUnits(stateOrUnits, targetRangeOverride = null, frontier
   const tStartCum = getCumulativeAyahIndex(targetRange.startSurah, targetRange.startAyah);
   const tEndCum = getCumulativeAyahIndex(targetRange.endSurah, targetRange.endAyah);
   const isTargetDone = Boolean(frontier.sabaqCompleted || frontier.targetCompleted);
-  const fLineIdx = isTargetDone
-    ? toGlobalLineIndex(604, getPageLineBounds(604).totalLines) + 1
-    : toGlobalLineIndex(
-        frontier.currentPage,
-        (frontier.mode === 'quarter_page' || frontier.mode === 'half_page')
-          ? Math.max(1, getSabqiUnitLineRange({
-              kind: 'line',
-              startLineIdx: toGlobalLineIndex(frontier.currentPage, 1),
-              endLineIdx: toGlobalLineIndex(frontier.currentPage, 1)
-            }).startLine)
-          : 1
-      );
+  const fEndLine = (frontier.mode === 'quarter_page' || frontier.mode === 'half_page')
+    ? getPageDivisionLineRange(frontier.currentPage, frontier.mode, frontier.subSlot).endLine
+    : 1;
   const fCum = getCumulativeAyahIndex(frontier.surahNum, frontier.startAyah);
 
   const filtered = units.filter((u) => {
@@ -115,7 +106,7 @@ export function getSabqiUnits(stateOrUnits, targetRangeOverride = null, frontier
         return false;
       } else if (p1L1.page === frontier.currentPage) {
         if (frontier.mode === 'one_page' || frontier.mode === 'multi_page') return true;
-        if (u.startLineIdx >= fLineIdx && p2L2.line >= getStaticPageLineBounds(p1L1.page).totalLines) return false;
+        if (p2L2.line >= fEndLine) return false;
       }
     }
     return true;
