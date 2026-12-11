@@ -1,4 +1,31 @@
 -- Merging decision tree log ---
+application
+INJECTED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:29:5-63:19
+	android:extractNativeLibs
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:35:9-42
+	android:supportsRtl
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:34:9-35
+	android:appComponentFactory
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:39:9-77
+	android:label
+		INJECTED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:31:9-35
+	android:fullBackupContent
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:36:9-54
+	android:roundIcon
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:9-48
+	android:icon
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:32:9-43
+	android:allowBackup
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:33:9-36
+	android:theme
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:30:9-40
+	android:enableOnBackInvokedCallback
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:41:9-51
+	android:dataExtractionRules
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:40:9-65
+	android:usesCleartextTraffic
+		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:9-45
 manifest
 ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:2:1-64:12
 INJECTED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:2:1-64:12
@@ -85,32 +112,6 @@ uses-permission#android.permission.SYSTEM_ALERT_WINDOW
 ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:28:5-77
 	android:name
 		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:28:22-75
-application
-ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:29:5-63:19
-	android:extractNativeLibs
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:35:9-42
-	android:supportsRtl
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:34:9-35
-	android:label
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:31:9-41
-	android:appComponentFactory
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:39:9-77
-	android:fullBackupContent
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:36:9-54
-	android:roundIcon
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:9-48
-	android:icon
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:32:9-43
-	android:allowBackup
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:33:9-36
-	android:theme
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:30:9-40
-	android:enableOnBackInvokedCallback
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:41:9-51
-	android:dataExtractionRules
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:40:9-65
-	android:usesCleartextTraffic
-		ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:9-45
 activity#com.rutinitas.hafiz.MainActivity
 ADDED from /home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:42:9-52:20
 	android:launchMode

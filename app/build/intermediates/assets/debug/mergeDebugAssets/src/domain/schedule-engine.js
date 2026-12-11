@@ -1,16 +1,13 @@
 import { toMinutes, minutesToHHMM, getLocalDateString } from '../lib/time.js';
 import { PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS } from '../state/constants.js';
-import { appState, withAppState } from '../state/store.js';
 import { normalizeCustomRoutine, getActiveCustomRoutinesForDay, resolveAnchorStartMins, blocksOverlap, getAfterBlockDescendantIds, getEffectiveRoutineDisplay } from './routine-model.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
-import { normalizeSabaqState } from './sabaq-engine.js';
-import { getValidSabqiHistory } from './sabqi-engine.js';
+import { deriveActiveFrontier } from './sabaq-engine.js';
+import { getSabqiUnits } from './sabqi-engine.js';
 import { resolveAutoHifzPhase, getMaghribManzilWindow, getHifzPrescription, formatManzilReadingTarget } from './manzil-engine.js';
 
-// [FIX-MANDATORY-MANZIL] Memeriksa kelengkapan MANZIL SELESAI pada sesi Subuh dan sesi Maghrib (jika ada).
-// Evaluasi Sabaq pukul 21:15 dan kemajuan kursor Manzil hanya diizinkan bila tidak ada sesi Manzil yang terlewat atau gagal.
-export function getDailyManzilStatus(targetState = appState, dateObj = new Date()) {
-  if (!targetState || !targetState.hifzEnabled) {
+export function getDailyManzilStatus(state, dateObj = new Date()) {
+  if (!state || !state.hifzEnabled) {
     return {
       hasDawnManzil: false,
       hasMaghribManzil: false,
@@ -19,57 +16,48 @@ export function getDailyManzilStatus(targetState = appState, dateObj = new Date(
       manzilNotPassed: false
     };
   }
-  return withAppState(targetState, () => {
-    const pt = getActivePrayerTimes(dateObj);
-    const phase = resolveAutoHifzPhase(targetState.sabaq, targetState.sabqiHistory, targetState.priorJuzList, targetState);
-    const hifz = getHifzPrescription(phase, targetState.phaseDay, dateObj, pt, 0, false);
-    const hasDawnManzil = Boolean(hifz && hifz.steps && hifz.steps[0] && hifz.steps[0].hasManzilTarget);
-    const hasMaghribManzil = Boolean(hifz && hifz.maghribPart);
-    const hasAnyManzil = hasDawnManzil || hasMaghribManzil;
-    const missingDawnManzil = hasDawnManzil && !targetState.manzilDawnPassedToday;
-    const missingMaghribManzil = hasMaghribManzil && !targetState.manzilMaghribPassedToday;
-    const manzilNotPassed = Boolean(hasAnyManzil && (targetState.manzilFailedToday || missingDawnManzil || missingMaghribManzil));
-    return { hasDawnManzil, hasMaghribManzil, missingDawnManzil, missingMaghribManzil, manzilNotPassed };
-      });
+  const hifz = getHifzPrescription(state, dateObj, 0, false);
+  const hasDawnManzil = Boolean(hifz && hifz.steps && hifz.steps[0] && hifz.steps[0].hasManzilTarget);
+  const hasMaghribManzil = Boolean(hifz && hifz.maghribPart);
+  const hasAnyManzil = hasDawnManzil || hasMaghribManzil;
+  const missingDawnManzil = hasDawnManzil && !state.manzilDawnPassedToday;
+  const missingMaghribManzil = hasMaghribManzil && !state.manzilMaghribPassedToday;
+  const manzilNotPassed = Boolean(hasAnyManzil && (state.manzilFailedToday || missingDawnManzil || missingMaghribManzil));
+  return { hasDawnManzil, hasMaghribManzil, missingDawnManzil, missingMaghribManzil, manzilNotPassed };
 }
 
-// [FIX-MANDATORY-SABQI] Memeriksa kelengkapan SABQI SELESAI di Subuh bila hari ini ada item Sabqi.
-// Jika Sabqi tersisa belum dikerjakan hingga gerbang 21:15 (baik Manzil lulus maupun gagal),
-// gerbang 21:15 wajib menghentikan evaluasi Sabaq dan menahan Sabqi agar tidak ikut menua/graduasi.
-export function getDailySabqiStatus(targetState = appState) {
-  if (!targetState || !targetState.hifzEnabled) {
+export function getDailySabqiStatus(state) {
+  if (!state || !state.hifzEnabled) {
     return { validSabqiCount: 0, sabqiDone: false, missingDawnSabqi: false, sabqiNotPassed: false };
   }
-  const sabaqNorm = normalizeSabaqState(targetState.sabaq);
-  const validSabqiCount = getValidSabqiHistory(targetState.sabqiHistory, sabaqNorm).length;
-  const dawnCompleted = Array.isArray(targetState.completedBlocksToday) && targetState.completedBlocksToday.includes('primary_hifz');
-  const sabqiDone = !targetState.sabqiFailedToday && Boolean(targetState.sabqiDawnPassedToday || dawnCompleted);
-  const missingDawnSabqi = validSabqiCount > 0 && !targetState.sabqiFailedToday && !sabqiDone;
-  const sabqiNotPassed = Boolean(validSabqiCount > 0 && (targetState.sabqiFailedToday || missingDawnSabqi));
+  const frontier = deriveActiveFrontier(state);
+  const validSabqiCount = getSabqiUnits(state, frontier.targetRange, frontier).length;
+  const dawnCompleted = Array.isArray(state.completedBlocksToday) && state.completedBlocksToday.includes('primary_hifz');
+  const sabqiDone = !state.sabqiFailedToday && Boolean(state.sabqiDawnPassedToday || dawnCompleted);
+  const missingDawnSabqi = validSabqiCount > 0 && !state.sabqiFailedToday && !sabqiDone;
+  const sabqiNotPassed = Boolean(validSabqiCount > 0 && (state.sabqiFailedToday || missingDawnSabqi));
   return { validSabqiCount, sabqiDone, missingDawnSabqi, sabqiNotPassed };
 }
 
-export function getLivePrimaryHifzWindow(plannedStartMins, plannedEndMins, now, isToday, completedSet, hifz) {
+export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins, now, isToday, completedSet, hifz) {
   if (!isToday || completedSet.has('primary_hifz')) {
     return { startMins: plannedStartMins, endMins: plannedEndMins, shiftMins: 0, isCompleted: isToday && completedSet.has('primary_hifz'), isRunning: false };
   }
 
   const nowMins = now.getHours() * 60 + now.getMinutes();
-  const winRec = appState.blockTimers && (
-    appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]|| (!appState.hifzEnabled && appState.blockTimers.primary_hifz)
+  const winRec = state.blockTimers && (
+    state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] || (!state.hifzEnabled && state.blockTimers.primary_hifz)
   );
-  const stepIdx = Math.min(appState.primarySubStep, hifz.totalSteps - 1);
+  const stepIdx = Math.min(state.primarySubStep, hifz.totalSteps - 1);
   const remStepsMins = hifz.steps.slice(stepIdx).reduce((sum, s) => sum + (s.durationMins || 30), 0);
   const futureStepsMins = hifz.steps.slice(stepIdx + 1).reduce((sum, s) => sum + (s.durationMins || 30), 0);
 
   if (winRec && Number.isFinite(Number(winRec.startedAtMs))) {
     const startedDt = new Date(Number(winRec.startedAtMs));
     const startedMins = startedDt.getHours() * 60 + startedDt.getMinutes();
-    // [FIX-BACAAN-WINDOW-DRIFT] Pada Mode Bacaan, timer berjalan disimpan di blockTimers.primary_hifz (bukan primary_hifz_step_0);
-    // fallback diperlukan agar jam selesai tidak bergeser +1 menit setiap menit selama timer aktif.
-    const stepRec = appState.blockTimers && (
-      appState.blockTimers[`primary_hifz_step_${stepIdx}`]
-      || (!appState.hifzEnabled && appState.blockTimers.primary_hifz)
+    const stepRec = state.blockTimers && (
+      state.blockTimers[`primary_hifz_step_${stepIdx}`]
+      || (!state.hifzEnabled && state.blockTimers.primary_hifz)
     );
 
     let liveFloorEnd;
@@ -91,29 +79,29 @@ export function getLivePrimaryHifzWindow(plannedStartMins, plannedEndMins, now, 
   return { startMins: effectiveStart, endMins: effectiveEnd, shiftMins: Math.max(0, effectiveStart - plannedStartMins), isCompleted: false, isRunning: false };
 }
 
-export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+  const refState = state || {};
   const wallNow = new Date();
   const isLiveSchedule = !isPreview;
   const sameCompletedDate = !isPreview && (
-    getLocalDateString(dateObj) === appState.completedDate ||
+    getLocalDateString(dateObj) === refState.completedDate ||
     getLocalDateString(dateObj) === getLocalDateString(wallNow)
   );
   const nowMins = isPreview ? 0 : (dateObj.getHours() * 60 + dateObj.getMinutes());
-  const completedSet = sameCompletedDate ? new Set(appState.completedBlocksToday || []) : new Set();
+  const completedSet = sameCompletedDate ? new Set(refState.completedBlocksToday || []) : new Set();
 
-  const isHifzActive = Boolean(appState && appState.hifzEnabled);
-  const prayerTimes = getActivePrayerTimes(dateObj);
-  const activePhase = resolveAutoHifzPhase(appState.sabaq, appState.sabqiHistory);
-  const hifz = getHifzPrescription(activePhase, appState.phaseDay, dateObj, prayerTimes, manzilAhead, isPreview);
+  const isHifzActive = Boolean(refState.hifzEnabled);
+  const prayerTimes = getActivePrayerTimes(refState, dateObj);
+  const activePhase = resolveAutoHifzPhase(refState);
+  const hifz = getHifzPrescription(refState, dateObj, manzilAhead, isPreview);
   const magWin = getMaghribManzilWindow(prayerTimes);
-  // [NON-HIFZ-MODE] Tanpa gerbang evaluasi 21:15, batas harian mengikuti waktu tidur 22:00.
   const gateCeilingMins = isHifzActive ? toMinutes('21:15') : toMinutes('22:00');
   const ceilingLabel = isHifzActive ? 'Evaluasi 21:15' : 'Waktu Tidur 22:00';
   const ceilingClockLabel = isHifzActive ? '21:15' : '22:00';
   const dawnDurMins = isHifzActive ? 90 : 30;
   const plannedHifzStartMins = toMinutes(hifz.windowStart);
   const plannedHifzEndMins = plannedHifzStartMins + dawnDurMins;
-  const liveHifz = getLivePrimaryHifzWindow(plannedHifzStartMins, plannedHifzEndMins, dateObj, isLiveSchedule, completedSet, hifz);
+  const liveHifz = getLivePrimaryHifzWindow(refState, plannedHifzStartMins, plannedHifzEndMins, dateObj, isLiveSchedule, completedSet, hifz);
 
   const primaryHifzBlock = {
     id: 'primary_hifz',
@@ -181,7 +169,6 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
       startGated: true,
       conflictPolicy: 'shift',
       title: `Manzil Maghrib · ${hifz.maghribPart.label}`,
-      // [UI-B2B] Sembunyikan protokol berulang "Manzil Maghrib." saat tidak ada catatan halaman parsial tambahan.
       protocol: hifz.maghribPart.partialCue ? `Manzil Maghrib · ${hifz.maghribPart.partialCue}` : '',
       hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
       hifzTargetStart: hifz.maghribPart.startText || null,
@@ -193,7 +180,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
     resolvedMap[magBlockId] = maghribBlock;
   }
 
-  const rawCustomUnsorted = getActiveCustomRoutinesForDay(dateObj);
+  const rawCustomUnsorted = getActiveCustomRoutinesForDay(refState, dateObj);
   const rawById = new Map(rawCustomUnsorted.map((r) => [r.id, r]));
   const leadsToSelfCycle = (startId) => {
     const startObj = rawById.get(startId);
@@ -222,7 +209,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
   }
 
   const allCustomNormMap = {};
-  (appState.customRoutines || []).map(normalizeCustomRoutine).forEach((r) => { allCustomNormMap[r.id] = r; });
+  (refState.customRoutines || []).map(normalizeCustomRoutine).forEach((r) => { allCustomNormMap[r.id] = r; });
   const skippedCustomReasons = {};
   const isInActiveCycle = (startId, bid) => {
     let cur = bid;
@@ -283,7 +270,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
     }
     const sMins = resolveAnchorStartMins(blk, prayerTimes, resolvedMap, liveHifz.endMins);
     const eMins = sMins + blk.windowMins;
-    const disp = getEffectiveRoutineDisplay(blk);
+    const disp = getEffectiveRoutineDisplay(refState, blk);
     const item = {
       ...blk,
       title: disp.title,
@@ -300,7 +287,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
       compressedFromMins: null,
       isDeferred: false,
       isCompleted: sameCompletedDate && completedSet.has(blk.id),
-     hifzTarget: blk.includeHifzTarget ? hifz.targetShort : null,
+      hifzTarget: blk.includeHifzTarget ? hifz.targetShort : null,
       hifzTargetStart: blk.includeHifzTarget ? (hifz.targetStart || null) : null,
       hifzTargetStartSub: blk.includeHifzTarget ? (hifz.targetStartSub || null) : null,
       hifzTargetFinish: blk.includeHifzTarget ? (hifz.targetFinish || null) : null,
@@ -311,7 +298,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
     resolvedCustom.push(item);
   });
 
-  const primaryHifzDescendants = getAfterBlockDescendantIds('primary_hifz');
+  const primaryHifzDescendants = getAfterBlockDescendantIds(refState, 'primary_hifz');
   const layerRank = { hifz: 0, custom: 1 };
   const initialPrimarySnap = { ...primaryHifzBlock };
   const initialMaghribSnap = maghribBlock ? { ...maghribBlock } : null;
@@ -427,7 +414,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
         return;
       }
 
-      const runRec = sameCompletedDate && appState.blockTimers && appState.blockTimers[blk.id];
+      const runRec = sameCompletedDate && refState.blockTimers && refState.blockTimers[blk.id];
       if (runRec && Number.isFinite(Number(runRec.startedAtMs))) {
         const startedDt = new Date(runRec.startedAtMs);
         const sMins = startedDt.getHours() * 60 + startedDt.getMinutes();
@@ -517,7 +504,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
       while (depRemaining.length > 0) {
         const idx = depRemaining.findIndex((b) => {
           const bid = b.anchor && b.anchor.blockId;
-          return !depRemaining.some((o) => o.id === bid || (bid === 'hv_maghrib_manzil' && o.id === 'lv_maghrib_manzil'))|| resolvedOrderIds.has(bid)|| (bid === 'hv_maghrib_manzil' && resolvedOrderIds.has('lv_maghrib_manzil'));
+          return !depRemaining.some((o) => o.id === bid || (bid === 'hv_maghrib_manzil' && o.id === 'lv_maghrib_manzil')) || resolvedOrderIds.has(bid) || (bid === 'hv_maghrib_manzil' && resolvedOrderIds.has('lv_maghrib_manzil'));
         });
         const picked = idx >= 0 ? depRemaining.splice(idx, 1)[0] : depRemaining.shift();
         depOrdered.push(picked);
@@ -633,7 +620,7 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
     const skipKnown = new Set(Object.keys(placedByIdForSkip).concat(Object.keys(skippedTitleById)));
     while (skipRem.length > 0) {
       const idx = skipRem.findIndex((b) =>
-        !b.anchor || b.anchor.type !== 'after_block'|| skipKnown.has(b.anchor.blockId)|| (b.anchor.blockId === 'hv_maghrib_manzil' && skipKnown.has('lv_maghrib_manzil'))
+        !b.anchor || b.anchor.type !== 'after_block' || skipKnown.has(b.anchor.blockId) || (b.anchor.blockId === 'hv_maghrib_manzil' && skipKnown.has('lv_maghrib_manzil'))
       );
       const picked = idx >= 0 ? skipRem.splice(idx, 1)[0] : skipRem.shift();
       orderedSkipPool.push(picked);
@@ -781,7 +768,6 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
   const wakeHHMM = minutesToHHMM(wakeMins);
   const sleepDurationMins = (1440 - toMinutes('22:00')) + wakeMins;
 
-  // [FIX-A3-SLEEP-PROTOCOL] Bedakan protokol tidur antara Mode Hafalan dan Mode Bacaan.
   const sleepBlock = {
     id: 'sleep_block',
     layer: 'hifz',
@@ -820,9 +806,9 @@ export function buildDailySchedule(dateObj = new Date(), manzilAhead = 0, isPrev
  * 7. RESOLUSI aktivitas TUNGGAL, TIMER START-GATED & ALARM/WAKELOCK
  * ============================================================================
  */
-export function getBlockDurationSecs(block, hifz = null) {
+export function getBlockDurationSecs(state, block, hifz = null) {
   if (block && block.isPrimaryHifz && hifz) {
-    const idx = Math.min(appState.primarySubStep, hifz.totalSteps - 1);
+    const idx = Math.min(state.primarySubStep, hifz.totalSteps - 1);
     return (hifz.steps[idx]?.durationMins || 30) * 60;
   }
   if (block && typeof block.effectiveDurationMins === 'number' && block.effectiveDurationMins > 0) return block.effectiveDurationMins * 60;
@@ -833,13 +819,13 @@ export function getBlockDurationSecs(block, hifz = null) {
   return Math.max(60, (endMins - startMins) * 60);
 }
 
-export function getBlockTimerKey(block) {
-  if (block && block.isPrimaryHifz) return `primary_hifz_step_${appState.primarySubStep}`;
+export function getBlockTimerKey(state, block) {
+  if (block && block.isPrimaryHifz) return `primary_hifz_step_${state.primarySubStep}`;
   return block.id;
 }
 
-export function getPrimaryHifzWindowStatus(now) {
-  const rec = appState.blockTimers && appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
+export function getPrimaryHifzWindowStatus(state, now) {
+  const rec = state.blockTimers && state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
   if (!rec || !Number.isFinite(Number(rec.startedAtMs))) {
     return { running: false, remainingSecs: PRIMARY_HIFZ_WINDOW_SECS, overrunSecs: 0 };
   }
@@ -848,23 +834,24 @@ export function getPrimaryHifzWindowStatus(now) {
   return { running: true, remainingSecs: Math.max(0, diff), overrunSecs: diff < 0 ? Math.abs(diff) : 0 };
 }
 
-export function getFlexTimerStatus(block, now, hifz = null) {
-  const tKey = getBlockTimerKey(block);
-  const durSecs = getBlockDurationSecs(block, hifz);
-  const rec = appState.blockTimers && appState.blockTimers[tKey];
+export function getFlexTimerStatus(state, block, now, hifz = null) {
+  const tKey = getBlockTimerKey(state, block);
+  const durSecs = getBlockDurationSecs(state, block, hifz);
+  const rec = state.blockTimers && state.blockTimers[tKey];
   if (!rec || !rec.startedAtMs) return { running: false, remainingSecs: durSecs, durSecs };
   const elapsedSecs = Math.max(0, Math.floor((now.getTime() - rec.startedAtMs) / 1000));
   const activeDur = rec.durSecs || durSecs;
   return { running: true, remainingSecs: Math.max(0, activeDur - elapsedSecs), durSecs: activeDur };
 }
 
-export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null) {
+export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride = null) {
   if (!now || typeof now.getTime !== 'function' || Number.isNaN(now.getTime())) now = new Date(Date.now());
-  const isHifzActive = Boolean(appState && appState.hifzEnabled);
-  const schedule = scheduleOverride || buildDailySchedule(now);
+  const refState = state || {};
+  const isHifzActive = Boolean(refState.hifzEnabled);
+  const schedule = scheduleOverride || buildDailySchedule(refState, now);
   const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const nowMins = now.getHours() * 60 + now.getMinutes();
-  const completed = new Set(appState.completedBlocksToday);
+  const completed = new Set(refState.completedBlocksToday);
 
   const computeWakeBoundary = (schedObj) => {
     const nonSleep = schedObj.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
@@ -873,9 +860,7 @@ export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null)
       : toMinutes('04:30');
   };
 
-  // [FIX-A2-MANZIL-PREVIEW] Pratinjau Manzil besok hanya dimajukan (+1) bila Manzil hari ini memang sudah lulus
-  // dan gerbang 21:15 belum mencatat kemajuan kursor.
-  const mStatusToday = isHifzActive ? getDailyManzilStatus(appState, now) : null;
+  const mStatusToday = isHifzActive ? getDailyManzilStatus(refState, now) : null;
   const canAdvancePreviewManzil = Boolean(
     isHifzActive && !completed.has('presleep_gate') && mStatusToday && !mStatusToday.manzilNotPassed
   );
@@ -887,7 +872,7 @@ export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null)
     if (nowMins >= toMinutes('22:00')) {
       const tomorrow = new Date(now);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      previewSched = buildDailySchedule(tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
+      previewSched = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
       wakeMins = computeWakeBoundary(previewSched);
     }
     const wakeHHMM = minutesToHHMM(wakeMins);
@@ -914,7 +899,7 @@ export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null)
   if (activeStrict) {
     const endMins = typeof activeStrict.endMins === 'number' ? activeStrict.endMins : toMinutes(activeStrict.end);
     if (activeStrict.startGated) {
-      const ft = getFlexTimerStatus(activeStrict, now, schedule.hifz);
+      const ft = getFlexTimerStatus(refState, activeStrict, now, schedule.hifz);
       return { block: activeStrict, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running, preemptedFlex: true };
     }
     return { block: activeStrict, status: 'ACTIVE', targetSecs: Math.max(0, (endMins * 60) - nowSecs), timerRunning: true, preemptedFlex: true };
@@ -930,12 +915,12 @@ export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null)
     if (b.isPrimaryHifz || b.id === 'primary_hifz' || (b.startGated && b.conflictPolicy === 'shift')) {
       if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
       if (nowMins < dayCeilingMins) {
-        const ft = getFlexTimerStatus(b, now, schedule.hifz);
+        const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
         return { block: b, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running };
       }
     } else if (b.startGated) {
       if (nowMins >= startMins && nowMins < endMins) {
-        const ft = getFlexTimerStatus(b, now, schedule.hifz);
+        const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
         return { block: b, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running };
       }
       if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
@@ -954,7 +939,7 @@ export function getCurrentOrNextBlock(now = new Date(), scheduleOverride = null)
 
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowSchedule = buildDailySchedule(tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
+  const tomorrowSchedule = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
   const nextMorningBlock = tomorrowSchedule.blocks[0];
   const secsUntilMidnight = (24 * 3600) - nowSecs;
   const startNextSecs = (typeof nextMorningBlock.startMins === 'number' ? nextMorningBlock.startMins : toMinutes(nextMorningBlock.start)) * 60;

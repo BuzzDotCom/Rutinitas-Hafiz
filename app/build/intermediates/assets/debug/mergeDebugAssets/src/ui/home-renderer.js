@@ -1,27 +1,31 @@
 import { toMinutes, formatHMS } from '../lib/time.js';
 import { PRIMARY_HIFZ_WINDOW_SECS, SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
-import { uiHooks } from '../state/ui-hooks.js';
-import { appState, storageWarning, previewSubStep, activeSpanIndex, lastSpanContextKey, customHifzPartIndex, lastCustomHifzContextKey, pendingNavToLastSpan, stateMutationEpoch, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setLastRenderedSpanMeta } from '../state/store.js';
-import { normalizeSabaqState, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
+import { store, storageWarning, previewSubStep, activeSpanIndex, lastSpanContextKey, customHifzPartIndex, lastCustomHifzContextKey, pendingNavToLastSpan, stateMutationEpoch, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setLastRenderedSpanMeta } from '../state/store.js';
+import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
-import { rolloverIfNewDay } from '../domain/rollover.js';
-import { saveState } from '../state/persistence.js';
 import { dom } from './dom-refs.js';
 import { evaluateStartGatedAlarms } from '../platform/alarm-wakelock.js';
 
- export let lastRenderedBlockId = null;
+export let lastRenderedBlockId = null;
 
 export let lastRenderContext = null;
 
 export let lastRenderedMinuteKey = '';
 
+let onAfterRenderCallback = null;
+
+export function setOnAfterRender(fn) {
+  onAfterRenderCallback = typeof fn === 'function' ? fn : null;
+}
+
 export function render() {
   const now = new Date();
-  if (rolloverIfNewDay(appState, now)) saveState(appState);
+  store.dispatch({ type: 'BOOT_ROLLOVER', now, meta: { skipNotify: true } });
+  const state = store.getState();
 
-  const schedule = buildDailySchedule(now);
-  const selection = getCurrentOrNextBlock(now, schedule);
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
   const block = selection.block;
   const activeHifz = selection.tomorrowSchedule
     ? selection.tomorrowSchedule.hifz
@@ -56,8 +60,6 @@ export function render() {
   const isSleepLock = block.id === 'sleep_block';
   const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 
-  // [UI-STATUS-STRIP] Gunakan pil status tetap di bawah garis header untuk menampilkan rentang waktu efektif aktivitas (hh:mm -> hh:mm),
-  // menggantikan teks #blockWindow yang sebelumnya menduplikasi "LANGKAH X/Y" dan "RENTANG 90 MENIT".
   const timeSpanText = `${block.start} → ${block.end}`;
   if (isSleepLock) {
     dom.stateBadge.classList.add('is-next');
@@ -79,16 +81,11 @@ export function render() {
     dom.stateLabel.textContent = `BERIKUTNYA · ${timeSpanText}`;
   }
 
-  const isHifzActive = Boolean(appState && appState.hifzEnabled);
-  const gateState = isHifzActive ? appState.gateResultToday : null;
-  const isSabaqFrozenNow = isHifzActive && Boolean(appState.sabaqFrozen);
+  const isHifzActive = Boolean(state && state.hifzEnabled);
+  const gateState = isHifzActive ? state.gateResultToday : null;
+  const isSabaqFrozenNow = isHifzActive && Boolean(state.sabaqFrozen);
   const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
 
-  // [FIX-FREEZE-BANNER-ACCURACY]
-  // 1. Pisahkan gateState === 'failed' (malam yang sama -> 'SABAQ DIULANG BESOK') dari 'failed_prev' (esok pagi -> 'KEMARIN').
-  // 2. Prioritaskan isSabaqFrozenNow di atas 'failed_prev'/'unlogged_prev' agar henti/ulang Manzil-Sabqi hari ini
-  //    tidak tertutupi oleh spanduk kemarin.
-  // 3. Peringatan jadwal dipindahkan ke #scheduleWarnBanner agar tidak tertimpa oleh status Hifz.
   if (gateState === 'failed') {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
     dom.freezeReasonText.textContent = 'SABAQ DIULANG BESOK';
@@ -96,12 +93,10 @@ export function render() {
   } else if (isSabaqFrozenNow) {
     dom.freezeBanner.classList.remove('hidden');
     dom.freezeBanner.classList.add('is-sabaq-only');
-    // [FIX-BANNER-TARGET-EXISTENCE] Selaraskan #freezeBanner dengan Dzuhur & gerbang 21:15 agar flag gagal yang usang
-    // (misal. setelah Juz Hafalan Lama dikosongkan / rentang target dipersempit) tidak menampilkan klaim ulang untuk target kosong.
     const hasBannerManzil = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[0] && schedule.hifz.steps[0].hasManzilTarget);
     const hasBannerSabqi = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[1] && schedule.hifz.steps[1].hasSabqiTarget);
-    const effBannerManzilFail = Boolean(appState.manzilFailedToday) && hasBannerManzil;
-    const effBannerSabqiFail = Boolean(appState.sabqiFailedToday) && hasBannerSabqi;
+    const effBannerManzilFail = Boolean(state.manzilFailedToday) && hasBannerManzil;
+    const effBannerSabqiFail = Boolean(state.sabqiFailedToday) && hasBannerSabqi;
     if (effBannerManzilFail && effBannerSabqiFail) {
       dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK';
       dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
@@ -136,7 +131,6 @@ export function render() {
     dom.freezeBanner.classList.add('hidden');
   }
 
-  // [UI-SCHED-BANNER] Spanduk peringatan jadwal tersendiri di bawah #freezeBanner (melebihi tidur / dipangkas / bentrok)
   if (dom.scheduleWarnBanner && dom.scheduleWarnText && dom.scheduleWarnActionText) {
     const schedWarnParts = [];
     if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
@@ -177,13 +171,12 @@ export function render() {
     dom.hifzStepperContainer.classList.remove('hidden');
     dom.standardDetailContainer.classList.add('hidden');
     dom.blockProtocol.classList.add('hidden');
-    // [FIX-CLEAR-STALE-RX] Kosongkan teks resep standar saat beralih ke stepper agar teks dari blok sebelumnya (mis. gerbang 21:15) tidak tertinggal di DOM.
     if (dom.hifzPrescriptionText) dom.hifzPrescriptionText.textContent = '';
 
     const isPreviewingNext = !isActive || isSleepLock;
     const shownStepIdx = isPreviewingNext
       ? (previewSubStep % activeHifz.totalSteps)
-      : Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
+      : Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
 
     const stepData = activeHifz.steps[shownStepIdx];
     isAuditStep3Displayed = Boolean(shownStepIdx === 2 && String(stepData.label || '').includes('AUDIT'));
@@ -232,13 +225,10 @@ export function render() {
     }
     if (dom.subStepNote) {
       const cueStr = String(stepData.cue || '').trim();
-      // [MULTI-SPAN-NOTE] Catatan khusus halaman parsial dihapus karena tiap rentang terpisah tampil pada layarnya sendiri;
-      // pertahankan hanya catatan penting non-parsial (kosong, ⚠ pace, Target ·, Maghrib ·, atau selesai).
       const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai');
       const rawNoteText = !hasStepBounds
         ? (cueStr || stepData.target || 'Belum ada antrean baru')
         : cueStr;
-      // [UI-B2C] Buang prefiks berulang "Belum ada Manzil · " karena judul langkah sudah mencantumkan "(BELUM ADA)".
       const noteText = !hasStepBounds
         ? rawNoteText.replace(/^Belum ada (?:Juz di )?Manzil\s*·\s*/u, '')
         : rawNoteText;
@@ -254,18 +244,16 @@ export function render() {
     dom.hifzPrescriptionBox.classList.toggle('is-preview-box', isStdPreview);
 
     if (block.id === 'presleep_gate' && isActive) {
-      // [FIX-CUSTOM-HIFZ-RESET] Bersihkan status navigasi blok kustom Hifz saat memasuki gerbang evaluasi.
       setCustomHifzPartIndex(0);
       setLastCustomHifzContextKey('');
-      // [FIX-GATE-DISPLAY] Gerbang 21:15 mewajibkan Manzil (Subuh & Maghrib) dan Sabqi (bila ada antrean) selesai sebelum evaluasi Sabaq.
-      const curGateSabaq = normalizeSabaqState(appState.sabaq);
+      const curGateSabaq = deriveActiveFrontier(state);
       const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
       const sunAuditOnly = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
-      const mGateStatus = getDailyManzilStatus(appState, now);
-      const sGateStatus = getDailySabqiStatus(appState);
+      const mGateStatus = getDailyManzilStatus(state, now);
+      const sGateStatus = getDailySabqiStatus(state);
       const validSabqiCount = sGateStatus.validSabqiCount;
-      const manualFrozen = Boolean(appState.sabaqManualFrozen);
-      const frozenNow = Boolean(appState.sabaqFrozen);
+      const manualFrozen = Boolean(state.sabaqManualFrozen);
+      const frozenNow = Boolean(state.sabaqFrozen);
       const sabaqStopped = mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || frozenNow;
 
       dom.hifzPrescriptionBox.classList.remove('hidden');
@@ -360,14 +348,11 @@ export function render() {
       }
     } else {
       const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
-      const customView = getCustomHifzBlockView(activeHifz, block, isTomPreview);
+      const customView = getCustomHifzBlockView(state, activeHifz, block, isTomPreview);
 
       if (customView && customView.parts.length >= 1) {
         const customCtxKey = `chv:${block.id}:${selection.status}:${customView.mode}:${customView.parts.map((pt) => `${pt.kind}:${pt.spans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`).join('||')}`;
         if (customCtxKey !== lastCustomHifzContextKey) {
-          // [FIX-CUSTOM-HIFZ-PART-SYNC] Saat mode/bagian customView berubah (mis. repeat_manzil -> repeat_both),
-          // reset activeSpanIndex & pendingNavToLastSpan bersama customHifzPartIndex agar span akhir mode lama
-          // tidak terbawa ke part 0 mode baru.
           setCustomHifzPartIndex(0);
           setActiveSpanIndex(0);
           setPendingNavToLastSpan(false);
@@ -376,7 +361,6 @@ export function render() {
         if (customHifzPartIndex >= customView.parts.length) setCustomHifzPartIndex(Math.max(0, customView.parts.length - 1));
         const activeCustomPart = customView.parts[customHifzPartIndex];
         const rxSpans = Array.isArray(activeCustomPart.spans) ? activeCustomPart.spans : [];
-        // [FIX-CUSTOM-HIFZ-PART-SYNC] Sertakan customView.mode di rxCtxKey agar pergantian mode dengan spans part0 identik tetap memperbarui lastSpanContextKey.
         const rxCtxKey = `rx:${block.id}:${selection.status}:${customView.mode}:part${customHifzPartIndex}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
         if (rxCtxKey !== lastSpanContextKey) {
           setActiveSpanIndex(pendingNavToLastSpan ? Math.max(0, rxSpans.length - 1) : 0);
@@ -448,8 +432,7 @@ export function render() {
           customHifzNav: null
         });
 
-        // [FIX-BACAAN-DONE-LABEL] Tampilkan status selesai pada Mode Bacaan ketika target rentang atau khatam 30 Juz telah tuntas.
-        const readSabaqNorm = !isHifzActive ? normalizeSabaqState(appState.sabaq) : null;
+        const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
         const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
         const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
 
@@ -493,15 +476,12 @@ export function render() {
     dom.blockProtocol.classList.toggle('hidden', !String(dom.blockProtocol.textContent || '').trim());
   }
 
-  // [UI-HOME-FIXED-BLOCK] Sembunyikan wrapper Block saat kedua kontainer kosong (aktivitas non-target)
-  // agar tidak menambah jarak ganda di atas kotak log .shell-main.
   if (dom.shellBlockFixed) {
     const hasVisibleBlock = !dom.hifzStepperContainer.classList.contains('hidden')
       || !dom.standardDetailContainer.classList.contains('hidden');
     dom.shellBlockFixed.classList.toggle('hidden', !hasVisibleBlock);
   }
 
-  // [UI-LOG-WELL] Sembunyikan kartu log sepenuhnya bila seluruh isi log/spanduk sedang tersembunyi.
   if (dom.shellLogBox) {
     const hasVisibleLog = Boolean(
       (dom.subStepNote && !dom.subStepNote.classList.contains('hidden'))
@@ -514,14 +494,10 @@ export function render() {
 
   const isReadyFlex = isActive && !isSleepLock && isStartGatedBlock && !selection.timerRunning;
   const isRunningFlex = isActive && !isSleepLock && isStartGatedBlock && selection.timerRunning;
-  const tKey = getBlockTimerKey(block);
-  const timerRec = appState.blockTimers && appState.blockTimers[tKey];
+  const tKey = getBlockTimerKey(state, block);
+  const timerRec = state.blockTimers && state.blockTimers[tKey];
   const hasResettableTimer = Boolean(!isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
 
-  // [UI-CONTINUOUS-STEPPER] Atur mode garis langkah:
-  // 1. Hafalan Subuh aktif -> 2/3 segmen langkah diskret.
-  // 2. Menunggu / pratinjau / tidur -> bilah kontinu mengisi kiri->kanan (0% -> 100%).
-  // 3. Timer aktif non-Hafalan Subuh -> bilah kontinu mengosong kanan->kiri (100% -> 0%).
   const isDiscreteDawnStepper = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
   const isDiscreteCustomHifzStepper = Boolean(!isDiscreteDawnStepper && customHifzNavMeta && customHifzNavMeta.parts.length === 2);
   let continuousBarMeta = { active: false, mode: 'discrete', totalSecs: 0 };
@@ -535,13 +511,11 @@ export function render() {
       dom.stepperBars.classList.remove('two-steps');
       dom.stepBars[2].classList.remove('hidden');
     }
-    const activeStepIdx = Math.min(appState.primarySubStep, activeHifz.totalSteps - 1);
+    const activeStepIdx = Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
     dom.stepBars.forEach((bar, idx) => {
       if (idx < activeHifz.totalSteps) bar.classList.toggle('active', idx <= activeStepIdx);
     });
   } else if (isDiscreteCustomHifzStepper) {
-    // [CUSTOM-HIFZ-STEPPER] Tampilkan stepper 2-bar diskret (Bar 1: 1. ULANGI MANZIL, Bar 2: 2. ULANGI SABQI)
-    // persis seperti Fajar saat blok kustom Hafalan sedang menampilkan 'Ulangi Manzil & Sabqi'.
     dom.stepperBars.classList.remove('is-continuous');
     dom.stepperBars.classList.add('two-steps');
     dom.stepBars[2].classList.add('hidden');
@@ -579,7 +553,7 @@ export function render() {
     } else {
       let totalTimerSecs = 60;
       if (isStartGatedBlock) {
-        totalTimerSecs = Math.max(1, (timerRec && Number(timerRec.durSecs) > 0) ? Number(timerRec.durSecs) : getBlockDurationSecs(block, activeHifz));
+        totalTimerSecs = Math.max(1, (timerRec && Number(timerRec.durSecs) > 0) ? Number(timerRec.durSecs) : getBlockDurationSecs(state, block, activeHifz));
       } else {
         const bStartM = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
         const bEndM = typeof block.endMins === 'number' ? block.endMins : toMinutes(block.end);
@@ -596,7 +570,7 @@ export function render() {
   const showDualSubtimer = Boolean(block.isPrimaryHifz && !isTomorrow);
   if (dom.timersGrid) dom.timersGrid.classList.toggle('is-single', !showDualSubtimer);
   if (showDualSubtimer) {
-    const winStatus = getPrimaryHifzWindowStatus(now);
+    const winStatus = getPrimaryHifzWindowStatus(state, now);
     dom.windowSubtimerBox.classList.remove('hidden');
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running) {
@@ -608,7 +582,6 @@ export function render() {
         dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       }
     } else {
-      // [UI-B1B] Buang ' · SIAP' pada rentang 90 menit agar kotak kanan tetap ringkas.
       dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
       dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
     }
@@ -617,7 +590,7 @@ export function render() {
     dom.windowSubtimerBox.classList.remove('is-overrun');
   }
 
-  const safeDawnStepIdx = activeHifz ? Math.min(appState.primarySubStep, activeHifz.totalSteps - 1) : 0;
+  const safeDawnStepIdx = activeHifz ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1) : 0;
   const isMaghribManzilBlock = Boolean(block && (block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil'));
   const isDawnChoiceStep = Boolean(
     block.isPrimaryHifz
@@ -628,8 +601,6 @@ export function render() {
     && activeHifz
     && activeHifz.steps[safeDawnStepIdx]
   );
-  // [FIX-MAGHRIB-MANZIL-CHOICE] Sesi Manzil Maghrib juga memakai pilihan MANZIL SELESAI / ULANGI MANZIL BESOK
-  // agar Manzil hanya maju bila lulus di kedua sesi (Subuh + Maghrib).
   const isMaghribChoiceBlock = Boolean(
     isMaghribManzilBlock
     && isActive
@@ -642,10 +613,8 @@ export function render() {
   dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
   dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
 
-  // [UI-TIMER-LABEL-1A-1B] Sembunyikan #timerModeLabel pada blok aktif (siap/berjalan/habis & SISA WAKTU) agar kotak timer ringkas
-  // dan tingginya konsisten; tampilkan hanya saat menunggu mulai / besok / tidur (1b).
   if (isReadyFlex) {
-    const durSecs = getBlockDurationSecs(block, activeHifz);
+    const durSecs = getBlockDurationSecs(state, block, activeHifz);
     dom.timerModeLabel.classList.add('hidden');
     dom.timerModeLabel.textContent = '';
     dom.liveTimer.textContent = formatHMS(durSecs);
@@ -665,18 +634,17 @@ export function render() {
     dom.liveTimer.textContent = formatHMS(selection.targetSecs);
   }
 
-  const curSabaqGate = normalizeSabaqState(appState.sabaq);
+  const curSabaqGate = deriveActiveFrontier(state);
   const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
   const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
-  const mGateFooterStatus = getDailyManzilStatus(appState, now);
-  const sGateFooterStatus = getDailySabqiStatus(appState);
-  const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || appState.sabaqFrozen);
+  const mGateFooterStatus = getDailyManzilStatus(state, now);
+  const sGateFooterStatus = getDailySabqiStatus(state);
+  const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
 
   const hasMultiSpan = currentDisplaySpans.length > 1;
   const isLastSpan = !hasMultiSpan || activeSpanIndex >= currentDisplaySpans.length - 1;
   const isPreviewFooterState = isSleepLock || !isActive;
 
-  // [FIX-SPAN-BTN-TEXT] Tetapkan label '<' / '>' lewat JS agar konsisten di DOM nyata maupun mock DOM pengujian.
   if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = '<';
   if (dom.previewSpanNextBtn) {
     dom.previewSpanNextBtn.textContent = '>';
@@ -690,7 +658,6 @@ export function render() {
   if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.textContent = '<';
   if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.textContent = '>';
 
-  // Reset visibilitas baris navigasi rentang sebelum memilih mode footer aktif.
   if (dom.previewSpanNavRow) dom.previewSpanNavRow.classList.add('hidden');
   if (dom.primaryActionRow) dom.primaryActionRow.classList.remove('has-pass-btn');
   if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.classList.add('hidden');
@@ -703,8 +670,6 @@ export function render() {
   if (block.id === 'presleep_gate' && isActive) {
     if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add('hidden');
     if (sabaqStoppedAtGate) {
-      // Saat Sabaq berhenti karena Manzil/Sabqi gagal atau Pengaturan, gerbang hanya menampilkan
-      // alasan berhenti + satu tombol tutup hari (tanpa pilihan lulus/ulangi Sabaq).
       dom.gateActionGroup.classList.add('hidden');
       dom.primaryActionBtn.classList.remove('hidden', 'is-preview-inspect');
       dom.primaryActionBtn.disabled = false;
@@ -725,8 +690,6 @@ export function render() {
       }
     }
   } else if (isDawnChoiceStep || isMaghribChoiceBlock) {
-    // [MULTI-SPAN-CHOICE] Saat timer berjalan & rentang >1: tampilkan < | > di posisi tombol SELESAI;
-    // di rentang terakhir, tampilkan < | MANZIL/SABQI SELESAI.
     dom.gateActionGroup.classList.add('hidden');
     dom.primaryActionBtn.classList.add('hidden');
     if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove('hidden');
@@ -745,7 +708,6 @@ export function render() {
       } else {
         if (dom.dawnStepPassBtn) {
           dom.dawnStepPassBtn.classList.add('hidden');
-          // [GUARD-HIDDEN-PASS] Cegah pemicuan selesai sebelum menelusuri semua span.
           dom.dawnStepPassBtn.disabled = true;
         }
         if (dom.dawnSpanNextBtn) {
@@ -776,9 +738,6 @@ export function render() {
     dom.primaryActionBtn.classList.remove('hidden');
     dom.primaryActionBtn.classList.remove('is-preview-inspect');
 
-    // [PREVIEW-NAV-SABQI] Saat pratinjau (atau sebelum MULAI jika SHOW_SPAN_NAV_BEFORE_START aktif), tampilkan baris < | >
-    // dan ganti '>' di akhir Manzil/Sabqi dengan tombol navigasi langkah ('SABQI', 'SABAQ', atau 'AUDIT MINGGU')
-    // agar pengguna dapat meninjau seluruh langkah & rentang tanpa menandai kelulusan evaluasi Fajar.
     const canShowPreviewNavSlot = isPreviewFooterState || (SHOW_SPAN_NAV_BEFORE_START && isReadyFlex);
     const showPreviewSpanNav = Boolean(canShowPreviewNavSlot && (
       (previewStepNavMeta && (previewStepNavMeta.totalSteps > 1 || currentDisplaySpans.length > 1))
@@ -831,24 +790,20 @@ export function render() {
       }
     }
 
-    // [LOCKED-LABEL-TERKUNCI] Seluruh status terkunci/menunggu memakai 'TERKUNCI' tanpa '(SAMPAI ...)'
-    // karena rentang jam sudah tertera pada pil status atas.
     if (isSleepLock || !isActive) {
       dom.primaryActionBtn.disabled = true;
       dom.primaryActionBtn.textContent = 'TERKUNCI';
     } else if (isReadyFlex) {
       dom.primaryActionBtn.disabled = false;
-      // [UI-B1A] Hapus pengulangan durasi di tombol mulai karena angka timer sudah tertera di kotak waktu.
       dom.primaryActionBtn.textContent = block.isPrimaryHifz
-        ? `MULAI LANGKAH ${appState.primarySubStep + 1}`
+        ? `MULAI LANGKAH ${state.primarySubStep + 1}`
         : 'MULAI TIMER';
     } else if (block.isPrimaryHifz) {
       dom.primaryActionBtn.disabled = false;
-      dom.primaryActionBtn.textContent = appState.primarySubStep < activeHifz.totalSteps - 1
-        ? `SELESAIKAN LANGKAH ${appState.primarySubStep + 1} DARI ${activeHifz.totalSteps}`
+      dom.primaryActionBtn.textContent = state.primarySubStep < activeHifz.totalSteps - 1
+        ? `SELESAIKAN LANGKAH ${state.primarySubStep + 1} DARI ${activeHifz.totalSteps}`
         : 'SELESAIKAN AKTIVITAS HAFALAN';
 
-      // Langkah 3 Audit Pekanan Minggu (Sabqi 7 hari): tampilkan < / > menggantikan SELESAIKAN AKTIVITAS HAFALAN jika >1 rentang.
       if (isAuditStep3Displayed && hasMultiSpan) {
         if (dom.primaryInlinePrevBtn) {
           dom.primaryInlinePrevBtn.classList.remove('hidden');
@@ -861,7 +816,6 @@ export function render() {
           if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
         } else {
           dom.primaryActionBtn.classList.add('hidden');
-          // [GUARD-HIDDEN-PASS] Cegah pemicuan selesai Audit Minggu sebelum menelusuri semua span.
           dom.primaryActionBtn.disabled = true;
           if (dom.primaryInlineNextBtn) {
             dom.primaryInlineNextBtn.classList.remove('hidden');
@@ -870,8 +824,6 @@ export function render() {
         }
       }
     } else {
-      // [CUSTOM-HIFZ-OPTION-A] Pada blok aktif non-Fajar (mis. Dzuhur Ulangi Manzil & Sabqi atau multi-span),
-      // gunakan Option A: < | > atau < | SABQI sampai rentang terakhir, lalu < | SELESAI (50/50).
       const customPartsCount = customHifzNavMeta ? customHifzNavMeta.parts.length : 1;
       const customCurPart = customHifzNavMeta ? customHifzNavMeta.curPartIdx : 0;
       const showCustomInlineNav = customPartsCount > 1 || hasMultiSpan;
@@ -906,17 +858,15 @@ export function render() {
     }
   }
 
-  const undoCount = Array.isArray(appState.undoStack) ? appState.undoStack.length : 0;
+  const undoCount = Array.isArray(state.undoStack) ? state.undoStack.length : 0;
   if (undoCount > 0) {
-    const topAct = appState.undoStack[undoCount - 1];
+    const topAct = state.undoStack[undoCount - 1];
     const shortLabel = topAct.label ? ` · ${topAct.label}` : '';
     dom.undoBtn.textContent = undoCount > 1 ? `BATALKAN AKSI (${undoCount})${shortLabel}` : `BATALKAN AKSI TERAKHIR${shortLabel}`;
     dom.undoBtn.classList.remove('hidden');
   } else {
     dom.undoBtn.classList.add('hidden');
   }
-
- 
 
   lastRenderedSpanMeta.renderedAtMutationEpoch = stateMutationEpoch;
   lastRenderedSpanMeta.renderedBlockId = block.id;
@@ -935,7 +885,6 @@ export function render() {
   if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
     const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
     const nextPrayerLabel = `${nextPrayer.name} ${nextPrayer.time}`;
-    // [FIX-LOCKSCREEN-MAGHRIB-TARGET] Sertakan rentang Mulai → Selesai Manzil Maghrib di layar kunci saat blok Maghrib aktif.
     const hifzTargetText = isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))
       ? (dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains('hidden')
           ? `Mulai ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ''} → Selesai ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ''}`
@@ -971,7 +920,6 @@ export function render() {
         lockScreenTimerRunning
       );
     }
-
   }
 
   lastRenderContext = {
@@ -988,11 +936,7 @@ export function render() {
     continuousProgress: continuousBarMeta
   };
   lastRenderedMinuteKey = getRenderMinuteKey(now);
-  // [FIX-RENDER-SETTINGS-SYNC] Jika panel Pengaturan terbuka saat render() memicu rollover hari atau resetState(),
-  // sinkronkan tab aktif lewat dirtySettingsPanels agar status tombol & tanggal tidak usang.
-  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
-    uiHooks.syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true });
-  }
+  if (onAfterRenderCallback) onAfterRenderCallback();
 }
 
 export function getRenderMinuteKey(now) {
@@ -1004,7 +948,7 @@ export function renderHeartbeat() {
 
   const now = new Date();
   const context = lastRenderContext;
-  if (!context|| getRenderMinuteKey(now) !== lastRenderedMinuteKey|| now.getTime() < context.renderedAtMs|| now.getTime() - context.renderedAtMs >= 60000) {
+  if (!context || getRenderMinuteKey(now) !== lastRenderedMinuteKey || now.getTime() < context.renderedAtMs || now.getTime() - context.renderedAtMs >= 60000) {
     render();
     return;
   }
@@ -1049,7 +993,7 @@ export function renderHeartbeat() {
   }
 
   if (context.block.isPrimaryHifz && !context.isTomorrow) {
-    const winStatus = getPrimaryHifzWindowStatus(now);
+    const winStatus = getPrimaryHifzWindowStatus(store.getState(), now);
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running && winStatus.overrunSecs > 0) {
       dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT · LEWAT';
