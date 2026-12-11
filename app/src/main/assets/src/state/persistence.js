@@ -1,5 +1,5 @@
 import { STORAGE_KEY, WINDOW_NAME_PREFIX, SCHEMA_VERSION, IDB_DB_NAME, IDB_STORE_NAME } from './constants.js';
-import { appState, markSettingsPanelsDirty, setAppState, setStorageWarning, setIdbAvailable } from './store.js';
+import { store, markSettingsPanelsDirty, setStorageWarning, setIdbAvailable } from './store.js';
 import { syncActiveRoutineProfileStore } from '../domain/routine-model.js';
 import { rolloverIfNewDay, getDefaultState, hydrateCanonicalState } from '../domain/rollover.js';
 
@@ -61,13 +61,17 @@ export function readCanonicalPersistedObject() {
   return best;
 }
 
-export function saveState(state = appState) {
+export function saveState(state = store.getState()) {
+  if (!state) return false;
   markSettingsPanelsDirty();
-  syncActiveRoutineProfileStore(state);
-  state.updatedAt = Date.now();
-  const serialized = JSON.stringify(state);
+  const synced = syncActiveRoutineProfileStore(state);
+  const toPersist = {
+    ...synced,
+    updatedAt: Number(synced.updatedAt) > 0 ? synced.updatedAt : Date.now()
+  };
+  const serialized = JSON.stringify(toPersist);
   try { if (typeof window !== 'undefined') window.name = WINDOW_NAME_PREFIX + serialized; } catch (e) {}
-  if (idbHydrationComplete || state.updatedAt > 0) writeBackupIDB(serialized);
+  if (idbHydrationComplete || toPersist.updatedAt > 0) writeBackupIDB(serialized);
   try {
     localStorage.setItem(STORAGE_KEY, serialized);
     const verified = localStorage.getItem(STORAGE_KEY);
@@ -87,7 +91,11 @@ export function loadState() {
   } catch (_) {
     state = getDefaultState();
   }
-  if (rolloverIfNewDay(state)) saveState(state);
+  const rolled = rolloverIfNewDay(state);
+  if (rolled !== state) {
+    state = { ...syncActiveRoutineProfileStore(rolled), updatedAt: Date.now() };
+    saveState(state);
+  }
   return state;
 }
 
@@ -105,14 +113,20 @@ export function restoreFromIndexedDBIfNeeded(onHydrated = null) {
             const parsed = JSON.parse(idbRaw);
             if (!isCanonicalObject(parsed)) return;
             const idbHydrated = hydrateCanonicalState(parsed);
-            const curTs = Number(appState && appState.updatedAt) || 0;
+            const curState = store.getState();
+            const curTs = Number(curState && curState.updatedAt) || 0;
             const idbTs = Number(idbHydrated.updatedAt) || 0;
             if (curTs === 0 || idbTs > curTs) {
-              setAppState(idbHydrated);
-              rolloverIfNewDay(appState);
+              const nextState = store.dispatch({
+                type: 'RESTORE_IDB_STATE',
+                hydratedState: idbHydrated,
+                now: new Date(),
+                meta: { skipPersist: true, preserveUpdatedAt: true, skipNotify: true }
+              });
               markSettingsPanelsDirty();
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
-              try { window.name = WINDOW_NAME_PREFIX + JSON.stringify(appState); } catch (e) {}
+              const serialized = JSON.stringify(nextState);
+              try { localStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
+              try { window.name = WINDOW_NAME_PREFIX + serialized; } catch (e) {}
               if (typeof onHydrated === 'function') onHydrated();
             }
           } catch (_) {}

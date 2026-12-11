@@ -1,6 +1,5 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
 import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
-import { appState } from '../state/store.js';
 
 export function normalizeAnchor(rawBlock) {
   const a = (rawBlock && rawBlock.anchor && typeof rawBlock.anchor === 'object') ? rawBlock.anchor : {};
@@ -109,17 +108,28 @@ export function cloneDefaultCustomRoutines() {
   return JSON.parse(JSON.stringify(DEFAULT_CUSTOM_ROUTINES)).map(normalizeCustomRoutine);
 }
 
-export function syncActiveRoutineProfileStore(stateObj = appState) {
-  if (!stateObj) return;
-  const activeId = ROUTINE_PROFILE_IDS.includes(stateObj.activeRoutineProfileId) ? stateObj.activeRoutineProfileId : 'profile_1';
-  stateObj.activeRoutineProfileId = activeId;
-  if (!stateObj.routineProfiles || typeof stateObj.routineProfiles !== 'object') {
-    stateObj.routineProfiles = getDefaultRoutineProfiles(stateObj.customRoutines);
-  }
-  if (!stateObj.routineProfiles[activeId]) stateObj.routineProfiles[activeId] = { name: 'Profil 1', customRoutines: [] };
-  stateObj.routineProfiles[activeId].customRoutines = Array.isArray(stateObj.customRoutines)
+export function syncActiveRoutineProfileStore(stateObj) {
+  if (!stateObj) return stateObj;
+  const activeId = ROUTINE_PROFILE_IDS.includes(stateObj.activeRoutineProfileId)
+    ? stateObj.activeRoutineProfileId
+    : 'profile_1';
+  const nextRoutines = Array.isArray(stateObj.customRoutines)
     ? stateObj.customRoutines.map(normalizeCustomRoutine)
     : [];
+  const baseProfiles = normalizeRoutineProfilesMap(stateObj.routineProfiles, nextRoutines, activeId);
+  const nextProfiles = {
+    ...baseProfiles,
+    [activeId]: {
+      ...baseProfiles[activeId],
+      customRoutines: nextRoutines
+    }
+  };
+  return {
+    ...stateObj,
+    activeRoutineProfileId: activeId,
+    routineProfiles: nextProfiles,
+    customRoutines: nextRoutines
+  };
 }
 
 /**
@@ -127,9 +137,9 @@ export function syncActiveRoutineProfileStore(stateObj = appState) {
  * 6. PEMBANGUN JADWAL HARIAN, SLIPPAGE LANGSUNG & KOMPRESOR BINARY-SEARCH 24x
  * ============================================================================
  */
-export function getActiveCustomRoutinesForDay(dateObj) {
+export function getActiveCustomRoutinesForDay(state, dateObj) {
   const dayOfWeek = dateObj.getDay();
-  const routines = Array.isArray(appState.customRoutines) ? appState.customRoutines : [];
+  const routines = (state && Array.isArray(state.customRoutines)) ? state.customRoutines : [];
   return routines.map(normalizeCustomRoutine).filter((r) => r.enabled && r.daysOfWeek.includes(dayOfWeek));
 }
 
@@ -163,11 +173,13 @@ export function formatDaysShortLabel(days) {
   return sorted.map((d) => names[d]).join(', ');
 }
 
-export function getAfterBlockDescendantIds(rootId) {
+export function getAfterBlockDescendantIds(stateOrRoutines, rootId) {
   const desc = new Set();
   if (!rootId) return desc;
   const queue = [String(rootId)];
-  const routines = (appState && appState.customRoutines) || [];
+  const routines = Array.isArray(stateOrRoutines)
+    ? stateOrRoutines
+    : ((stateOrRoutines && Array.isArray(stateOrRoutines.customRoutines)) ? stateOrRoutines.customRoutines : []);
   while (queue.length > 0) {
     const cur = queue.shift();
     routines.forEach((r) => {
@@ -182,9 +194,9 @@ export function getAfterBlockDescendantIds(rootId) {
   return desc;
 }
 
-export function getAfterBlockParentInfo(blockId, visited = new Set()) {
+export function getAfterBlockParentInfo(state, blockId, visited = new Set()) {
   const builtInNames = {
-    primary_hifz: (appState && appState.hifzEnabled) ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
+    primary_hifz: (state && state.hifzEnabled) ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
     hv_maghrib_manzil: 'Manzil Maghrib',
     lv_maghrib_manzil: 'Manzil Maghrib'
   };
@@ -197,7 +209,7 @@ export function getAfterBlockParentInfo(blockId, visited = new Set()) {
       parentTitle: builtInNames[blockId]
     };
   }
-  const routines = (appState && appState.customRoutines) || [];
+  const routines = (state && Array.isArray(state.customRoutines)) ? state.customRoutines : [];
   const rawParent = routines.find((r) => r.id === blockId);
   if (!rawParent) {
     return { allowedDays: [], isCustom: true, parentExists: false, parentEnabled: false, parentTitle: blockId || '' };
@@ -210,7 +222,7 @@ export function getAfterBlockParentInfo(blockId, visited = new Set()) {
   if (parent.anchor && parent.anchor.type === 'after_block') {
     const nextVisited = new Set(visited);
     nextVisited.add(parent.id);
-    const sub = getAfterBlockParentInfo(parent.anchor.blockId, nextVisited);
+    const sub = getAfterBlockParentInfo(state, parent.anchor.blockId, nextVisited);
     allowed = allowed.filter((d) => sub.allowedDays.includes(d));
   }
   return {
@@ -222,8 +234,16 @@ export function getAfterBlockParentInfo(blockId, visited = new Set()) {
   };
 }
 
-export function cascadeSyncAfterBlockChildren(parentId) {
-  const routines = (appState && appState.customRoutines) || [];
+export function cascadeSyncAfterBlockChildren(stateOrRoutines, parentId) {
+  const isStateObj = stateOrRoutines && !Array.isArray(stateOrRoutines) && typeof stateOrRoutines === 'object';
+  const rawRoutines = Array.isArray(stateOrRoutines)
+    ? stateOrRoutines
+    : (isStateObj && Array.isArray(stateOrRoutines.customRoutines) ? stateOrRoutines.customRoutines : []);
+  const baseState = isStateObj ? stateOrRoutines : { customRoutines: rawRoutines };
+  const routines = rawRoutines.map((r) => ({
+    ...r,
+    daysOfWeek: Array.isArray(r.daysOfWeek) ? [...r.daysOfWeek] : r.daysOfWeek
+  }));
   const normAll = routines.map(normalizeCustomRoutine);
   const queue = [parentId];
   const seen = new Set([parentId]);
@@ -232,18 +252,18 @@ export function cascadeSyncAfterBlockChildren(parentId) {
 
   while (queue.length > 0) {
     const pid = queue.shift();
-    const pInfo = getAfterBlockParentInfo(pid);
+    const pInfo = getAfterBlockParentInfo({ ...baseState, customRoutines: routines }, pid);
     normAll.forEach((child, idx) => {
       if (child.anchor && child.anchor.type === 'after_block' && child.anchor.blockId === pid) {
         const validDays = child.daysOfWeek.filter((d) => pInfo.allowedDays.includes(d));
         if (validDays.length > 0) {
           if (JSON.stringify(validDays) !== JSON.stringify(child.daysOfWeek)) {
-            routines[idx].daysOfWeek = validDays;
+            routines[idx] = { ...routines[idx], daysOfWeek: validDays };
             child.daysOfWeek = validDays;
             narrowedCount += 1;
           }
         } else if (routines[idx].enabled) {
-          routines[idx].enabled = false;
+          routines[idx] = { ...routines[idx], enabled: false };
           child.enabled = false;
           disabledCount += 1;
         }
@@ -254,14 +274,14 @@ export function cascadeSyncAfterBlockChildren(parentId) {
       }
     });
   }
-  return { narrowedCount, disabledCount };
+  return { customRoutines: routines, narrowedCount, disabledCount };
 }
 
 // [FIX-A4-DEFAULT-DZUHUR-MODE] Tampilkan teks Mode Bacaan untuk aktivitas bawaan daily_dzuhur_hifz bila belum diedit pengguna,
 // tanpa mengubah data tersimpan sehingga Mode Hafalan tetap mempertahankan teks aslinya.
-export function getEffectiveRoutineDisplay(b) {
+export function getEffectiveRoutineDisplay(state, b) {
   if (!b) return { title: '', protocol: '' };
-  if (!appState || appState.hifzEnabled || b.id !== 'daily_dzuhur_hifz') {
+  if (!state || state.hifzEnabled || b.id !== 'daily_dzuhur_hifz') {
     return { title: b.title, protocol: b.protocol };
   }
   return {
@@ -270,7 +290,7 @@ export function getEffectiveRoutineDisplay(b) {
   };
 }
 
-export function formatAnchorHuman(anchor, prayerTimes) {
+export function formatAnchorHuman(state, anchor, prayerTimes) {
   const a = anchor || { type: 'fixed', time: '09:00' };
   if (a.type === 'prayer') {
     const sign = a.offsetMins >= 0 ? `+${a.offsetMins} MENIT` : `${a.offsetMins} MENIT`;
@@ -280,12 +300,12 @@ export function formatAnchorHuman(anchor, prayerTimes) {
   if (a.type === 'after_block') {
     // [FIX-ANCHOR-LABEL] Sesuaikan nama induk primary_hifz dengan mode program aktif (Mode Hafalan vs Mode Bacaan).
     const names = {
-      primary_hifz: (appState && appState.hifzEnabled) ? 'Hafalan Subuh' : 'Bacaan Subuh',
+      primary_hifz: (state && state.hifzEnabled) ? 'Hafalan Subuh' : 'Bacaan Subuh',
       hv_maghrib_manzil: 'Manzil Maghrib',
       lv_maghrib_manzil: 'Manzil Maghrib'
     };
-    const customParent = ((appState && appState.customRoutines) || []).find((r) => r.id === a.blockId);
-    const targetName = names[a.blockId] || (customParent ? getEffectiveRoutineDisplay(customParent).title : a.blockId);
+    const customParent = ((state && state.customRoutines) || []).find((r) => r.id === a.blockId);
+    const targetName = names[a.blockId] || (customParent ? getEffectiveRoutineDisplay(state, customParent).title : a.blockId);
     const off = Number(a.offsetMins) || 0;
     return `Setelah ${targetName}${off > 0 ? ` +${off}m` : ''}`;
   }

@@ -1,7 +1,7 @@
 import { toMinutes, minutesToHHMM, formatStepDur } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { QURAN_30_JUZ } from '../data/mushaf.js';
-import { appState } from '../state/store.js';
+import { getActivePrayerTimes } from './prayer-calc.js';
 import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, buildLineGroupSpans, getPageLineCumRange, mergeCumRanges, getPagesAndPartialsHighlight, getPagesAndPartialsCumRanges, createLinePartialSpan, makePageLineRanges, deriveActiveFrontier, getSabaqHighlight, getSabaqCumRanges, getSabaqTargetNote, describeCurrentSabaqUnit, getPartialStartLine, getPartialEndLine } from './sabaq-engine.js';
 import { getSabqiUnits, getSabqiListHighlight, getSabqiListCumRanges, formatRolling7DaySabqi, getSabqiRangeSummary, projectManzilFromMemorizedUnits, getGraduatedFullPages } from './sabqi-engine.js';
 
@@ -10,20 +10,20 @@ import { getSabqiUnits, getSabqiListHighlight, getSabqiListCumRanges, formatRoll
  * 4. MESIN HIFZ UMUM (< 7 JUZ & > 7 JUZ, PRIOR JUZ, PACE 10/20P & 1J/2J)
  * ============================================================================
  */
-export function getManzilPageCursor(state = appState) {
+export function getManzilPageCursor(state) {
   return (state && state.manzilCursor && state.manzilCursor.kind === 'page')
     ? state.manzilCursor.value
     : null;
 }
 
-export function getManzilJuzCursor(state = appState) {
+export function getManzilJuzCursor(state) {
   return (state && state.manzilCursor && state.manzilCursor.kind === 'juz')
     ? state.manzilCursor.value
     : null;
 }
 
-export function resolveAutoHifzPhase(stateOverride = null) {
-  const refState = stateOverride || appState;
+export function resolveAutoHifzPhase(state) {
+  const refState = state || {};
   const frontier = deriveActiveFrontier(refState);
   const tr = frontier.targetRange;
   const sabaqDesc = describeCurrentSabaqUnit(frontier);
@@ -31,15 +31,15 @@ export function resolveAutoHifzPhase(stateOverride = null) {
   const moreThanSevenJuz = hasMoreThan141MemorizedPages(
     tr,
     gradFullPages,
-    (refState && refState.priorJuzList) || []
+    refState.priorJuzList || []
   );
   const fullMushafTarget = tr.startPage === 1 && tr.endPage === 604;
   if (moreThanSevenJuz || (fullMushafTarget && Number(sabaqDesc.approxPage) > 141)) return 4;
   return 3;
 }
 
-export function getActiveLVPace() {
-  return (appState && appState.lvMaghribEnabled && Number(appState.lvPace) === 20) ? 20 : 10;
+export function getActiveLVPace(state) {
+  return (state && state.lvMaghribEnabled && Number(state.lvPace) === 20) ? 20 : 10;
 }
 
 export function buildLVManzilPool(gradOrMaxGrad, priorJuzList, rangeStartPage = 1, rangeEndPage = 604) {
@@ -63,13 +63,13 @@ export function buildLVManzilPool(gradOrMaxGrad, priorJuzList, rangeStartPage = 
   return Array.from(pageSet).sort((a, b) => a - b);
 }
 
-export function getLVManzilContext(stateOverride = null) {
-  const refState = stateOverride || appState;
-  const tr = normalizeTargetRange(refState && refState.targetRange);
+export function getLVManzilContext(state) {
+  const refState = state || {};
+  const tr = normalizeTargetRange(refState.targetRange);
   const proj = projectManzilFromMemorizedUnits(refState, tr);
   const gradFullPages = proj.fullPages;
   const maxGrad = gradFullPages.length ? gradFullPages[gradFullPages.length - 1] : 0;
-  const priorList = parsePriorJuzList(refState && refState.priorJuzList);
+  const priorList = parsePriorJuzList(refState.priorJuzList);
   const priorPages = getMemorizedPageSet(tr, [], priorList);
   const partials = proj.partials.filter((ps) => ps && ps.page >= tr.startPage && ps.page <= tr.endPage && !priorPages.has(ps.page));
   const partial = partials[0] || null;
@@ -173,32 +173,30 @@ export function resolveLVManzilIndex(ctx, cursorPage) {
   return nextGe >= 0 ? nextGe : 0;
 }
 
-export function getLVManzilSlice(ctx, cursorPage, ahead = 0, paceOverride = null) {
+export function getLVManzilSlice(ctx, cursorPage, ahead = 0, pace = 10) {
   const pool = ctx.pool;
   const len = pool.length;
-  const pace = Number.isFinite(Number(paceOverride)) && paceOverride !== null
-    ? (Number(paceOverride) === 20 ? 20 : 10)
-    : getActiveLVPace();
+  const resolvedPace = Number(pace) === 20 ? 20 : 10;
   if (len === 0) {
-    return { pages: [], startPage: null, endPage: null, count: 0, pace, poolSize: 0, totalPages: 0, cycleDays: 1, passNo: 1, nextPage: null, wraps: false };
+    return { pages: [], startPage: null, endPage: null, count: 0, pace: resolvedPace, poolSize: 0, totalPages: 0, cycleDays: 1, passNo: 1, nextPage: null, wraps: false };
   }
-  const cycleDays = Math.max(1, Math.ceil(len / pace));
+  const cycleDays = Math.max(1, Math.ceil(len / resolvedPace));
   let idx = resolveLVManzilIndex(ctx, cursorPage);
   const steps = Math.max(0, Math.round(Number(ahead) || 0));
   for (let s = 0; s < steps; s += 1) {
-    const nxt = idx + pace;
+    const nxt = idx + resolvedPace;
     idx = nxt >= len ? 0 : nxt;
   }
-  const endIdx = Math.min(len, idx + pace);
+  const endIdx = Math.min(len, idx + resolvedPace);
   const pages = pool.slice(idx, endIdx);
-  const nextIdx = (idx + pace >= len) ? 0 : idx + pace;
-  const passNo = Math.min(cycleDays, Math.floor(idx / pace) + 1);
+  const nextIdx = (idx + resolvedPace >= len) ? 0 : idx + resolvedPace;
+  const passNo = Math.min(cycleDays, Math.floor(idx / resolvedPace) + 1);
   return {
     pages,
     startPage: pages[0],
     endPage: pages[pages.length - 1],
     count: pages.length,
-    pace,
+    pace: resolvedPace,
     poolSize: len,
     totalPages: len,
     cycleDays,
@@ -208,32 +206,30 @@ export function getLVManzilSlice(ctx, cursorPage, ahead = 0, paceOverride = null
   };
 }
 
-export function alignLVManzilCursor(ctx, cursorPage, paceOverride = null) {
+export function alignLVManzilCursor(ctx, cursorPage, pace = 10) {
   if (!ctx || !Array.isArray(ctx.pool) || ctx.pool.length === 0) return null;
-  const pace = Number.isFinite(Number(paceOverride)) && paceOverride !== null
-    ? (Number(paceOverride) === 20 ? 20 : 10)
-    : getActiveLVPace();
+  const resolvedPace = Number(pace) === 20 ? 20 : 10;
   const idx = resolveLVManzilIndex(ctx, cursorPage);
-  return ctx.pool[Math.floor(idx / pace) * pace];
+  return ctx.pool[Math.floor(idx / resolvedPace) * resolvedPace];
 }
 
-export function advanceLowVolumeManzilCursor() {
-  const ctx = getLVManzilContext();
+export function advanceLowVolumeManzilCursor(state) {
+  const ctx = getLVManzilContext(state);
   const len = ctx.pool.length;
-  if (len === 0) { appState.manzilCursor = null; return; }
-  const pace = getActiveLVPace();
-  const idx = resolveLVManzilIndex(ctx, getManzilPageCursor());
+  if (len === 0) return null;
+  const pace = getActiveLVPace(state);
+  const idx = resolveLVManzilIndex(ctx, getManzilPageCursor(state));
   const nextIdx = (idx + pace >= len) ? 0 : Math.floor((idx + pace) / pace) * pace;
-  appState.manzilCursor = { kind: 'page', value: ctx.pool[nextIdx] };
+  return { kind: 'page', value: ctx.pool[nextIdx] };
 }
 
-export function shiftLowVolumeManzilCursor(delta) {
-  const ctx = getLVManzilContext();
+export function shiftLowVolumeManzilCursor(state, delta) {
+  const ctx = getLVManzilContext(state);
   const len = ctx.pool.length;
-  if (len === 0) { appState.manzilCursor = null; return; }
-  const pace = getActiveLVPace();
+  if (len === 0) return null;
+  const pace = getActiveLVPace(state);
   const cycleDays = Math.max(1, Math.ceil(len / pace));
-  const idx = resolveLVManzilIndex(ctx, getManzilPageCursor());
+  const idx = resolveLVManzilIndex(ctx, getManzilPageCursor(state));
   const aligned = Math.floor(idx / pace) * pace;
   let targetIdx;
   if (delta >= 0) {
@@ -242,7 +238,7 @@ export function shiftLowVolumeManzilCursor(delta) {
   } else {
     targetIdx = aligned === 0 ? (cycleDays - 1) * pace : Math.max(0, aligned + delta * pace);
   }
-  appState.manzilCursor = { kind: 'page', value: ctx.pool[targetIdx] };
+  return { kind: 'page', value: ctx.pool[targetIdx] };
 }
 
 export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan = null, priorJuzList = [], targetRange = null) {
@@ -334,11 +330,11 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
   return roster.sort((a, b) => a.juz - b.juz);
 }
 
-export function getHVContext(stateOverride = null) {
-  const refState = stateOverride || appState;
-  const tr = normalizeTargetRange(refState && refState.targetRange);
+export function getHVContext(state) {
+  const refState = state || {};
+  const tr = normalizeTargetRange(refState.targetRange);
   const proj = projectManzilFromMemorizedUnits(refState, tr);
-  const priorList = parsePriorJuzList(refState && refState.priorJuzList);
+  const priorList = parsePriorJuzList(refState.priorJuzList);
   const priorPages = getMemorizedPageSet(tr, [], priorList);
   const partials = proj.partials.filter((ps) => ps && ps.page >= tr.startPage && ps.page <= tr.endPage && !priorPages.has(ps.page));
   return {
@@ -403,8 +399,6 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
     return ps.length ? `${base} + ${ps.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}` : base;
   };
   const juzName = (j) => (j.isPartial ? `Juz ${j.juz} (halaman ${j.pages}${partialTail(j)})` : `Juz ${j.juz}`);
-  // [FIX-P4-MULTI-PARTIAL-HL] Gunakan isOnlyPartialPages(j) agar Juz berisi >=2 halaman parsial tanpa halaman penuh
-  // tidak ikut mengekspansi nomor halaman menjadi 15 baris penuh pada cumRanges/lineRanges.
   const fullCumRangesOfJuz = (j) => getPagesAndPartialsCumRanges(
     isOnlyPartialPages(j) ? [] : getFullPagesOf(j),
     getPartialsOf(j)
@@ -419,8 +413,6 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
   );
   const splitSingleJuz = (j) => {
     const ps = getPartialsOf(j);
-    // [FIX-P4-SPLIT-PARTIAL-START] Gunakan getPartialStartLine (bukan hardcoded Baris 1) agar halaman awal surah
-    // (mis. Hal. 582 Baris 1-2 judul + Basmalah, ayat mulai Baris 3) tidak memecah bagian Subuh ke baris kosong tanpa ayat.
     if (j.onlyPartialPage) {
       const p = j.partialSpan.page;
       const startLn = getPartialStartLine(j.partialSpan);
@@ -450,9 +442,7 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
     const fullPages = getFullPagesOf(j);
     if (fullPages.length === 1) {
       const p = fullPages[0];
-      const pMax = getPageLineBounds(p).totalLines;
       if (!ps.length) {
-        // [FIX-LINE-BOUNDS-CLAMP] Gunakan getPageDivisionLineRange alih-alih 8/9/15 hardcoded agar Hal. 1–2 tetap valid (<= 8).
         const dDiv = getPageDivisionLineRange(p, 'half_page', 0);
         const mDiv = getPageDivisionLineRange(p, 'half_page', 1);
         const dawnSpans = buildLineGroupSpans([], [createLinePartialSpan(p, dDiv.startLine, dDiv.endLine)]);
@@ -604,52 +594,50 @@ export function getHighVolumePrevCursor(juzPerDay, graduatedPagesOrEnd, cursor, 
   return roster[prev].juz;
 }
 
-export function advanceHighVolumeManzilCursor() {
-  const ctx = getHVContext();
-  const r = getHighVolumeDailyRange(appState.phaseDay, appState.HighVolumeJuzPerDay, ctx.fullPages, getManzilJuzCursor(), ctx.partial, 0, ctx.priorList, ctx.targetRange);
-  appState.manzilCursor = r.nextJuz ? { kind: 'juz', value: r.nextJuz } : null;
-  normalizeManzilCursor();
+export function advanceHighVolumeManzilCursor(state) {
+  const ctx = getHVContext(state);
+  const r = getHighVolumeDailyRange(state.phaseDay, state.HighVolumeJuzPerDay, ctx.fullPages, getManzilJuzCursor(state), ctx.partial, 0, ctx.priorList, ctx.targetRange);
+  const candidate = r.nextJuz ? { kind: 'juz', value: r.nextJuz } : null;
+  return normalizeManzilCursor({ ...state, manzilCursor: candidate });
 }
 
-export function normalizeManzilCursor(targetState = appState) {
-  if (!targetState) return;
-  const phase = resolveAutoHifzPhase(targetState);
+export function normalizeManzilCursor(state) {
+  if (!state) return null;
+  const phase = resolveAutoHifzPhase(state);
   if (phase === 4) {
-    const ctx = getHVContext(targetState);
+    const ctx = getHVContext(state);
     const roster = getHighVolumeMemorizedJuzList(ctx.fullPages, ctx.partial, ctx.priorList, ctx.targetRange);
-    if (!roster.length) { targetState.manzilCursor = null; return; }
-    if (!targetState.manzilCursor || targetState.manzilCursor.kind !== 'juz') {
-      targetState.manzilCursor = { kind: 'juz', value: roster[0].juz };
-      return;
+    if (!roster.length) return null;
+    if (!state.manzilCursor || state.manzilCursor.kind !== 'juz') {
+      return { kind: 'juz', value: roster[0].juz };
     }
-    const cur = Number(targetState.manzilCursor.value);
+    const cur = Number(state.manzilCursor.value);
     if (!Number.isFinite(cur) || cur < 1) {
-      targetState.manzilCursor = { kind: 'juz', value: roster[0].juz };
-      return;
+      return { kind: 'juz', value: roster[0].juz };
     }
     if (!roster.some((j) => j.juz === cur)) {
       const nextEntry = roster.find((j) => j.juz > cur);
-      targetState.manzilCursor = { kind: 'juz', value: nextEntry ? nextEntry.juz : roster[0].juz };
+      return { kind: 'juz', value: nextEntry ? nextEntry.juz : roster[0].juz };
     }
-    return;
+    return { kind: 'juz', value: cur };
   }
 
-  const lvCtx = getLVManzilContext(targetState);
-  if (!lvCtx.pool.length) { targetState.manzilCursor = null; return; }
-  if (!targetState.manzilCursor || targetState.manzilCursor.kind !== 'page') {
-    targetState.manzilCursor = { kind: 'page', value: lvCtx.pool[0] };
-    return;
+  const lvCtx = getLVManzilContext(state);
+  if (!lvCtx.pool.length) return null;
+  if (!state.manzilCursor || state.manzilCursor.kind !== 'page') {
+    return { kind: 'page', value: lvCtx.pool[0] };
   }
-  const pg = Math.round(Number(targetState.manzilCursor.value));
+  const pg = Math.round(Number(state.manzilCursor.value));
   if (!Number.isFinite(pg) || pg < 1 || pg > 604) {
-    targetState.manzilCursor = { kind: 'page', value: lvCtx.pool[0] };
+    return { kind: 'page', value: lvCtx.pool[0] };
   }
+  return { kind: 'page', value: pg };
 }
 
-export function hvPace() { return Number(appState.HighVolumeJuzPerDay) === 2 ? 2 : 1; }
+export function hvPace(state) { return Number(state && state.HighVolumeJuzPerDay) === 2 ? 2 : 1; }
 
-export function hvHasMaghribManzil() {
-  return Number(appState.hifzPhase) === 4 && (hvPace() === 2 || Boolean(appState.HighVolumeMaghribOn));
+export function hvHasMaghribManzil(state) {
+  return resolveAutoHifzPhase(state) === 4 && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
 }
 
 export function getSabaqPaceWarning(s) {
@@ -665,11 +653,10 @@ export function getSabaqPaceWarning(s) {
   return '';
 }
 
-export function getDawnHifzWindow(prayerTimes) {
-  // Mode Bacaan hanya memakai blok 30 menit di Subuh; Mode Hafalan memakai 90 menit (3 langkah).
-  const durationMins = (appState && appState.hifzEnabled) ? 90 : 30;
+export function getDawnHifzWindow(state, prayerTimes) {
+  const durationMins = (state && state.hifzEnabled) ? 90 : 30;
   const subuhMins = toMinutes(prayerTimes.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
-  const rawOff = Number(appState && appState.subuhOffsetMins);
+  const rawOff = Number(state && state.subuhOffsetMins);
   const offsetMins = Number.isFinite(rawOff) ? rawOff : 15;
   const startMins = subuhMins + offsetMins;
   return { startMins, durationMins, windowStart: minutesToHHMM(startMins), windowEnd: minutesToHHMM(startMins + durationMins) };
@@ -684,17 +671,20 @@ export function getMaghribManzilWindow(prayerTimes) {
   return { startMins, endMins, durationMins: Math.max(20, endMins - startMins), startStr: minutesToHHMM(startMins), endStr: minutesToHHMM(endMins) };
 }
 
-export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhead = 0, isPreview = false) {
-  const isHifzActive = Boolean(appState && appState.hifzEnabled);
-  const dawnWin = getDawnHifzWindow(prayerTimes);
-  const frontier = deriveActiveFrontier(appState);
+export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+  const refState = state || {};
+  const prayerTimes = getActivePrayerTimes(refState, dateObj);
+  const day = Math.max(1, Number(refState.phaseDay) || 1);
+  const isHifzActive = Boolean(refState.hifzEnabled);
+  const dawnWin = getDawnHifzWindow(refState, prayerTimes);
+  const frontier = deriveActiveFrontier(refState);
   const sabaqDesc = describeCurrentSabaqUnit(frontier);
   const targetNote = getSabaqTargetNote({ sabaqMode: frontier.mode, targetRange: frontier.targetRange });
   const paceWarn = getSabaqPaceWarning(frontier).trim();
   const formatFrozenTargetShort = (hasManzilTarget) => {
-    const validSabqiCnt = getSabqiUnits(appState, frontier.targetRange, frontier).length;
-    const mFailToday = !isPreview && Boolean(appState.manzilFailedToday) && Boolean(hasManzilTarget);
-    const sFailToday = !isPreview && Boolean(appState.sabqiFailedToday) && validSabqiCnt > 0;
+    const validSabqiCnt = getSabqiUnits(refState, frontier.targetRange, frontier).length;
+    const mFailToday = !isPreview && Boolean(refState.manzilFailedToday) && Boolean(hasManzilTarget);
+    const sFailToday = !isPreview && Boolean(refState.sabqiFailedToday) && validSabqiCnt > 0;
     if (mFailToday && sFailToday) return 'Ulangi Manzil & Sabqi';
     if (mFailToday) return 'Ulangi Manzil';
     if (sFailToday) return 'Ulangi Sabqi';
@@ -751,20 +741,20 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
     };
   }
 
-  const p = resolveAutoHifzPhase(appState);
+  const p = resolveAutoHifzPhase(refState);
   const isSunday = dateObj.getDay() === 0;
-  const isFrozen = Boolean(appState.sabaqFrozen) && (!isPreview || Boolean(appState.sabaqFrozenForNextDay));
+  const isFrozen = Boolean(refState.sabaqFrozen) && (!isPreview || Boolean(refState.sabaqFrozenForNextDay));
 
-  const sabqiText = formatRolling7DaySabqi(appState, frontier.targetRange, frontier);
-  const sabqiInfo = getSabqiRangeSummary(appState, frontier.targetRange, frontier);
+  const sabqiText = formatRolling7DaySabqi(refState, frontier.targetRange, frontier);
+  const sabqiInfo = getSabqiRangeSummary(refState, frontier.targetRange, frontier);
   const sabqiSpans = sabqiInfo.spans || [];
   const sunAuditOnly = isSunday && !frontier.sundayNewSabaq;
 
   if (p === 3) {
-    const lvCtx = getLVManzilContext();
-    const lvMagOn = Boolean(appState.lvMaghribEnabled);
-    const lvPace = getActiveLVPace();
-    const lvPage = getManzilPageCursor(appState);
+    const lvCtx = getLVManzilContext(refState);
+    const lvMagOn = Boolean(refState.lvMaghribEnabled);
+    const lvPace = getActiveLVPace(refState);
+    const lvPage = getManzilPageCursor(refState);
     const curLvCursor = lvPage !== null ? lvPage : (lvCtx.pool.length ? lvCtx.pool[0] : null);
     const slice = getLVManzilSlice(lvCtx, curLvCursor, manzilAhead, lvPace);
 
@@ -793,7 +783,6 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
           ? `${unlistedPartials.map((ps) => `Halaman ${ps.page} (${ps.label})`).join(' & ')} · Putaran 1/1`
           : `Belum ada Manzil · Mulai halaman ${sabaqDesc.approxPage}`)
       : `Halaman ${pagesStr}${partialNote} (${slice.count} halaman · Putaran ${slice.passNo}/${slice.cycleDays})`;
-    // [FIX-P3-MANZIL-LABEL] manzilShort menyertakan halaman parsial jika ada dan menjadi null saat Manzil kosong agar tidak membentuk "+ Manzil Belum ada".
     const manzilShort = slice.poolSize === 0
       ? (unlistedPartials.length > 0 ? `Halaman ${unlistedPartials.map((ps) => ps.page).join(' & ')}` : null)
       : `Halaman ${pagesStr}${partialShortNote}`;
@@ -864,8 +853,8 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
     const dawnFinish = dawnSpans.length ? dawnSpans[0].finishText : null;
     const dawnFinishSub = dawnSpans.length ? dawnSpans[0].finishSub : null;
 
-    const sabqiCumRanges = getSabqiListCumRanges(appState, frontier.targetRange, frontier);
-    const sabqiHl = getSabqiListHighlight(appState, frontier.targetRange, frontier);
+    const sabqiCumRanges = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
+    const sabqiHl = getSabqiListHighlight(refState, frontier.targetRange, frontier);
     const sabaqCumRanges = getSabaqCumRanges(frontier);
     const sabaqHl = getSabaqHighlight(frontier);
     let stelvLabel = sabaqDesc.stepTitle;
@@ -918,7 +907,7 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
     }
 
     const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
-    const validSabqiCount = getSabqiUnits(appState, frontier.targetRange, frontier).length;
+    const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
     const totalSteps = skipStelv ? 2 : 3;
     const mDur = skipStelv ? 45 : 30;
     const sDur = skipStelv ? 45 : 30;
@@ -982,13 +971,13 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
     return { phase: 3, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
   }
 
-  const pace = hvPace();
-  const hvc = getHVContext();
-  const hv = getHighVolumeDailyRange(Math.max(1, Number(day) || 1), pace, hvc.fullPages, getManzilJuzCursor(appState), hvc.partial, manzilAhead, hvc.priorList, hvc.targetRange);
-  const hasMaghrib = hvHasMaghribManzil() && hv.count > 0;
+  const pace = hvPace(refState);
+  const hvc = getHVContext(refState);
+  const hv = getHighVolumeDailyRange(day, pace, hvc.fullPages, getManzilJuzCursor(refState), hvc.partial, manzilAhead, hvc.priorList, hvc.targetRange);
+  const hasMaghrib = hvHasMaghribManzil(refState) && hv.count > 0;
 
-  const sabqiCumRanges = getSabqiListCumRanges(appState, frontier.targetRange, frontier);
-  const sabqiHl = getSabqiListHighlight(appState, frontier.targetRange, frontier);
+  const sabqiCumRanges = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
+  const sabqiHl = getSabqiListHighlight(refState, frontier.targetRange, frontier);
   const sabaqCumRanges = getSabaqCumRanges(frontier);
   const sabaqHl = getSabaqHighlight(frontier);
   let stelvLabel = sabaqDesc.stepTitle;
@@ -1065,7 +1054,7 @@ export function getHifzPrescription(phase, day, dateObj, prayerTimes, manzilAhea
         : '');
 
   const hasManzilTargetHv = hv.count > 0;
-  const validSabqiCountHv = getSabqiUnits(appState, frontier.targetRange, frontier).length;
+  const validSabqiCountHv = getSabqiUnits(refState, frontier.targetRange, frontier).length;
   const steps = [
     {
       label: hv.count === 0
@@ -1178,16 +1167,9 @@ export function formatReadingTargetForDisplay(targetText) {
   return text.replace(/\s+·\s+/gu, '\n');
 }
 
-// [CUSTOM-HIFZ-VIEW] Menentukan tampilan aktual pada blok kustom bertanda Hafalan (includeHifzTarget: true).
-// - Normal (lancar/belum diulang): null -> tampilkan target Sabaq (atau Audit Minggu).
-// - Ulangi Manzil: tampilkan rentang Manzil hari ini (gabungan Subuh + Maghrib jika ada).
-// - Ulangi Sabqi: tampilkan rentang Sabqi hari ini.
-// - Ulangi Manzil & Sabqi: 2 bagian berurutan (1. ULANGI MANZIL -> tombol navigasi 'SABQI' -> 2. ULANGI SABQI)
-//   dengan stepper 2-bar seperti Fajar; tombol 'SABQI' murni navigasi (tidak menilai kelulusan).
-// - Stop manual dari Pengaturan tanpa gagal Manzil/Sabqi: pertahankan teks 'Sabaq Dihentikan'.
-export function getCustomHifzBlockView(hifz, block, isTomorrowPreview) {
-  if (!block || !block.includeHifzTarget || !appState || !appState.hifzEnabled || !hifz) return null;
-  const isFrozen = Boolean(appState.sabaqFrozen) && (!isTomorrowPreview || Boolean(appState.sabaqFrozenForNextDay));
+export function getCustomHifzBlockView(state, hifz, block, isTomorrowPreview) {
+  if (!block || !block.includeHifzTarget || !state || !state.hifzEnabled || !hifz) return null;
+  const isFrozen = Boolean(state.sabaqFrozen) && (!isTomorrowPreview || Boolean(state.sabaqFrozenForNextDay));
   if (!isFrozen) return null;
 
   const dawnSpans = (hifz.steps && hifz.steps[0] && Array.isArray(hifz.steps[0].spans)) ? hifz.steps[0].spans : [];
@@ -1195,8 +1177,8 @@ export function getCustomHifzBlockView(hifz, block, isTomorrowPreview) {
   const manzilSpans = [...dawnSpans, ...magSpans];
   const sabqiSpans = (hifz.steps && hifz.steps[1] && Array.isArray(hifz.steps[1].spans)) ? hifz.steps[1].spans : [];
 
-  const mFailToday = !isTomorrowPreview && Boolean(appState.manzilFailedToday) && manzilSpans.length > 0;
-  const sFailToday = !isTomorrowPreview && Boolean(appState.sabqiFailedToday) && sabqiSpans.length > 0;
+  const mFailToday = !isTomorrowPreview && Boolean(state.manzilFailedToday) && manzilSpans.length > 0;
+  const sFailToday = !isTomorrowPreview && Boolean(state.sabqiFailedToday) && sabqiSpans.length > 0;
 
   if (mFailToday && sFailToday) {
     return {

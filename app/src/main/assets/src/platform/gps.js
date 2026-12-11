@@ -1,7 +1,15 @@
-import { uiHooks } from '../state/ui-hooks.js';
-import { appState } from '../state/store.js';
-import { saveState } from '../state/persistence.js';
+import { store } from '../state/store.js';
 import { dom } from '../ui/dom-refs.js';
+
+let gpsToastHandler = null;
+
+export function setGpsToastHandler(fn) {
+  gpsToastHandler = typeof fn === 'function' ? fn : null;
+}
+
+function notifyGpsToast(msg) {
+  if (gpsToastHandler) gpsToastHandler(msg);
+}
 
 export let activeGpsRequestId = 0;
 
@@ -35,23 +43,22 @@ export function cancelPendingGpsRequest() {
 export function applyGpsCoordinates(lat, lon, label, hasFix) {
   const estimatedTz = Math.max(-12, Math.min(14, Math.round(Number(lon) / 15)));
   const tzOffsetHours = hasFix ? (-new Date().getTimezoneOffset() / 60) : estimatedTz;
-  appState.gpsLocation = { lat, lon, label, tzOffsetHours, hasFix };
   if (dom.inpGpsLat && document.activeElement !== dom.inpGpsLat) dom.inpGpsLat.value = Number(lat).toFixed(4);
   if (dom.inpGpsLon && document.activeElement !== dom.inpGpsLon) dom.inpGpsLon.value = Number(lon).toFixed(4);
-  saveState(appState);
-  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
-    uiHooks.syncSettingsDrawerUI({ activeOnly: true });
-  }
-  uiHooks.render();
+  store.dispatch({
+    type: 'UPDATE_PRAYER',
+    gpsLocation: { lat, lon, label, tzOffsetHours, hasFix },
+    meta: { activeOnlySettings: true }
+  });
 }
 
 export function requestGpsLocation({ silent = false } = {}) {
   if (!navigator.geolocation) {
-    if (!silent) uiHooks.showDrawerToast('GPS TIDAK DIDUKUNG PERANGKAT INI');
+    if (!silent) notifyGpsToast('GPS TIDAK DIDUKUNG PERANGKAT INI');
     return;
   }
   if (!window.isSecureContext) {
-    if (!silent) uiHooks.showDrawerToast('DIBLOKIR FILE LOKAL · GUNAKAN HTTPS/LOCALHOST ATAU INPUT LINTANG/BUJUR');
+    if (!silent) notifyGpsToast('DIBLOKIR FILE LOKAL · GUNAKAN HTTPS/LOCALHOST ATAU INPUT LINTANG/BUJUR');
     return;
   }
   if (dom.detectGpsBtn && dom.detectGpsBtn.disabled) return;
@@ -82,10 +89,10 @@ export function requestGpsLocation({ silent = false } = {}) {
     settled = true;
     finishGpsSearch();
     if (silent) return;
-    if (err && err.code === 1) uiHooks.showDrawerToast('IZIN GPS DITOLAK · BUKA IZIN LOKASI');
-    else if (err && err.code === 2) uiHooks.showDrawerToast('LOKASI TIDAK TERSEDIA · NYALAKAN LOKASI PERANGKAT');
-    else if (err && err.code === 3) uiHooks.showDrawerToast('PENCARIAN HABIS WAKTU · COBA LAGI ATAU ISI KOORDINAT');
-    else uiHooks.showDrawerToast('GPS GAGAL · COBA LAGI ATAU ISI KOORDINAT MANUAL');
+    if (err && err.code === 1) notifyGpsToast('IZIN GPS DITOLAK · BUKA IZIN LOKASI');
+    else if (err && err.code === 2) notifyGpsToast('LOKASI TIDAK TERSEDIA · NYALAKAN LOKASI PERANGKAT');
+    else if (err && err.code === 3) notifyGpsToast('PENCARIAN HABIS WAKTU · COBA LAGI ATAU ISI KOORDINAT');
+    else notifyGpsToast('GPS GAGAL · COBA LAGI ATAU ISI KOORDINAT MANUAL');
   };
   function commitPos(pos) {
     if (reqId !== activeGpsRequestId || settled) return;
@@ -100,9 +107,10 @@ export function requestGpsLocation({ silent = false } = {}) {
     settled = true;
     finishGpsSearch();
     // [FIX-GPS-BOOT] Pertahankan penjaga hasFix === true agar pilihan Default Bandung & Koordinat Manual tidak tertimpa saat boot
-    if (silent && (appState.prayerSource !== 'gps' || !appState.gpsLocation || appState.gpsLocation.hasFix !== true)) return;
+    const state = store.getState();
+    if (silent && (!state || state.prayerSource !== 'gps' || !state.gpsLocation || state.gpsLocation.hasFix !== true)) return;
     applyGpsCoordinates(lat, lon, 'GPS Perangkat', true);
-    if (!silent) uiHooks.showDrawerToast('KOORDINAT GPS TERKUNCI');
+    if (!silent) notifyGpsToast('KOORDINAT GPS TERKUNCI');
   }
   const onWatchSuccess = (pos) => {
     if (reqId !== activeGpsRequestId || settled) return;

@@ -1,82 +1,98 @@
 import { getLocalDateString } from '../lib/time.js';
 import { SCHEMA_VERSION, MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from '../state/constants.js';
-import { appState, withAppState } from '../state/store.js';
 import { normalizeCustomRoutine, getDefaultRoutineProfiles, normalizeRoutineProfilesMap, cloneDefaultCustomRoutines } from './routine-model.js';
 import { parsePriorJuzList, getDefaultTargetConfig, normalizeTargetConfig, normalizeMemorizedUnits, hasFiniteNumber } from './sabaq-engine.js';
 import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from './sabqi-engine.js';
-import { resolveAutoHifzPhase, getLVManzilContext, getManzilPageCursor, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeManzilCursor } from './manzil-engine.js';
+import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeManzilCursor } from './manzil-engine.js';
 import { getDailyManzilStatus } from './schedule-engine.js';
 
 export function reconcileGateLogged(state, now = new Date()) {
   if (state && state.gateAdvancedDate === getLocalDateString(now)) {
-    if (!Array.isArray(state.completedBlocksToday)) state.completedBlocksToday = [];
-    if (!state.completedBlocksToday.includes('presleep_gate')) state.completedBlocksToday.push('presleep_gate');
-    if (!state.gateResultToday) state.gateResultToday = 'passed';
+    const existing = Array.isArray(state.completedBlocksToday) ? state.completedBlocksToday : [];
+    const hasGate = existing.includes('presleep_gate');
+    const nextGateResult = state.gateResultToday || 'passed';
+    if (hasGate && state.gateResultToday === nextGateResult && Array.isArray(state.completedBlocksToday)) {
+      return state;
+    }
+    return {
+      ...state,
+      completedBlocksToday: hasGate ? existing : [...existing, 'presleep_gate'],
+      gateResultToday: nextGateResult
+    };
   }
   return state;
 }
 
-export function syncManzilAndCursorState(targetState = appState) {
-  if (!targetState) return;
-  const cfg = normalizeTargetConfig(targetState);
-  targetState.sabaqMode = cfg.sabaqMode;
-  targetState.targetRange = cfg.targetRange;
-  targetState.pagesPerDay = cfg.pagesPerDay;
-  targetState.ayahsPerDay = cfg.ayahsPerDay;
-  targetState.sundayNewSabaq = cfg.sundayNewSabaq;
-  targetState.memorizedUnits = normalizeMemorizedUnits(targetState.memorizedUnits);
-  targetState.hifzPhase = resolveAutoHifzPhase(targetState);
-  normalizeManzilCursor(targetState);
+export function syncManzilAndCursorState(state) {
+  if (!state) return state;
+  const cfg = normalizeTargetConfig(state);
+  const memorizedUnits = normalizeMemorizedUnits(state.memorizedUnits);
+  const next = {
+    ...state,
+    sabaqMode: cfg.sabaqMode,
+    targetRange: cfg.targetRange,
+    pagesPerDay: cfg.pagesPerDay,
+    ayahsPerDay: cfg.ayahsPerDay,
+    sundayNewSabaq: cfg.sundayNewSabaq,
+    memorizedUnits
+  };
+  const hifzPhase = resolveAutoHifzPhase(next);
+  const manzilCursor = normalizeManzilCursor({ ...next, hifzPhase });
+  return { ...next, hifzPhase, manzilCursor };
 }
 
-export function applyStoppedDayProgression(targetState, dateObj = new Date()) {
-  if (!targetState) return;
-  withAppState(targetState, () => {
-    const prevPhase = resolveAutoHifzPhase(targetState);
-    const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(targetState).pool.length > 0;
-    const prevHV = prevPhase === 4 ? getHVContext(targetState) : null;
-    const hadHVRosterBefore = prevPhase === 4
-      && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
-    const prevSabqiCount = getSabqiUnits(targetState, targetState.targetRange).length;
-    const mStatus = getDailyManzilStatus(targetState, dateObj);
-    const dawnCompleted = Array.isArray(targetState.completedBlocksToday) && targetState.completedBlocksToday.includes('primary_hifz');
-    const sabqiCanAge = !targetState.sabqiFailedToday && Boolean(targetState.sabqiDawnPassedToday || dawnCompleted);
-    let autoGraduatedJuz = null;
-    if (sabqiCanAge && prevSabqiCount > 0) {
-      graduateAgedSabqiUnits(targetState);
-      autoGraduatedJuz = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, targetState);
-    }
-    targetState.hifzPhase = resolveAutoHifzPhase(targetState);
-    if (!mStatus.manzilNotPassed) {
-      targetState.phaseDay += 1;
-      if (targetState.hifzPhase === 4) {
-        if (prevPhase === 3 || !hadHVRosterBefore) {
-          targetState.manzilCursor = null;
-          normalizeManzilCursor(targetState);
-        } else {
-          advanceHighVolumeManzilCursor();
-        }
-      } else if (!hadLVPoolBefore) {
-        const lvCtx = getLVManzilContext(targetState);
-        const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(targetState));
-        targetState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+export function applyStoppedDayProgression(state, dateObj = new Date()) {
+  if (!state) return state;
+  let next = {
+    ...state,
+    memorizedUnits: Array.isArray(state.memorizedUnits) ? state.memorizedUnits.map((u) => ({ ...u })) : [],
+    priorJuzList: Array.isArray(state.priorJuzList) ? [...state.priorJuzList] : []
+  };
+  const prevPhase = resolveAutoHifzPhase(next);
+  const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
+  const prevHV = prevPhase === 4 ? getHVContext(next) : null;
+  const hadHVRosterBefore = prevPhase === 4
+    && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
+  const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
+  const mStatus = getDailyManzilStatus(next, dateObj);
+  const dawnCompleted = Array.isArray(next.completedBlocksToday) && next.completedBlocksToday.includes('primary_hifz');
+  const sabqiCanAge = !next.sabqiFailedToday && Boolean(next.sabqiDawnPassedToday || dawnCompleted);
+  let autoGraduatedJuz = null;
+  if (sabqiCanAge && prevSabqiCount > 0) {
+    next.memorizedUnits = graduateAgedSabqiUnits(next);
+    const gradRes = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, next);
+    next.priorJuzList = gradRes.priorJuzList;
+    autoGraduatedJuz = gradRes.graduatedJuz;
+  }
+  next.hifzPhase = resolveAutoHifzPhase(next);
+  if (!mStatus.manzilNotPassed) {
+    next.phaseDay += 1;
+    if (next.hifzPhase === 4) {
+      if (prevPhase === 3 || !hadHVRosterBefore) {
+        next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
       } else {
-        if (autoGraduatedJuz !== null) {
-          const lvCtx = getLVManzilContext(targetState);
-          const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(targetState));
-          targetState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
-        }
-        advanceLowVolumeManzilCursor();
+        next.manzilCursor = advanceHighVolumeManzilCursor(next);
       }
-    } else if (targetState.hifzPhase === 4 && (prevPhase === 3 || !hadHVRosterBefore)) {
-      targetState.manzilCursor = null;
-      normalizeManzilCursor(targetState);
-    } else if (targetState.hifzPhase === 3 && !hadLVPoolBefore) {
-      const lvCtx = getLVManzilContext(targetState);
-      const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(targetState));
-      targetState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+    } else if (!hadLVPoolBefore) {
+      const lvCtx = getLVManzilContext(next);
+      const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
+      next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+    } else {
+      if (autoGraduatedJuz !== null) {
+        const lvCtx = getLVManzilContext(next);
+        const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
+        next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+      }
+      next.manzilCursor = advanceLowVolumeManzilCursor(next);
     }
-  });
+  } else if (next.hifzPhase === 4 && (prevPhase === 3 || !hadHVRosterBefore)) {
+    next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
+  } else if (next.hifzPhase === 3 && !hadLVPoolBefore) {
+    const lvCtx = getLVManzilContext(next);
+    const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
+    next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+  }
+  return next;
 }
 
 export function rolloverIfNewDay(state, now = new Date()) {
@@ -93,46 +109,45 @@ export function rolloverIfNewDay(state, now = new Date()) {
     const autoFinalizeStoppedDay = Boolean(
       state.hifzEnabled && gateWasUnlogged && finishedDawn && !wasGateCompleted && wasExplicitlyStopped
     );
+    let next = { ...state };
     if (autoFinalizeStoppedDay) {
       const yestDate = new Date(now.getTime() - 86400000);
-      applyStoppedDayProgression(state, yestDate);
+      next = applyStoppedDayProgression(next, yestDate);
     }
     const wasFailedYesterday = prevGate === 'failed';
     const missedGateYesterday = !autoFinalizeStoppedDay && hadStartedYesterday && gateWasUnlogged;
     const carriedWarning = !hadStartedYesterday && (prevGate === 'unlogged_prev' || prevGate === 'failed_prev') ? prevGate : null;
-    state.completedDate = todayStr;
-    state.completedBlocksToday = [];
-    state.blockTimers = {};
-    state.primarySubStep = 0;
-    if (state.sabaqManualFrozen) {
-      state.sabaqFrozen = true;
-      state.sabaqFrozenExternal = true;
-      state.sabaqFrozenForNextDay = true;
-    } else if (state.sabaqFrozen && !state.sabaqFrozenForNextDay) {
-      state.sabaqFrozen = false;
-      state.sabaqFrozenExternal = false;
-      state.sabaqFrozenForNextDay = false;
-    } else if (state.sabaqFrozen) {
-      state.sabaqFrozenExternal = true;
-      state.sabaqFrozenForNextDay = false;
+    next.completedDate = todayStr;
+    next.completedBlocksToday = [];
+    next.blockTimers = {};
+    next.primarySubStep = 0;
+    if (next.sabaqManualFrozen) {
+      next.sabaqFrozen = true;
+      next.sabaqFrozenExternal = true;
+      next.sabaqFrozenForNextDay = true;
+    } else if (next.sabaqFrozen && !next.sabaqFrozenForNextDay) {
+      next.sabaqFrozen = false;
+      next.sabaqFrozenExternal = false;
+      next.sabaqFrozenForNextDay = false;
+    } else if (next.sabaqFrozen) {
+      next.sabaqFrozenExternal = true;
+      next.sabaqFrozenForNextDay = false;
     } else {
-      state.sabaqFrozenExternal = false;
-      state.sabaqFrozenForNextDay = false;
+      next.sabaqFrozenExternal = false;
+      next.sabaqFrozenForNextDay = false;
     }
-    state.manzilFailedToday = false;
-    state.sabqiFailedToday = false;
-    state.manzilDawnPassedToday = false;
-    state.manzilMaghribPassedToday = false;
-    state.sabqiDawnPassedToday = false;
-    state.gateResultToday = state.hifzEnabled
+    next.manzilFailedToday = false;
+    next.sabqiFailedToday = false;
+    next.manzilDawnPassedToday = false;
+    next.manzilMaghribPassedToday = false;
+    next.sabqiDawnPassedToday = false;
+    next.gateResultToday = next.hifzEnabled
       ? (wasFailedYesterday ? 'failed_prev' : (missedGateYesterday ? 'unlogged_prev' : carriedWarning))
       : null;
-    state.undoStack = [];
-    reconcileGateLogged(state, now);
-    return true;
+    next.undoStack = [];
+    return reconcileGateLogged(next, now);
   }
-  reconcileGateLogged(state, now);
-  return false;
+  return reconcileGateLogged(state, now);
 }
 
 export function getDefaultState() {
@@ -186,8 +201,9 @@ export function getDefaultState() {
   };
 }
 
-export function sanitizeLoadedState(state) {
+export function sanitizeLoadedState(rawState) {
   const defaults = getDefaultState();
+  let state = { ...rawState };
   const int = (v, lo, hi, fallback) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
@@ -233,18 +249,21 @@ export function sanitizeLoadedState(state) {
   } else {
     state.manzilCursor = null;
   }
-  syncManzilAndCursorState(state);
+  state = syncManzilAndCursorState(state);
 
   state.primarySubStep = int(state.primarySubStep, 0, 2, 0);
-  if (!state.blockTimers || typeof state.blockTimers !== 'object' || Array.isArray(state.blockTimers)) state.blockTimers = {};
-  Object.keys(state.blockTimers).forEach((k) => {
-    const t = state.blockTimers[k];
-    if (!t || !Number.isFinite(Number(t.startedAtMs)) || !(Number(t.durSecs) > 0)) delete state.blockTimers[k];
+  const nextTimers = (state.blockTimers && typeof state.blockTimers === 'object' && !Array.isArray(state.blockTimers))
+    ? { ...state.blockTimers }
+    : {};
+  Object.keys(nextTimers).forEach((k) => {
+    const t = nextTimers[k];
+    if (!t || !Number.isFinite(Number(t.startedAtMs)) || !(Number(t.durSecs) > 0)) delete nextTimers[k];
   });
-  const activeStepTimer = state.blockTimers[`primary_hifz_step_${state.primarySubStep}`];
-  if (activeStepTimer && !state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
-    state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs: Number(activeStepTimer.startedAtMs), durSecs: PRIMARY_HIFZ_WINDOW_SECS };
+  const activeStepTimer = nextTimers[`primary_hifz_step_${state.primarySubStep}`];
+  if (activeStepTimer && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
+    nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs: Number(activeStepTimer.startedAtMs), durSecs: PRIMARY_HIFZ_WINDOW_SECS };
   }
+  state.blockTimers = nextTimers;
 
   if (!['manual', 'gps'].includes(state.prayerSource)) state.prayerSource = 'manual';
   if (!PRAYER_METHODS[state.gpsMethod]) state.gpsMethod = 'kemenag';
@@ -279,8 +298,9 @@ export function sanitizeLoadedState(state) {
   if (Array.isArray(state.customRoutines)) state.routineProfiles[activeId].customRoutines = explicitCustom.map(normalizeCustomRoutine);
   state.customRoutines = state.routineProfiles[activeId].customRoutines.map(normalizeCustomRoutine);
 
-  if (!Array.isArray(state.completedBlocksToday)) state.completedBlocksToday = [];
-  state.completedBlocksToday = state.completedBlocksToday.filter((x) => typeof x === 'string');
+  state.completedBlocksToday = Array.isArray(state.completedBlocksToday)
+    ? state.completedBlocksToday.filter((x) => typeof x === 'string')
+    : [];
   if (![null, 'passed', 'failed', 'sabaq_frozen', 'unlogged_prev', 'failed_prev'].includes(state.gateResultToday)) {
     state.gateResultToday = null;
   }

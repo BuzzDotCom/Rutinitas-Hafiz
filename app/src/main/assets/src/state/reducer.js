@@ -1,0 +1,1265 @@
+import { getLocalDateString } from '../lib/time.js';
+import { MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './constants.js';
+import { fromGlobalLineIndex } from '../data/mushaf-line-map.js';
+import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore, cascadeSyncAfterBlockChildren } from '../domain/routine-model.js';
+import { parsePriorJuzList, normalizeTargetRange, normalizeTargetConfig, normalizeMemorizedUnits, insertMemorizedUnit, deriveActiveFrontier, describeCurrentSabaqUnit, rebuildMemorizedUnitsUpToFrontier, buildReadingCursorFromFrontier } from '../domain/sabaq-engine.js';
+import { getSabqiUnits, graduateAgedSabqiUnits, finalizeTargetJuzGraduationIfDrained } from '../domain/sabqi-engine.js';
+import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription } from '../domain/manzil-engine.js';
+import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
+import { syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
+
+export function pushUndo(undoStack, action) {
+  if (!action || typeof action !== 'object') return Array.isArray(undoStack) ? undoStack : [];
+  const base = Array.isArray(undoStack) ? undoStack : [];
+  const next = [...base, action];
+  return next.length > MAX_UNDO_STACK ? next.slice(-MAX_UNDO_STACK) : next;
+}
+
+function clearPrimaryHifzTimersFrom(blockTimers) {
+  const nextTimers = { ...(blockTimers || {}) };
+  Object.keys(nextTimers).forEach((k) => {
+    if (k === PRIMARY_HIFZ_WINDOW_KEY || k.startsWith('primary_hifz_step_')) {
+      delete nextTimers[k];
+    }
+  });
+  return nextTimers;
+}
+
+function computeNextDayManzilCursor(next, prevPhase, hadLVPoolBefore, hadHVRosterBefore, autoGraduatedJuz) {
+  if (next.hifzPhase === 4) {
+    if (prevPhase === 3 || !hadHVRosterBefore) {
+      return normalizeManzilCursor({ ...next, manzilCursor: null });
+    }
+    return advanceHighVolumeManzilCursor(next);
+  }
+  if (!hadLVPoolBefore) {
+    const lvCtx = getLVManzilContext(next);
+    const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
+    return aligned ? { kind: 'page', value: aligned } : null;
+  }
+  let baseState = next;
+  if (autoGraduatedJuz !== null) {
+    const lvCtx = getLVManzilContext(next);
+    const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
+    baseState = { ...next, manzilCursor: aligned ? { kind: 'page', value: aligned } : null };
+  }
+  return advanceLowVolumeManzilCursor(baseState);
+}
+
+function reduceDawnStepPass(state, now) {
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
+  const block = selection.block;
+  if (!block || selection.status !== 'ACTIVE' || !selection.timerRunning) return state;
+
+  const nextTimers = { ...(state.blockTimers || {}) };
+  const completedBase = Array.isArray(state.completedBlocksToday) ? state.completedBlocksToday : [];
+  const isMaghribManzilBlock = block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil';
+
+  if (isMaghribManzilBlock) {
+    const prevTimer = nextTimers[block.id] ? { ...nextTimers[block.id] } : null;
+    const prevManzilMaghribPassed = Boolean(state.manzilMaghribPassedToday);
+    delete nextTimers[block.id];
+    const nextCompleted = completedBase.includes(block.id) ? completedBase : [...completedBase, block.id];
+    return {
+      ...state,
+      blockTimers: nextTimers,
+      completedBlocksToday: nextCompleted,
+      manzilMaghribPassedToday: true,
+      undoStack: pushUndo(state.undoStack, {
+        type: 'block',
+        label: 'MANZIL MAGHRIB LANCAR',
+        blockId: block.id,
+        timerRec: prevTimer,
+        prevManzilMaghribPassed
+      })
+    };
+  }
+
+  if (!block.isPrimaryHifz) return state;
+  const prevSubStep = state.primarySubStep;
+  if (prevSubStep >= 2) return state;
+  const stepKey = `primary_hifz_step_${prevSubStep}`;
+  const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
+  delete nextTimers[stepKey];
+
+  if (prevSubStep === 0) {
+    const prevManzilFailed = Boolean(state.manzilFailedToday);
+    const prevManzilDawnPassed = Boolean(state.manzilDawnPassedToday);
+    return {
+      ...state,
+      blockTimers: nextTimers,
+      manzilDawnPassedToday: true,
+      manzilFailedToday: false,
+      primarySubStep: 1,
+      undoStack: pushUndo(state.undoStack, {
+        type: 'substep',
+        label: 'MANZIL SELESAI',
+        prevSubStep,
+        prevManzilFailed,
+        prevManzilDawnPassed,
+        timerKey: stepKey,
+        timerRec: prevStepTimer
+      })
+    };
+  }
+
+  const prevSabqiFailed = Boolean(state.sabqiFailedToday);
+  const prevSabqiDawnPassed = Boolean(state.sabqiDawnPassedToday);
+  if (schedule.hifz.totalSteps > 2) {
+    return {
+      ...state,
+      blockTimers: nextTimers,
+      sabqiDawnPassedToday: true,
+      sabqiFailedToday: false,
+      primarySubStep: 2,
+      undoStack: pushUndo(state.undoStack, {
+        type: 'substep',
+        label: 'SABQI SELESAI',
+        prevSubStep,
+        prevSabqiFailed,
+        prevSabqiDawnPassed,
+        timerKey: stepKey,
+        timerRec: prevStepTimer
+      })
+    };
+  }
+
+  const prevWinTimer = nextTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...nextTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+  const clearedTimers = clearPrimaryHifzTimersFrom(nextTimers);
+  const nextCompleted = completedBase.includes('primary_hifz') ? completedBase : [...completedBase, 'primary_hifz'];
+  return {
+    ...state,
+    blockTimers: clearedTimers,
+    completedBlocksToday: nextCompleted,
+    sabqiDawnPassedToday: true,
+    sabqiFailedToday: false,
+    undoStack: pushUndo(state.undoStack, {
+      type: 'substep_complete',
+      label: 'SABQI SELESAI',
+      prevSubStep,
+      prevSabqiFailed,
+      prevSabqiDawnPassed,
+      blockId: 'primary_hifz',
+      timerKey: stepKey,
+      timerRec: prevStepTimer,
+      windowRec: prevWinTimer
+    })
+  };
+}
+
+function reduceDawnStepRepeat(state, now) {
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
+  const block = selection.block;
+  if (!block || selection.status !== 'ACTIVE' || !selection.timerRunning) return state;
+
+  const prevFrozen = Boolean(state.sabaqFrozen);
+  const prevFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
+  const prevFrozenExternal = Boolean(state.sabaqFrozenExternal);
+  const prevManualFrozen = Boolean(state.sabaqManualFrozen);
+  const prevManzilFailed = Boolean(state.manzilFailedToday);
+  const prevSabqiFailed = Boolean(state.sabqiFailedToday);
+  const prevManzilDawnPassed = Boolean(state.manzilDawnPassedToday);
+  const prevManzilMaghribPassed = Boolean(state.manzilMaghribPassedToday);
+  const prevSabqiDawnPassed = Boolean(state.sabqiDawnPassedToday);
+
+  const nextTimers = { ...(state.blockTimers || {}) };
+  const completedBase = Array.isArray(state.completedBlocksToday) ? state.completedBlocksToday : [];
+  const nextFrozenForNextDay = (!state.sabaqManualFrozen && !state.sabaqFrozenExternal)
+    ? false
+    : state.sabaqFrozenForNextDay;
+
+  const isMaghribManzilBlock = block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil';
+  if (isMaghribManzilBlock) {
+    const prevTimer = nextTimers[block.id] ? { ...nextTimers[block.id] } : null;
+    delete nextTimers[block.id];
+    const nextCompleted = completedBase.includes(block.id) ? completedBase : [...completedBase, block.id];
+    return {
+      ...state,
+      blockTimers: nextTimers,
+      completedBlocksToday: nextCompleted,
+      manzilMaghribPassedToday: false,
+      manzilFailedToday: true,
+      sabaqFrozen: true,
+      sabaqFrozenForNextDay: nextFrozenForNextDay,
+      undoStack: pushUndo(state.undoStack, {
+        type: 'manzil_maghrib_repeat',
+        label: 'ULANGI MANZIL BESOK',
+        blockId: block.id,
+        timerRec: prevTimer,
+        prevFrozen,
+        prevFrozenForNextDay,
+        prevFrozenExternal,
+        prevManualFrozen,
+        prevManzilFailed,
+        prevSabqiFailed,
+        prevManzilMaghribPassed
+      })
+    };
+  }
+
+  if (!block.isPrimaryHifz) return state;
+  const prevSubStep = state.primarySubStep;
+  if (prevSubStep >= 2) return state;
+
+  const stepKey = `primary_hifz_step_${prevSubStep}`;
+  const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
+  const prevStep2Timer = nextTimers.primary_hifz_step_2 ? { ...nextTimers.primary_hifz_step_2 } : null;
+
+  delete nextTimers[stepKey];
+  delete nextTimers.primary_hifz_step_2;
+
+  if (prevSubStep === 0) {
+    return {
+      ...state,
+      blockTimers: nextTimers,
+      manzilDawnPassedToday: false,
+      manzilFailedToday: true,
+      sabaqFrozen: true,
+      sabaqFrozenForNextDay: nextFrozenForNextDay,
+      primarySubStep: 1,
+      undoStack: pushUndo(state.undoStack, {
+        type: 'manzil_freeze',
+        label: 'ULANGI MANZIL BESOK',
+        prevFrozen,
+        prevFrozenForNextDay,
+        prevFrozenExternal,
+        prevManualFrozen,
+        prevManzilFailed,
+        prevSabqiFailed,
+        prevManzilDawnPassed,
+        prevSubStep,
+        timerKey: stepKey,
+        timerRec: prevStepTimer,
+        prevStep2Timer
+      })
+    };
+  }
+
+  const prevWinTimer = nextTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...nextTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+  const clearedTimers = clearPrimaryHifzTimersFrom(nextTimers);
+  const nextCompleted = completedBase.includes('primary_hifz') ? completedBase : [...completedBase, 'primary_hifz'];
+  return {
+    ...state,
+    blockTimers: clearedTimers,
+    completedBlocksToday: nextCompleted,
+    sabqiDawnPassedToday: false,
+    sabqiFailedToday: true,
+    sabaqFrozen: true,
+    sabaqFrozenForNextDay: nextFrozenForNextDay,
+    undoStack: pushUndo(state.undoStack, {
+      type: 'sabqi_repeat_complete',
+      label: 'ULANGI SABQI BESOK',
+      prevFrozen,
+      prevFrozenForNextDay,
+      prevFrozenExternal,
+      prevManualFrozen,
+      prevManzilFailed,
+      prevSabqiFailed,
+      prevSabqiDawnPassed,
+      prevSubStep,
+      blockId: 'primary_hifz',
+      timerKey: stepKey,
+      timerRec: prevStepTimer,
+      prevStep2Timer,
+      windowRec: prevWinTimer
+    })
+  };
+}
+
+function reduceGateDecision(state, action) {
+  const now = action.now || new Date();
+  const prevPhase = resolveAutoHifzPhase(state);
+  const isSunday = now.getDay() === 0;
+  const prevSubStep = state.primarySubStep;
+  const prevDay = state.phaseDay;
+  const prevTargetRange = normalizeTargetRange(state.targetRange);
+  const prevMemorizedUnits = JSON.parse(JSON.stringify(state.memorizedUnits || []));
+  const prevPriorJuzList = [...(state.priorJuzList || [])];
+  const prevFrozen = Boolean(state.sabaqFrozen);
+  const prevFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
+  const prevFrozenExternal = Boolean(state.sabaqFrozenExternal);
+  const prevManualFrozen = Boolean(state.sabaqManualFrozen);
+  const prevManzilFailed = Boolean(state.manzilFailedToday);
+  const prevSabqiFailed = Boolean(state.sabqiFailedToday);
+  const prevManzilDawnPassed = Boolean(state.manzilDawnPassedToday);
+  const prevManzilMaghribPassed = Boolean(state.manzilMaghribPassedToday);
+  const prevSabqiDawnPassed = Boolean(state.sabqiDawnPassedToday);
+  const prevGateResult = state.gateResultToday;
+  const prevGateAdvancedDate = state.gateAdvancedDate;
+  const prevManzilCursor = state.manzilCursor ? { ...state.manzilCursor } : null;
+
+  const completedBase = Array.isArray(state.completedBlocksToday) ? state.completedBlocksToday : [];
+  const alreadyCompletedGate = completedBase.includes('presleep_gate');
+  let next = {
+    ...state,
+    memorizedUnits: JSON.parse(JSON.stringify(state.memorizedUnits || [])),
+    priorJuzList: [...(state.priorJuzList || [])],
+    completedBlocksToday: alreadyCompletedGate ? [...completedBase] : [...completedBase, 'presleep_gate']
+  };
+
+  const mGateStatus = getDailyManzilStatus(next, now);
+  const sGateStatus = getDailySabqiStatus(next);
+  let effectiveDecision = action.decisionType;
+  if ((effectiveDecision === 'passed' || effectiveDecision === 'sabaq_repeat')
+      && (mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || next.sabaqFrozen)) {
+    effectiveDecision = 'stopped_done';
+  }
+
+  const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
+  const prevHV = prevPhase === 4 ? getHVContext(next) : null;
+  const hadHVRosterBefore = prevPhase === 4
+    && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
+  const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
+
+  if (effectiveDecision === 'passed') {
+    next.gateResultToday = 'passed';
+    next.gateAdvancedDate = getLocalDateString(now);
+    next.phaseDay += 1;
+
+    if (!next.sabqiFailedToday && prevSabqiCount > 0) {
+      next.memorizedUnits = graduateAgedSabqiUnits(next);
+    }
+
+    if (!next.sabaqFrozen) {
+      const curFrontier = deriveActiveFrontier(next);
+      const sunAuditOnly = isSunday && !curFrontier.sundayNewSabaq;
+      const curDesc = describeCurrentSabaqUnit(curFrontier);
+      if (!sunAuditOnly && !curDesc.isCompleted) {
+        const newUnit = curDesc.createMemorizedUnit();
+        if (newUnit) {
+          next.memorizedUnits = insertMemorizedUnit(next.memorizedUnits, newUnit);
+        }
+      }
+    }
+
+    const gradRes = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, next);
+    next.priorJuzList = gradRes.priorJuzList;
+    next.hifzPhase = resolveAutoHifzPhase(next);
+    next.manzilCursor = computeNextDayManzilCursor(next, prevPhase, hadLVPoolBefore, hadHVRosterBefore, gradRes.graduatedJuz);
+    next.sabaqFrozen = Boolean(next.sabaqManualFrozen);
+    next.sabaqFrozenForNextDay = Boolean(next.sabaqManualFrozen);
+    next.sabaqFrozenExternal = Boolean(next.sabaqManualFrozen);
+    next.manzilFailedToday = false;
+    next.sabqiFailedToday = false;
+    next.manzilDawnPassedToday = false;
+    next.manzilMaghribPassedToday = false;
+    next.sabqiDawnPassedToday = false;
+  } else if (effectiveDecision === 'sabaq_repeat') {
+    next.gateResultToday = 'failed';
+    next.gateAdvancedDate = getLocalDateString(now);
+    next.phaseDay += 1;
+    if (!next.sabqiFailedToday && prevSabqiCount > 0) {
+      next.memorizedUnits = graduateAgedSabqiUnits(next);
+    }
+    const gradRes = finalizeTargetJuzGraduationIfDrained(prevSabqiCount, next);
+    next.priorJuzList = gradRes.priorJuzList;
+    next.hifzPhase = resolveAutoHifzPhase(next);
+    next.manzilCursor = computeNextDayManzilCursor(next, prevPhase, hadLVPoolBefore, hadHVRosterBefore, gradRes.graduatedJuz);
+    next.manzilFailedToday = false;
+    next.sabqiFailedToday = false;
+    next.manzilDawnPassedToday = false;
+    next.manzilMaghribPassedToday = false;
+    next.sabqiDawnPassedToday = false;
+  } else if (effectiveDecision === 'stopped_done') {
+    next = applyStoppedDayProgression(next, now);
+    next.gateAdvancedDate = getLocalDateString(now);
+    next.gateResultToday = next.sabaqManualFrozen ? 'sabaq_frozen' : 'passed';
+    next.manzilFailedToday = false;
+    next.sabqiFailedToday = false;
+    next.manzilDawnPassedToday = false;
+    next.manzilMaghribPassedToday = false;
+    next.sabqiDawnPassedToday = false;
+    next.sabaqFrozen = Boolean(next.sabaqManualFrozen);
+    next.sabaqFrozenExternal = Boolean(next.sabaqManualFrozen);
+    next.sabaqFrozenForNextDay = Boolean(next.sabaqManualFrozen);
+  } else {
+    next.gateResultToday = 'failed';
+  }
+
+  const gateLabels = {
+    passed: 'SABAQ SELESAI',
+    sabaq_repeat: 'ULANGI SABAQ BESOK',
+    stopped_done: 'TUTUP HARI (SABAQ STOP)',
+    failed: 'ULANGI SABAQ BESOK'
+  };
+  next.undoStack = pushUndo(next.undoStack, {
+    type: 'gate',
+    label: gateLabels[effectiveDecision] || 'EVALUASI',
+    prevPhase,
+    prevSubStep,
+    prevDay,
+    prevTargetRange,
+    prevMemorizedUnits,
+    prevPriorJuzList,
+    prevFrozen,
+    prevFrozenForNextDay,
+    prevFrozenExternal,
+    prevManualFrozen,
+    prevManzilFailed,
+    prevSabqiFailed,
+    prevManzilDawnPassed,
+    prevManzilMaghribPassed,
+    prevSabqiDawnPassed,
+    prevGateResult,
+    prevGateAdvancedDate,
+    prevManzilCursor,
+    addedBlock: !alreadyCompletedGate
+  });
+
+  return next;
+}
+
+function reduceToggleFreeze(state, action) {
+  const now = action.now || new Date();
+  const curFreezeSched = buildDailySchedule(state, now);
+  const hasManzilNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[0] && curFreezeSched.hifz.steps[0].hasManzilTarget);
+  const hasSabqiNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[1] && curFreezeSched.hifz.steps[1].hasSabqiTarget);
+  const effManzilFail = Boolean(state.manzilFailedToday) && hasManzilNow;
+  const effSabqiFail = Boolean(state.sabqiFailedToday) && hasSabqiNow;
+  if (effManzilFail || effSabqiFail) return state;
+
+  const prevFrozen = Boolean(state.sabaqFrozen);
+  const prevFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
+  const prevFrozenExternal = Boolean(state.sabaqFrozenExternal);
+  const prevManualFrozen = Boolean(state.sabaqManualFrozen);
+  const prevManzilFailed = Boolean(state.manzilFailedToday);
+  const prevSabqiFailed = Boolean(state.sabqiFailedToday);
+  const prevSubStep = state.primarySubStep;
+  const nextVal = typeof action.targetState === 'boolean' ? action.targetState : !prevFrozen;
+  if (nextVal === prevFrozen && nextVal === prevManualFrozen) return state;
+
+  let nextTimers = { ...(state.blockTimers || {}) };
+  let prevStep2Timer = null;
+  const hadStep0Timer = Boolean(nextTimers.primary_hifz_step_0);
+  const prevStep0Timer = hadStep0Timer ? { ...nextTimers.primary_hifz_step_0 } : null;
+  const hadStep1Timer = Boolean(nextTimers.primary_hifz_step_1);
+  const prevStep1Timer = hadStep1Timer ? { ...nextTimers.primary_hifz_step_1 } : null;
+
+  let nextSubStep = state.primarySubStep;
+  if (nextSubStep >= 2 && nextVal) {
+    nextSubStep = 1;
+    if (nextTimers.primary_hifz_step_2) prevStep2Timer = { ...nextTimers.primary_hifz_step_2 };
+    delete nextTimers.primary_hifz_step_2;
+  }
+
+  let next = {
+    ...state,
+    sabaqManualFrozen: nextVal,
+    sabaqFrozenExternal: nextVal,
+    sabaqFrozen: nextVal,
+    sabaqFrozenForNextDay: nextVal,
+    manzilFailedToday: nextVal ? state.manzilFailedToday : false,
+    sabqiFailedToday: nextVal ? state.sabqiFailedToday : false,
+    primarySubStep: nextSubStep,
+    blockTimers: nextTimers
+  };
+
+  if ((hadStep0Timer && nextTimers.primary_hifz_step_0) || (hadStep1Timer && nextTimers.primary_hifz_step_1)) {
+    const updatedHifz = getHifzPrescription(next, now);
+    if (nextTimers.primary_hifz_step_0) {
+      const newStep0Secs = (updatedHifz.steps[0]?.durationMins || 30) * 60;
+      const rec0 = { ...nextTimers.primary_hifz_step_0, durSecs: newStep0Secs };
+      if (Math.floor((now.getTime() - rec0.startedAtMs) / 1000) < newStep0Secs) {
+        rec0.alarmFired = false;
+      }
+      nextTimers.primary_hifz_step_0 = rec0;
+    }
+    if (nextTimers.primary_hifz_step_1) {
+      const newStep1Secs = (updatedHifz.steps[1]?.durationMins || 30) * 60;
+      const rec1 = { ...nextTimers.primary_hifz_step_1, durSecs: newStep1Secs };
+      if (Math.floor((now.getTime() - rec1.startedAtMs) / 1000) < newStep1Secs) {
+        rec1.alarmFired = false;
+      }
+      nextTimers.primary_hifz_step_1 = rec1;
+    }
+    next = { ...next, blockTimers: nextTimers };
+  }
+
+  next.undoStack = pushUndo(state.undoStack, {
+    type: 'sabqi_freeze',
+    label: nextVal ? 'STOP SABAQ' : 'BUKA SABAQ',
+    prevFrozen,
+    prevFrozenForNextDay,
+    prevFrozenExternal,
+    prevManualFrozen,
+    prevManzilFailed,
+    prevSabqiFailed,
+    prevSubStep,
+    hadStep0Timer,
+    prevStep0Timer,
+    hadStep1Timer,
+    prevStep1Timer,
+    prevStep2Timer
+  });
+  return next;
+}
+
+function reduceUpdateSabaq(state, action) {
+  const patch = action.patch || {};
+  const rebuildSabqi = action.rebuildSabqi !== false;
+  const clearReview = Boolean(action.clearReview);
+
+  let baseUnits = state.memorizedUnits;
+  if (Number.isFinite(patch.filterSabqiFromStartPage) && Number.isFinite(patch.filterSabqiStartCum)) {
+    const startPg = patch.filterSabqiFromStartPage;
+    const startCum = patch.filterSabqiStartCum;
+    baseUnits = normalizeMemorizedUnits((baseUnits || []).filter((u) => {
+      if (u.status !== 'sabqi') return true;
+      if (u.kind === 'ayah') return u.endCum >= startCum;
+      return fromGlobalLineIndex(u.endLineIdx).page >= startPg;
+    }));
+  }
+
+  const cfg = normalizeTargetConfig({
+    sabaqMode: (patch.sabaqMode || patch.mode) || state.sabaqMode,
+    targetRange: patch.targetRange ? patch.targetRange : state.targetRange,
+    pagesPerDay: patch.pagesPerDay !== undefined ? patch.pagesPerDay : state.pagesPerDay,
+    ayahsPerDay: patch.ayahsPerDay !== undefined ? patch.ayahsPerDay : state.ayahsPerDay,
+    sundayNewSabaq: patch.sundayNewSabaq !== undefined ? patch.sundayNewSabaq : state.sundayNewSabaq
+  });
+
+  const jumpFrontier = patch.jumpFrontier ? patch.jumpFrontier : null;
+  let nextReadingCursor = state.readingCursor;
+  let nextMemorizedUnits = baseUnits;
+
+  if (!state.hifzEnabled) {
+    if (Object.prototype.hasOwnProperty.call(patch, 'readingCursor')) {
+      nextReadingCursor = patch.readingCursor;
+    } else if (jumpFrontier) {
+      nextReadingCursor = buildReadingCursorFromFrontier({
+        mode: cfg.sabaqMode,
+        targetRange: cfg.targetRange,
+        currentPage: jumpFrontier.currentPage ?? cfg.targetRange.startPage,
+        subSlot: jumpFrontier.subSlot ?? 0,
+        surahNum: jumpFrontier.surahNum ?? cfg.targetRange.startSurah,
+        startAyah: jumpFrontier.startAyah ?? cfg.targetRange.startAyah,
+        sabaqCompleted: Boolean(jumpFrontier.sabaqCompleted),
+        targetCompleted: Boolean(jumpFrontier.targetCompleted)
+      });
+    } else if (clearReview) {
+      nextReadingCursor = null;
+    }
+  } else if (clearReview || rebuildSabqi || jumpFrontier) {
+    const targetF = jumpFrontier || {
+      mode: cfg.sabaqMode,
+      currentPage: cfg.targetRange.startPage,
+      subSlot: 0,
+      surahNum: cfg.targetRange.startSurah,
+      startAyah: cfg.targetRange.startAyah
+    };
+    nextMemorizedUnits = rebuildMemorizedUnitsUpToFrontier(baseUnits, cfg, targetF, clearReview);
+  }
+
+  let next = syncManzilAndCursorState({
+    ...state,
+    sabaqMode: cfg.sabaqMode,
+    targetRange: cfg.targetRange,
+    pagesPerDay: cfg.pagesPerDay,
+    ayahsPerDay: cfg.ayahsPerDay,
+    sundayNewSabaq: cfg.sundayNewSabaq,
+    readingCursor: nextReadingCursor,
+    memorizedUnits: nextMemorizedUnits
+  });
+
+  if (next.hifzPhase === 3) {
+    const lvCtx = getLVManzilContext(next);
+    const pace = getActiveLVPace(next);
+    const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), pace);
+    next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+    const slice = getLVManzilSlice(lvCtx, aligned, 0, pace);
+    next.phaseDay = slice.passNo;
+  }
+  return next;
+}
+
+function reduceSetManzilCursor(state, action) {
+  const p = resolveAutoHifzPhase(state);
+  if (action.mode === 'shift') {
+    const delta = Number(action.delta) || 0;
+    if (p === 3) {
+      const nextCursor = shiftLowVolumeManzilCursor(state, delta);
+      const nextWithCursor = { ...state, manzilCursor: nextCursor };
+      const lvCtx = getLVManzilContext(nextWithCursor);
+      const slice = getLVManzilSlice(lvCtx, getManzilPageCursor(nextWithCursor), 0, getActiveLVPace(nextWithCursor));
+      return { ...nextWithCursor, phaseDay: slice.passNo };
+    }
+    const pace = hvPace(state);
+    const hvc = getHVContext(state);
+    if (delta < 0) {
+      const cur = getManzilJuzCursor(state) || getHighVolumeDailyRange(state.phaseDay, pace, hvc.fullPages, null, hvc.partial, 0, hvc.priorList, hvc.targetRange).firstJuz;
+      const prevJ = getHighVolumePrevCursor(pace, hvc.fullPages, cur, hvc.partial, hvc.priorList, hvc.targetRange);
+      return {
+        ...state,
+        manzilCursor: prevJ ? { kind: 'juz', value: prevJ } : null,
+        phaseDay: Math.max(1, state.phaseDay - 1)
+      };
+    }
+    const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange);
+    if (roster.length === 0) {
+      return { ...state, phaseDay: 1, manzilCursor: null };
+    }
+    return {
+      ...state,
+      manzilCursor: advanceHighVolumeManzilCursor(state),
+      phaseDay: state.phaseDay + 1
+    };
+  }
+
+  if (action.mode === 'direct_day') {
+    let val = Math.round(Number(action.day));
+    if (!Number.isFinite(val) || val < 1) val = 1;
+    if (p === 3) {
+      const lvCtx = getLVManzilContext(state);
+      if (lvCtx.pool.length === 0) {
+        return { ...state, phaseDay: 1, manzilCursor: null };
+      }
+      const step = Math.min(getActiveLVPace(state), lvCtx.pool.length);
+      const cycleDays = Math.max(1, Math.ceil(lvCtx.pool.length / step));
+      const clampedPass = Math.max(1, Math.min(cycleDays, val));
+      const poolIdx = Math.min(lvCtx.pool.length - 1, (clampedPass - 1) * step);
+      const nextPg = lvCtx.pool[poolIdx];
+      return {
+        ...state,
+        manzilCursor: { kind: 'page', value: nextPg },
+        phaseDay: clampedPass
+      };
+    }
+    const pace = hvPace(state);
+    const hvc = getHVContext(state);
+    const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange);
+    if (roster.length === 0) {
+      return { ...state, phaseDay: 1, manzilCursor: null };
+    }
+    const curJuz = getManzilJuzCursor(state);
+    const curIdx = Math.max(0, roster.findIndex((jObj) => jObj.juz >= Number(curJuz)));
+    const parity = (pace === 2 && roster.length % 2 === 1 && curIdx % 2 === 1) ? 1 : 0;
+    const total = parity === 1 ? Math.floor(roster.length / 2) : Math.ceil(roster.length / pace);
+    const clamped = Math.max(1, Math.min(total, val));
+    const targetIdx = Math.min(roster.length - 1, (clamped - 1) * pace + parity);
+    return {
+      ...state,
+      manzilCursor: { kind: 'juz', value: roster[targetIdx].juz },
+      phaseDay: clamped
+    };
+  }
+
+  const nextCursor = action.manzilCursor ? { ...action.manzilCursor } : null;
+  const candidate = { ...state, manzilCursor: nextCursor };
+  return { ...candidate, manzilCursor: normalizeManzilCursor(candidate) };
+}
+
+function reduceUpdateManzilSettings(state, action) {
+  if (action.op === 'toggle_lv_maghrib') {
+    const nextMag = !state.lvMaghribEnabled;
+    const nextPace = !nextMag ? 10 : state.lvPace;
+    let next = { ...state, lvMaghribEnabled: nextMag, lvPace: nextPace };
+    const lvCtx = getLVManzilContext(next);
+    const effPace = getActiveLVPace(next);
+    const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), effPace);
+    next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+    const slice = getLVManzilSlice(lvCtx, aligned, 0, effPace);
+    next.phaseDay = slice.passNo;
+    return next;
+  }
+  if (action.op === 'set_lv_pace') {
+    const nextPace = Number(action.pace) === 20 ? 20 : 10;
+    if (nextPace === 20 && !state.lvMaghribEnabled) return state;
+    let next = { ...state, lvPace: nextPace };
+    const lvCtx = getLVManzilContext(next);
+    let aligned = getManzilPageCursor(next);
+    if (lvCtx.pool.length > 0) {
+      const curIdx = resolveLVManzilIndex(lvCtx, aligned);
+      aligned = lvCtx.pool[Math.floor(curIdx / nextPace) * nextPace];
+      next.manzilCursor = { kind: 'page', value: aligned };
+    }
+    const slice = getLVManzilSlice(lvCtx, aligned, 0, nextPace);
+    next.phaseDay = slice.passNo;
+    return next;
+  }
+  if (action.op === 'toggle_hv_maghrib') {
+    if (hvPace(state) === 2) return state;
+    return { ...state, HighVolumeMaghribOn: !state.HighVolumeMaghribOn };
+  }
+  if (action.op === 'set_hv_pace') {
+    const pace = Number(action.pace) === 2 ? 2 : 1;
+    return {
+      ...state,
+      HighVolumeJuzPerDay: pace,
+      HighVolumeMaghribOn: pace === 2 ? true : state.HighVolumeMaghribOn
+    };
+  }
+  return state;
+}
+
+function reduceUndo(state) {
+  if (!Array.isArray(state.undoStack) || state.undoStack.length === 0) return state;
+  const nextUndo = state.undoStack.slice(0, -1);
+  const act = state.undoStack[state.undoStack.length - 1];
+  if (!act) return state;
+
+  const nextTimers = { ...(state.blockTimers || {}) };
+  let nextCompleted = Array.isArray(state.completedBlocksToday) ? [...state.completedBlocksToday] : [];
+  const next = {
+    ...state,
+    blockTimers: nextTimers,
+    completedBlocksToday: nextCompleted,
+    undoStack: nextUndo
+  };
+
+  if (act.type === 'start_timer') {
+    delete nextTimers[act.timerKey];
+    if (act.startedWindow) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
+  } else if (act.type === 'reset_timer') {
+    if (act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
+    if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
+  } else if (act.type === 'substep') {
+    next.primarySubStep = act.prevSubStep;
+    if (act.prevManzilFailed !== undefined) next.manzilFailedToday = act.prevManzilFailed;
+    if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
+    if (act.prevManzilDawnPassed !== undefined) next.manzilDawnPassedToday = act.prevManzilDawnPassed;
+    if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
+    const hasStartTimerInStack = nextUndo.some((item) => item.type === 'start_timer' && item.startedWindow);
+    if (act.prevSubStep === 0 && !hasStartTimerInStack) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
+  } else if (act.type === 'substep_complete') {
+    next.primarySubStep = act.prevSubStep;
+    if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
+    if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
+    if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
+    if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
+  } else if (act.type === 'block') {
+    next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
+    if (act.timerRec) nextTimers[act.blockId] = { ...act.timerRec };
+    if (act.hadPrevReadingCursor) next.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
+    if (act.prevManzilMaghribPassed !== undefined) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
+  } else if (act.type === 'gate') {
+    if (act.prevPhase !== undefined) next.hifzPhase = act.prevPhase;
+    if (act.prevSubStep !== undefined) next.primarySubStep = act.prevSubStep;
+    next.phaseDay = act.prevDay;
+    if (act.prevTargetRange) next.targetRange = normalizeTargetRange(act.prevTargetRange);
+    if (act.prevMemorizedUnits) next.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
+    if (act.prevPriorJuzList !== undefined) next.priorJuzList = [...act.prevPriorJuzList];
+    if (act.prevFrozen !== undefined) next.sabaqFrozen = act.prevFrozen;
+    if (act.prevFrozenForNextDay !== undefined) next.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+    if (act.prevFrozenExternal !== undefined) next.sabaqFrozenExternal = act.prevFrozenExternal;
+    if (act.prevManualFrozen !== undefined) next.sabaqManualFrozen = act.prevManualFrozen;
+    if (act.prevManzilFailed !== undefined) next.manzilFailedToday = act.prevManzilFailed;
+    if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
+    if (act.prevManzilDawnPassed !== undefined) next.manzilDawnPassedToday = act.prevManzilDawnPassed;
+    if (act.prevManzilMaghribPassed !== undefined) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
+    if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    next.gateResultToday = act.prevGateResult !== undefined ? act.prevGateResult : null;
+    next.gateAdvancedDate = act.prevGateAdvancedDate !== undefined ? act.prevGateAdvancedDate : null;
+    if (act.prevManzilCursor !== undefined) next.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
+    if (act.addedBlock) next.completedBlocksToday = nextCompleted.filter((id) => id !== 'presleep_gate');
+  } else if (act.type === 'sabqi_freeze' || act.type === 'manzil_freeze' || act.type === 'sabqi_repeat_complete' || act.type === 'manzil_maghrib_repeat') {
+    if (act.blockId) next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
+    if (act.prevFrozen !== undefined) next.sabaqFrozen = act.prevFrozen;
+    if (act.prevFrozenForNextDay !== undefined) next.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+    if (act.prevFrozenExternal !== undefined) next.sabaqFrozenExternal = act.prevFrozenExternal;
+    if (act.prevManualFrozen !== undefined) next.sabaqManualFrozen = act.prevManualFrozen;
+    if (act.prevManzilFailed !== undefined) next.manzilFailedToday = act.prevManzilFailed;
+    if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
+    if (act.prevManzilDawnPassed !== undefined) next.manzilDawnPassedToday = act.prevManzilDawnPassed;
+    if (act.prevManzilMaghribPassed !== undefined) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
+    if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    if (act.prevSubStep !== undefined) next.primarySubStep = act.prevSubStep;
+    if (act.timerKey && act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
+    if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
+    if (act.prevStep0Timer) nextTimers.primary_hifz_step_0 = { ...act.prevStep0Timer };
+    else if (act.hadStep0Timer === false) delete nextTimers.primary_hifz_step_0;
+    if (act.prevStep1Timer) nextTimers.primary_hifz_step_1 = { ...act.prevStep1Timer };
+    else if (act.hadStep1Timer === false) delete nextTimers.primary_hifz_step_1;
+    if (act.prevStep2Timer) nextTimers.primary_hifz_step_2 = { ...act.prevStep2Timer };
+    else if (act.type === 'manzil_freeze') delete nextTimers.primary_hifz_step_2;
+  }
+
+  return next;
+}
+
+function reduceResetToday(state) {
+  let next = { ...state };
+  if (Array.isArray(state.undoStack)) {
+    for (let i = state.undoStack.length - 1; i >= 0; i -= 1) {
+      const act = state.undoStack[i];
+      if (act && act.type === 'gate') {
+        if (act.prevPhase !== undefined) next.hifzPhase = act.prevPhase;
+        if (act.prevSubStep !== undefined) next.primarySubStep = act.prevSubStep;
+        next.phaseDay = act.prevDay;
+        if (act.prevTargetRange) next.targetRange = normalizeTargetRange(act.prevTargetRange);
+        if (act.prevMemorizedUnits) next.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
+        if (act.prevPriorJuzList !== undefined) next.priorJuzList = [...act.prevPriorJuzList];
+        if (act.prevFrozen !== undefined) next.sabaqFrozen = act.prevFrozen;
+        if (act.prevFrozenForNextDay !== undefined) next.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+        if (act.prevFrozenExternal !== undefined) next.sabaqFrozenExternal = act.prevFrozenExternal;
+        if (act.prevManualFrozen !== undefined) next.sabaqManualFrozen = act.prevManualFrozen;
+        if (act.prevManzilCursor !== undefined) next.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
+      } else if (act && (act.type === 'sabqi_freeze' || act.type === 'manzil_freeze' || act.type === 'sabqi_repeat_complete' || act.type === 'manzil_maghrib_repeat')) {
+        if (act.prevFrozen !== undefined) next.sabaqFrozen = act.prevFrozen;
+        if (act.prevFrozenForNextDay !== undefined) next.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
+        if (act.prevFrozenExternal !== undefined) next.sabaqFrozenExternal = act.prevFrozenExternal;
+        if (act.prevManualFrozen !== undefined) next.sabaqManualFrozen = act.prevManualFrozen;
+      } else if (act && act.type === 'block' && act.hadPrevReadingCursor) {
+        next.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
+      }
+    }
+  }
+  next.completedBlocksToday = [];
+  next.blockTimers = {};
+  next.primarySubStep = 0;
+  next.gateResultToday = null;
+  next.gateAdvancedDate = null;
+  next.manzilFailedToday = false;
+  next.sabqiFailedToday = false;
+  next.manzilDawnPassedToday = false;
+  next.manzilMaghribPassedToday = false;
+  next.sabqiDawnPassedToday = false;
+  next.sabaqFrozen = Boolean(next.sabaqManualFrozen || next.sabaqFrozenExternal);
+  if (!next.sabaqFrozen) next.sabaqFrozenForNextDay = false;
+  next.undoStack = [];
+  return next;
+}
+
+function reduceImportState(state, action) {
+  const parsed = action.bundle;
+  if (!parsed || typeof parsed !== 'object') return state;
+  const now = action.now || new Date();
+  let next = { ...state };
+
+  const targetProfId = ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)
+    ? parsed.activeRoutineProfileId
+    : (next.activeRoutineProfileId || 'profile_1');
+  if (parsed.routineProfiles && typeof parsed.routineProfiles === 'object') {
+    next.activeRoutineProfileId = targetProfId;
+    next.routineProfiles = normalizeRoutineProfilesMap(
+      parsed.routineProfiles,
+      Array.isArray(parsed.customRoutines) ? parsed.customRoutines : next.customRoutines,
+      targetProfId
+    );
+    next.customRoutines = next.routineProfiles[targetProfId].customRoutines.map(normalizeCustomRoutine);
+  } else if (Array.isArray(parsed.customRoutines)) {
+    if (ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)) {
+      next.activeRoutineProfileId = targetProfId;
+    }
+    next.customRoutines = parsed.customRoutines.map(normalizeCustomRoutine);
+    next = syncActiveRoutineProfileStore(next);
+  }
+
+  if (parsed.hifzProgress && typeof parsed.hifzProgress === 'object') {
+    const hp = parsed.hifzProgress;
+    if (typeof hp.hifzEnabled === 'boolean') next.hifzEnabled = hp.hifzEnabled;
+    next.phaseDay = (typeof hp.phaseDay === 'number' && Number.isInteger(hp.phaseDay)) ? Math.max(1, hp.phaseDay) : 1;
+    const hpCfg = normalizeTargetConfig(hp);
+    next.sabaqMode = hpCfg.sabaqMode;
+    next.targetRange = hpCfg.targetRange;
+    next.pagesPerDay = hpCfg.pagesPerDay;
+    next.ayahsPerDay = hpCfg.ayahsPerDay;
+    next.sundayNewSabaq = hpCfg.sundayNewSabaq;
+    next.memorizedUnits = Array.isArray(hp.memorizedUnits) ? normalizeMemorizedUnits(hp.memorizedUnits) : [];
+    next.readingCursor = hp.readingCursor ? { ...hp.readingCursor } : null;
+    next.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
+    if (typeof hp.sabaqManualFrozen === 'boolean') {
+      next.sabaqManualFrozen = hp.sabaqManualFrozen;
+    } else if (typeof hp.sabaqFrozen === 'boolean') {
+      next.sabaqManualFrozen = hp.sabaqFrozen;
+    } else {
+      next.sabaqManualFrozen = false;
+    }
+    next.sabaqFrozen = typeof hp.sabaqFrozen === 'boolean' ? hp.sabaqFrozen : next.sabaqManualFrozen;
+    next.lvMaghribEnabled = typeof hp.lvMaghribEnabled === 'boolean' ? hp.lvMaghribEnabled : false;
+    next.lvPace = (next.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
+    next.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay === 2 ? 2 : 1;
+    next.HighVolumeMaghribOn = next.HighVolumeJuzPerDay === 2 ? true : Boolean(hp.HighVolumeMaghribOn);
+    next.manzilCursor = hp.manzilCursor ? { ...hp.manzilCursor } : null;
+  }
+
+  if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
+    const ps = parsed.prayerSettings;
+    if (['manual', 'gps'].includes(ps.prayerSource)) next.prayerSource = ps.prayerSource;
+    else if (ps.prayerSource === 'fixed') next.prayerSource = 'manual';
+    if (ps.manualPrayerTimes) next.manualPrayerTimes = { ...next.manualPrayerTimes, ...ps.manualPrayerTimes };
+    if (ps.gpsLocation) next.gpsLocation = { ...next.gpsLocation, ...ps.gpsLocation };
+    if (PRAYER_METHODS[ps.gpsMethod]) next.gpsMethod = ps.gpsMethod;
+    if (Number.isFinite(Number(ps.subuhOffsetMins))) next.subuhOffsetMins = Number(ps.subuhOffsetMins);
+  }
+
+  if (parsed.appearanceSettings && ['system', 'light', 'dark'].includes(parsed.appearanceSettings.themePreference)) {
+    next.themePreference = parsed.appearanceSettings.themePreference;
+  }
+
+  next.completedDate = getLocalDateString(now);
+  next.completedBlocksToday = [];
+  next.blockTimers = {};
+  next.primarySubStep = 0;
+  next.gateResultToday = null;
+  next.gateAdvancedDate = null;
+  next.sabaqFrozenForNextDay = false;
+  next.manzilFailedToday = false;
+  next.sabqiFailedToday = false;
+  next.manzilDawnPassedToday = false;
+  next.manzilMaghribPassedToday = false;
+  next.sabqiDawnPassedToday = false;
+  next.undoStack = [];
+  next = sanitizeLoadedState(next);
+  return { ...next, manzilCursor: normalizeManzilCursor(next) };
+}
+
+export function reduce(state, action) {
+  const baseState = state || getDefaultState();
+  if (!action || typeof action !== 'object') return baseState;
+
+  switch (action.type) {
+    case 'BOOT_ROLLOVER': {
+      return rolloverIfNewDay(baseState, action.now || new Date());
+    }
+
+    case 'START_TIMER': {
+      const now = action.now || new Date();
+      const schedule = buildDailySchedule(baseState, now);
+      const selection = getCurrentOrNextBlock(baseState, now, schedule);
+      const block = selection.block;
+      if (!block || selection.status !== 'ACTIVE' || block.id === 'sleep_block' || block.id === 'presleep_gate') {
+        return baseState;
+      }
+      if ((!block.isPrimaryHifz && !block.startGated) || selection.timerRunning) return baseState;
+      const tKey = getBlockTimerKey(baseState, block);
+      const durSecs = getBlockDurationSecs(baseState, block, schedule.hifz);
+      const startedAtMs = Number.isFinite(Number(action.startedAtMs)) ? Number(action.startedAtMs) : now.getTime();
+      const nextTimers = {
+        ...(baseState.blockTimers || {}),
+        [tKey]: { startedAtMs, durSecs }
+      };
+      let startedWindow = false;
+      if (block.isPrimaryHifz && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
+        nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: PRIMARY_HIFZ_WINDOW_SECS };
+        startedWindow = true;
+      }
+      return {
+        ...baseState,
+        blockTimers: nextTimers,
+        undoStack: pushUndo(baseState.undoStack, { type: 'start_timer', label: 'MULAI TIMER', timerKey: tKey, startedWindow })
+      };
+    }
+
+    case 'RESET_TIMER': {
+      const now = action.now || new Date();
+      const selection = getCurrentOrNextBlock(baseState, now);
+      const block = selection.block;
+      if (!block || (!block.isPrimaryHifz && !block.startGated)) return baseState;
+      const tKey = getBlockTimerKey(baseState, block);
+      const prevRec = baseState.blockTimers && baseState.blockTimers[tKey];
+      if (!prevRec || !prevRec.startedAtMs) return baseState;
+
+      const prevWindowRec = block.isPrimaryHifz && baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]
+        ? { ...baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] }
+        : null;
+      const wasOnlyStep = block.isPrimaryHifz && baseState.primarySubStep === 0
+        && !Object.keys(baseState.blockTimers).some((k) => k.startsWith('primary_hifz_step_') && k !== tKey);
+      const nextTimers = { ...(baseState.blockTimers || {}) };
+      if (wasOnlyStep) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
+      delete nextTimers[tKey];
+      return {
+        ...baseState,
+        blockTimers: nextTimers,
+        undoStack: pushUndo(baseState.undoStack, {
+          type: 'reset_timer',
+          label: 'ATUR ULANG',
+          timerKey: tKey,
+          timerRec: { ...prevRec },
+          windowRec: wasOnlyStep ? prevWindowRec : null
+        })
+      };
+    }
+
+    case 'COMPLETE_BLOCK': {
+      const now = action.now || new Date();
+      const schedule = buildDailySchedule(baseState, now);
+      const selection = getCurrentOrNextBlock(baseState, now, schedule);
+      const block = selection.block;
+      if (!block || selection.status !== 'ACTIVE' || block.id === 'sleep_block') return baseState;
+      if (block.id === 'presleep_gate') {
+        return reduceGateDecision(baseState, { type: 'GATE_DECISION', decisionType: 'stopped_done', now });
+      }
+      if (block.isPrimaryHifz) {
+        if (baseState.primarySubStep < 2 && baseState.primarySubStep < schedule.hifz.totalSteps - 1) {
+          return reduceDawnStepPass(baseState, now);
+        }
+        const prevSubStep = baseState.primarySubStep;
+        const stepKey = `primary_hifz_step_${prevSubStep}`;
+        const prevStepTimer = (baseState.blockTimers && baseState.blockTimers[stepKey])
+          ? { ...baseState.blockTimers[stepKey] }
+          : null;
+        const prevWinTimer = (baseState.blockTimers && baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY])
+          ? { ...baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] }
+          : null;
+        const nextTimers = clearPrimaryHifzTimersFrom(baseState.blockTimers);
+        delete nextTimers[stepKey];
+        const completedBase = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
+        const nextCompleted = completedBase.includes('primary_hifz') ? completedBase : [...completedBase, 'primary_hifz'];
+        return {
+          ...baseState,
+          blockTimers: nextTimers,
+          completedBlocksToday: nextCompleted,
+          undoStack: pushUndo(baseState.undoStack, {
+            type: 'substep_complete',
+            label: 'HAFALAN SELESAI',
+            prevSubStep,
+            blockId: 'primary_hifz',
+            timerKey: stepKey,
+            timerRec: prevStepTimer,
+            windowRec: prevWinTimer
+          })
+        };
+      }
+
+      const nextTimers = { ...(baseState.blockTimers || {}) };
+      const prevTimer = nextTimers[block.id] ? { ...nextTimers[block.id] } : null;
+      delete nextTimers[block.id];
+      const completedBase = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
+      const nextCompleted = completedBase.includes(block.id) ? completedBase : [...completedBase, block.id];
+      let hadPrevReadingCursor = false;
+      let prevReadingCursorSnap = null;
+      let nextReadingCursor = baseState.readingCursor;
+      if (block.id === 'primary_hifz' && !baseState.hifzEnabled) {
+        const curDesc = describeCurrentSabaqUnit(deriveActiveFrontier(baseState));
+        if (!curDesc.isCompleted) {
+          hadPrevReadingCursor = true;
+          prevReadingCursorSnap = baseState.readingCursor ? { ...baseState.readingCursor } : null;
+          nextReadingCursor = curDesc.nextReadingCursor();
+        }
+      }
+      return {
+        ...baseState,
+        blockTimers: nextTimers,
+        completedBlocksToday: nextCompleted,
+        readingCursor: nextReadingCursor,
+        undoStack: pushUndo(baseState.undoStack, {
+          type: 'block',
+          label: (block.id === 'primary_hifz' && !baseState.hifzEnabled) ? 'BACAAN SELESAI' : 'SELESAI',
+          blockId: block.id,
+          timerRec: prevTimer,
+          hadPrevReadingCursor,
+          prevReadingCursor: prevReadingCursorSnap
+        })
+      };
+    }
+
+    case 'DAWN_STEP_PASS':
+      return reduceDawnStepPass(baseState, action.now || new Date());
+
+    case 'DAWN_STEP_REPEAT':
+      return reduceDawnStepRepeat(baseState, action.now || new Date());
+
+    case 'GATE_DECISION':
+      return reduceGateDecision(baseState, action);
+
+    case 'TOGGLE_FREEZE':
+      return reduceToggleFreeze(baseState, action);
+
+    case 'UPDATE_SABAQ':
+      return reduceUpdateSabaq(baseState, action);
+
+    case 'UPDATE_PRIOR_JUZ': {
+      const nextPrior = parsePriorJuzList(action.priorJuzList);
+      if (JSON.stringify(nextPrior) === JSON.stringify(parsePriorJuzList(baseState.priorJuzList))) {
+        return baseState;
+      }
+      let next = syncManzilAndCursorState({ ...baseState, priorJuzList: nextPrior });
+      if (next.hifzPhase === 3) {
+        const lvCtx = getLVManzilContext(next);
+        const effPace = getActiveLVPace(next);
+        const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), effPace);
+        next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
+        const slice = getLVManzilSlice(lvCtx, aligned, 0, effPace);
+        next.phaseDay = slice.passNo;
+      }
+      return next;
+    }
+
+    case 'SET_MANZIL_CURSOR':
+      return reduceSetManzilCursor(baseState, action);
+
+    case 'UPDATE_MANZIL_SETTINGS':
+      return reduceUpdateManzilSettings(baseState, action);
+
+    case 'SAVE_ROUTINE': {
+      const builtCustom = normalizeCustomRoutine(action.routine);
+      const curList = Array.isArray(baseState.customRoutines) ? [...baseState.customRoutines] : [];
+      const idx = curList.findIndex((r) => r.id === builtCustom.id);
+      if (idx >= 0) curList[idx] = builtCustom;
+      else curList.push(builtCustom);
+      const cascadeRes = cascadeSyncAfterBlockChildren(curList, builtCustom.id);
+      return syncActiveRoutineProfileStore({ ...baseState, customRoutines: cascadeRes.customRoutines });
+    }
+
+    case 'DELETE_ROUTINE': {
+      if (!action.id) return baseState;
+      const nextRoutines = (baseState.customRoutines || []).filter((x) => String(x.id) !== String(action.id));
+      return syncActiveRoutineProfileStore({ ...baseState, customRoutines: nextRoutines });
+    }
+
+    case 'TOGGLE_ROUTINE': {
+      if (!action.id) return baseState;
+      const nextRoutines = (baseState.customRoutines || []).map((r) =>
+        String(r.id) === String(action.id) ? { ...r, enabled: !r.enabled } : r
+      );
+      return syncActiveRoutineProfileStore({ ...baseState, customRoutines: nextRoutines });
+    }
+
+    case 'SWITCH_PROFILE': {
+      const nextId = ROUTINE_PROFILE_IDS.includes(action.profileId) ? action.profileId : 'profile_1';
+      if (nextId === baseState.activeRoutineProfileId) return baseState;
+      const synced = syncActiveRoutineProfileStore(baseState);
+      const nextCustom = JSON.parse(JSON.stringify(
+        (synced.routineProfiles[nextId] && synced.routineProfiles[nextId].customRoutines) || []
+      )).map(normalizeCustomRoutine);
+      return {
+        ...synced,
+        activeRoutineProfileId: nextId,
+        customRoutines: nextCustom
+      };
+    }
+
+    case 'UPDATE_PRAYER': {
+      let next = { ...baseState };
+      if (action.manualTimeKey && action.manualTimeVal) {
+        next.manualPrayerTimes = { ...(next.manualPrayerTimes || {}), [action.manualTimeKey]: action.manualTimeVal };
+      }
+      if (action.prayerSource !== undefined) {
+        next.prayerSource = action.prayerSource === 'gps' ? 'gps' : 'manual';
+      }
+      if (action.gpsMethod !== undefined && PRAYER_METHODS[action.gpsMethod]) {
+        next.gpsMethod = action.gpsMethod;
+      }
+      if (action.subuhOffsetMins !== undefined) {
+        const off = Number(action.subuhOffsetMins);
+        next.subuhOffsetMins = Number.isFinite(off) ? Math.max(0, Math.min(120, Math.round(off))) : 15;
+      }
+      if (action.gpsLocation && typeof action.gpsLocation === 'object') {
+        next.gpsLocation = { ...(next.gpsLocation || {}), ...action.gpsLocation };
+      }
+      return next;
+    }
+
+    case 'SET_THEME': {
+      const pref = ['system', 'light', 'dark'].includes(action.themePreference) ? action.themePreference : 'system';
+      return { ...baseState, themePreference: pref };
+    }
+
+    case 'TOGGLE_TIMER_ALARM': {
+      return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
+    }
+
+    case 'TOGGLE_HIFZ_MODE': {
+      const nextEnabled = !baseState.hifzEnabled;
+      let nextTimers = clearPrimaryHifzTimersFrom(baseState.blockTimers);
+      delete nextTimers.primary_hifz;
+      let nextCompleted = Array.isArray(baseState.completedBlocksToday) ? [...baseState.completedBlocksToday] : [];
+      let next = {
+        ...baseState,
+        hifzEnabled: nextEnabled,
+        primarySubStep: 0,
+        undoStack: [],
+        blockTimers: nextTimers,
+        completedBlocksToday: nextCompleted
+      };
+      if (!nextEnabled) {
+        next.gateResultToday = null;
+        next.sabaqFrozen = false;
+        next.sabaqFrozenForNextDay = false;
+        next.sabaqFrozenExternal = false;
+        next.sabaqManualFrozen = false;
+        next.manzilFailedToday = false;
+        next.sabqiFailedToday = false;
+        next.manzilDawnPassedToday = false;
+        next.manzilMaghribPassedToday = false;
+        next.sabqiDawnPassedToday = false;
+      } else if (!baseState.manzilDawnPassedToday && !baseState.sabqiDawnPassedToday
+          && !baseState.manzilFailedToday && !baseState.sabqiFailedToday) {
+        next.completedBlocksToday = nextCompleted.filter(
+          (id) => id !== 'primary_hifz' && id !== 'lv_maghrib_manzil' && id !== 'hv_maghrib_manzil'
+        );
+        delete nextTimers.lv_maghrib_manzil;
+        delete nextTimers.hv_maghrib_manzil;
+      }
+      return syncManzilAndCursorState(next);
+    }
+
+    case 'UNDO':
+      return reduceUndo(baseState);
+
+    case 'RESET_TODAY':
+      return reduceResetToday(baseState);
+
+    case 'IMPORT_STATE':
+      return reduceImportState(baseState, action);
+
+    case 'RESTORE_IDB_STATE': {
+      const hydrated = action.hydratedState ? { ...action.hydratedState } : getDefaultState();
+      return rolloverIfNewDay(hydrated, action.now || new Date());
+    }
+
+    case 'MARK_ALARMS_FIRED': {
+      const keys = Array.isArray(action.keys) ? action.keys : [];
+      if (!keys.length || !baseState.blockTimers) return baseState;
+      const nextTimers = { ...baseState.blockTimers };
+      let changed = false;
+      keys.forEach((k) => {
+        if (nextTimers[k] && !nextTimers[k].alarmFired) {
+          nextTimers[k] = { ...nextTimers[k], alarmFired: true };
+          changed = true;
+        }
+      });
+      return changed ? { ...baseState, blockTimers: nextTimers } : baseState;
+    }
+
+    case 'PATCH_ENGINE_STATE': {
+      const patch = action.patch || {};
+      let next = { ...baseState, ...patch };
+      if (Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozen')
+          && !Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozenExternal')
+          && !patch.manzilFailedToday && !patch.sabqiFailedToday) {
+        next.sabaqFrozenExternal = Boolean(patch.sabaqFrozen);
+        if (!Object.prototype.hasOwnProperty.call(patch, 'sabaqManualFrozen') && patch.sabaqFrozenForNextDay !== false) {
+          next.sabaqManualFrozen = Boolean(patch.sabaqFrozen);
+        }
+        if (!patch.sabaqFrozen) {
+          next.sabaqManualFrozen = false;
+          next.manzilFailedToday = false;
+          next.sabqiFailedToday = false;
+        }
+      }
+      if (patch.targetRange !== undefined || patch.sabaqMode !== undefined || patch.pagesPerDay !== undefined
+          || patch.ayahsPerDay !== undefined || patch.sundayNewSabaq !== undefined || patch.memorizedUnits !== undefined) {
+        const cfg = normalizeTargetConfig(next);
+        next.sabaqMode = cfg.sabaqMode;
+        next.targetRange = cfg.targetRange;
+        next.pagesPerDay = cfg.pagesPerDay;
+        next.ayahsPerDay = cfg.ayahsPerDay;
+        next.sundayNewSabaq = cfg.sundayNewSabaq;
+        if (Array.isArray(next.memorizedUnits)) {
+          next.memorizedUnits = normalizeMemorizedUnits(next.memorizedUnits);
+        } else {
+          next.memorizedUnits = [];
+        }
+      }
+      next = syncManzilAndCursorState(next);
+      if (patch.customRoutines && !patch.routineProfiles) {
+        next = syncActiveRoutineProfileStore(next);
+      }
+      return next;
+    }
+
+    case 'RESET_ENGINE_STATE': {
+      return action.fresh
+        ? hydrateCanonicalState(JSON.parse(JSON.stringify(action.fresh)))
+        : getDefaultState();
+    }
+
+    default:
+      return baseState;
+  }
+}

@@ -1,6 +1,10 @@
-import { MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY } from './constants.js';
+import { reduce } from './reducer.js';
 
-export let appState = null;
+let storeCurrentState = null;
+
+let storePersistHandler = null;
+
+const storeListeners = new Set();
 
 export let routineUidCounter = 0;
 
@@ -17,20 +21,6 @@ export function markSettingsPanelsDirty() {
   dirtySettingsPanels.hifz = true;
   dirtySettingsPanels.prayer = true;
   dirtySettingsPanels.system = true;
-}
-
-export function pushUndoAction(action) {
-  if (!action || typeof action !== 'object') return;
-  if (!Array.isArray(appState.undoStack)) appState.undoStack = [];
-  appState.undoStack.push(action);
-  if (appState.undoStack.length > MAX_UNDO_STACK) appState.undoStack = appState.undoStack.slice(-MAX_UNDO_STACK);
-}
-
-export function clearPrimaryHifzTimers() {
-  if (!appState.blockTimers) return;
-  Object.keys(appState.blockTimers).forEach((k) => {
-    if (k === PRIMARY_HIFZ_WINDOW_KEY || k.startsWith('primary_hifz_step_')) delete appState.blockTimers[k];
-  });
 }
 
 export let storageWarning = false;
@@ -75,12 +65,50 @@ export let activeHifzListTab = 'sabqi';
  */
 export let selectedScheduleDay = new Date().getDay();
 
-export function setAppState(next) { appState = next; return appState; }
-export function withAppState(tempState, fn) {
-  const prevGlobal = appState;
-  appState = tempState;
-  try { return fn(); } finally { appState = prevGlobal; }
-}
+export function bumpStateMutationEpoch() { stateMutationEpoch += 1; return stateMutationEpoch; }
+
+export const store = {
+  init(initialState) {
+    storeCurrentState = initialState;
+    markSettingsPanelsDirty();
+    return storeCurrentState;
+  },
+  getState() {
+    return storeCurrentState;
+  },
+  setPersistHandler(fn) {
+    storePersistHandler = typeof fn === 'function' ? fn : null;
+  },
+  subscribe(fn) {
+    if (typeof fn !== 'function') return () => {};
+    storeListeners.add(fn);
+    return () => storeListeners.delete(fn);
+  },
+  dispatch(action) {
+    if (!action || typeof action !== 'object') return storeCurrentState;
+    const prevState = storeCurrentState;
+    let nextState = reduce(prevState, action);
+    if (nextState === prevState) return prevState;
+    const skipPersist = Boolean(action.meta && action.meta.skipPersist);
+    if (!skipPersist && !(action.meta && action.meta.preserveUpdatedAt)) {
+      nextState = { ...nextState, updatedAt: Date.now() };
+    }
+    storeCurrentState = nextState;
+    markSettingsPanelsDirty();
+    if (action.type === 'PATCH_ENGINE_STATE' || action.type === 'RESET_ENGINE_STATE'
+        || action.type === 'IMPORT_STATE' || action.type === 'RESTORE_IDB_STATE') {
+      bumpStateMutationEpoch();
+    }
+    if (!skipPersist && storePersistHandler) {
+      storePersistHandler(storeCurrentState);
+    }
+    if (!(action.meta && action.meta.skipNotify)) {
+      storeListeners.forEach((fn) => fn(storeCurrentState, prevState, action));
+    }
+    return storeCurrentState;
+  }
+};
+
 export function nextRoutineUid() { routineUidCounter += 1; return routineUidCounter; }
 export function setLockScreenSurfaceEnabledState(val) { lockScreenSurfaceEnabled = Boolean(val); }
 export function setNotificationSurfaceEnabledState(val) { notificationSurfaceEnabled = Boolean(val); }
@@ -92,7 +120,6 @@ export function setLastSpanContextKey(val) { lastSpanContextKey = val; }
 export function setCustomHifzPartIndex(val) { customHifzPartIndex = val; }
 export function setLastCustomHifzContextKey(val) { lastCustomHifzContextKey = val; }
 export function setPendingNavToLastSpan(val) { pendingNavToLastSpan = Boolean(val); }
-export function bumpStateMutationEpoch() { stateMutationEpoch += 1; return stateMutationEpoch; }
 export function setLastRenderedSpanMeta(val) { lastRenderedSpanMeta = val; }
 export function setActiveSettingsCategoryState(val) { activeSettingsCategory = val; }
 export function setActiveHifzListTabState(val) { activeHifzListTab = val; }

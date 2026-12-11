@@ -2,7 +2,7 @@ import { QURAN_PREFS_KEY, QURAN_DEFAULT_BASMALA } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getJuzNumberForSurahAyah, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from '../data/mushaf.js';
 import { quranMushafData, getMushafPageLines, ensureQuranAssetsLoaded } from '../data/mushaf-loader.js';
 import { getStaticPageLineBounds, getStaticLineBoundaryAyah } from '../data/mushaf-line-map.js';
-import { appState, previewSubStep, customHifzPartIndex, stateMutationEpoch, lastRenderedSpanMeta, activeSettingsCategory } from '../state/store.js';
+import { store, previewSubStep, customHifzPartIndex, stateMutationEpoch, lastRenderedSpanMeta, activeSettingsCategory } from '../state/store.js';
 import { deriveActiveFrontier, resolveMushafLineRangeForPage, mergeCumRanges, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
@@ -74,9 +74,9 @@ export function getActiveLineSetForPage(pg, lines, lineRanges) {
   return activeSet;
 }
 
-export function getActiveQuranHifzTarget(now = new Date()) {
-  const schedule = buildDailySchedule(now);
-  const selection = getCurrentOrNextBlock(now, schedule);
+export function getActiveQuranHifzTarget(now = new Date(), state = store.getState()) {
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
   const block = selection.block;
   const activeHifz = selection.tomorrowSchedule
     ? selection.tomorrowSchedule.hifz
@@ -224,7 +224,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
   // agar pengguna dapat melompat ke Manzil, Manzil Maghrib, Sabqi, atau Sabaq kapan saja tanpa mengubah sorotan aktif.
   const attachOtherTodayTargets = (result, hifzCtx) => {
     if (!result) return result;
-    if (!appState || !appState.hifzEnabled || !hifzCtx || hifzCtx.isReadingOnly) {
+    if (!state || !state.hifzEnabled || !hifzCtx || hifzCtx.isReadingOnly) {
       result.otherSpans = [];
       return result;
     }
@@ -270,8 +270,8 @@ export function getActiveQuranHifzTarget(now = new Date()) {
     return result;
   };
 
-  if (!appState || !appState.hifzEnabled) {
-    const sabaqNorm = deriveActiveFrontier(appState);
+  if (!state || !state.hifzEnabled) {
+    const sabaqNorm = deriveActiveFrontier(state);
     const sabaqHl = getSabaqHighlight(sabaqNorm);
     const sabaqCum = getSabaqCumRanges(sabaqNorm);
     const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan', 'reading');
@@ -298,7 +298,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
 
   if (block && (block.isPrimaryHifz || (isSleepLock && activeHifz))) {
     const idx = isActiveNow
-      ? Math.min(appState.primarySubStep, activeHifz.totalSteps - 1)
+      ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1)
       : (previewSubStep % activeHifz.totalSteps);
     const stepObj = activeHifz.steps[idx];
     const isAuditStep = idx === 2 && String((stepObj && stepObj.label) || '').includes('AUDIT');
@@ -310,7 +310,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
     const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
     const res = buildTarget(stepObj, names[idx] || 'Hafalan', keys[idx] || 'manzil');
     if (res) return attachOtherTodayTargets(res, activeHifz);
-    const sabaqNorm = deriveActiveFrontier(appState);
+    const sabaqNorm = deriveActiveFrontier(state);
     const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm).approxPage : sabaqNorm.currentPage;
     const clampedFb = Math.max(1, Math.min(604, Number(fbPage) || 1));
     // [FIX-READER-SABAQ-DONE-BADGE] Bedakan Langkah 3 yang sudah tuntas ('Sabaq (selesai)') dari Manzil/Sabqi yang kosong.
@@ -359,7 +359,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
 
   if (block && block.includeHifzTarget) {
     const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
-    const customView = getCustomHifzBlockView(activeHifz, block, isTomPreview);
+    const customView = getCustomHifzBlockView(state, activeHifz, block, isTomPreview);
     if (customView && customView.parts.length > 0) {
       const safeIdx = Math.max(0, Math.min(customView.parts.length - 1, customHifzPartIndex));
       const activePart = customView.parts[safeIdx];
@@ -371,7 +371,7 @@ export function getActiveQuranHifzTarget(now = new Date()) {
         if (resSab) return attachOtherTodayTargets(resSab, activeHifz);
       }
     }
-    if (!appState.sabaqFrozen && activeHifz.steps.length >= 3) {
+    if (!state.sabaqFrozen && activeHifz.steps.length >= 3) {
       const isAudit = String(activeHifz.steps[2].label || '').includes('AUDIT');
       const resSabaq = buildTarget(activeHifz.steps[2], isAudit ? 'Audit Sabqi' : 'Sabaq', isAudit ? 'audit_sabqi' : 'sabaq');
       if (resSabaq) return attachOtherTodayTargets(resSabaq, activeHifz);
@@ -383,12 +383,12 @@ export function getActiveQuranHifzTarget(now = new Date()) {
   }
 
   if (block && block.id === 'presleep_gate' && isActiveNow) {
-    const curGateSabaq = deriveActiveFrontier(appState);
+    const curGateSabaq = deriveActiveFrontier(state);
     const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
     const sunAuditGate = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
-    const mGateStatus = getDailyManzilStatus(appState, now);
-    const sGateStatus = getDailySabqiStatus(appState);
-    const sabaqStoppedAtGate = Boolean(mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || appState.sabaqFrozen);
+    const mGateStatus = getDailyManzilStatus(state, now);
+    const sGateStatus = getDailySabqiStatus(state);
+    const sabaqStoppedAtGate = Boolean(mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || state.sabaqFrozen);
     if (!sabaqStoppedAtGate && !curGateDesc.isCompleted && schedule.hifz.steps.length >= 3) {
       const gateBadge = sunAuditGate ? 'Audit Sabqi' : 'Sabaq';
       const gateKey = sunAuditGate ? 'audit_sabqi' : 'sabaq';
@@ -397,16 +397,16 @@ export function getActiveQuranHifzTarget(now = new Date()) {
     }
   }
 
-  const sabaqNormDay = deriveActiveFrontier(appState);
+  const sabaqNormDay = deriveActiveFrontier(state);
   const sunAuditDay = now.getDay() === 0 && !sabaqNormDay.sundayNewSabaq;
-  if (!appState.sabaqFrozen && !sunAuditDay && schedule.hifz.steps.length >= 3) {
+  if (!state.sabaqFrozen && !sunAuditDay && schedule.hifz.steps.length >= 3) {
     const resSabaqDefault = buildTarget(schedule.hifz.steps[2], 'Sabaq', 'sabaq');
     if (resSabaqDefault) return attachOtherTodayTargets(resSabaqDefault, schedule.hifz);
   }
 
-  const completed = new Set(appState.completedBlocksToday || []);
+  const completed = new Set(state.completedBlocksToday || []);
   if (!completed.has('primary_hifz')) {
-    const idx = Math.min(appState.primarySubStep, schedule.hifz.totalSteps - 1);
+    const idx = Math.min(state.primarySubStep, schedule.hifz.totalSteps - 1);
     const isAuditStep = idx === 2 && String((schedule.hifz.steps[idx] && schedule.hifz.steps[idx].label) || '').includes('AUDIT');
     const names = ['Manzil', 'Sabqi', isAuditStep ? 'Audit Sabqi' : 'Sabaq'];
     const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
@@ -868,7 +868,7 @@ export function getCurrentHomeSpanFingerprint() {
 export async function openQuranReader(opts = {}) {
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
   closeQuranSearchOverlay();
-  quranActiveHighlight = getActiveQuranHifzTarget(new Date());
+  quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
   const prevTargetKey = quranPrefs.lastTargetKey || '';
   const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
   const jumpOverride = opts && opts.jumpOverride && Number(opts.jumpOverride.page) >= 1
@@ -984,7 +984,7 @@ export async function openQuranReader(opts = {}) {
       }).catch(() => {});
     }
     await ensureQuranAssetsLoaded();
-    quranActiveHighlight = getActiveQuranHifzTarget(new Date());
+    quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
     const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
     const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
     if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;

@@ -1,42 +1,55 @@
 import { getLocalDateString } from './lib/time.js';
-import { SCHEMA_VERSION, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './state/constants.js';
-import { uiHooks } from './state/ui-hooks.js';
+import { SCHEMA_VERSION, ROUTINE_PROFILE_IDS } from './state/constants.js';
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
-import { fromGlobalLineIndex } from './data/mushaf-line-map.js';
 import { quranMushafData, quranLoadPromise, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
-import { appState, lockScreenSurfaceEnabled, notificationSurfaceEnabled, markSettingsPanelsDirty, pushUndoAction, clearPrimaryHifzTimers, previewSubStep, activeSettingsCategory, setAppState, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, bumpStateMutationEpoch, setActiveHifzListTabState, setSelectedScheduleDay } from './state/store.js';
-import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore } from './domain/routine-model.js';
-import { getActivePrayerTimes } from './domain/prayer-calc.js';
-import { parsePriorJuzList, normalizeTargetRange, normalizeTargetConfig, normalizeMemorizedUnits, deriveActiveFrontier, describeCurrentSabaqUnit, getTargetRangeFromJuzPreset, getCustomPageRangePatch, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
+import { store, lockScreenSurfaceEnabled, notificationSurfaceEnabled, previewSubStep, activeSettingsCategory, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setActiveHifzListTabState, setSelectedScheduleDay, markSettingsPanelsDirty } from './state/store.js';
+import { syncActiveRoutineProfileStore } from './domain/routine-model.js';
+import { parsePriorJuzList, normalizeTargetRange, normalizeMemorizedUnits, deriveActiveFrontier, getTargetRangeFromJuzPreset, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
 import { getSabqiUnits } from './domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
-import { buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
-import { syncManzilAndCursorState, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from './domain/rollover.js';
+import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getLVManzilSlice, getHighVolumeMemorizedJuzList, getHVContext, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
+import { buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { validateScheduleBundle } from './state/bundle-io.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
 import { applyThemePreference } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms } from './platform/alarm-wakelock.js';
-import { startupGpsScheduled, cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation } from './platform/gps.js';
-import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects } from './ui/custom-select.js';
-import { render, renderHeartbeat } from './ui/home-renderer.js';
-import { unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab } from './ui/schedule-editor.js';
-import { sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects } from './ui/settings-drawer.js';
+import { startupGpsScheduled, cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler } from './platform/gps.js';
+import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
+import { render, renderHeartbeat, setOnAfterRender } from './ui/home-renderer.js';
+import { unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
+import { sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, setQuranCurrentRef, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranReference, syncBottomNavPill } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
-Object.assign(uiHooks, {
-  applyThemePreference,
-  render,
-  syncSettingsDrawerUI,
-  showDrawerToast,
-  maybeRefreshGpsOnBoot,
-  syncBottomNavPill,
-  setSettingsCategory,
-  closePriorJuzPopover
+store.init(loadState());
+store.setPersistHandler((nextState) => saveState(nextState));
+
+setPriorJuzPopoverCloser(closePriorJuzPopover);
+setGpsToastHandler(showDrawerToast);
+setScheduleEditorUiCallbacks({
+  onOpenHifzSettings: () => setSettingsCategory('hifz'),
+  onClosePriorJuzPopover: closePriorJuzPopover,
+  onToast: showDrawerToast
+});
+setSettingsDrawerUiCallbacks({
+  onSyncBottomNavPill: syncBottomNavPill
+});
+setOnAfterRender(() => {
+  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true });
+  }
 });
 
-setAppState(loadState());
+store.subscribe((_nextState, _prevState, action) => {
+  const type = action && action.type;
+  if (type === 'SET_THEME' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE') {
+    applyThemePreference();
+  }
+  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+  }
+  render();
+});
 
 if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDawnStepPass);
 
@@ -54,7 +67,6 @@ if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.addEventListener('click', () 
 
 if (dom.previewSpanNextBtn) dom.previewSpanNextBtn.addEventListener('click', () => handleNavSpanStep(1));
 
-// [MULTI-SPAN-START-BTN] Menekan kotak MULAI membuka Al-Qur'an tepat di awal rentang yang sedang tampil (baik aktif maupun pratinjau).
 if (dom.subStepStartPill) {
   dom.subStepStartPill.addEventListener('click', (e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -69,14 +81,15 @@ if (dom.rxStartPill) {
   });
 }
 
-dom.substepCard.addEventListener('click', (e) => {
+dom.substepCard.addEventListener('click', () => {
   const now = new Date();
-  const selection = getCurrentOrNextBlock(now);
+  const state = store.getState();
+  const selection = getCurrentOrNextBlock(state, now);
   const isPreviewable = selection.status !== 'ACTIVE' || (selection.block && selection.block.id === 'sleep_block');
   if (isPreviewable) {
     const hifz = selection.tomorrowSchedule
       ? selection.tomorrowSchedule.hifz
-      : (selection.previewSchedule ? selection.previewSchedule.hifz : buildDailySchedule(now).hifz);
+      : (selection.previewSchedule ? selection.previewSchedule.hifz : buildDailySchedule(state, now).hifz);
     if (hifz && hifz.totalSteps > 1) {
       setPreviewSubStep((previewSubStep + 1) % hifz.totalSteps);
       render();
@@ -86,34 +99,25 @@ dom.substepCard.addEventListener('click', (e) => {
 
 dom.resetTimerBtn.addEventListener('click', () => {
   const now = new Date();
-  const selection = getCurrentOrNextBlock(now);
+  const state = store.getState();
+  const selection = getCurrentOrNextBlock(state, now);
   const block = selection.block;
   if (!block || (!block.isPrimaryHifz && !block.startGated)) return;
 
-  const tKey = getBlockTimerKey(block);
-  const prevRec = appState.blockTimers && appState.blockTimers[tKey];
+  const tKey = getBlockTimerKey(state, block);
+  const prevRec = state.blockTimers && state.blockTimers[tKey];
   if (!prevRec || !prevRec.startedAtMs) return;
 
-  const prevWindowRec = block.isPrimaryHifz && appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]
-    ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] }
-    : null;
-  const wasOnlyStep = block.isPrimaryHifz && appState.primarySubStep === 0
-    && !Object.keys(appState.blockTimers).some((k) => k.startsWith('primary_hifz_step_') && k !== tKey);
-  if (wasOnlyStep) delete appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
-
-  pushUndoAction({ type: 'reset_timer', label: 'ATUR ULANG', timerKey: tKey, timerRec: { ...prevRec }, windowRec: wasOnlyStep ? prevWindowRec : null });
-
   firedAlarmKeys.delete(`${tKey}_${prevRec.startedAtMs}`);
-  delete appState.blockTimers[tKey];
-  saveState(appState);
-  render();
+  store.dispatch({ type: 'RESET_TIMER', now });
 });
 
 dom.primaryActionBtn.addEventListener('click', () => {
   unlockAudioContext();
   const now = new Date();
-  const schedule = buildDailySchedule(now);
-  const selection = getCurrentOrNextBlock(now);
+  const state = store.getState();
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
   const block = selection.block;
 
   if (block.id === 'sleep_block') return;
@@ -132,62 +136,16 @@ dom.primaryActionBtn.addEventListener('click', () => {
   }
 
   if ((block.isPrimaryHifz || block.startGated) && !selection.timerRunning) {
-    const tKey = getBlockTimerKey(block);
-    const durSecs = getBlockDurationSecs(block, schedule.hifz);
-    const startedAtMs = Date.now();
-    appState.blockTimers[tKey] = { startedAtMs, durSecs };
-    let startedWindow = false;
-    if (block.isPrimaryHifz && !appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
-      appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: PRIMARY_HIFZ_WINDOW_SECS };
-      startedWindow = true;
-    }
-    pushUndoAction({ type: 'start_timer', label: 'MULAI TIMER', timerKey: tKey, startedWindow });
-    saveState(appState);
-    render();
+    store.dispatch({ type: 'START_TIMER', now, startedAtMs: Date.now() });
     return;
   }
 
-  if (block.isPrimaryHifz) {
-    if (appState.primarySubStep < 2 && appState.primarySubStep < schedule.hifz.totalSteps - 1) {
-      handleDawnStepPass();
-      return;
-    }
-    const prevSubStep = appState.primarySubStep;
-    const stepKey = `primary_hifz_step_${prevSubStep}`;
-    const prevStepTimer = appState.blockTimers[stepKey] ? { ...appState.blockTimers[stepKey] } : null;
-    delete appState.blockTimers[stepKey];
-
-    const prevWinTimer = appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
-    clearPrimaryHifzTimers();
-    if (!appState.completedBlocksToday.includes('primary_hifz')) appState.completedBlocksToday.push('primary_hifz');
-    pushUndoAction({ type: 'substep_complete', label: 'HAFALAN SELESAI', prevSubStep, blockId: 'primary_hifz', timerKey: stepKey, timerRec: prevStepTimer, windowRec: prevWinTimer });
-  } else {
-    const prevTimer = appState.blockTimers[block.id] ? { ...appState.blockTimers[block.id] } : null;
-    delete appState.blockTimers[block.id];
-    if (!appState.completedBlocksToday.includes(block.id)) appState.completedBlocksToday.push(block.id);
-    // [NON-HIFZ-MODE] Saat Mode Bacaan aktif, menyelesaikan blok Subuh memajukan Target Bacaan dan menyimpan prevSabaq untuk undo.
-    let hadPrevReadingCursor = false;
-    let prevReadingCursorSnap = null;
-    if (block.id === 'primary_hifz' && !appState.hifzEnabled) {
-      const curDesc = describeCurrentSabaqUnit(deriveActiveFrontier(appState));
-      if (!curDesc.isCompleted) {
-        hadPrevReadingCursor = true;
-        prevReadingCursorSnap = appState.readingCursor ? { ...appState.readingCursor } : null;
-        appState.readingCursor = curDesc.nextReadingCursor();
-      }
-    }
-    pushUndoAction({
-      type: 'block',
-      label: (block.id === 'primary_hifz' && !appState.hifzEnabled) ? 'BACAAN SELESAI' : 'SELESAI',
-      blockId: block.id,
-      timerRec: prevTimer,
-      hadPrevReadingCursor,
-      prevReadingCursor: prevReadingCursorSnap
-    });
+  if (block.isPrimaryHifz && state.primarySubStep < 2 && state.primarySubStep < schedule.hifz.totalSteps - 1) {
+    handleDawnStepPass();
+    return;
   }
 
-  saveState(appState);
-  render();
+  store.dispatch({ type: 'COMPLETE_BLOCK', now });
 });
 
 dom.gatePassBtn.addEventListener('click', () => handleGateDecision('passed'));
@@ -195,85 +153,11 @@ dom.gatePassBtn.addEventListener('click', () => handleGateDecision('passed'));
 dom.gateFailBtn.addEventListener('click', () => handleGateDecision('sabaq_repeat'));
 
 dom.undoBtn.addEventListener('click', () => {
-  if (!Array.isArray(appState.undoStack) || appState.undoStack.length === 0) return;
-  const act = appState.undoStack.pop();
-  if (!act) return;
-
-  if (act.type === 'start_timer') {
-    delete appState.blockTimers[act.timerKey];
-    if (act.startedWindow) delete appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
-  } else if (act.type === 'reset_timer') {
-    if (act.timerRec) appState.blockTimers[act.timerKey] = act.timerRec;
-    if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
-  } else if (act.type === 'substep') {
-    appState.primarySubStep = act.prevSubStep;
-    if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
-    if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
-    if (act.prevManzilDawnPassed !== undefined) appState.manzilDawnPassedToday = act.prevManzilDawnPassed;
-    if (act.prevSabqiDawnPassed !== undefined) appState.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
-    if (act.timerRec && act.timerKey) appState.blockTimers[act.timerKey] = act.timerRec;
-    const hasStartTimerInStack = appState.undoStack.some((item) => item.type === 'start_timer' && item.startedWindow);
-    if (act.prevSubStep === 0 && !hasStartTimerInStack) delete appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
-  } else if (act.type === 'substep_complete') {
-    appState.primarySubStep = act.prevSubStep;
-    if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
-    if (act.prevSabqiDawnPassed !== undefined) appState.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
-    appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
-    if (act.timerRec && act.timerKey) appState.blockTimers[act.timerKey] = act.timerRec;
-    if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
-  } else if (act.type === 'block') {
-    appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
-    if (act.timerRec) appState.blockTimers[act.blockId] = act.timerRec;
-    if (act.hadPrevReadingCursor) appState.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
-    if (act.prevManzilMaghribPassed !== undefined) appState.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
-  } else if (act.type === 'gate') {
-    if (act.prevPhase !== undefined) appState.hifzPhase = act.prevPhase;
-    if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
-    appState.phaseDay = act.prevDay;
-    if (act.prevTargetRange) appState.targetRange = normalizeTargetRange(act.prevTargetRange);
-    if (act.prevMemorizedUnits) appState.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
-    if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
-    if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
-    if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
-    if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
-    if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-    if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
-    if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
-    if (act.prevManzilDawnPassed !== undefined) appState.manzilDawnPassedToday = act.prevManzilDawnPassed;
-    if (act.prevManzilMaghribPassed !== undefined) appState.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
-    if (act.prevSabqiDawnPassed !== undefined) appState.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
-    appState.gateResultToday = act.prevGateResult !== undefined ? act.prevGateResult : null;
-    appState.gateAdvancedDate = act.prevGateAdvancedDate !== undefined ? act.prevGateAdvancedDate : null;
-    if (act.prevManzilCursor !== undefined) appState.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
-    if (act.addedBlock) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== 'presleep_gate');
-  } else if (act.type === 'sabqi_freeze'|| act.type === 'manzil_freeze'|| act.type === 'sabqi_repeat_complete'|| act.type === 'manzil_maghrib_repeat') {
-    if (act.blockId) appState.completedBlocksToday = appState.completedBlocksToday.filter((id) => id !== act.blockId);
-    if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
-    if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
-    if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
-    if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-    if (act.prevManzilFailed !== undefined) appState.manzilFailedToday = act.prevManzilFailed;
-    if (act.prevSabqiFailed !== undefined) appState.sabqiFailedToday = act.prevSabqiFailed;
-    if (act.prevManzilDawnPassed !== undefined) appState.manzilDawnPassedToday = act.prevManzilDawnPassed;
-    if (act.prevManzilMaghribPassed !== undefined) appState.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
-    if (act.prevSabqiDawnPassed !== undefined) appState.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
-    if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
-    if (act.timerKey && act.timerRec) appState.blockTimers[act.timerKey] = act.timerRec;
-    if (act.windowRec) appState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = act.windowRec;
-    if (act.prevStep0Timer) appState.blockTimers.primary_hifz_step_0 = act.prevStep0Timer;
-    else if (act.hadStep0Timer === false) delete appState.blockTimers.primary_hifz_step_0;
-    if (act.prevStep1Timer) appState.blockTimers.primary_hifz_step_1 = act.prevStep1Timer;
-    else if (act.hadStep1Timer === false) delete appState.blockTimers.primary_hifz_step_1;
-    if (act.prevStep2Timer) appState.blockTimers.primary_hifz_step_2 = act.prevStep2Timer;
-    else if (act.type === 'manzil_freeze') delete appState.blockTimers.primary_hifz_step_2;
-  }
-
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
+  const state = store.getState();
+  if (!state || !Array.isArray(state.undoStack) || state.undoStack.length === 0) return;
+  store.dispatch({ type: 'UNDO' });
 });
 
-// [UI-SCHED-BANNER-CLICK] Mengetuk #scheduleWarnBanner langsung membuka tab Jadwal untuk pemeriksaan cepat.
 if (dom.scheduleWarnBanner) {
   dom.scheduleWarnBanner.addEventListener('click', () => openSettingsDrawer('schedule'));
 }
@@ -386,67 +270,41 @@ if (dom.manzilDropdownToggleBtn) {
 })();
 
 dom.decDayBtn.addEventListener('click', () => {
-  const p = resolveAutoHifzPhase(appState);
+  const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: -1 });
+  const p = resolveAutoHifzPhase(nextState);
   if (p === 3) {
-    shiftLowVolumeManzilCursor(-1);
-    const lvCtx = getLVManzilContext();
-    const curPg = getManzilPageCursor(appState);
-    const slice = getLVManzilSlice(lvCtx, curPg);
-    appState.phaseDay = slice.passNo;
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
+    const lvCtx = getLVManzilContext(nextState);
+    const curPg = getManzilPageCursor(nextState);
+    const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
     showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
     return;
   }
-  const hvc = getHVContext();
-  const cur = getManzilJuzCursor(appState) || getHighVolumeDailyRange(appState.phaseDay, hvPace(), hvc.fullPages, null, hvc.partial, 0, hvc.priorList, hvc.targetRange).firstJuz;
-  const prevJ = getHighVolumePrevCursor(hvPace(), hvc.fullPages, cur, hvc.partial, hvc.priorList, hvc.targetRange);
-  appState.manzilCursor = prevJ ? { kind: 'juz', value: prevJ } : null;
-  appState.phaseDay = Math.max(1, appState.phaseDay - 1);
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
-  showDrawerToast(prevJ ? `MANZIL · JUZ ${prevJ}` : 'MANZIL HARI 1/1');
+  const curJ = getManzilJuzCursor(nextState);
+  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : 'MANZIL HARI 1/1');
 });
 
 dom.incDayBtn.addEventListener('click', () => {
-  const p = resolveAutoHifzPhase(appState);
+  const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: 1 });
+  const p = resolveAutoHifzPhase(nextState);
   if (p === 3) {
-    advanceLowVolumeManzilCursor();
-    const lvCtx = getLVManzilContext();
-    const curPg = getManzilPageCursor(appState);
-    const slice = getLVManzilSlice(lvCtx, curPg);
-    appState.phaseDay = slice.passNo;
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
+    const lvCtx = getLVManzilContext(nextState);
+    const curPg = getManzilPageCursor(nextState);
+    const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
     showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
     return;
   }
-  const hvc = getHVContext();
-  const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange);
-  if (roster.length === 0) {
-    appState.phaseDay = 1;
-    appState.manzilCursor = null;
-  } else {
-    advanceHighVolumeManzilCursor();
-    appState.phaseDay += 1;
-  }
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
-  const curJ = getManzilJuzCursor(appState);
+  const curJ = getManzilJuzCursor(nextState);
   showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : 'MANZIL HARI 1/1');
 });
 
 dom.settingsPhaseDayInput.addEventListener('change', () => setManzilDayDirect(dom.settingsPhaseDayInput.value));
 
 dom.selSabaqTargetJuz.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const juz = Number(dom.selSabaqTargetJuz.value) || 0;
-  const validSabqi = getSabqiUnits(appState, cur.targetRange, cur);
-  if (appState.hifzEnabled && cur.targetRange.targetJuz > 0 && juz !== cur.targetRange.targetJuz && validSabqi.length > 0) {
+  const validSabqi = getSabqiUnits(state, cur.targetRange, cur);
+  if (state.hifzEnabled && cur.targetRange.targetJuz > 0 && juz !== cur.targetRange.targetJuz && validSabqi.length > 0) {
     openJuzSwitchConfirmModal(cur, juz, validSabqi.length);
     return;
   }
@@ -455,7 +313,8 @@ dom.selSabaqTargetJuz.addEventListener('change', () => {
 });
 
 dom.inpSabaqRangeStart.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   let start = Math.round(Number(dom.inpSabaqRangeStart.value));
   if (!Number.isFinite(start)) start = tr.startPage;
@@ -472,12 +331,12 @@ dom.inpSabaqRangeStart.addEventListener('change', () => {
   const keepProgress = cur.currentPage >= start && !cur.sabaqCompleted && !(cur.targetCompleted && start < tr.startPage);
   if (keepProgress) {
     const startCum = getCumulativeAyahIndex(nextRange.startSurah, nextRange.startAyah);
-    appState.memorizedUnits = normalizeMemorizedUnits((appState.memorizedUnits || []).filter((u) => {
-      if (u.status !== 'sabqi') return true;
-      if (u.kind === 'ayah') return u.endCum >= startCum;
-      return fromGlobalLineIndex(u.endLineIdx).page >= start;
-    }));
-    updateDetachedSabaq({ targetRange: nextRange }, false, `TARGET MULAI HALAMAN ${start}`, false);
+    updateDetachedSabaq(
+      { targetRange: nextRange, filterSabqiFromStartPage: start, filterSabqiStartCum: startCum },
+      false,
+      `TARGET MULAI HALAMAN ${start}`,
+      false
+    );
     return;
   }
   updateDetachedSabaq({
@@ -487,7 +346,8 @@ dom.inpSabaqRangeStart.addEventListener('change', () => {
 });
 
 dom.inpSabaqRangeEnd.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   let end = Math.round(Number(dom.inpSabaqRangeEnd.value));
   if (!Number.isFinite(end)) end = tr.endPage;
@@ -510,7 +370,7 @@ dom.inpSabaqRangeEnd.addEventListener('change', () => {
     }, true, `TARGET SAMPAI HALAMAN ${end}`, false);
     return;
   }
-  const expandedCompleted = !appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && end > tr.endPage;
+  const expandedCompleted = !state.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && end > tr.endPage;
   if (expandedCompleted) {
     if (cur.mode === 'ayah') {
       const endSurahObj = getSurahByNumber(tr.endSurah);
@@ -536,14 +396,15 @@ dom.inpSabaqRangeEnd.addEventListener('change', () => {
 });
 
 dom.inpSabaqPage.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   let pg = Math.round(Number(dom.inpSabaqPage.value));
   if (!Number.isFinite(pg)) pg = cur.currentPage;
   pg = Math.max(tr.startPage, Math.min(tr.endPage, pg));
   const changedPage = pg !== cur.currentPage;
   const edgeRef = changedPage ? getPageEdgeAyah(pg, 'start') : { s: cur.surahNum, a: cur.startAyah };
-  const pagePrefix = appState.hifzEnabled ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN';
+  const pagePrefix = state.hifzEnabled ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN';
   updateDetachedSabaq({
     jumpFrontier: {
       mode: cur.mode,
@@ -557,9 +418,10 @@ dom.inpSabaqPage.addEventListener('change', () => {
 
 document.querySelectorAll('#sabaqHalfSlotRow .sslot-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const cur = deriveActiveFrontier(appState);
+    const state = store.getState();
+    const cur = deriveActiveFrontier(state);
     const slot = Number(btn.getAttribute('data-sslot')) || 0;
-    const posLabel = appState.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
+    const posLabel = state.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
     updateDetachedSabaq({
       jumpFrontier: { mode: cur.mode, currentPage: cur.currentPage, subSlot: slot, surahNum: cur.surahNum, startAyah: cur.startAyah }
     }, true, posLabel);
@@ -574,7 +436,8 @@ dom.inpSabaqPagesPerDay.addEventListener('change', () => {
 });
 
 dom.selSabaqSurah.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   const sNum = Number(dom.selSabaqSurah.value) || 1;
   if (sNum > tr.endSurah || (sNum === tr.endSurah && 1 > tr.endAyah)) {
@@ -604,7 +467,8 @@ dom.selSabaqSurah.addEventListener('change', () => {
 });
 
 dom.inpSabaqStartAyah.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   const maxA = getSurahByNumber(cur.surahNum).ayahs;
   let a = Math.round(Number(dom.inpSabaqStartAyah.value));
@@ -637,7 +501,8 @@ dom.inpSabaqStartAyah.addEventListener('change', () => {
 });
 
 dom.selSabaqEndSurah.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   const endSurah = Number(dom.selSabaqEndSurah.value) || 114;
   const maxAyah = getSurahByNumber(endSurah).ayahs;
@@ -658,7 +523,7 @@ dom.selSabaqEndSurah.addEventListener('change', () => {
     endAyah,
     endPage: unchangedEnd ? tr.endPage : Math.max(tr.startPage, endPage)
   });
-  const expandedDone = !appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted
+  const expandedDone = !state.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted
     && (endSurah > tr.endSurah || (endSurah === tr.endSurah && endAyah > tr.endAyah));
   const patch = { targetRange: nextRange };
   if (expandedDone) {
@@ -680,7 +545,8 @@ dom.selSabaqEndSurah.addEventListener('change', () => {
 });
 
 dom.inpSabaqEndAyah.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   const maxAyah = getSurahByNumber(tr.endSurah).ayahs;
   let endAyah = Math.round(Number(dom.inpSabaqEndAyah.value));
@@ -702,7 +568,7 @@ dom.inpSabaqEndAyah.addEventListener('change', () => {
     endPage: unchangedEnd ? tr.endPage : Math.max(tr.startPage, endPage)
   });
   const patch = { targetRange: nextRange };
-  if (!appState.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && endAyah > tr.endAyah) {
+  if (!state.hifzEnabled && cur.targetCompleted && !cur.sabaqCompleted && endAyah > tr.endAyah) {
     const sPrev = getSurahByNumber(tr.endSurah);
     const nxt = tr.endAyah < sPrev.ayahs
       ? { s: tr.endSurah, a: tr.endAyah + 1 }
@@ -728,7 +594,8 @@ dom.inpSabaqAyahsPerDay.addEventListener('change', () => {
 });
 
 dom.inpSabaqApproxPage.addEventListener('change', () => {
-  const cur = deriveActiveFrontier(appState);
+  const state = store.getState();
+  const cur = deriveActiveFrontier(state);
   const tr = cur.targetRange;
   let pg = Math.round(Number(dom.inpSabaqApproxPage.value));
   if (!Number.isFinite(pg)) pg = cur.currentPage;
@@ -757,7 +624,7 @@ dom.inpSabaqApproxPage.addEventListener('change', () => {
 });
 
 dom.toggleSundaySabaqBtn.addEventListener('click', () => {
-  const nextSun = !Boolean(appState.sundayNewSabaq);
+  const nextSun = !Boolean(store.getState().sundayNewSabaq);
   updateDetachedSabaq({ sundayNewSabaq: nextSun }, false, nextSun ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
 });
 
@@ -765,105 +632,42 @@ const hifzModeToggleBtnEl = document.getElementById('hifzModeToggleBtn');
 
 if (hifzModeToggleBtnEl) {
   hifzModeToggleBtnEl.addEventListener('click', () => {
-    const nextEnabled = !appState.hifzEnabled;
-    appState.hifzEnabled = nextEnabled;
-    appState.primarySubStep = 0;
-    // [FIX-MODE-SWITCH-UNDO] Kosongkan undoStack saat berganti Mode Bacaan <-> Mode Hafalan agar aksi mode lama tidak dapat di-undo di mode baru.
-    appState.undoStack = [];
-    clearPrimaryHifzTimers();
-    if (appState.blockTimers && appState.blockTimers.primary_hifz) delete appState.blockTimers.primary_hifz;
-    if (!nextEnabled) {
-      appState.gateResultToday = null;
-      appState.sabaqFrozen = false;
-      appState.sabaqFrozenForNextDay = false;
-      appState.sabaqFrozenExternal = false;
-      appState.sabaqManualFrozen = false;
-      appState.manzilFailedToday = false;
-      appState.sabqiFailedToday = false;
-      appState.manzilDawnPassedToday = false;
-      appState.manzilMaghribPassedToday = false;
-      appState.sabqiDawnPassedToday = false;
-    } else if (!appState.manzilDawnPassedToday && !appState.sabqiDawnPassedToday
-        && !appState.manzilFailedToday && !appState.sabqiFailedToday) {
-      // [FIX-BACAAN-TO-HIFZ-UNLOCK] Jika Bacaan Subuh sudah ditandai selesai sebelum pengguna beralih ke Mode Hafalan
-      // pada hari yang sama, buka kembali sesi Subuh agar Manzil, Sabqi & Sabaq hari itu tetap dapat dijalankan.
-      if (Array.isArray(appState.completedBlocksToday)) {
-        appState.completedBlocksToday = appState.completedBlocksToday.filter(
-          (id) => id !== 'primary_hifz' && id !== 'lv_maghrib_manzil' && id !== 'hv_maghrib_manzil'
-        );
-      }
-      if (appState.blockTimers) {
-        delete appState.blockTimers.primary_hifz;
-        delete appState.blockTimers.lv_maghrib_manzil;
-        delete appState.blockTimers.hv_maghrib_manzil;
-      }
-    }
-    syncManzilAndCursorState(appState);
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
-    showDrawerToast(nextEnabled ? 'MODE HAFALAN': 'MODE BACAAN');
+    const nextState = store.dispatch({ type: 'TOGGLE_HIFZ_MODE' });
+    showDrawerToast(nextState.hifzEnabled ? 'MODE HAFALAN' : 'MODE BACAAN');
   });
 }
 
 if (dom.sabaqFreezeToggleBtn) {
-  dom.sabaqFreezeToggleBtn.addEventListener('click', () => applySabqiFreezeToggle(!appState.sabaqFrozen));
+  dom.sabaqFreezeToggleBtn.addEventListener('click', () => applySabqiFreezeToggle(!store.getState().sabaqFrozen));
 }
 
 dom.lvMaghribToggle.addEventListener('click', () => {
-  const nextMag = !appState.lvMaghribEnabled;
-  appState.lvMaghribEnabled = nextMag;
-  if (!nextMag) appState.lvPace = 10;
-  const lvCtx = getLVManzilContext();
-  const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(appState));
-  appState.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
-  const slice = getLVManzilSlice(lvCtx, aligned);
-  appState.phaseDay = slice.passNo;
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
-  showDrawerToast(nextMag ? 'MANZIL MAGHRIB AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
+  const nextState = store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_lv_maghrib' });
+  showDrawerToast(nextState.lvMaghribEnabled ? 'MANZIL MAGHRIB AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
 });
 
 document.querySelectorAll('.lvpace-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const nextPace = Number(btn.getAttribute('data-lvpace')) === 20 ? 20 : 10;
-    if (nextPace === 20 && !appState.lvMaghribEnabled) { showDrawerToast('AKTIFKAN MANZIL MAGHRIB UNTUK 20 HALAMAN/HARI'); return; }
-    appState.lvPace = nextPace;
-    const lvCtx = getLVManzilContext();
-    let aligned = getManzilPageCursor(appState);
-    if (lvCtx.pool.length > 0) {
-      const curIdx = resolveLVManzilIndex(lvCtx, aligned);
-      aligned = lvCtx.pool[Math.floor(curIdx / nextPace) * nextPace];
-      appState.manzilCursor = { kind: 'page', value: aligned };
+    if (nextPace === 20 && !store.getState().lvMaghribEnabled) {
+      showDrawerToast('AKTIFKAN MANZIL MAGHRIB UNTUK 20 HALAMAN/HARI');
+      return;
     }
-    const slice = getLVManzilSlice(lvCtx, aligned);
-    appState.phaseDay = slice.passNo;
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
+    store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'set_lv_pace', pace: nextPace });
     showDrawerToast(`TARGET MANZIL < 7 JUZ: ${nextPace} HALAMAN/HARI`);
   });
 });
 
-
 dom.hvMaghribToggle.addEventListener('click', () => {
-  if (hvPace() === 2) { showDrawerToast('2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB'); return; }
-  appState.HighVolumeMaghribOn = !appState.HighVolumeMaghribOn;
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
-  showDrawerToast(appState.HighVolumeMaghribOn ? 'MANZIL MAGHRIB (> 7 JUZ) AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
+  if (hvPace(store.getState()) === 2) { showDrawerToast('2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB'); return; }
+  const nextState = store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_hv_maghrib' });
+  showDrawerToast(nextState.HighVolumeMaghribOn ? 'MANZIL MAGHRIB (> 7 JUZ) AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
 });
 
 document.querySelectorAll('.hvpace-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const pace = Number(btn.getAttribute('data-hvpace')) === 2 ? 2 : 1;
-    appState.HighVolumeJuzPerDay = pace;
-    if (pace === 2) appState.HighVolumeMaghribOn = true;
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
+    store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'set_hv_pace', pace });
     showDrawerToast(`TARGET > 7 JUZ: ${pace} JUZ/HARI`);
   });
 });
@@ -871,29 +675,28 @@ document.querySelectorAll('.hvpace-opt').forEach((btn) => {
 function bindPrayerTimeInput(el, key) {
   el.addEventListener('change', () => {
     if (!el.value) return;
-    appState.manualPrayerTimes[key] = el.value;
-    saveState(appState);
-    syncSettingsDrawerUI({ activeOnly: true });
-    render();
+    store.dispatch({
+      type: 'UPDATE_PRAYER',
+      manualTimeKey: key,
+      manualTimeVal: el.value,
+      meta: { activeOnlySettings: true }
+    });
     showDrawerToast(`${key.toUpperCase()} DIATUR KE ${el.value}`);
   });
 }
 
 bindPrayerTimeInput(dom.inpSubuh, 'subuh');
-
 bindPrayerTimeInput(dom.inpDzuhur, 'dzuhur');
-
 bindPrayerTimeInput(dom.inpAshar, 'ashar');
-
 bindPrayerTimeInput(dom.inpMaghrib, 'maghrib');
-
 bindPrayerTimeInput(dom.inpIsya, 'isya');
 
 dom.gpsMethodSelect.addEventListener('change', () => {
-  appState.gpsMethod = dom.gpsMethodSelect.value;
-  saveState(appState);
-  syncSettingsDrawerUI({ activeOnly: true });
-  render();
+  store.dispatch({
+    type: 'UPDATE_PRAYER',
+    gpsMethod: dom.gpsMethodSelect.value,
+    meta: { activeOnlySettings: true }
+  });
   showDrawerToast('METODE HISAB DIPERBARUI');
 });
 
@@ -915,18 +718,12 @@ const selRoutineProfileEl = document.getElementById('selRoutineProfile');
 
 if (selRoutineProfileEl) {
   selRoutineProfileEl.addEventListener('change', () => {
+    const prevState = store.getState();
     const nextId = ROUTINE_PROFILE_IDS.includes(selRoutineProfileEl.value) ? selRoutineProfileEl.value : 'profile_1';
-    if (nextId === appState.activeRoutineProfileId) return;
-    syncActiveRoutineProfileStore(appState);
-    appState.activeRoutineProfileId = nextId;
-    appState.customRoutines = JSON.parse(JSON.stringify(
-      (appState.routineProfiles[nextId] && appState.routineProfiles[nextId].customRoutines) || []
-    )).map(normalizeCustomRoutine);
+    if (nextId === prevState.activeRoutineProfileId) return;
     closeUnifiedBlockEditor();
-    saveState(appState);
-    syncSettingsDrawerUI();
-    render();
-    const profName = (appState.routineProfiles[nextId] && appState.routineProfiles[nextId].name) || nextId;
+    const nextState = store.dispatch({ type: 'SWITCH_PROFILE', profileId: nextId });
+    const profName = (nextState.routineProfiles[nextId] && nextState.routineProfiles[nextId].name) || nextId;
     showDrawerToast(`PROFIL AKTIVITAS: ${profName.toUpperCase()}`);
   });
 }
@@ -954,7 +751,10 @@ document.querySelectorAll('.ucday-opt').forEach((btn) => {
     if (btn.disabled) return;
     const d = Number(btn.dataset.ucday);
     if (unifiedEditorDays.includes(d)) {
-      if (unifiedEditorDays.length > 1) unifiedEditorDays = unifiedEditorDays.filter((x) => x !== d);
+      if (unifiedEditorDays.length > 1) {
+        const idx = unifiedEditorDays.indexOf(d);
+        if (idx >= 0) unifiedEditorDays.splice(idx, 1);
+      }
     } else {
       unifiedEditorDays.push(d);
       unifiedEditorDays.sort();
@@ -986,39 +786,39 @@ document.getElementById('toggleUnifiedHifzBtn').addEventListener('click', () => 
 document.getElementById('toggleUnifiedCommuteBtn').addEventListener('click', () => { unifiedEditorCommute = !unifiedEditorCommute; syncUnifiedEditorSubUI(); });
 
 dom.exportScheduleBtn.addEventListener('click', () => {
-  syncActiveRoutineProfileStore(appState);
+  const syncedState = syncActiveRoutineProfileStore(store.getState());
   const exportPayload = {
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    appearanceSettings: { themePreference: appState.themePreference || 'system' },
-    activeRoutineProfileId: appState.activeRoutineProfileId,
-    routineProfiles: appState.routineProfiles,
-    customRoutines: appState.customRoutines,
+    appearanceSettings: { themePreference: syncedState.themePreference || 'system' },
+    activeRoutineProfileId: syncedState.activeRoutineProfileId,
+    routineProfiles: syncedState.routineProfiles,
+    customRoutines: syncedState.customRoutines,
     hifzProgress: {
-      hifzEnabled: Boolean(appState.hifzEnabled),
-      phaseDay: appState.phaseDay,
-      sabaqMode: appState.sabaqMode,
-      targetRange: normalizeTargetRange(appState.targetRange),
-      pagesPerDay: appState.pagesPerDay,
-      ayahsPerDay: appState.ayahsPerDay,
-      sundayNewSabaq: Boolean(appState.sundayNewSabaq),
-      memorizedUnits: normalizeMemorizedUnits(appState.memorizedUnits),
-      readingCursor: appState.readingCursor ? { ...appState.readingCursor } : null,
-      priorJuzList: parsePriorJuzList(appState.priorJuzList),
-      sabaqFrozen: appState.sabaqFrozen,
-      sabaqManualFrozen: Boolean(appState.sabaqManualFrozen),
-      lvPace: getActiveLVPace(),
-      lvMaghribEnabled: Boolean(appState.lvMaghribEnabled),
-      HighVolumeJuzPerDay: appState.HighVolumeJuzPerDay,
-      HighVolumeMaghribOn: appState.HighVolumeMaghribOn,
-      manzilCursor: appState.manzilCursor ? { ...appState.manzilCursor } : null
+      hifzEnabled: Boolean(syncedState.hifzEnabled),
+      phaseDay: syncedState.phaseDay,
+      sabaqMode: syncedState.sabaqMode,
+      targetRange: normalizeTargetRange(syncedState.targetRange),
+      pagesPerDay: syncedState.pagesPerDay,
+      ayahsPerDay: syncedState.ayahsPerDay,
+      sundayNewSabaq: Boolean(syncedState.sundayNewSabaq),
+      memorizedUnits: normalizeMemorizedUnits(syncedState.memorizedUnits),
+      readingCursor: syncedState.readingCursor ? { ...syncedState.readingCursor } : null,
+      priorJuzList: parsePriorJuzList(syncedState.priorJuzList),
+      sabaqFrozen: syncedState.sabaqFrozen,
+      sabaqManualFrozen: Boolean(syncedState.sabaqManualFrozen),
+      lvPace: getActiveLVPace(syncedState),
+      lvMaghribEnabled: Boolean(syncedState.lvMaghribEnabled),
+      HighVolumeJuzPerDay: syncedState.HighVolumeJuzPerDay,
+      HighVolumeMaghribOn: syncedState.HighVolumeMaghribOn,
+      manzilCursor: syncedState.manzilCursor ? { ...syncedState.manzilCursor } : null
     },
     prayerSettings: {
-      prayerSource: appState.prayerSource,
-      manualPrayerTimes: appState.manualPrayerTimes,
-      gpsLocation: appState.gpsLocation,
-      gpsMethod: appState.gpsMethod,
-      subuhOffsetMins: appState.subuhOffsetMins
+      prayerSource: syncedState.prayerSource,
+      manualPrayerTimes: syncedState.manualPrayerTimes,
+      gpsLocation: syncedState.gpsLocation,
+      gpsMethod: syncedState.gpsMethod,
+      subuhOffsetMins: syncedState.subuhOffsetMins
     }
   };
   const filename = `rutin-schedule-${getLocalDateString()}.json`;
@@ -1050,82 +850,6 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
       const errors = validateScheduleBundle(parsed);
       if (errors.length > 0) { showDrawerToast(`UPLOAD GAGAL: ${errors[0]}`); return; }
 
-      const targetProfId = ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)
-        ? parsed.activeRoutineProfileId
-        : (appState.activeRoutineProfileId || 'profile_1');
-      if (parsed.routineProfiles && typeof parsed.routineProfiles === 'object') {
-        appState.activeRoutineProfileId = targetProfId;
-        appState.routineProfiles = normalizeRoutineProfilesMap(
-          parsed.routineProfiles,
-          Array.isArray(parsed.customRoutines) ? parsed.customRoutines : appState.customRoutines,
-          targetProfId
-        );
-        appState.customRoutines = appState.routineProfiles[targetProfId].customRoutines.map(normalizeCustomRoutine);
-      } else if (Array.isArray(parsed.customRoutines)) {
-        if (ROUTINE_PROFILE_IDS.includes(parsed.activeRoutineProfileId)) {
-          appState.activeRoutineProfileId = targetProfId;
-        }
-        appState.customRoutines = parsed.customRoutines.map(normalizeCustomRoutine);
-        syncActiveRoutineProfileStore(appState);
-      }
-
-      if (parsed.hifzProgress && typeof parsed.hifzProgress === 'object') {
-        const hp = parsed.hifzProgress;
-        if (typeof hp.hifzEnabled === 'boolean') appState.hifzEnabled = hp.hifzEnabled;
-        appState.phaseDay = (typeof hp.phaseDay === 'number' && Number.isInteger(hp.phaseDay)) ? Math.max(1, hp.phaseDay) : 1;
-        const hpCfg = normalizeTargetConfig(hp);
-        appState.sabaqMode = hpCfg.sabaqMode;
-        appState.targetRange = hpCfg.targetRange;
-        appState.pagesPerDay = hpCfg.pagesPerDay;
-        appState.ayahsPerDay = hpCfg.ayahsPerDay;
-        appState.sundayNewSabaq = hpCfg.sundayNewSabaq;
-        appState.memorizedUnits = Array.isArray(hp.memorizedUnits) ? normalizeMemorizedUnits(hp.memorizedUnits) : [];
-        appState.readingCursor = hp.readingCursor ? { ...hp.readingCursor } : null;
-        appState.priorJuzList = hp.priorJuzList !== undefined ? parsePriorJuzList(hp.priorJuzList) : [];
-        if (typeof hp.sabaqManualFrozen === 'boolean') {
-          appState.sabaqManualFrozen = hp.sabaqManualFrozen;
-        } else if (typeof hp.sabaqFrozen === 'boolean') {
-          appState.sabaqManualFrozen = hp.sabaqFrozen;
-        } else {
-          appState.sabaqManualFrozen = false;
-        }
-        appState.sabaqFrozen = typeof hp.sabaqFrozen === 'boolean' ? hp.sabaqFrozen : appState.sabaqManualFrozen;
-        appState.lvMaghribEnabled = typeof hp.lvMaghribEnabled === 'boolean' ? hp.lvMaghribEnabled : false;
-        appState.lvPace = (appState.lvMaghribEnabled && hp.lvPace === 20) ? 20 : 10;
-        appState.HighVolumeJuzPerDay = hp.HighVolumeJuzPerDay === 2 ? 2 : 1;
-        appState.HighVolumeMaghribOn = appState.HighVolumeJuzPerDay === 2 ? true : Boolean(hp.HighVolumeMaghribOn);
-        appState.manzilCursor = hp.manzilCursor ? { ...hp.manzilCursor } : null;
-      }
-
-      if (parsed.prayerSettings && typeof parsed.prayerSettings === 'object') {
-        const ps = parsed.prayerSettings;
-        if (['manual', 'gps'].includes(ps.prayerSource)) appState.prayerSource = ps.prayerSource;
-        else if (ps.prayerSource === 'fixed') appState.prayerSource = 'manual';
-        if (ps.manualPrayerTimes) appState.manualPrayerTimes = { ...appState.manualPrayerTimes, ...ps.manualPrayerTimes };
-        if (ps.gpsLocation) appState.gpsLocation = { ...appState.gpsLocation, ...ps.gpsLocation };
-        if (PRAYER_METHODS[ps.gpsMethod]) appState.gpsMethod = ps.gpsMethod;
-        if (Number.isFinite(Number(ps.subuhOffsetMins))) appState.subuhOffsetMins = Number(ps.subuhOffsetMins);
-      }
-
-      if (parsed.appearanceSettings && ['system', 'light', 'dark'].includes(parsed.appearanceSettings.themePreference)) {
-        appState.themePreference = parsed.appearanceSettings.themePreference;
-      }
-
-      appState.completedDate = getLocalDateString();
-      appState.completedBlocksToday = [];
-      appState.blockTimers = {};
-      appState.primarySubStep = 0;
-      appState.gateResultToday = null;
-      appState.gateAdvancedDate = null;
-      appState.sabaqFrozenForNextDay = false;
-      appState.manzilFailedToday = false;
-      appState.sabqiFailedToday = false;
-      appState.manzilDawnPassedToday = false;
-      appState.manzilMaghribPassedToday = false;
-      appState.sabqiDawnPassedToday = false;
-      appState.undoStack = [];
-      // [FIX-IMPORT-UI-NAV-RESET] Reset kursor navigasi Beranda agar tidak membawa posisi span lama pasca-impor.
-      bumpStateMutationEpoch();
       setPreviewSubStep(0);
       setActiveSpanIndex(0);
       setLastSpanContextKey('');
@@ -1134,12 +858,7 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
       setPendingNavToLastSpan(false);
       firedAlarmKeys.clear();
       syncWakeLock(false);
-      sanitizeLoadedState(appState);
-      normalizeManzilCursor();
-      applyThemePreference();
-      saveState(appState);
-      syncSettingsDrawerUI();
-      render();
+      store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, now: new Date() });
       showDrawerToast('JADWAL DIUPLOAD & TERVALIDASI');
     } catch (err) {
       showDrawerToast('KESALAHAN PARSING JSON');
@@ -1150,10 +869,8 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
 
 dom.toggleTimerAlarmBtn.addEventListener('click', () => {
   unlockAudioContext();
-  appState.timerAlarmEnabled = appState.timerAlarmEnabled === false ? true : false;
-  saveState(appState);
-  syncSettingsDrawerUI();
-  showDrawerToast(appState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF');
+  const nextState = store.dispatch({ type: 'TOGGLE_TIMER_ALARM' });
+  showDrawerToast(nextState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF');
 });
 
 dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
@@ -1217,11 +934,7 @@ dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
 });
 
 dom.themePreferenceSelect.addEventListener('change', () => {
-  appState.themePreference = ['system', 'light', 'dark'].includes(dom.themePreferenceSelect.value)
-    ? dom.themePreferenceSelect.value
-    : 'system';
-  applyThemePreference();
-  saveState(appState);
+  store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
 });
 
 dom.testTimerAlarmBtn.addEventListener('click', () => {
@@ -1230,51 +943,9 @@ dom.testTimerAlarmBtn.addEventListener('click', () => {
 });
 
 dom.resetTodayBtn.addEventListener('click', () => {
-  if (Array.isArray(appState.undoStack)) {
-    for (let i = appState.undoStack.length - 1; i >= 0; i -= 1) {
-      const act = appState.undoStack[i];
-      if (act && act.type === 'gate') {
-        if (act.prevPhase !== undefined) appState.hifzPhase = act.prevPhase;
-        if (act.prevSubStep !== undefined) appState.primarySubStep = act.prevSubStep;
-        appState.phaseDay = act.prevDay;
-        if (act.prevTargetRange) appState.targetRange = normalizeTargetRange(act.prevTargetRange);
-        if (act.prevMemorizedUnits) appState.memorizedUnits = normalizeMemorizedUnits(act.prevMemorizedUnits);
-        if (act.prevPriorJuzList !== undefined) appState.priorJuzList = [...act.prevPriorJuzList];
-        if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
-        if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
-        if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
-        if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-        if (act.prevManzilCursor !== undefined) appState.manzilCursor = act.prevManzilCursor ? { ...act.prevManzilCursor } : null;
-      } else if (act && (act.type === 'sabqi_freeze'|| act.type === 'manzil_freeze'|| act.type === 'sabqi_repeat_complete'|| act.type === 'manzil_maghrib_repeat')) {
-        if (act.prevFrozen !== undefined) appState.sabaqFrozen = act.prevFrozen;
-        if (act.prevFrozenForNextDay !== undefined) appState.sabaqFrozenForNextDay = act.prevFrozenForNextDay;
-        if (act.prevFrozenExternal !== undefined) appState.sabaqFrozenExternal = act.prevFrozenExternal;
-        if (act.prevManualFrozen !== undefined) appState.sabaqManualFrozen = act.prevManualFrozen;
-      } else if (act && act.type === 'block' && act.hadPrevReadingCursor) {
-        appState.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
-      }
-    }
-  }
-  appState.completedBlocksToday = [];
-  appState.blockTimers = {};
-  appState.primarySubStep = 0;
-  appState.gateResultToday = null;
-  appState.gateAdvancedDate = null;
-  appState.manzilFailedToday = false;
-  appState.sabqiFailedToday = false;
-  appState.manzilDawnPassedToday = false;
-  appState.manzilMaghribPassedToday = false;
-  appState.sabqiDawnPassedToday = false;
-  // [FIX-RESET-FROZEN-OVERFLOW] Jika undoStack (>30 aksi) menimpa entri freeze fajar, pastikan sabaqFrozen tetap dibuka saat reset
-  // kecuali jika dikunci secara manual dari Pengaturan.
-  appState.sabaqFrozen = Boolean(appState.sabaqManualFrozen || appState.sabaqFrozenExternal);
-  if (!appState.sabaqFrozen) appState.sabaqFrozenForNextDay = false;
-  appState.undoStack = [];
   firedAlarmKeys.clear();
   syncWakeLock(false);
-  saveState(appState);
-  syncSettingsDrawerUI();
-  render();
+  store.dispatch({ type: 'RESET_TODAY' });
   showDrawerToast('PROGRES & TIMER HARI INI DIRESET');
 });
 
@@ -1313,7 +984,7 @@ render();
 if (typeof window.matchMedia === 'function') {
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemThemeChange = () => {
-    if (appState.themePreference === 'system') applyThemePreference();
+    if (store.getState().themePreference === 'system') applyThemePreference();
   };
   if (typeof systemThemeQuery.addEventListener === 'function') systemThemeQuery.addEventListener('change', onSystemThemeChange);
   else if (typeof systemThemeQuery.addListener === 'function') systemThemeQuery.addListener(onSystemThemeChange);
@@ -1321,18 +992,19 @@ if (typeof window.matchMedia === 'function') {
 
 function maybeRefreshGpsOnBoot() {
   if (startupGpsScheduled) return;
-  // [FIX-GPS-BOOT] Hanya refresh GPS otomatis saat boot jika user pernah mengunci GPS (hasFix === true)
-  if (appState.prayerSource === 'gps'
-      && appState.gpsLocation
-      && appState.gpsLocation.hasFix === true
+  const state = store.getState();
+  if (state.prayerSource === 'gps'
+      && state.gpsLocation
+      && state.gpsLocation.hasFix === true
       && window.RutinitasAndroid
       && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
       && window.RutinitasAndroid.hasLocationPermission()) {
     startupGpsScheduled = true;
     setTimeout(() => {
-      if (appState.prayerSource === 'gps'
-          && appState.gpsLocation
-          && appState.gpsLocation.hasFix === true) {
+      const curState = store.getState();
+      if (curState.prayerSource === 'gps'
+          && curState.gpsLocation
+          && curState.gpsLocation.hasFix === true) {
         requestGpsLocation({ silent: true });
       }
     }, 500);
@@ -1369,45 +1041,14 @@ globalThis.MUSHAF_PAGE_AYAH_COUNTS = MUSHAF_PAGE_AYAH_COUNTS;
 globalThis.MUSHAF_PAGE_START_CUM = MUSHAF_PAGE_START_CUM;
 
 globalThis.__ROUTINE_ENGINE__ = {
-  getState: () => appState,
-  setState: (patch) => {
-    bumpStateMutationEpoch();
-    Object.assign(appState, patch);
-    if (patch && Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozen')
-        && !Object.prototype.hasOwnProperty.call(patch, 'sabaqFrozenExternal')
-        && !patch.manzilFailedToday && !patch.sabqiFailedToday) {
-      appState.sabaqFrozenExternal = Boolean(patch.sabaqFrozen);
-      if (!Object.prototype.hasOwnProperty.call(patch, 'sabaqManualFrozen') && patch.sabaqFrozenForNextDay !== false) {
-        appState.sabaqManualFrozen = Boolean(patch.sabaqFrozen);
-      }
-      if (!patch.sabaqFrozen) {
-        appState.sabaqManualFrozen = false;
-        appState.manzilFailedToday = false;
-        appState.sabqiFailedToday = false;
-      }
-    }
-    if (patch && (patch.targetRange !== undefined || patch.sabaqMode !== undefined || patch.pagesPerDay !== undefined
-        || patch.ayahsPerDay !== undefined || patch.sundayNewSabaq !== undefined || patch.memorizedUnits !== undefined)) {
-      const cfg = normalizeTargetConfig(appState);
-      appState.sabaqMode = cfg.sabaqMode;
-      appState.targetRange = cfg.targetRange;
-      appState.pagesPerDay = cfg.pagesPerDay;
-      appState.ayahsPerDay = cfg.ayahsPerDay;
-      appState.sundayNewSabaq = cfg.sundayNewSabaq;
-      if (Array.isArray(appState.memorizedUnits)) {
-        appState.memorizedUnits = normalizeMemorizedUnits(appState.memorizedUnits);
-      } else {
-        appState.memorizedUnits = [];
-      }
-    }
-    syncManzilAndCursorState(appState);
-    if (patch && patch.customRoutines && !patch.routineProfiles) syncActiveRoutineProfileStore(appState);
-    markSettingsPanelsDirty();
-    return appState;
-  },
+  getState: () => store.getState(),
+  dispatch: (action) => store.dispatch(action),
+  setState: (patch) => store.dispatch({
+    type: 'PATCH_ENGINE_STATE',
+    patch,
+    meta: { skipPersist: true, skipNotify: true }
+  }),
   resetState: (fresh) => {
-    bumpStateMutationEpoch();
-    // [FIX-RESET-UI-NAV] Bersihkan kursor navigasi UI sementara agar resetState tidak mewarisi indeks span/step lama.
     setPreviewSubStep(0);
     setActiveSpanIndex(0);
     setLastSpanContextKey('');
@@ -1415,16 +1056,11 @@ globalThis.__ROUTINE_ENGINE__ = {
     setLastCustomHifzContextKey('');
     setPendingNavToLastSpan(false);
     firedAlarmKeys.clear();
-    const freshObj = fresh ? hydrateCanonicalState(JSON.parse(JSON.stringify(fresh))) : getDefaultState();
-    Object.keys(appState).forEach((k) => delete appState[k]);
-    Object.assign(appState, freshObj);
-    saveState(appState);
-    render();
+    return store.dispatch({ type: 'RESET_ENGINE_STATE', fresh });
   },
-  getSchedule: (now = new Date(), ahead = 0, isPreview = false) => buildDailySchedule(now, ahead, isPreview),
-  getSelection: (now = new Date()) => getCurrentOrNextBlock(now),
-  getPrescription: (phase, day, now = new Date(), ahead = 0) =>
-    getHifzPrescription(phase, day, now, getActivePrayerTimes(now), ahead),
+  getSchedule: (now = new Date(), ahead = 0, isPreview = false) => buildDailySchedule(store.getState(), now, ahead, isPreview),
+  getSelection: (now = new Date()) => getCurrentOrNextBlock(store.getState(), now),
+  getPrescription: (now = new Date(), ahead = 0, isPreview = false) => getHifzPrescription(store.getState(), now, ahead, isPreview),
   formatReadingTargetForDisplay,
   evaluateAlarms: (now = new Date()) => evaluateStartGatedAlarms(now),
   render,
@@ -1580,11 +1216,12 @@ if (quranReaderDom.surahPicker) {
   const selSabaqModeEl = document.getElementById('selSabaqMode');
   if (selSabaqModeEl) {
     selSabaqModeEl.addEventListener('change', () => {
+      const state = store.getState();
       const newMode = selSabaqModeEl.value;
-      const modePrefix = appState.hifzEnabled ? 'MODE SABAQ' : 'MODE BACAAN';
-      const switched = computeModeSwitchFrontier(appState, newMode);
+      const modePrefix = state.hifzEnabled ? 'MODE SABAQ' : 'MODE BACAAN';
+      const switched = computeModeSwitchFrontier(state, newMode);
       const patch = { sabaqMode: newMode };
-      if (!appState.hifzEnabled) {
+      if (!state.hifzEnabled) {
         patch.jumpFrontier = switched;
       }
       updateDetachedSabaq(patch, false, `${modePrefix}: ${newMode.replace('_', ' ').toUpperCase()}`);
@@ -1594,9 +1231,10 @@ if (quranReaderDom.surahPicker) {
   const selSabaqQuarterSlotEl = document.getElementById('selSabaqQuarterSlot');
   if (selSabaqQuarterSlotEl) {
     selSabaqQuarterSlotEl.addEventListener('change', () => {
-      const cur = deriveActiveFrontier(appState);
+      const state = store.getState();
+      const cur = deriveActiveFrontier(state);
       const slot = Number(selSabaqQuarterSlotEl.value) || 0;
-      const posLabel = appState.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
+      const posLabel = state.hifzEnabled ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
       updateDetachedSabaq({
         jumpFrontier: { mode: cur.mode, currentPage: cur.currentPage, subSlot: slot, surahNum: cur.surahNum, startAyah: cur.startAyah }
       }, true, posLabel);
@@ -1606,14 +1244,16 @@ if (quranReaderDom.surahPicker) {
   const selPrayerSourceEl = document.getElementById('selPrayerSource');
   if (selPrayerSourceEl) {
     selPrayerSourceEl.addEventListener('change', () => {
-      const prevSource = appState.prayerSource;
-      appState.prayerSource = selPrayerSourceEl.value === 'gps' ? 'gps' : 'manual';
-      if (appState.prayerSource !== 'gps') cancelPendingGpsRequest();
-      saveState(appState);
-      syncSettingsDrawerUI({ activeOnly: true });
-      render();
-      showDrawerToast(`SUMBER SHALAT: ${appState.prayerSource.toUpperCase()}`);
-      if (appState.prayerSource === 'gps' && prevSource !== 'gps' && window.RutinitasAndroid) {
+      const prevSource = store.getState().prayerSource;
+      const nextSrc = selPrayerSourceEl.value === 'gps' ? 'gps' : 'manual';
+      if (nextSrc !== 'gps') cancelPendingGpsRequest();
+      store.dispatch({
+        type: 'UPDATE_PRAYER',
+        prayerSource: nextSrc,
+        meta: { activeOnlySettings: true }
+      });
+      showDrawerToast(`SUMBER SHALAT: ${nextSrc.toUpperCase()}`);
+      if (nextSrc === 'gps' && prevSource !== 'gps' && window.RutinitasAndroid) {
         requestGpsLocation({ silent: false });
       }
     });
@@ -1623,11 +1263,12 @@ if (quranReaderDom.surahPicker) {
   if (selSubuhOffsetEl) {
     selSubuhOffsetEl.addEventListener('change', () => {
       const off = Number(selSubuhOffsetEl.value);
-      appState.subuhOffsetMins = Number.isFinite(off) ? off : 15;
-      saveState(appState);
-      syncSettingsDrawerUI({ activeOnly: true });
-      render();
-      showDrawerToast(`JEDA SUBUH: +${appState.subuhOffsetMins} MENIT`);
+      const nextState = store.dispatch({
+        type: 'UPDATE_PRAYER',
+        subuhOffsetMins: Number.isFinite(off) ? off : 15,
+        meta: { activeOnlySettings: true }
+      });
+      showDrawerToast(`JEDA SUBUH: +${nextState.subuhOffsetMins} MENIT`);
     });
   }
 

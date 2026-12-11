@@ -1,21 +1,20 @@
 import { getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getJuzNumberForPage } from '../data/mushaf.js';
 import { getStaticPageLineBounds, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
-import { appState } from '../state/store.js';
 import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, mergeCumRanges, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, normalizeMemorizedUnit, normalizeMemorizedUnits, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
 
 function resolveUnitsAndScope(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
   const isStateObj = stateOrUnits && !Array.isArray(stateOrUnits) && typeof stateOrUnits === 'object';
-  const refState = isStateObj ? stateOrUnits : appState;
+  const refState = isStateObj ? stateOrUnits : {};
   const units = Array.isArray(stateOrUnits)
     ? stateOrUnits.map(normalizeMemorizedUnit).filter(Boolean)
-    : (Array.isArray(refState && refState.memorizedUnits) ? refState.memorizedUnits : []);
+    : (Array.isArray(refState.memorizedUnits) ? refState.memorizedUnits : []);
   const targetRange = targetRangeOverride
     ? normalizeTargetRange(targetRangeOverride)
-    : normalizeTargetRange(refState && refState.targetRange);
+    : normalizeTargetRange(refState.targetRange);
   const frontier = frontierOverride || (isStateObj
     ? deriveActiveFrontier({ ...refState, memorizedUnits: units, targetRange })
     : {
-        mode: (refState && refState.sabaqMode) || 'half_page',
+        mode: refState.sabaqMode || 'half_page',
         targetRange,
         currentPage: targetRange.endPage,
         subSlot: 0,
@@ -526,35 +525,33 @@ export function getMaxGraduatedNewPage(stateOrUnits, targetRangeOverride = null)
   return Math.max(0, maxGrad);
 }
 
-export function graduateAgedSabqiUnits(targetState = appState) {
-  if (!targetState) return 0;
-  const units = Array.isArray(targetState.memorizedUnits) ? targetState.memorizedUnits : [];
-  if (!units.length) return 0;
-  let graduatedCount = 0;
-  const next = units.map((u) => {
+export function graduateAgedSabqiUnits(stateOrUnits) {
+  const rawUnits = Array.isArray(stateOrUnits)
+    ? stateOrUnits
+    : (stateOrUnits && Array.isArray(stateOrUnits.memorizedUnits) ? stateOrUnits.memorizedUnits : []);
+  if (!rawUnits.length) return [];
+  const next = rawUnits.map((u) => {
     if (!u || u.status !== 'sabqi') return u;
     const nextPasses = (Number(u.sabqiPasses) || 0) + 1;
     if (nextPasses >= 7) {
-      graduatedCount += 1;
       return { ...u, status: 'manzil', sabqiPasses: 7 };
     }
     return { ...u, status: 'sabqi', sabqiPasses: nextPasses };
   });
-  targetState.memorizedUnits = normalizeMemorizedUnits(next);
-  return graduatedCount;
+  return normalizeMemorizedUnits(next);
 }
 
-export function finalizeTargetJuzGraduationIfDrained(prevSabqiCount, targetState = appState) {
-  if (!targetState) return null;
-  const frontier = deriveActiveFrontier(targetState);
-  const curSabqiCount = getSabqiUnits(targetState, targetState.targetRange, frontier).length;
+export function finalizeTargetJuzGraduationIfDrained(prevSabqiCount, state) {
+  if (!state) return { priorJuzList: [], graduatedJuz: null };
+  const frontier = deriveActiveFrontier(state);
+  const curSabqiCount = getSabqiUnits(state, state.targetRange, frontier).length;
   const tr = frontier.targetRange;
+  const basePrior = parsePriorJuzList(state.priorJuzList);
   if (frontier.targetCompleted && !frontier.sabaqCompleted && tr.targetJuz > 0
       && prevSabqiCount > 0 && curSabqiCount === 0) {
-    const nextPrior = new Set(parsePriorJuzList(targetState.priorJuzList));
+    const nextPrior = new Set(basePrior);
     nextPrior.add(tr.targetJuz);
-    targetState.priorJuzList = Array.from(nextPrior).sort((a, b) => a - b);
-    return tr.targetJuz;
+    return { priorJuzList: Array.from(nextPrior).sort((a, b) => a - b), graduatedJuz: tr.targetJuz };
   }
-  return null;
+  return { priorJuzList: basePrior, graduatedJuz: null };
 }

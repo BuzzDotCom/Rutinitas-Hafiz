@@ -1,9 +1,7 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
-import { uiHooks } from '../state/ui-hooks.js';
-import { appState, dirtySettingsPanels, selectedScheduleDay, nextRoutineUid } from '../state/store.js';
+import { store, dirtySettingsPanels, selectedScheduleDay, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
-import { saveState } from '../state/persistence.js';
 import { dom } from './dom-refs.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
 import { getRenderMinuteKey } from './home-renderer.js';
@@ -25,6 +23,16 @@ export let unifiedEditorCommute = false;
 export let unifiedEditorDays = [0, 1, 2, 3, 4, 5, 6];
 
 export let pendingDeleteRoutineId = null;
+
+let scheduleEditorUiCallbacks = {
+  onOpenHifzSettings: () => {},
+  onClosePriorJuzPopover: () => {},
+  onToast: () => {}
+};
+
+export function setScheduleEditorUiCallbacks(cbs) {
+  scheduleEditorUiCallbacks = { ...scheduleEditorUiCallbacks, ...(cbs || {}) };
+}
 
 export function getDateForScheduleDow(dow) {
   const now = new Date();
@@ -57,12 +65,13 @@ export function closeUnifiedBlockEditor() {
 }
 
 export function syncUnifiedEditorSubUI() {
+  const state = store.getState();
   const afterSel = document.getElementById('selUnifiedAfterBlock');
   const hintEl = document.getElementById('unifiedAfterDaysHint');
 
   let allowedDays = [0, 1, 2, 3, 4, 5, 6];
   if (unifiedEditorAnchorType === 'after_block' && afterSel) {
-    const pInfo = getAfterBlockParentInfo(afterSel.value);
+    const pInfo = getAfterBlockParentInfo(state, afterSel.value);
     allowedDays = pInfo.allowedDays;
     unifiedEditorDays = unifiedEditorDays.filter((d) => allowedDays.includes(d));
     if (unifiedEditorDays.length === 0 && allowedDays.length > 0) {
@@ -170,8 +179,9 @@ export function syncUnifiedEditorSubUI() {
 }
 
 export function openUnifiedBlockEditor(opts = null) {
+  const state = store.getState();
   if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
-  if (typeof uiHooks.closePriorJuzPopover === 'function') uiHooks.closePriorJuzPopover();
+  scheduleEditorUiCallbacks.onClosePriorJuzPopover();
   showUnifiedEditorFeedback('');
 
   const overlay = document.getElementById('unifiedBlockEditorOverlay');
@@ -183,16 +193,16 @@ export function openUnifiedBlockEditor(opts = null) {
   }
 
   const editingId = (opts && opts.routine) ? opts.routine.id : null;
-  const excludedIds = editingId ? getAfterBlockDescendantIds(editingId) : new Set();
+  const excludedIds = editingId ? getAfterBlockDescendantIds(state, editingId) : new Set();
 
   const afterSel = document.getElementById('selUnifiedAfterBlock');
   if (afterSel) {
     const primaryOpt = afterSel.querySelector('option[value="primary_hifz"]');
     if (primaryOpt) {
-      primaryOpt.textContent = (appState && appState.hifzEnabled) ? 'SETELAH HAFALAN SUBUH' : 'SETELAH BACAAN SUBUH';
+      primaryOpt.textContent = (state && state.hifzEnabled) ? 'SETELAH HAFALAN SUBUH' : 'SETELAH BACAAN SUBUH';
     }
     Array.from(afterSel.querySelectorAll('option[data-dynamic-after="1"]')).forEach((o) => { if (o.parentNode) o.parentNode.removeChild(o); });
-    (appState.customRoutines || []).forEach((cr) => {
+    ((state && state.customRoutines) || []).forEach((cr) => {
       const normCr = normalizeCustomRoutine(cr);
       if (editingId && (normCr.id === editingId || excludedIds.has(normCr.id))) return;
       const opt = document.createElement('option');
@@ -256,6 +266,7 @@ export function openUnifiedBlockEditor(opts = null) {
 }
 
 export function saveUnifiedBlockFromEditor() {
+  const state = store.getState();
   showUnifiedEditorFeedback('');
   const title = document.getElementById('inpUnifiedTitle').value.trim();
   if (!title) { showUnifiedEditorFeedback('Judul aktivitas wajib diisi.'); return; }
@@ -273,7 +284,7 @@ export function saveUnifiedBlockFromEditor() {
 
   let finalDays = [...unifiedEditorDays];
   if (anchor.type === 'after_block') {
-    const pInfo = getAfterBlockParentInfo(anchor.blockId);
+    const pInfo = getAfterBlockParentInfo(state, anchor.blockId);
     if (!pInfo.parentExists || pInfo.allowedDays.length === 0) {
       showUnifiedEditorFeedback('Aktivitas induk tidak tersedia. Pilih aktivitas induk lain.');
       return;
@@ -294,7 +305,7 @@ export function saveUnifiedBlockFromEditor() {
     ? 'strict'
     : document.getElementById('selUnifiedConflictPolicy').value;
 
-  const existing = (appState.customRoutines || []).find((r) => r.id === unifiedEditingBlockId);
+  const existing = (state.customRoutines || []).find((r) => r.id === unifiedEditingBlockId);
   const uniqueId = unifiedEditingBlockId || `custom_${Date.now().toString(36)}_${nextRoutineUid().toString(36)}`;
   const effFlexible = unifiedEditorCommute ? false : unifiedEditorFlexible;
   const effStartGated = unifiedEditorCommute ? false : unifiedEditorStartGated;
@@ -311,23 +322,20 @@ export function saveUnifiedBlockFromEditor() {
     enabled: existing ? existing.enabled : true
   });
 
-  if (!Array.isArray(appState.customRoutines)) appState.customRoutines = [];
-  const idx = appState.customRoutines.findIndex((r) => r.id === builtCustom.id);
-  if (idx >= 0) appState.customRoutines[idx] = builtCustom;
-  else appState.customRoutines.push(builtCustom);
-
-  const cascadeRes = cascadeSyncAfterBlockChildren(builtCustom.id);
+  const previewList = Array.isArray(state.customRoutines) ? [...state.customRoutines] : [];
+  const pIdx = previewList.findIndex((r) => r.id === builtCustom.id);
+  if (pIdx >= 0) previewList[pIdx] = builtCustom;
+  else previewList.push(builtCustom);
+  const cascadeRes = cascadeSyncAfterBlockChildren({ ...state, customRoutines: previewList }, builtCustom.id);
 
   closeUnifiedBlockEditor();
-  saveState(appState);
-  uiHooks.syncSettingsDrawerUI();
-  uiHooks.render();
+  store.dispatch({ type: 'SAVE_ROUTINE', routine: builtCustom });
   if (cascadeRes.disabledCount > 0) {
-    uiHooks.showDrawerToast(`TERSIMPAN · ${cascadeRes.disabledCount} AKTIVITAS TURUNAN DINONAKTIFKAN`);
+    scheduleEditorUiCallbacks.onToast(`TERSIMPAN · ${cascadeRes.disabledCount} AKTIVITAS TURUNAN DINONAKTIFKAN`);
   } else if (cascadeRes.narrowedCount > 0) {
-    uiHooks.showDrawerToast(`TERSIMPAN · HARI ${cascadeRes.narrowedCount} AKTIVITAS TURUNAN DISESUAIKAN`);
+    scheduleEditorUiCallbacks.onToast(`TERSIMPAN · HARI ${cascadeRes.narrowedCount} AKTIVITAS TURUNAN DISESUAIKAN`);
   } else {
-    uiHooks.showDrawerToast('AKTIVITAS TERSIMPAN');
+    scheduleEditorUiCallbacks.onToast('AKTIVITAS TERSIMPAN');
   }
 }
 
@@ -348,25 +356,15 @@ export function deleteCustomRoutineById(targetId) {
   if (String(unifiedEditingBlockId) === String(targetId)) {
     closeUnifiedBlockEditor();
   }
-  appState.customRoutines = (appState.customRoutines || []).filter((x) => String(x.id) !== String(targetId));
-  syncActiveRoutineProfileStore(appState);
-  saveState(appState);
-  uiHooks.syncSettingsDrawerUI();
-  uiHooks.render();
-  uiHooks.showDrawerToast('AKTIVITAS DIHAPUS');
+  store.dispatch({ type: 'DELETE_ROUTINE', id: targetId });
+  scheduleEditorUiCallbacks.onToast('AKTIVITAS DIHAPUS');
 }
 
-export function getRoutineScheduleClassification(b, rawRoutine, prayerTimes) {
+export function getRoutineScheduleClassification(state, b, rawRoutine, prayerTimes) {
   const srcObj = rawRoutine || b;
   const layer = b.layer || 'custom';
   const isGate = b.id === 'presleep_gate';
 
-  // [FIX-HIFZ-SCHEDULE-PILLS]
-  // 1. Blok Subuh & Manzil Maghrib (layer === 'hifz', bukan presleep_gate) selalu berjangkar ke waktu shalat,
-  // 2. Blok Subuh (b.id === 'primary_hifz') tidak pernah dipangkas kompresor jadwal pada Mode Hafalan maupun Mode Bacaan,
-  //    sehingga wajib selalu dilabeli 'Durasi Tetap' (sebelumnya Mode Bacaan salah melabelinya fleksibel karena isPrimaryHifz === false).
-  // 3. Semua aktivitas bertimer manual selain gerbang 21:15 (termasuk blok Subuh & Manzil Maghrib yang startGated: true)
-  //    menampilkan pil 'Timer Manual' secara konsisten.
   let scheduleType = 'Jadwal Jam';
   let scheduleTypeKey = 'fixed';
   if (!isGate) {
@@ -410,9 +408,9 @@ export function getRoutineScheduleClassification(b, rawRoutine, prayerTimes) {
   const effAnchor = b.anchor || (srcObj && srcObj.anchor) || null;
   let leftSubNote = '';
   if (layer === 'hifz' && !isGate) {
-    leftSubNote = (appState && appState.hifzEnabled) ? 'Jadwal Hafalan' : 'Jadwal Bacaan';
+    leftSubNote = (state && state.hifzEnabled) ? 'Jadwal Hafalan' : 'Jadwal Bacaan';
   } else if (scheduleTypeKey === 'after_block' && effAnchor) {
-    leftSubNote = formatAnchorHuman(effAnchor, prayerTimes);
+    leftSubNote = formatAnchorHuman(state, effAnchor, prayerTimes);
   }
 
   return {
@@ -446,12 +444,13 @@ export function buildRoutineTimePillEl(classes, kickerText, valText, subText, va
 }
 
 export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}) {
+  const state = store.getState();
   const dow = selectedScheduleDay;
   const isToday = dow === new Date().getDay();
   const targetDate = getDateForScheduleDow(dow);
   const schedule = (isToday && prebuiltTodaySchedule)
     ? prebuiltTodaySchedule
-    : buildDailySchedule(targetDate, 0, !isToday);
+    : buildDailySchedule(state, targetDate, 0, !isToday);
   const dayNamesFull = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
 
   const selUnifiedDayEl = document.getElementById('selUnifiedDay');
@@ -465,7 +464,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   schedule.blocks.forEach((b) => { resolvedMap[b.id] = b; });
 
   const previewMap = { ...resolvedMap };
-  const mutedPending = (appState.customRoutines || [])
+  const mutedPending = (state.customRoutines || [])
     .map(normalizeCustomRoutine)
     .filter((r) => !r.enabled && r.daysOfWeek.includes(dow));
   const mutedOrdered = [];
@@ -478,7 +477,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     mutedKnown.add(picked.id);
   }
   const mutedDisabledCustom = mutedOrdered.map((r) => {
-    const disp = getEffectiveRoutineDisplay(r);
+    const disp = getEffectiveRoutineDisplay(state, r);
     const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
     const endMins = startMins + r.windowMins;
     const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
@@ -486,7 +485,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     return mObj;
   });
 
-  const isHifzActive = Boolean(appState && appState.hifzEnabled);
+  const isHifzActive = Boolean(state && state.hifzEnabled);
   const ceilingMins = isHifzActive ? 1275 : 1320;
   const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
   const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
@@ -640,10 +639,10 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     row.className = `routine-item timeline-row${isMuted ? ' is-muted-disabled' : ''}${isDef ? ' is-deferred' : ''}${isSkip ? ' is-skipped' : ''}${b.isCompleted ? ' is-completed' : ''}`;
 
     const rawRoutine = b.layer === 'custom'
-      ? (appState.customRoutines || []).find((r) => r.id === b.id)
+      ? (state.customRoutines || []).find((r) => r.id === b.id)
       : null;
     const normRaw = rawRoutine ? normalizeCustomRoutine(rawRoutine) : null;
-    const clsInfo = getRoutineScheduleClassification(b, normRaw, schedule.prayerTimes);
+    const clsInfo = getRoutineScheduleClassification(state, b, normRaw, schedule.prayerTimes);
 
     const origStart = b.origStart || b.start || '00:00';
     const origEnd = b.origEnd || b.end || '00:00';
@@ -658,7 +657,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       isDef || shiftMins > 0 || Boolean(compFrom) || (actualStart !== origStart) || (actualEnd !== origEnd)
     );
 
-    // 1. Header Bar: Judul + Durasi & Status Ringkas (Satu-satunya tempat label Melebihi Waktu Tidur)
     const headEl = document.createElement('div');
     headEl.className = 'routine-card-head';
 
@@ -721,7 +719,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       st.textContent = b.isParentSkipped ? 'DILEWATI (INDUK)' : 'DILEWATI (SIBUK)';
       headRight.appendChild(st);
     }
-    // [FIX-A6-CARD-OVERFLOW-PILL] Tandai juga kartu aktif non-deferred (mis. Subuh bergeser 20:38-22:08) yang melewati batas akhir.
     if (!isDef && !isSkip && !isMuted && !isGate && !b.isCompleted && typeof b.endMins === 'number' && b.endMins > ceilingMins) {
       const st = document.createElement('span');
       st.className = 'rcat-pill is-status-warn';
@@ -733,7 +730,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     headEl.appendChild(headRight);
     row.appendChild(headEl);
 
-    // 2. Pil Kategori: Tipe Jadwal, Kebijakan Bentrok & Fleksibilitas Durasi
     const catRow = document.createElement('div');
     catRow.className = 'routine-cat-pills routine-item-meta';
 
@@ -773,7 +769,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     }
     row.appendChild(catRow);
 
-    // 3. Sub-Blok Waktu: tampilkan 1 kotak saja bila jam tidak berubah, dan 2 kotak pembanding bila bergeser/dipangkas/status khusus
     const timeGrid = document.createElement('div');
     timeGrid.className = 'routine-time-grid';
     const showRightCompare = isTimeChanged || isSkip || isMuted;
@@ -782,7 +777,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     if (showRightCompare) leftClasses.push('is-overridden');
     else leftClasses.push('is-ontime');
 
-    // [UI-B3A] Hilangkan kotak waktu kedua yang identik ketika jadwal berjalan sesuai rencana.
     const leftKicker = showRightCompare
       ? 'JADWAL RENCANA'
       : (b.isCompleted ? 'JADWAL · SELESAI' : 'JADWAL');
@@ -803,7 +797,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
       if (isSkip) {
         rightClasses.push('is-skipped');
-        // [UI-B3B] Gunakan 'STATUS JADWAL' ketika pengguna melihat hari selain hari ini.
         rightKicker = isToday ? 'STATUS HARI INI' : 'STATUS JADWAL';
         rightVal = 'Dilewati';
         rightSub = b.reason || 'Bentrok dengan jadwal tetap';
@@ -833,7 +826,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     }
     row.appendChild(timeGrid);
 
-    // 4. Tombol Aksi
     if (!isGate) {
       const actions = document.createElement('div');
       actions.className = 'routine-item-actions';
@@ -844,14 +836,14 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         jumpBtn.className = 'mini-chip-btn';
         jumpBtn.textContent = 'ATUR';
         jumpBtn.classList.add('has-arrow');
-        jumpBtn.addEventListener('click', () => uiHooks.setSettingsCategory('hifz'));
+        jumpBtn.addEventListener('click', () => scheduleEditorUiCallbacks.onOpenHifzSettings());
         actions.appendChild(jumpBtn);
       } else if (b.layer === 'custom' && rawRoutine) {
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = `mini-chip-btn${rawRoutine.enabled ? ' is-on' : ''}`;
         toggleBtn.textContent = rawRoutine.enabled ? 'AKTIF' : 'AKTIFKAN';
-        toggleBtn.addEventListener('click', () => { rawRoutine.enabled = !rawRoutine.enabled; saveState(appState); uiHooks.syncSettingsDrawerUI(); uiHooks.render(); });
+        toggleBtn.addEventListener('click', () => store.dispatch({ type: 'TOGGLE_ROUTINE', id: rawRoutine.id }));
 
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
@@ -878,11 +870,11 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const selProf = document.getElementById('selRoutineProfile');
   const hintProf = document.getElementById('routineProfileHint');
   if (selProf) {
-    syncActiveRoutineProfileStore(appState);
-    selProf.value = appState.activeRoutineProfileId;
+    const synced = syncActiveRoutineProfileStore(state);
+    selProf.value = synced.activeRoutineProfileId;
     if (hintProf) {
-      const cnt = (appState.customRoutines || []).length;
-      const label = (appState.routineProfiles[appState.activeRoutineProfileId] && appState.routineProfiles[appState.activeRoutineProfileId].name) || 'Profil 1';
+      const cnt = (synced.customRoutines || []).length;
+      const label = (synced.routineProfiles[synced.activeRoutineProfileId] && synced.routineProfiles[synced.activeRoutineProfileId].name) || 'Profil 1';
       hintProf.textContent = `${label} aktif (${cnt} aktivitas). Pergantian profil hanya mengubah daftar aktivitas; hafalan dan shalat tetap sama.`;
     }
   }

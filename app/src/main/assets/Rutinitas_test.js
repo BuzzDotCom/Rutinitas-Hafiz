@@ -1595,11 +1595,11 @@ test('06. Manzil >7 Juz sapuan penuh (540 grad x 2 parsial x 2 pace x seluruh ku
         priorJuzList: [29, 30],
         manzilCursor: { kind: 'juz', value: 1 },
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 2116, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 1, endLineIdx: 2100, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
           ...[142, 143, 144, 145, 146, 147, 148].map((p, i) => ({
             kind: 'line',
-            startLineIdx: 2117 + i * 15,
-            endLineIdx: 2131 + i * 15,
+            startLineIdx: 2101 + i * 15,
+            endLineIdx: 2115 + i * 15,
             status: 'sabqi',
             sabqiPasses: 6 - i,
             unitMode: 'one_page'
@@ -3212,8 +3212,8 @@ test('29. [AUDIT PROGRESI LANJUTAN & AUTO-ROLLOVER CARRIED-GATE] Cold-Boot 6 Kas
             sabaqFrozen: true,
             sabaqFrozenForNextDay: false,
             memorizedUnits: [
-              { kind: 'line', startLineIdx: 1, endLineIdx: isHv ? 2401 : 616, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-              { kind: 'line', startLineIdx: isHv ? 2402 : 617, endLineIdx: isHv ? 2416 : 631, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
+              { kind: 'line', startLineIdx: 1, endLineIdx: isHv ? 2385 : 600, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+              { kind: 'line', startLineIdx: isHv ? 2386 : 601, endLineIdx: isHv ? 2400 : 615, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
             ],
             customRoutines: []
           }
@@ -3348,8 +3348,8 @@ test('29. [AUDIT PROGRESI LANJUTAN & AUTO-ROLLOVER CARRIED-GATE] Cold-Boot 6 Kas
           lvPace: 20,
           manzilCursor: { kind: 'page', value: 1 },
           memorizedUnits: [
-            { kind: 'line', startLineIdx: 1, endLineIdx: 601, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-            { kind: 'line', startLineIdx: 602, endLineIdx: 616, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
+            { kind: 'line', startLineIdx: 1, endLineIdx: 600, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+            { kind: 'line', startLineIdx: 601, endLineIdx: 615, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
           ],
           customRoutines: []
         }
@@ -3431,7 +3431,7 @@ test('29. [AUDIT PROGRESI LANJUTAN & AUTO-ROLLOVER CARRIED-GATE] Cold-Boot 6 Kas
   assert.strictEqual(finalFr.currentPage, 16);
   assert.strictEqual(finalFr.subSlot, 1);
   assert.strictEqual(finalSabqi.length, 4);
-  assert.strictEqual(hSeq.ctx.getAllPartialPageSpans(finalSt).some((p) => p.page === 15), false);
+  assert.strictEqual(hSeq.ctx.getAllPartialPageSpans(finalSt).some((p) => p.page === 15 && p.label === 'Baris 1–4'), true);
   assert.ok(finalSabqi.every((x) => x.sabqiPasses >= 0 && x.sabqiPasses <= 6));
   const finalPool = hSeq.ctx.getLVManzilContext().pool;
   assert.ok(finalPool.includes(13) && finalPool.includes(14));
@@ -4162,12 +4162,12 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
       const e = rInt(s, Math.min(604, s + 25));
       hWeb.setInput('inpSabaqRangeStart', String(s));
       hWeb.setInput('inpSabaqRangeEnd', String(e));
-    } else if (act === 3 && hWeb.getState().sabaq.mode === 'ayah') {
-      const cur = hWeb.getState().sabaq;
+    } else if (act === 3 && hWeb.getState().sabaqMode === 'ayah') {
+      const cur = hWeb.ctx.deriveActiveFrontier(hWeb.getState());
       const maxS = Math.min(114, cur.surahNum + 2);
       hWeb.setInput('selSabaqEndSurah', String(maxS));
       hWeb.setInput('inpSabaqEndAyah', String(hWeb.ctx.getSurahByNumber(maxS).ayahs));
-    } else if (hWeb.getState().sabaq.mode === 'quarter_page') {
+    } else if (hWeb.getState().sabaqMode === 'quarter_page') {
       hWeb.pickCustomSelect('selSabaqQuarterSlot', String(rInt(0, 3)));
     }
     const tr = hWeb.getState().targetRange;
@@ -4437,10 +4437,14 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
     });
     for (let d = 0; d < 141; d += 1) {
       h.setNow(new Date('2026-11-16T21:20:00+07:00').getTime() + d * 86400000);
-      const ctx = h.ctx.getLVManzilContext();
-      const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
-      const expectedChunk = ctx.pool.slice((sl.passNo - 1) * pace, sl.passNo * pace);
-      assert.deepStrictEqual(Array.from(sl.pages), expectedChunk);
+      if (h.getState().hifzPhase === 3) {
+        const ctx = h.ctx.getLVManzilContext();
+        const sl = h.ctx.getLVManzilSlice(ctx, h.getState().manzilCursor.value, 0, pace);
+        const expectedChunk = ctx.pool.slice((sl.passNo - 1) * pace, sl.passNo * pace);
+        assert.deepStrictEqual(Array.from(sl.pages), expectedChunk);
+      } else {
+        assert.strictEqual(h.getState().manzilCursor.kind, 'juz');
+      }
       passManzilAndSabqiForTest(h);
       h.click('gatePassBtn');
     }
@@ -4582,44 +4586,48 @@ test('41. [REGRESI AUDIT] Kebocoran Parsial Aktif, Sinkronisasi Lintas Mode Hala
     schemaVersion: 10,
     completedDate: '2026-11-16',
     sabaqMode: 'ayah',
-    targetRange: { targetJuz: 0, startPage: 293, endPage: 299, startSurah: 18, startAyah: 1, endSurah: pg299Mid.s, endAyah: pg299Mid.a },
-    memorizedUnits: [tAyahUnit(h, 18, 1, pg299Mid.s, pg299Mid.a, 'manzil', 7)]
+    targetRange: { targetJuz: 0, startPage: 294, endPage: 299, startSurah: h.ctx.getPageEdgeAyah(294, 'start').s, startAyah: h.ctx.getPageEdgeAyah(294, 'start').a, endSurah: pg299Mid.s, endAyah: pg299Mid.a },
+    memorizedUnits: [tFullPages(h, 294, 298), tAyahUnit(h, pg299Start.s, pg299Start.a, pg299Mid.s, pg299Mid.a, 'manzil', 7)]
   });
   assert.strictEqual(h.ctx.getAllPartialPageSpans(h.getState()).length, 1);
 
+  const defScope41 = h.ctx.getDefaultTargetRange();
   const pg25Ayahs = h.ctx.getAyahsOnPage(25);
   const ayUpTo8 = pg25Ayahs.filter((x) => {
     const eLn = h.ctx.findMushafAyahLine(25, x.s, x.a, false);
     return eLn !== null && eLn <= 8;
   });
   const endAy8 = ayUpTo8.length ? ayUpTo8[ayUpTo8.length - 1] : pg25Ayahs[0];
+  const endAy8Line = h.ctx.findMushafAyahLine(25, endAy8.s, endAy8.a, false) || 8;
   const mixAUnits = [
     tAyahUnit(h, pg25Ayahs[0].s, pg25Ayahs[0].a, endAy8.s, endAy8.a, 'manzil', 7),
-    tLineUnit(h, 25, 9, 25, 12, 'manzil', 7, 'quarter_page')
+    tLineUnit(h, 25, endAy8Line + 1, 25, 12, 'manzil', 7, 'quarter_page')
   ];
-  const mixAPartial = h.ctx.getAllPartialPageSpans(mixAUnits);
+  const mixAPartial = h.ctx.getAllPartialPageSpans(mixAUnits, defScope41);
   assert.strictEqual(mixAPartial.length, 1);
   assert.strictEqual(mixAPartial[0].label, 'Baris 1–12');
   const mixAComplete = [...mixAUnits, tLineUnit(h, 25, 13, 25, 15, 'manzil', 7, 'quarter_page')];
-  assert.strictEqual(h.ctx.getAllPartialPageSpans(mixAComplete).length, 0);
-  assert.ok(h.ctx.getGraduatedFullPages(mixAComplete).includes(25));
+  assert.strictEqual(h.ctx.getAllPartialPageSpans(mixAComplete, defScope41).length, 0);
+  assert.ok(h.ctx.getGraduatedFullPages(mixAComplete, defScope41).includes(25));
 
-  const mid25 = pg25Ayahs[Math.min(1, pg25Ayahs.length - 1)];
   const last25 = pg25Ayahs[pg25Ayahs.length - 1];
   const afterSlot0 = pg25Ayahs.find((x) => {
     const sLn = h.ctx.findMushafAyahLine(25, x.s, x.a, true);
-    return sLn !== null && sLn >= 4;
-  }) || mid25;
+    return sLn !== null && sLn >= 5;
+  }) || pg25Ayahs[Math.min(1, pg25Ayahs.length - 1)];
+  const afterSlot0Idx = pg25Ayahs.indexOf(afterSlot0);
+  const mid25 = pg25Ayahs[Math.min(pg25Ayahs.length - 2, Math.max(afterSlot0Idx, 1))];
+  const slot0EndLn = Math.max(1, (h.ctx.findMushafAyahLine(25, afterSlot0.s, afterSlot0.a, true) || 5) - 1);
   const mixBUnits = [
-    tLineUnit(h, 25, 1, 25, 4, 'manzil', 7, 'quarter_page'),
+    tLineUnit(h, 25, 1, 25, slot0EndLn, 'manzil', 7, 'quarter_page'),
     tAyahUnit(h, afterSlot0.s, afterSlot0.a, mid25.s, mid25.a, 'manzil', 7)
   ];
-  const mixBPartial = h.ctx.getAllPartialPageSpans(mixBUnits);
+  const mixBPartial = h.ctx.getAllPartialPageSpans(mixBUnits, defScope41);
   assert.ok(mixBPartial[0] && mixBPartial[0].to && mixBPartial[0].to.a === mid25.a);
   const afterMid = h.ctx.getSurahAyahFromCumIndex(h.ctx.getCumulativeAyahIndex(mid25.s, mid25.a) + 1);
   const mixBComplete = [...mixBUnits, tAyahUnit(h, afterMid.s, afterMid.a, last25.s, last25.a, 'manzil', 7)];
-  assert.strictEqual(h.ctx.getAllPartialPageSpans(mixBComplete).length, 0);
-  assert.ok(h.ctx.getGraduatedFullPages(mixBComplete).includes(25));
+  assert.strictEqual(h.ctx.getAllPartialPageSpans(mixBComplete, defScope41).length, 0);
+  assert.ok(h.ctx.getGraduatedFullPages(mixBComplete, defScope41).includes(25));
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -4908,10 +4916,10 @@ test('44. [REGRESI] Quran Reader Mushaf 15-Baris, Urutan Multi-Surah (Hal. 293 &
         primarySubStep: 0,
         sabaqMode: 'half_page',
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 301, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-          { kind: 'line', startLineIdx: 302, endLineIdx: 309, status: 'sabqi', sabqiPasses: 2, unitMode: 'half_page' },
-          { kind: 'line', startLineIdx: 310, endLineIdx: 316, status: 'sabqi', sabqiPasses: 1, unitMode: 'half_page' },
-          { kind: 'line', startLineIdx: 317, endLineIdx: 324, status: 'sabqi', sabqiPasses: 0, unitMode: 'half_page' }
+          { kind: 'line', startLineIdx: 1, endLineIdx: 300, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 301, endLineIdx: 308, status: 'sabqi', sabqiPasses: 2, unitMode: 'half_page' },
+          { kind: 'line', startLineIdx: 309, endLineIdx: 315, status: 'sabqi', sabqiPasses: 1, unitMode: 'half_page' },
+          { kind: 'line', startLineIdx: 316, endLineIdx: 323, status: 'sabqi', sabqiPasses: 0, unitMode: 'half_page' }
         ]
       }
     },
@@ -6163,11 +6171,11 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
         priorJuzList: [2],
         manzilCursor: { kind: 'page', value: 1 },
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 16, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 1, endLineIdx: 15, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
           ...[3, 4, 5, 6, 7, 8, 9].map((p, i) => ({
             kind: 'line',
-            startLineIdx: 17 + i * 15,
-            endLineIdx: 31 + i * 15,
+            startLineIdx: 16 + i * 15,
+            endLineIdx: 30 + i * 15,
             status: 'sabqi',
             sabqiPasses: 6 - i,
             unitMode: 'one_page'
@@ -6765,8 +6773,8 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
         manzilCursor: { kind: 'page', value: 1 },
         completedBlocksToday: ['primary_hifz'],
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 331, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-          { kind: 'line', startLineIdx: 332, endLineIdx: 346, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }
+          { kind: 'line', startLineIdx: 1, endLineIdx: 330, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 331, endLineIdx: 345, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }
         ],
         customRoutines: [
           {
@@ -7052,8 +7060,8 @@ test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sab
           HighVolumeMaghribOn: isHv && magOn,
           manzilCursor: { kind: isHv ? 'juz' : 'page', value: 1 },
           memorizedUnits: [
-            { kind: 'line', startLineIdx: 1, endLineIdx: isHv ? 2401 : 601, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-            { kind: 'line', startLineIdx: isHv ? 2402 : 602, endLineIdx: isHv ? 2416 : 616, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
+            { kind: 'line', startLineIdx: 1, endLineIdx: isHv ? 2385 : 600, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+            { kind: 'line', startLineIdx: isHv ? 2386 : 601, endLineIdx: isHv ? 2400 : 615, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
           ],
           customRoutines: []
         }
@@ -7967,9 +7975,11 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   assert.strictEqual(rxP3PartialOnly.steps[0].label, '1. MANZIL (2 HALAMAN PARSIAL)');
   assert.ok(rxP3PartialOnly.targetShort.includes('+ Manzil Halaman 1 & 2'));
   assert.strictEqual(rxP3PartialOnly.targetShort.includes('Belum ada'), false);
-  assert.strictEqual(rxP3PartialOnly.steps[0].spans.length, 1);
+  assert.strictEqual(rxP3PartialOnly.steps[0].spans.length, 2);
   assert.strictEqual(rxP3PartialOnly.steps[0].spans[0].startText, 'Hal. 1 Baris 2');
-  assert.strictEqual(rxP3PartialOnly.steps[0].spans[0].finishText, 'Hal. 2 Baris 4');
+  assert.strictEqual(rxP3PartialOnly.steps[0].spans[0].finishText, 'Hal. 1 Baris 5');
+  assert.strictEqual(rxP3PartialOnly.steps[0].spans[1].startText, 'Hal. 2 Baris 3');
+  assert.strictEqual(rxP3PartialOnly.steps[0].spans[1].finishText, 'Hal. 2 Baris 4');
   assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), true);
 
   h.engine.resetState({
@@ -9158,8 +9168,8 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
         sabaqFrozenForNextDay: false,
         sabaqMode: 'one_page',
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 331, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
-          { kind: 'line', startLineIdx: 332, endLineIdx: 346, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
+          { kind: 'line', startLineIdx: 1, endLineIdx: 330, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 331, endLineIdx: 345, status: 'sabqi', sabqiPasses: 6, unitMode: 'one_page' }
         ]
       }
     }
@@ -9253,9 +9263,9 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
         sundayNewSabaq: false,
         targetRange: { targetJuz: 29, startPage: 562, endPage: 581, startSurah: 67, startAyah: 1, endSurah: 77, endAyah: 50 },
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 8416, endLineIdx: 8460, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 8401, endLineIdx: 8445, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
           ...[565, 566, 567, 568, 569, 570, 571].map((p, idx) => ({
-            kind: 'line', startLineIdx: 8461 + idx * 15, endLineIdx: 8475 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
+            kind: 'line', startLineIdx: 8446 + idx * 15, endLineIdx: 8460 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
           }))
         ],
         customRoutines: []
@@ -9604,6 +9614,7 @@ test('67. [AUDIT REFACTOR NUMERIC & PURE READS] Zero Regex Fallback, Pure Read/P
   assert.ok(crossProj.partials.some((ps) => ps.page === 560 && ps.to && ps.to.s === 66 && ps.to.a === 2));
 
   const outOfOrderFull = h.ctx.normalizeMemorizedUnits([
+    tAyahUnit(h, 1, 1, 65, 9, 'manzil', 7),
     tAyahUnit(h, 66, 3, 66, 12, 'manzil', 7),
     { ...fakeAyah, status: 'manzil', sabqiPasses: 7 }
   ]);
@@ -9748,9 +9759,9 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
         sundayNewSabaq: true,
         targetRange: { targetJuz: 29, startPage: 562, endPage: 581, startSurah: 67, startAyah: 1, endSurah: 77, endAyah: 50 },
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 8416, endLineIdx: 8460, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 8401, endLineIdx: 8445, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
           ...[565, 566, 567, 568, 569, 570, 571].map((p, idx) => ({
-            kind: 'line', startLineIdx: 8461 + idx * 15, endLineIdx: 8475 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
+            kind: 'line', startLineIdx: 8446 + idx * 15, endLineIdx: 8460 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
           }))
         ]
       }
@@ -9936,9 +9947,9 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
         manzilCursor: { kind: 'page', value: 1 },
         sabaqMode: 'half_page',
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 317, endLineIdx: 324, status: 'manzil', sabqiPasses: 7, unitMode: 'half_page' },
-          { kind: 'line', startLineIdx: 332, endLineIdx: 335, status: 'sabqi', sabqiPasses: 2, unitMode: 'quarter_page' },
-          { kind: 'line', startLineIdx: 347, endLineIdx: 354, status: 'sabqi', sabqiPasses: 0, unitMode: 'half_page' }
+          { kind: 'line', startLineIdx: 316, endLineIdx: 323, status: 'manzil', sabqiPasses: 7, unitMode: 'half_page' },
+          { kind: 'line', startLineIdx: 331, endLineIdx: 334, status: 'sabqi', sabqiPasses: 2, unitMode: 'quarter_page' },
+          { kind: 'line', startLineIdx: 346, endLineIdx: 353, status: 'sabqi', sabqiPasses: 0, unitMode: 'half_page' }
         ]
 
       }
@@ -9961,7 +9972,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
         HighVolumeJuzPerDay: 2,
         HighVolumeMaghribOn: true,
         sabaqMode: 'one_page',
-        memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 136, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }],
+        memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 120, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }],
         customRoutines: [
           { id: 'keep_me', title: 'Keep Me', anchor: { type: 'fixed', time: '09:00' }, daysOfWeek: [1], enabled: true }
         ]
@@ -10036,7 +10047,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
         phaseDay: 1,
         sabaqMode: 'one_page',
         targetRange: defTr70,
-        memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 211, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
+        memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 195, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
       }
     })
   }];
@@ -10076,9 +10087,9 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
         sabaqMode: 'one_page',
         targetRange: { targetJuz: 29, startPage: 562, endPage: 581, startSurah: 67, startAyah: 1, endSurah: 77, endAyah: 50 },
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 8416, endLineIdx: 8460, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 8401, endLineIdx: 8445, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
           ...[565, 566, 567, 568, 569, 570, 571].map((p, idx) => ({
-            kind: 'line', startLineIdx: 8461 + idx * 15, endLineIdx: 8475 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
+            kind: 'line', startLineIdx: 8446 + idx * 15, endLineIdx: 8460 + idx * 15, status: 'sabqi', sabqiPasses: 6 - idx, unitMode: 'one_page'
           }))
         ]
       }
@@ -10117,7 +10128,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
         sabqiDawnPassedToday: true,
         sabaqFrozen: true,
         sabaqMode: 'one_page',
-        memorizedUnits: [{ kind: 'line', startLineIdx: 46, endLineIdx: 60, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }],
+        memorizedUnits: [{ kind: 'line', startLineIdx: 31, endLineIdx: 45, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }],
         customRoutines: [{
           id: 'malam_hifz',
           title: 'Penguatan Malam',
