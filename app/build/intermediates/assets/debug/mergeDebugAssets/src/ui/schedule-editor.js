@@ -12,15 +12,15 @@ export let unifiedEditingBlockId = null;
 
 export let unifiedEditorAnchorType = 'fixed';
 
-export let unifiedEditorFlexible = true;
+let unifiedEditorFlexible = true;
 
-export let unifiedEditorStartGated = true;
+let unifiedEditorStartGated = true;
 
-export let unifiedEditorHifz = false;
+let unifiedEditorHifz = false;
 
-export let unifiedEditorCommute = false;
+let unifiedEditorCommute = false;
 
-export let unifiedEditorDays = [0, 1, 2, 3, 4, 5, 6];
+let unifiedEditorDays = [0, 1, 2, 3, 4, 5, 6];
 
 export let pendingDeleteRoutineId = null;
 
@@ -52,6 +52,43 @@ export function showUnifiedEditorFeedback(msg) {
 
 export function setUnifiedEditorAnchorType(nextType) {
   unifiedEditorAnchorType = nextType || 'fixed';
+}
+
+export function toggleUnifiedEditorDay(day) {
+  const d = Number(day);
+  if (unifiedEditorDays.includes(d)) {
+    if (unifiedEditorDays.length > 1) {
+      const idx = unifiedEditorDays.indexOf(d);
+      if (idx >= 0) unifiedEditorDays.splice(idx, 1);
+    }
+  } else {
+    unifiedEditorDays.push(d);
+    unifiedEditorDays.sort();
+  }
+  syncUnifiedEditorSubUI();
+}
+
+export function toggleUnifiedEditorFlexible() {
+  if (unifiedEditorCommute) return;
+  unifiedEditorFlexible = !unifiedEditorFlexible;
+  syncUnifiedEditorSubUI();
+}
+
+export function toggleUnifiedEditorStartGated() {
+  if (unifiedEditorCommute) return;
+  unifiedEditorStartGated = !unifiedEditorStartGated;
+  syncUnifiedEditorSubUI();
+}
+
+export function toggleUnifiedEditorHifz() {
+  if (unifiedEditorCommute) return;
+  unifiedEditorHifz = !unifiedEditorHifz;
+  syncUnifiedEditorSubUI();
+}
+
+export function toggleUnifiedEditorCommute() {
+  unifiedEditorCommute = !unifiedEditorCommute;
+  syncUnifiedEditorSubUI();
 }
 
 export function closeUnifiedBlockEditor() {

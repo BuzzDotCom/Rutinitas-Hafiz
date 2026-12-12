@@ -1,24 +1,27 @@
-import { getLocalDateString } from './lib/time.js';
+import { getLocalDateString, toMinutes, minutesToHHMM, escapeHtml } from './lib/time.js';
 import { ROUTINE_PROFILE_IDS } from './state/constants.js';
-import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
-import { quranMushafData, quranLoadPromise, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
+import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, getSurahAyahFromCumIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
+import { quranMushafData, quranLoadPromise, parseQuranMushafAsset, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
+import { toGlobalLineIndex, fromGlobalLineIndex, setMushafLineMapFromPagesForTest } from './data/mushaf-line-map.js';
 import { store, lockScreenSurfaceEnabled, notificationSurfaceEnabled, previewSubStep, activeSettingsCategory, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setActiveHifzListTabState, setSelectedScheduleDay, markSettingsPanelsDirty } from './state/store.js';
+import { pushUndo } from './state/reducer.js';
 import { syncActiveRoutineProfileStore } from './domain/routine-model.js';
-import { normalizeTargetRange, deriveActiveFrontier, getTargetRangeFromJuzPreset, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
-import { getSabqiUnits } from './domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getLVManzilSlice, getHighVolumeMemorizedJuzList, getHVContext, hvPace, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
-import { buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
+import { computeAstronomicalPrayerTimes } from './domain/prayer-calc.js';
+import { parsePriorJuzList, getDefaultTargetRange, normalizeTargetRange, normalizeTargetConfig, getTargetRangeFromJuzPreset, getCustomPageRangePatch, getPageLineBounds, getPageDivisionLineRange, resolveMushafLineRangeForPage, getMushafLineBoundaryAyah, findMushafAyahLine, getBoundaryRefForPageLine, formatPageLineBoundary, formatSurahAyahBoundary, buildLineGroupSpans, getPartialSpanCumRanges, getPagesAndPartialsHighlight, stepAyahBack, getPartialStartLine, getPartialEndLine, areGlobalLinesContiguous, formatMemorizedUnitShort, getUnitCoveredLineRanges, getUnitCoveredAyahRanges, normalizeMemorizedUnit, normalizeMemorizedUnits, insertMemorizedUnit, deriveActiveFrontier, getSabaqHighlight, describeCurrentSabaqUnit, synthesizePreviousSabaqUnit, buildBackfilledMemorizedUnits, computeModeSwitchFrontier } from './domain/sabaq-engine.js';
+import { getSabqiUnitPageSpan, getSabqiUnitLineRange, getSabqiUnitCumRanges, getSabqiUnits, extractSabqiUnitBound, getSabqiSpans, getSabqiCoveredPageSet, projectManzilFromMemorizedUnits, getAllPartialPageSpans, getPartialPageSpan, getGraduatedFullPages, getUnclampedGraduatedNewPage, getMaxGraduatedNewPage, graduateAgedSabqiUnits } from './domain/sabqi-engine.js';
+import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getLVManzilSlice, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, hvPace, getSabaqPaceWarning, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
+import { getDailySabqiStatus, buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
-import { validateAndParseBundle, buildExportBundle } from './state/schema.js';
+import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
 import { applyThemePreference } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms } from './platform/alarm-wakelock.js';
-import { startupGpsScheduled, cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler } from './platform/gps.js';
+import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
 import { render, renderHeartbeat, setOnAfterRender } from './ui/home-renderer.js';
-import { unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
+import { pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, setQuranCurrentRef, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranReference, syncBottomNavPill } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
@@ -747,17 +750,7 @@ document.getElementById('saveUnifiedBlockBtn').addEventListener('click', saveUni
 document.querySelectorAll('.ucday-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (btn.disabled) return;
-    const d = Number(btn.dataset.ucday);
-    if (unifiedEditorDays.includes(d)) {
-      if (unifiedEditorDays.length > 1) {
-        const idx = unifiedEditorDays.indexOf(d);
-        if (idx >= 0) unifiedEditorDays.splice(idx, 1);
-      }
-    } else {
-      unifiedEditorDays.push(d);
-      unifiedEditorDays.sort();
-    }
-    syncUnifiedEditorSubUI();
+    toggleUnifiedEditorDay(btn.dataset.ucday);
   });
 });
 
@@ -767,21 +760,13 @@ document.getElementById('inpUnifiedWindowMins').addEventListener('change', syncU
 
 document.getElementById('selUnifiedConflictPolicy').addEventListener('change', syncUnifiedEditorSubUI);
 
-document.getElementById('toggleUnifiedFlexBtn').addEventListener('click', () => {
-  if (unifiedEditorCommute) return;
-  unifiedEditorFlexible = !unifiedEditorFlexible;
-  syncUnifiedEditorSubUI();
-});
+document.getElementById('toggleUnifiedFlexBtn').addEventListener('click', toggleUnifiedEditorFlexible);
 
-document.getElementById('toggleUnifiedStartGatedBtn').addEventListener('click', () => {
-  if (unifiedEditorCommute) return;
-  unifiedEditorStartGated = !unifiedEditorStartGated;
-  syncUnifiedEditorSubUI();
-});
+document.getElementById('toggleUnifiedStartGatedBtn').addEventListener('click', toggleUnifiedEditorStartGated);
 
-document.getElementById('toggleUnifiedHifzBtn').addEventListener('click', () => { if (!unifiedEditorCommute) { unifiedEditorHifz = !unifiedEditorHifz; syncUnifiedEditorSubUI(); } });
+document.getElementById('toggleUnifiedHifzBtn').addEventListener('click', toggleUnifiedEditorHifz);
 
-document.getElementById('toggleUnifiedCommuteBtn').addEventListener('click', () => { unifiedEditorCommute = !unifiedEditorCommute; syncUnifiedEditorSubUI(); });
+document.getElementById('toggleUnifiedCommuteBtn').addEventListener('click', toggleUnifiedEditorCommute);
 
 dom.exportScheduleBtn.addEventListener('click', () => {
   const syncedState = syncActiveRoutineProfileStore(store.getState());
@@ -955,28 +940,8 @@ if (typeof window.matchMedia === 'function') {
   else if (typeof systemThemeQuery.addListener === 'function') systemThemeQuery.addListener(onSystemThemeChange);
 }
 
-function maybeRefreshGpsOnBoot() {
-  if (startupGpsScheduled) return;
-  const state = store.getState();
-  if (state.prayerSource === 'gps'
-      && state.gpsLocation
-      && state.gpsLocation.hasFix === true
-      && window.RutinitasAndroid
-      && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
-      && window.RutinitasAndroid.hasLocationPermission()) {
-    startupGpsScheduled = true;
-    setTimeout(() => {
-      const curState = store.getState();
-      if (curState.prayerSource === 'gps'
-          && curState.gpsLocation
-          && curState.gpsLocation.hasFix === true) {
-        requestGpsLocation({ silent: true });
-      }
-    }, 500);
-  }
-}
-
 maybeRefreshGpsOnBoot();
+
 
 setInterval(renderHeartbeat, 1000);
 
@@ -1032,6 +997,97 @@ globalThis.__ROUTINE_ENGINE__ = {
   syncSettingsDrawerUI,
   setSettingsCategory
 };
+
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+  globalThis.estimatePageForSurahAyah = estimatePageForSurahAyah;
+  globalThis.__ROUTINE_ENGINE__._testCtx = {
+    toMinutes,
+    minutesToHHMM,
+    escapeHtml,
+    SURAHS_114,
+    QURAN_30_JUZ,
+    MUSHAF_PAGE_AYAH_COUNTS,
+    MUSHAF_PAGE_START_CUM,
+    getSurahByNumber,
+    getCumulativeAyahIndex,
+    getSurahAyahFromCumIndex,
+    estimatePageForSurahAyah,
+    getAyahsOnPage,
+    getPageEdgeAyah,
+    toGlobalLineIndex,
+    fromGlobalLineIndex,
+    setMushafLineMapFromPagesForTest,
+    parseQuranMushafAsset,
+    pushUndo,
+    createDefaultState,
+    normalizeState,
+    buildExportBundle,
+    validateAndParseBundle,
+    saveState,
+    computeAstronomicalPrayerTimes,
+    parsePriorJuzList,
+    getDefaultTargetRange,
+    normalizeTargetRange,
+    normalizeTargetConfig,
+    getTargetRangeFromJuzPreset,
+    getCustomPageRangePatch,
+    getPageLineBounds,
+    getPageDivisionLineRange,
+    resolveMushafLineRangeForPage,
+    getMushafLineBoundaryAyah,
+    findMushafAyahLine,
+    getBoundaryRefForPageLine,
+    formatPageLineBoundary,
+    formatSurahAyahBoundary,
+    buildLineGroupSpans,
+    getPartialSpanCumRanges,
+    getPagesAndPartialsHighlight,
+    stepAyahBack,
+    getPartialStartLine,
+    getPartialEndLine,
+    areGlobalLinesContiguous,
+    formatMemorizedUnitShort,
+    getUnitCoveredLineRanges,
+    getUnitCoveredAyahRanges,
+    normalizeMemorizedUnit,
+    normalizeMemorizedUnits,
+    insertMemorizedUnit,
+    deriveActiveFrontier,
+    getSabaqHighlight,
+    describeCurrentSabaqUnit,
+    synthesizePreviousSabaqUnit,
+    buildBackfilledMemorizedUnits,
+    computeModeSwitchFrontier,
+    getSabqiUnitPageSpan,
+    getSabqiUnitLineRange,
+    getSabqiUnitCumRanges,
+    getSabqiUnits,
+    extractSabqiUnitBound,
+    getSabqiSpans,
+    getSabqiCoveredPageSet,
+    projectManzilFromMemorizedUnits,
+    getAllPartialPageSpans,
+    getPartialPageSpan,
+    getGraduatedFullPages,
+    getUnclampedGraduatedNewPage,
+    getMaxGraduatedNewPage,
+    graduateAgedSabqiUnits,
+    getActiveLVPace,
+    getLVManzilContext,
+    getLVManzilSlice,
+    advanceLowVolumeManzilCursor,
+    shiftLowVolumeManzilCursor,
+    getHighVolumeMemorizedJuzList,
+    getHVContext,
+    getHighVolumeDailyRange,
+    getHighVolumePrevCursor,
+    getSabaqPaceWarning,
+    getHifzPrescription,
+    getDailySabqiStatus,
+    getActiveQuranHifzTarget,
+    fitQuranMushafLines
+  };
+}
 
 if (quranReaderDom.pagePicker) {
   for (let pg = 1; pg <= 604; pg += 1) {
@@ -1115,22 +1171,7 @@ if (quranReaderDom.surahPicker) {
       if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
     }).catch(() => {});
   }
-  quranReaderDom.scroll.addEventListener('scroll', () => {
-    if (!quranMushafData || quranReaderDom.root.classList.contains('hidden')) return;
-    if (Date.now() < quranSuppressScrollSyncUntilMs) return;
-    if (quranScrollTimer) clearTimeout(quranScrollTimer);
-    quranScrollTimer = setTimeout(() => {
-      quranScrollTimer = null;
-      if (Date.now() < quranSuppressScrollSyncUntilMs) return;
-      const visibleTop = quranReaderDom.scroll.getBoundingClientRect().top + 8;
-      const ayahs = quranReaderDom.ayahList.querySelectorAll('.quran-ayah');
-      let visible = null;
-      for (let i = 0; i < ayahs.length; i++) {
-        if (ayahs[i].getBoundingClientRect().bottom > visibleTop) { visible = ayahs[i]; break; }
-      }
-      if (visible) setQuranCurrentRef({ surah: Number(visible.dataset.surah), ayah: Number(visible.dataset.ayah) });
-    }, 180);
-  }, { passive: true });
+  quranReaderDom.scroll.addEventListener('scroll', scheduleQuranScrollSync, { passive: true });
 }
 
 (function initPillNavAndSelects() {

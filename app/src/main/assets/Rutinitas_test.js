@@ -769,7 +769,7 @@ function createAppHarness({
   assert.ok(engine, '__ROUTINE_ENGINE__ harus tersedia pada globalThis');
 
   return {
-    ctx: sandbox,
+    ctx: engine._testCtx ? Object.assign(Object.create(sandbox), engine._testCtx) : sandbox,
     sandbox,
     engine,
     window: windowMock,

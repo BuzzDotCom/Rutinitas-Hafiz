@@ -41,12 +41,15 @@ const rawCss = cssLinks.map((href) => {
   return `/*! === src/${href.replace(/\\/g, '/')} === */\n${cssBody}`;
 }).join('\n\n');
 
-const cssResult = await esbuild.transform(rawCss, {
-  loader: 'css',
-  minify: enableMinify,
-  legalComments: 'inline'
-});
-const cssBundle = cssResult.code.trimEnd();
+let cssBundle = rawCss.trimEnd();
+if (enableMinify) {
+  const cssResult = await esbuild.transform(rawCss, {
+    loader: 'css',
+    minify: true,
+    legalComments: 'inline'
+  });
+  cssBundle = cssResult.code.trimEnd();
+}
 
 // 2. Bundle JS with an onLoad plugin that marks each module file name inline
 const scriptTagRe = /<script\s+type="module"\s+src="([^"]+)"\s*><\/script>/;
@@ -81,7 +84,7 @@ const jsResult = await esbuild.build({
   legalComments: 'inline',
   sourcemap: enableSourceMap ? 'inline' : false,
   banner: { js: "'use strict';" },
-  define: { __DEV__: 'false' },
+  define: { __DEV__: enableMinify ? 'false' : 'true' },
   plugins: [fileBannerPlugin]
 });
 const jsBundle = jsResult.outputFiles[0].text.trimEnd();

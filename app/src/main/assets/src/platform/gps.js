@@ -17,7 +17,7 @@ export let activeGpsWatchId = null;
 
 export let gpsRefineTimer = null;
 
-export let startupGpsScheduled = false;
+let startupGpsScheduled = false;
 
 export function clearActiveGpsHandles() {
   if (activeGpsWatchId !== null && navigator.geolocation && typeof navigator.geolocation.clearWatch === 'function') {
@@ -174,5 +174,26 @@ export function requestGpsLocation({ silent = false } = {}) {
     }
   } catch (err) {
     onError(err);
+  }
+}
+
+export function maybeRefreshGpsOnBoot() {
+  if (startupGpsScheduled) return;
+  const state = store.getState();
+  if (state.prayerSource === 'gps'
+      && state.gpsLocation
+      && state.gpsLocation.hasFix === true
+      && window.RutinitasAndroid
+      && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
+      && window.RutinitasAndroid.hasLocationPermission()) {
+    startupGpsScheduled = true;
+    setTimeout(() => {
+      const curState = store.getState();
+      if (curState.prayerSource === 'gps'
+          && curState.gpsLocation
+          && curState.gpsLocation.hasFix === true) {
+        requestGpsLocation({ silent: true });
+      }
+    }, 500);
   }
 }

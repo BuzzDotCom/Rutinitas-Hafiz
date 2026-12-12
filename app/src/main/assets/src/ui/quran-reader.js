@@ -17,9 +17,9 @@ export let quranCurrentRef = { surah: 1, ayah: 1 };
 
 export let quranActiveHighlight = { ranges: [], lineRanges: [], ayahCumRanges: [], spans: [], targetPage: 1, firstRef: { s: 1, a: 1 }, badge: '' };
 
-export let quranScrollTimer = null;
+let quranScrollTimer = null;
 
-export let quranSuppressScrollSyncUntilMs = 0;
+let quranSuppressScrollSyncUntilMs = 0;
 
 export let quranLastRenderKey = '';
 
@@ -1062,4 +1062,21 @@ export function syncBottomNavPill() {
   document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.navView === activeView);
   });
+}
+
+export function scheduleQuranScrollSync() {
+  if (!quranMushafData || quranReaderDom.root.classList.contains('hidden')) return;
+  if (Date.now() < quranSuppressScrollSyncUntilMs) return;
+  if (quranScrollTimer) clearTimeout(quranScrollTimer);
+  quranScrollTimer = setTimeout(() => {
+    quranScrollTimer = null;
+    if (Date.now() < quranSuppressScrollSyncUntilMs) return;
+    const visibleTop = quranReaderDom.scroll.getBoundingClientRect().top + 8;
+    const ayahs = quranReaderDom.ayahList.querySelectorAll('.quran-ayah');
+    let visible = null;
+    for (let i = 0; i < ayahs.length; i++) {
+      if (ayahs[i].getBoundingClientRect().bottom > visibleTop) { visible = ayahs[i]; break; }
+    }
+    if (visible) setQuranCurrentRef({ surah: Number(visible.dataset.surah), ayah: Number(visible.dataset.ayah) });
+  }, 180);
 }
