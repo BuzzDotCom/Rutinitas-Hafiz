@@ -5,8 +5,11 @@
 5    android:versionName="1.0.16" >
 6
 7    <uses-sdk
+7-->INJECTED
 8        android:minSdkVersion="24"
+8-->INJECTED
 9        android:targetSdkVersion="36" />
+9-->INJECTED
 10
 11    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 11-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:3:5-80
@@ -54,6 +57,7 @@
 28-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:18:22-75
 29
 30    <application
+30-->INJECTED
 31        android:allowBackup="false"
 31-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:23:9-36
 32        android:dataExtractionRules="@xml/data_extraction_rules"
@@ -61,12 +65,13 @@
 33        android:enableOnBackInvokedCallback="true"
 33-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:29:9-51
 34        android:extractNativeLibs="false"
+34-->INJECTED
 35        android:fullBackupContent="@xml/backup_rules"
 35-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:25:9-54
 36        android:icon="@mipmap/ic_launcher"
 36-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:22:9-43
 37        android:label="Rutinitas Hafiz"
-37-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:21:9-35
+37-->INJECTED
 38        android:roundIcon="@mipmap/ic_launcher"
 38-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:27:9-48
 39        android:supportsRtl="true"

@@ -1,4 +1,4 @@
-#Sat Dec 12 17:37:13 WIB 2026
+#Sat Dec 12 17:56:26 WIB 2026
 base.0=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/release/mergeDexRelease/classes.dex
 path.0=classes.dex
 renamed.0=classes.dex
