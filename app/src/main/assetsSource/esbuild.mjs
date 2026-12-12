@@ -11,7 +11,7 @@ const args = process.argv.slice(2);
 const outFlagIdx = args.indexOf('--out');
 const outPath = outFlagIdx >= 0 && args[outFlagIdx + 1]
   ? path.resolve(process.cwd(), args[outFlagIdx + 1])
-  : path.join(__dirname, 'dist', 'Rutinitas.html');
+  : path.resolve(__dirname, '..', 'assets', 'Rutinitas.html');
 const outDir = path.dirname(outPath);
 
 const enableMinify = args.includes('--minify');

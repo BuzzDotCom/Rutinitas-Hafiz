@@ -3,7 +3,8 @@ import { MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUT
 import { createDefaultState, normalizeState, validateAndParseBundle } from './schema.js';
 import { fromGlobalLineIndex } from '../data/mushaf-line-map.js';
 import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore, cascadeSyncAfterBlockChildren } from '../domain/routine-model.js';
-import { parsePriorJuzList, normalizeTargetRange, normalizeTargetConfig, normalizeMemorizedUnits, insertMemorizedUnit, deriveActiveFrontier, describeCurrentSabaqUnit, rebuildMemorizedUnitsUpToFrontier, buildReadingCursorFromFrontier } from '../domain/sabaq-engine.js';
+import { parsePriorJuzList, normalizeMemorizedUnits, insertMemorizedUnit } from '../domain/interval-math.js';
+import { normalizeTargetRange, normalizeTargetConfig, deriveActiveFrontier, describeCurrentSabaqUnit, rebuildMemorizedUnitsUpToFrontier, clipMemorizedUnitsSabqiToRange, buildReadingCursorFromFrontier } from '../domain/sabaq-engine.js';
 import { getSabqiUnits, graduateAgedSabqiUnits, finalizeTargetJuzGraduationIfDrained } from '../domain/sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
@@ -413,6 +414,7 @@ function reduceGateDecision(state, action) {
 }
 
 function reduceToggleFreeze(state, action) {
+  if (!state || !state.hifzEnabled) return state;
   const now = action.now || new Date();
   const curFreezeSched = buildDailySchedule(state, now);
   const hasManzilNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[0] && curFreezeSched.hifz.steps[0].hasManzilTarget);
@@ -542,6 +544,9 @@ function reduceUpdateSabaq(state, action) {
     } else if (clearReview) {
       nextReadingCursor = null;
     }
+    if (patch.targetRange) {
+      nextMemorizedUnits = clipMemorizedUnitsSabqiToRange(nextMemorizedUnits, cfg.targetRange);
+    }
   } else if (clearReview || rebuildSabqi || jumpFrontier) {
     const targetF = jumpFrontier || {
       mode: cfg.sabaqMode,
@@ -551,6 +556,11 @@ function reduceUpdateSabaq(state, action) {
       startAyah: cfg.targetRange.startAyah
     };
     nextMemorizedUnits = rebuildMemorizedUnitsUpToFrontier(baseUnits, cfg, targetF, clearReview);
+    if (patch.targetRange) {
+      nextMemorizedUnits = clipMemorizedUnitsSabqiToRange(nextMemorizedUnits, cfg.targetRange);
+    }
+  } else if (patch.targetRange) {
+    nextMemorizedUnits = clipMemorizedUnitsSabqiToRange(nextMemorizedUnits, cfg.targetRange);
   }
 
   let next = syncManzilAndCursorState({
@@ -830,7 +840,7 @@ function reduceImportState(state, action) {
   const now = action.now || new Date();
   const patch = action.parsedPatch
     ? action.parsedPatch
-    : validateAndParseBundle(parsed, { getSabqiUnits }).statePatch;
+    : validateAndParseBundle(parsed).statePatch;
   if (!patch) return state;
 
   let next = {
@@ -1137,6 +1147,7 @@ export function reduce(state, action) {
         completedBlocksToday: nextCompleted
       };
       if (!nextEnabled) {
+        next.completedBlocksToday = nextCompleted.filter((id) => id !== 'presleep_gate');
         next.gateResultToday = null;
         next.sabaqFrozen = false;
         next.sabaqFrozenForNextDay = false;

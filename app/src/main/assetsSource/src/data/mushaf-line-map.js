@@ -127,3 +127,26 @@ export function fromGlobalLineIndex(globalIdx) {
   }
   return { page: 604, line: activeMap.pages[604].totalLines };
 }
+
+// Mengembalikan batas baris ayat aktual pada halaman (termasuk halaman 15 baris yang diawali judul surah / basmalah),
+// tanpa mengubah perilaku tampilan 'Baris 1' milik getStaticPageLineBounds.
+export function getRealPageAyahLineBounds(page) {
+  const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+  const info = activeMap.pages[pg];
+  return {
+    totalLines: info.totalLines,
+    firstAyahLine: info.firstAyahLine,
+    lastAyahLine: info.lastAyahLine
+  };
+}
+
+// Memastikan dua baris ayat pada halaman yang sama dianggap bersambung jika celah di antaranya
+// hanya berisi baris non-ayat (judul surah / basmalah).
+export function areLinesContiguousOnPage(page, endLineA, startLineB) {
+  const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+  const info = activeMap.pages[pg];
+  const a = Math.round(Number(endLineA) || 0);
+  const b = Math.round(Number(startLineB) || 0);
+  if (b <= a + 1) return true;
+  return !info.ayahNums.some((n) => n > a && n < b);
+}

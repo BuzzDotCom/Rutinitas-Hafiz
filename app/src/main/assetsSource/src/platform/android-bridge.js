@@ -1,4 +1,4 @@
-import { store, lockScreenSurfaceEnabled, notificationSurfaceEnabled, setLockScreenSurfaceEnabledState, setNotificationSurfaceEnabledState } from '../state/store.js';
+import { store, uiState, uiStore } from '../state/store.js';
 import { dom } from '../ui/dom-refs.js';
 
 export function syncAndroidSurfacePreferences() {
@@ -6,32 +6,32 @@ export function syncAndroidSurfacePreferences() {
   try {
     // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
     if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
-      setLockScreenSurfaceEnabledState(Boolean(bridge.isLockScreenSurfaceEnabled()));
+      uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
     } else {
       const storedLock = localStorage.getItem('rutinitas_lockscreen_surface');
-      setLockScreenSurfaceEnabledState(storedLock === 'true');
+      uiStore.patch({ lockScreenSurfaceEnabled: storedLock === 'true' });
     }
     if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
-      setNotificationSurfaceEnabledState(Boolean(bridge.isNotificationSurfaceEnabled()));
+      uiStore.patch({ notificationSurfaceEnabled: Boolean(bridge.isNotificationSurfaceEnabled()) });
     } else {
       const stored = localStorage.getItem('rutinitas_notification_surface');
-      setNotificationSurfaceEnabledState(stored === null ? true : stored === 'true');
+      uiStore.patch({ notificationSurfaceEnabled: stored === null ? true : stored === 'true' });
     }
   } catch (_) {}
   if (dom.toggleLockScreenSurfaceBtn) {
-    dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', lockScreenSurfaceEnabled);
-    dom.toggleLockScreenSurfaceBtn.textContent = lockScreenSurfaceEnabled
+    dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', uiState.lockScreenSurfaceEnabled);
+    dom.toggleLockScreenSurfaceBtn.textContent = uiState.lockScreenSurfaceEnabled
       ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
       : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
   }
   if (dom.lockScreenActivationHint) {
-    dom.lockScreenActivationHint.textContent = lockScreenSurfaceEnabled
+    dom.lockScreenActivationHint.textContent = uiState.lockScreenSurfaceEnabled
       ? 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android.'
       : 'Nonaktif: tetap di balik kunci layar Android.';
   }
   if (dom.toggleNotificationSurfaceBtn) {
-    dom.toggleNotificationSurfaceBtn.classList.toggle('selected', notificationSurfaceEnabled);
-    dom.toggleNotificationSurfaceBtn.textContent = notificationSurfaceEnabled
+    dom.toggleNotificationSurfaceBtn.classList.toggle('selected', uiState.notificationSurfaceEnabled);
+    dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled
       ? 'NOTIFIKASI RUTINITAS · AKTIF'
       : 'NOTIFIKASI RUTINITAS · NONAKTIF';
   }

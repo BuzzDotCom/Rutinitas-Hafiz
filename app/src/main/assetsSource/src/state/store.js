@@ -6,71 +6,99 @@ let storePersistHandler = null;
 
 const storeListeners = new Set();
 
-export let routineUidCounter = 0;
+let routineUidCounter = 0;
 
-// [LOCKSCREEN-DEFAULT-OFF] Default false saat instalasi baru agar user tidak langsung diminta izin overlay/wake
-export let lockScreenSurfaceEnabled = false;
-
-export let notificationSurfaceEnabled = true;
-
-export let dirtySettingsPanels = { _meta: true, schedule: true, hifz: true, prayer: true, system: true };
-
-export function markSettingsPanelsDirty() {
-  dirtySettingsPanels._meta = true;
-  dirtySettingsPanels.schedule = true;
-  dirtySettingsPanels.hifz = true;
-  dirtySettingsPanels.prayer = true;
-  dirtySettingsPanels.system = true;
+export function nextRoutineUid() {
+  routineUidCounter += 1;
+  return routineUidCounter;
 }
 
-export let storageWarning = false;
-
-export let idbAvailable = false;
-
-export let previewSubStep = 0;
-
-export let activeSpanIndex = 0;
-
-export let lastSpanContextKey = '';
-
-export let customHifzPartIndex = 0;
-
-export let lastCustomHifzContextKey = '';
-
-export let pendingNavToLastSpan = false;
-
-export let stateMutationEpoch = 0;
-
-export let lastRenderedSpanMeta = {
-  spans: [],
-  spanIndex: 0,
-  activeSpan: null,
-  stepOrBlock: 'step',
-  partKey: '',
-  previewStepNav: null,
-  customHifzNav: null,
-  renderedAtMutationEpoch: -1,
-  renderedBlockId: '',
-  renderedStatus: ''
+/**
+ * Ephemeral UI/runtime state slice separated cleanly from persisted appState.
+ * Initialized without wall-clock calls at import time (selectedScheduleDay is set in main.js boot).
+ */
+export const uiState = {
+  // [LOCKSCREEN-DEFAULT-OFF] Default false saat instalasi baru agar user tidak langsung diminta izin overlay/wake
+  lockScreenSurfaceEnabled: false,
+  notificationSurfaceEnabled: true,
+  dirtySettingsPanels: { _meta: true, schedule: true, hifz: true, prayer: true, system: true },
+  storageWarning: false,
+  idbAvailable: false,
+  // [MULTI-SPAN-STATE] Menyimpan indeks rentang yang sedang dilihat pada langkah/blok saat ini (direset ke 0 tiap ganti konteks).
+  previewSubStep: 0,
+  activeSpanIndex: 0,
+  lastSpanContextKey: '',
+  customHifzPartIndex: 0,
+  lastCustomHifzContextKey: '',
+  pendingNavToLastSpan: false,
+  lastRenderedBlockId: null,
+  stateMutationEpoch: 0,
+  lastRenderedSpanMeta: {
+    spans: [],
+    spanIndex: 0,
+    activeSpan: null,
+    stepOrBlock: 'step',
+    partKey: '',
+    previewStepNav: null,
+    customHifzNav: null,
+    renderedAtMutationEpoch: -1,
+    renderedBlockId: '',
+    renderedStatus: ''
+  },
+  activeSettingsCategory: 'schedule',
+  activeHifzListTab: 'sabqi',
+  selectedScheduleDay: 0
 };
 
-export let activeSettingsCategory = 'schedule';
-
-export let activeHifzListTab = 'sabqi';
-
-/**
- * ============================================================================
- * 9. LACI PENGATURAN, DAFTAR SABQI/MANZIL ATAS, EDITOR RUTINITAS & PITA VISUAL
- * ============================================================================
- */
-export let selectedScheduleDay = new Date().getDay();
-
-export function bumpStateMutationEpoch() { stateMutationEpoch += 1; return stateMutationEpoch; }
+export const uiStore = {
+  getState() {
+    return uiState;
+  },
+  patch(partial) {
+    if (!partial || typeof partial !== 'object') return uiState;
+    if (partial.lockScreenSurfaceEnabled !== undefined) uiState.lockScreenSurfaceEnabled = Boolean(partial.lockScreenSurfaceEnabled);
+    if (partial.notificationSurfaceEnabled !== undefined) uiState.notificationSurfaceEnabled = Boolean(partial.notificationSurfaceEnabled);
+    if (partial.storageWarning !== undefined) uiState.storageWarning = Boolean(partial.storageWarning);
+    if (partial.idbAvailable !== undefined) uiState.idbAvailable = Boolean(partial.idbAvailable);
+    if (partial.previewSubStep !== undefined) uiState.previewSubStep = partial.previewSubStep;
+    if (partial.activeSpanIndex !== undefined) uiState.activeSpanIndex = partial.activeSpanIndex;
+    if (partial.lastSpanContextKey !== undefined) uiState.lastSpanContextKey = partial.lastSpanContextKey;
+    if (partial.customHifzPartIndex !== undefined) uiState.customHifzPartIndex = partial.customHifzPartIndex;
+    if (partial.lastCustomHifzContextKey !== undefined) uiState.lastCustomHifzContextKey = partial.lastCustomHifzContextKey;
+    if (partial.pendingNavToLastSpan !== undefined) uiState.pendingNavToLastSpan = Boolean(partial.pendingNavToLastSpan);
+    if (partial.lastRenderedBlockId !== undefined) uiState.lastRenderedBlockId = partial.lastRenderedBlockId;
+    if (partial.lastRenderedSpanMeta !== undefined) uiState.lastRenderedSpanMeta = partial.lastRenderedSpanMeta;
+    if (partial.activeSettingsCategory !== undefined) uiState.activeSettingsCategory = partial.activeSettingsCategory;
+    if (partial.activeHifzListTab !== undefined) uiState.activeHifzListTab = partial.activeHifzListTab;
+    if (partial.selectedScheduleDay !== undefined) uiState.selectedScheduleDay = partial.selectedScheduleDay;
+    return uiState;
+  },
+  markSettingsPanelsDirty() {
+    uiState.dirtySettingsPanels._meta = true;
+    uiState.dirtySettingsPanels.schedule = true;
+    uiState.dirtySettingsPanels.hifz = true;
+    uiState.dirtySettingsPanels.prayer = true;
+    uiState.dirtySettingsPanels.system = true;
+  },
+  bumpStateMutationEpoch() {
+    uiState.stateMutationEpoch += 1;
+    return uiState.stateMutationEpoch;
+  },
+  resetSpanNavigation() {
+    uiState.previewSubStep = 0;
+    uiState.activeSpanIndex = 0;
+    uiState.lastSpanContextKey = '';
+    uiState.customHifzPartIndex = 0;
+    uiState.lastCustomHifzContextKey = '';
+    uiState.pendingNavToLastSpan = false;
+    uiState.lastRenderedBlockId = null;
+  }
+};
 
 export const store = {
   init(initialState) {
     storeCurrentState = initialState;
-    markSettingsPanelsDirty();
+    uiStore.markSettingsPanelsDirty();
     return storeCurrentState;
   },
   getState() {
@@ -94,10 +122,10 @@ export const store = {
       nextState = { ...nextState, updatedAt: Date.now() };
     }
     storeCurrentState = nextState;
-    markSettingsPanelsDirty();
+    uiStore.markSettingsPanelsDirty();
     if (action.type === 'PATCH_ENGINE_STATE' || action.type === 'RESET_ENGINE_STATE'
         || action.type === 'IMPORT_STATE' || action.type === 'RESTORE_IDB_STATE') {
-      bumpStateMutationEpoch();
+      uiStore.bumpStateMutationEpoch();
     }
     if (!skipPersist && storePersistHandler) {
       storePersistHandler(storeCurrentState);
@@ -108,19 +136,3 @@ export const store = {
     return storeCurrentState;
   }
 };
-
-export function nextRoutineUid() { routineUidCounter += 1; return routineUidCounter; }
-export function setLockScreenSurfaceEnabledState(val) { lockScreenSurfaceEnabled = Boolean(val); }
-export function setNotificationSurfaceEnabledState(val) { notificationSurfaceEnabled = Boolean(val); }
-export function setStorageWarning(val) { storageWarning = Boolean(val); }
-export function setIdbAvailable(val) { idbAvailable = Boolean(val); }
-export function setPreviewSubStep(val) { previewSubStep = val; }
-export function setActiveSpanIndex(val) { activeSpanIndex = val; }
-export function setLastSpanContextKey(val) { lastSpanContextKey = val; }
-export function setCustomHifzPartIndex(val) { customHifzPartIndex = val; }
-export function setLastCustomHifzContextKey(val) { lastCustomHifzContextKey = val; }
-export function setPendingNavToLastSpan(val) { pendingNavToLastSpan = Boolean(val); }
-export function setLastRenderedSpanMeta(val) { lastRenderedSpanMeta = val; }
-export function setActiveSettingsCategoryState(val) { activeSettingsCategory = val; }
-export function setActiveHifzListTabState(val) { activeHifzListTab = val; }
-export function setSelectedScheduleDay(val) { selectedScheduleDay = val; }

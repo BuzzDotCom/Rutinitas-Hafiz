@@ -1,9 +1,10 @@
 import { getLocalDateString, escapeHtml } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getSurahRangeForPages } from '../data/mushaf.js';
-import { store, dirtySettingsPanels, markSettingsPanelsDirty, storageWarning, idbAvailable, activeSettingsCategory, activeHifzListTab, selectedScheduleDay, setActiveSettingsCategoryState, setSelectedScheduleDay } from '../state/store.js';
+import { store, uiState, uiStore } from '../state/store.js';
+import { parsePriorJuzList } from '../domain/interval-math.js';
 import { getActivePrayerTimes } from '../domain/prayer-calc.js';
-import { parsePriorJuzList, normalizeTargetRange, getPageDivisionLineRange, formatBarisSpanText, formatMemorizedUnitShort, deriveActiveFrontier } from '../domain/sabaq-engine.js';
+import { normalizeTargetRange, getPageDivisionLineRange, formatBarisSpanText, formatMemorizedUnitShort, deriveActiveFrontier } from '../domain/sabaq-engine.js';
 import { getSabqiUnits, getSabqiUnitPageSpan } from '../domain/sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getMemorizedPageSet, groupPageRuns, getLVManzilSlice, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, hvPace, hvHasMaghribManzil, getHifzPrescription } from '../domain/manzil-engine.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
@@ -66,12 +67,12 @@ export let pendingJuzSwitch = null;
 
 export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   const valid = ['schedule', 'hifz', 'prayer', 'system'];
-  const prevCategory = activeSettingsCategory;
-  setActiveSettingsCategoryState(valid.includes(cat) ? cat : 'schedule');
-  const categoryChanged = prevCategory !== activeSettingsCategory;
+  const prevCategory = uiState.activeSettingsCategory;
+  uiStore.patch({ activeSettingsCategory: valid.includes(cat) ? cat : 'schedule' });
+  const categoryChanged = prevCategory !== uiState.activeSettingsCategory;
   if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
   document.querySelectorAll('.protocol-cat-panel').forEach((panel) => {
-    panel.classList.toggle('hidden', panel.dataset.catPanel !== activeSettingsCategory);
+    panel.classList.toggle('hidden', panel.dataset.catPanel !== uiState.activeSettingsCategory);
   });
   if (resetScroll || categoryChanged) {
     if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
@@ -86,14 +87,14 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
 export function renderHifzCorpusList(schedule) {
   if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return;
   const state = store.getState();
-  dom.btnShowSabqiList.classList.toggle('selected', activeHifzListTab === 'sabqi');
-  dom.btnShowManzilList.classList.toggle('selected', activeHifzListTab === 'manzil');
+  dom.btnShowSabqiList.classList.toggle('selected', uiState.activeHifzListTab === 'sabqi');
+  dom.btnShowManzilList.classList.toggle('selected', uiState.activeHifzListTab === 'manzil');
   dom.hifzCorpusListBox.innerHTML = '';
 
   const p = resolveAutoHifzPhase(state);
   const hintEl = dom.hifzCorpusHint;
 
-  if (activeHifzListTab === 'sabqi') {
+  if (uiState.activeHifzListTab === 'sabqi') {
     if (hintEl) hintEl.textContent = 'Sabqi hari ini: nomor 1-7.';
     const list = getSabqiUnits(state);
     if (list.length === 0) {
@@ -201,27 +202,27 @@ export function syncSettingsDrawerUI(opts = {}) {
   const state = store.getState();
   const activeOnly = Boolean(opts && opts.activeOnly);
   const now = new Date();
-  if (!activeOnly) markSettingsPanelsDirty();
+  if (!activeOnly) uiStore.markSettingsPanelsDirty();
   const todayDateStr = getLocalDateString(now);
-  if (lastSyncedMetaDate !== todayDateStr) markSettingsPanelsDirty();
+  if (lastSyncedMetaDate !== todayDateStr) uiStore.markSettingsPanelsDirty();
 
-  const targetCat = activeSettingsCategory;
-  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${selectedScheduleDay}`;
-  const needMeta = dirtySettingsPanels._meta;
-  const needSchedule = (!activeOnly || targetCat === 'schedule') && (dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
-  const needHifz = !activeOnly || (targetCat === 'hifz' && dirtySettingsPanels.hifz);
-  const needPrayer = !activeOnly || (targetCat === 'prayer' && dirtySettingsPanels.prayer);
-  const needSystem = !activeOnly || (targetCat === 'system' && dirtySettingsPanels.system);
+  const targetCat = uiState.activeSettingsCategory;
+  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}`;
+  const needMeta = uiState.dirtySettingsPanels._meta;
+  const needSchedule = (!activeOnly || targetCat === 'schedule') && (uiState.dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
+  const needHifz = !activeOnly || (targetCat === 'hifz' && uiState.dirtySettingsPanels.hifz);
+  const needPrayer = !activeOnly || (targetCat === 'prayer' && uiState.dirtySettingsPanels.prayer);
+  const needSystem = !activeOnly || (targetCat === 'system' && uiState.dirtySettingsPanels.system);
 
   if (!(opts && opts.skipCategorySync)) {
-    setSettingsCategory(activeSettingsCategory, false, { skipNavSync: true, skipLazySync: true });
+    setSettingsCategory(uiState.activeSettingsCategory, false, { skipNavSync: true, skipLazySync: true });
   }
   if (!needMeta && !needSchedule && !needHifz && !needPrayer && !needSystem) return;
 
   const scrollEl = dom.drawerScrollBody;
   const prevScrollTop = (scrollEl && !(opts && opts.resetScroll)) ? scrollEl.scrollTop : 0;
   let schedule = null;
-  if (needSchedule && selectedScheduleDay === now.getDay()) {
+  if (needSchedule && uiState.selectedScheduleDay === now.getDay()) {
     schedule = buildDailySchedule(state, now);
   } else if (needMeta || needHifz || needPrayer) {
     const prayerTimes = getActivePrayerTimes(state, now);
@@ -244,7 +245,7 @@ export function syncSettingsDrawerUI(opts = {}) {
     } else {
       dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · MODE BACAAN`;
     }
-    dirtySettingsPanels._meta = false;
+    uiState.dirtySettingsPanels._meta = false;
     lastSyncedMetaDate = todayDateStr;
   }
 
@@ -444,7 +445,7 @@ export function syncSettingsDrawerUI(opts = {}) {
 
     [dom.settingsPhaseDayInput, dom.inpSabaqRangeStart, dom.inpSabaqRangeEnd, dom.inpSabaqPage, dom.inpSabaqPagesPerDay, dom.inpSabaqStartAyah, dom.inpSabaqEndAyah, dom.inpSabaqAyahsPerDay, dom.inpSabaqApproxPage]
       .forEach((el) => { if (el && el.dataset && document.activeElement !== el) el.dataset.lastSyncedVal = String(el.value); });
-    dirtySettingsPanels.hifz = false;
+    uiState.dirtySettingsPanels.hifz = false;
   }
 
   if (needPrayer) {
@@ -485,11 +486,11 @@ export function syncSettingsDrawerUI(opts = {}) {
       ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
       : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
 
-    dirtySettingsPanels.prayer = false;
+    uiState.dirtySettingsPanels.prayer = false;
   }
 
   if (needSchedule) {
-    renderUnifiedScheduleTab(selectedScheduleDay === now.getDay() ? schedule : null, { skipSelectSync: true });
+    renderUnifiedScheduleTab(uiState.selectedScheduleDay === now.getDay() ? schedule : null, { skipSelectSync: true });
   }
 
   if (needSystem) {
@@ -502,13 +503,13 @@ export function syncSettingsDrawerUI(opts = {}) {
 
     if (dom.storageEngineStatus) {
       const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
-      if (isContentUri || storageWarning) {
+      if (isContentUri || uiState.storageWarning) {
         dom.storageEngineStatus.textContent = 'Status Penyimpanan: TERBATAS (Viewer Sementara / Penuh) · BACKUP JADWAL secara berkala.';
       } else {
-        dom.storageEngineStatus.textContent = `Status Penyimpanan: AKTIF (v10 · localStorage + ${idbAvailable ? 'IndexedDB' : 'window.name'})`;
+        dom.storageEngineStatus.textContent = `Status Penyimpanan: AKTIF (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`;
       }
     }
-    dirtySettingsPanels.system = false;
+    uiState.dirtySettingsPanels.system = false;
   }
 
   if ((needSchedule || needHifz || needPrayer || needSystem) && typeof syncCompactSelects === 'function') {
@@ -572,7 +573,7 @@ export function commitPendingSettingsInputs() {
 }
 
 export function openSettingsDrawer(initialTab = 'schedule') {
-  setSelectedScheduleDay(new Date().getDay());
+  uiStore.patch({ selectedScheduleDay: new Date().getDay() });
   if (dom.settingsSheetModal && dom.settingsSheetModal.style.transform) dom.settingsSheetModal.style.transform = '';
   if (typeof clearDrawerToast === 'function') clearDrawerToast();
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
@@ -770,7 +771,7 @@ export function syncCompactSelects(scopeEl = null) {
 
   if (!panelCat || panelCat === 'schedule') {
     const selDay = document.getElementById('selUnifiedDay');
-    if (selDay) selDay.value = String(selectedScheduleDay);
+    if (selDay) selDay.value = String(uiState.selectedScheduleDay);
   }
 
   if (!panelCat) {

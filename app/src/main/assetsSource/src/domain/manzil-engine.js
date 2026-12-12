@@ -2,7 +2,8 @@ import { toMinutes, minutesToHHMM, formatStepDur } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { QURAN_30_JUZ } from '../data/mushaf.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
-import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, buildLineGroupSpans, getPageLineCumRange, mergeCumRanges, getPagesAndPartialsHighlight, getPagesAndPartialsCumRanges, createLinePartialSpan, makePageLineRanges, deriveActiveFrontier, getSabaqHighlight, getSabaqCumRanges, getSabaqTargetNote, describeCurrentSabaqUnit, getPartialStartLine, getPartialEndLine } from './sabaq-engine.js';
+import { parsePriorJuzList, mergeCumRanges } from './interval-math.js';
+import { normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, buildLineGroupSpans, getPageLineCumRange, getPagesAndPartialsHighlight, getPagesAndPartialsCumRanges, createLinePartialSpan, makePageLineRanges, deriveActiveFrontier, getSabaqHighlight, getSabaqCumRanges, getSabaqTargetNote, describeCurrentSabaqUnit, getPartialStartLine, getPartialEndLine } from './sabaq-engine.js';
 import { getSabqiUnits, getSabqiListHighlight, getSabqiListCumRanges, formatRolling7DaySabqi, getSabqiRangeSummary, projectManzilFromMemorizedUnits, getGraduatedFullPages } from './sabqi-engine.js';
 
 /**

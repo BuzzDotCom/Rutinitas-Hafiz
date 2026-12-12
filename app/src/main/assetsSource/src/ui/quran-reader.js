@@ -2,8 +2,9 @@ import { QURAN_PREFS_KEY, QURAN_DEFAULT_BASMALA } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getJuzNumberForSurahAyah, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from '../data/mushaf.js';
 import { quranMushafData, getMushafPageLines, ensureQuranAssetsLoaded } from '../data/mushaf-loader.js';
 import { getStaticPageLineBounds, getStaticLineBoundaryAyah } from '../data/mushaf-line-map.js';
-import { store, previewSubStep, customHifzPartIndex, stateMutationEpoch, lastRenderedSpanMeta, activeSettingsCategory } from '../state/store.js';
-import { deriveActiveFrontier, resolveMushafLineRangeForPage, mergeCumRanges, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
+import { store, uiState } from '../state/store.js';
+import { mergeCumRanges } from '../domain/interval-math.js';
+import { deriveActiveFrontier, resolveMushafLineRangeForPage, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom, quranReaderDom } from './dom-refs.js';
@@ -299,7 +300,7 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
   if (block && (block.isPrimaryHifz || (isSleepLock && activeHifz))) {
     const idx = isActiveNow
       ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1)
-      : (previewSubStep % activeHifz.totalSteps);
+      : (uiState.previewSubStep % activeHifz.totalSteps);
     const stepObj = activeHifz.steps[idx];
     const isAuditStep = idx === 2 && String((stepObj && stepObj.label) || '').includes('AUDIT');
     const names = [
@@ -361,7 +362,7 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
     const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
     const customView = getCustomHifzBlockView(state, activeHifz, block, isTomPreview);
     if (customView && customView.parts.length > 0) {
-      const safeIdx = Math.max(0, Math.min(customView.parts.length - 1, customHifzPartIndex));
+      const safeIdx = Math.max(0, Math.min(customView.parts.length - 1, uiState.customHifzPartIndex));
       const activePart = customView.parts[safeIdx];
       if (activePart && activePart.kind === 'manzil') {
         const resMan = buildCombinedManzilTarget(activeHifz);
@@ -859,10 +860,10 @@ export function renderQuranPage(page, focusRef = null) {
 }
 
 export function getCurrentHomeSpanFingerprint() {
-  const sp = lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan;
+  const sp = uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.activeSpan;
   if (!sp || !sp.startPage) return '';
   const r = sp.startRef ? `${sp.startRef.surah || 0}:${sp.startRef.ayah || 0}` : '';
-  return `${lastRenderedSpanMeta.partKey || ''}|${lastRenderedSpanMeta.spanIndex || 0}|${sp.startPage}|${r}|${sp.startText || ''}|${sp.finishText || ''}`;
+  return `${uiState.lastRenderedSpanMeta.partKey || ''}|${uiState.lastRenderedSpanMeta.spanIndex || 0}|${sp.startPage}|${r}|${sp.startText || ''}|${sp.finishText || ''}`;
 }
 
 export async function openQuranReader(opts = {}) {
@@ -883,21 +884,21 @@ export async function openQuranReader(opts = {}) {
   // [FIX-NAVBAR-SPAN-SYNC] Periksa apakah span aktif di Beranda masih segar (belum ada mutasi state tanpa render)
   // dan apakah pengguna baru saja berpindah ke span lain (mis. lewat '>', '<', atau 'SABQI').
   // Jika ya, membuka Qur'an lewat navbar bawah otomatis membuka halaman awal span yang sedang dipilih tsb.
-  const homeSpan = (lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan && lastRenderedSpanMeta.activeSpan.startPage)
-    ? lastRenderedSpanMeta.activeSpan
+  const homeSpan = (uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.activeSpan && uiState.lastRenderedSpanMeta.activeSpan.startPage)
+    ? uiState.lastRenderedSpanMeta.activeSpan
     : null;
   const homeSpanFp = getCurrentHomeSpanFingerprint();
   const isHomeSpanFresh = Boolean(
-    lastRenderedSpanMeta
-    && lastRenderedSpanMeta.renderedAtMutationEpoch === stateMutationEpoch
-    && lastRenderedSpanMeta.renderedBlockId === (quranActiveHighlight.blockId || '')
-    && lastRenderedSpanMeta.renderedStatus === (quranActiveHighlight.status || '')
+    uiState.lastRenderedSpanMeta
+    && uiState.lastRenderedSpanMeta.renderedAtMutationEpoch === uiState.stateMutationEpoch
+    && uiState.lastRenderedSpanMeta.renderedBlockId === (quranActiveHighlight.blockId || '')
+    && uiState.lastRenderedSpanMeta.renderedStatus === (quranActiveHighlight.status || '')
   );
   const hasExplicitHomeSpanMove = Boolean(
     isHomeSpanFresh
     && homeSpan
     && homeSpanFp !== quranLastOpenedHomeSpanKey
-    && (lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranLastOpenedHomeSpanKey))
+    && (uiState.lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranLastOpenedHomeSpanKey))
   );
 
   // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah
@@ -1058,7 +1059,7 @@ export function jumpToQuranReference() {
 export function syncBottomNavPill() {
   const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
   const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
-  const activeView = quranOpen ? 'quran' : (overlayOpen ? activeSettingsCategory : 'home');
+  const activeView = quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
   document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.navView === activeView);
   });

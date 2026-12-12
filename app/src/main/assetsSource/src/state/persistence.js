@@ -1,6 +1,6 @@
 import { STORAGE_KEY, WINDOW_NAME_PREFIX, IDB_DB_NAME, IDB_STORE_NAME } from './constants.js';
 import { isCanonicalSchemaObject } from './schema.js';
-import { store, markSettingsPanelsDirty, setStorageWarning, setIdbAvailable } from './store.js';
+import { store, uiStore } from './store.js';
 import { syncActiveRoutineProfileStore } from '../domain/routine-model.js';
 import { rolloverIfNewDay, getDefaultState, hydrateCanonicalState } from '../domain/rollover.js';
 
@@ -14,7 +14,7 @@ export function openBackupIDB() {
       const db = req.result;
       if (!db.objectStoreNames.contains(IDB_STORE_NAME)) db.createObjectStore(IDB_STORE_NAME);
     };
-    req.onsuccess = () => { setIdbAvailable(true); resolve(req.result); };
+    req.onsuccess = () => { uiStore.patch({ idbAvailable: true }); resolve(req.result); };
     req.onerror = () => reject(req.error || new Error('IDB open error'));
   });
 }
@@ -24,7 +24,7 @@ export function writeBackupIDB(serialized) {
     .then((db) => {
       const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
       tx.objectStore(IDB_STORE_NAME).put(serialized, STORAGE_KEY);
-      tx.oncomplete = () => { setIdbAvailable(true); db.close(); };
+      tx.oncomplete = () => { uiStore.patch({ idbAvailable: true }); db.close(); };
       tx.onerror = () => db.close();
     })
     .catch(() => {});
@@ -58,7 +58,7 @@ export function readCanonicalPersistedObject() {
 
 export function saveState(state = store.getState()) {
   if (!state) return false;
-  markSettingsPanelsDirty();
+  uiStore.markSettingsPanelsDirty();
   const synced = syncActiveRoutineProfileStore(state);
   const toPersist = {
     ...synced,
@@ -70,10 +70,10 @@ export function saveState(state = store.getState()) {
   try {
     localStorage.setItem(STORAGE_KEY, serialized);
     const verified = localStorage.getItem(STORAGE_KEY);
-    setStorageWarning(!verified);
+    uiStore.patch({ storageWarning: !verified });
     return Boolean(verified);
   } catch (err) {
-    setStorageWarning(true);
+    uiStore.patch({ storageWarning: true });
     return false;
   }
 }
@@ -118,7 +118,7 @@ export function restoreFromIndexedDBIfNeeded(onHydrated = null) {
                 now: new Date(),
                 meta: { skipPersist: true, preserveUpdatedAt: true, skipNotify: true }
               });
-              markSettingsPanelsDirty();
+              uiStore.markSettingsPanelsDirty();
               const serialized = JSON.stringify(nextState);
               try { localStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
               try { window.name = WINDOW_NAME_PREFIX + serialized; } catch (e) {}

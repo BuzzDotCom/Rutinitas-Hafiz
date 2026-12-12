@@ -81,12 +81,9 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
 
 export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
   const refState = state || {};
-  const wallNow = new Date();
+  // [PURE-DOMAIN-DATE] Schedule evaluation depends strictly on (state, dateObj) without implicit wall-clock reads.
   const isLiveSchedule = !isPreview;
-  const sameCompletedDate = !isPreview && (
-    getLocalDateString(dateObj) === refState.completedDate ||
-    getLocalDateString(dateObj) === getLocalDateString(wallNow)
-  );
+  const sameCompletedDate = !isPreview && getLocalDateString(dateObj) === refState.completedDate;
   const nowMins = isPreview ? 0 : (dateObj.getHours() * 60 + dateObj.getMinutes());
   const completedSet = sameCompletedDate ? new Set(refState.completedBlocksToday || []) : new Set();
 
@@ -845,7 +842,9 @@ export function getFlexTimerStatus(state, block, now, hifz = null) {
 }
 
 export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride = null) {
-  if (!now || typeof now.getTime !== 'function' || Number.isNaN(now.getTime())) now = new Date(Date.now());
+  if (!now || typeof now.getTime !== 'function' || Number.isNaN(now.getTime())) {
+    throw new TypeError('getCurrentOrNextBlock requires a valid Date');
+  }
   const refState = state || {};
   const isHifzActive = Boolean(refState.hifzEnabled);
   const schedule = scheduleOverride || buildDailySchedule(refState, now);
@@ -870,7 +869,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     let wakeMins = todayWakeMins;
     let previewSched = schedule;
     if (nowMins >= toMinutes('22:00')) {
-      const tomorrow = new Date(now);
+      const tomorrow = new Date(now.getTime());
       tomorrow.setDate(tomorrow.getDate() + 1);
       previewSched = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
       wakeMins = computeWakeBoundary(previewSched);
@@ -937,7 +936,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (22 * 3600) - nowSecs), timerRunning: true };
   }
 
-  const tomorrow = new Date(now);
+  const tomorrow = new Date(now.getTime());
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowSchedule = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
   const nextMorningBlock = tomorrowSchedule.blocks[0];

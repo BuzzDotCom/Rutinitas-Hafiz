@@ -1,5 +1,5 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
-import { store, dirtySettingsPanels, selectedScheduleDay, nextRoutineUid } from '../state/store.js';
+import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
@@ -482,7 +482,7 @@ export function buildRoutineTimePillEl(classes, kickerText, valText, subText, va
 
 export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}) {
   const state = store.getState();
-  const dow = selectedScheduleDay;
+  const dow = uiState.selectedScheduleDay;
   const isToday = dow === new Date().getDay();
   const targetDate = getDateForScheduleDow(dow);
   const schedule = (isToday && prebuiltTodaySchedule)
@@ -915,6 +915,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       hintProf.textContent = `${label} aktif (${cnt} aktivitas). Pergantian profil hanya mengubah daftar aktivitas; hafalan dan shalat tetap sama.`;
     }
   }
-  dirtySettingsPanels.schedule = false;
+  uiState.dirtySettingsPanels.schedule = false;
   lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}`;
 }

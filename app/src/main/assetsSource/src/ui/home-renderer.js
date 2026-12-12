@@ -1,29 +1,24 @@
 import { toMinutes, formatHMS } from '../lib/time.js';
 import { PRIMARY_HIFZ_WINDOW_SECS, SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
-import { store, storageWarning, previewSubStep, activeSpanIndex, lastSpanContextKey, customHifzPartIndex, lastCustomHifzContextKey, pendingNavToLastSpan, stateMutationEpoch, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setLastSpanContextKey, setCustomHifzPartIndex, setLastCustomHifzContextKey, setPendingNavToLastSpan, setLastRenderedSpanMeta } from '../state/store.js';
+import { store, uiState, uiStore } from '../state/store.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
-import { evaluateStartGatedAlarms } from '../platform/alarm-wakelock.js';
 
-export let lastRenderedBlockId = null;
+let lastRenderedDomBlockId = null;
 
 export let lastRenderContext = null;
 
 export let lastRenderedMinuteKey = '';
 
-let onAfterRenderCallback = null;
+let lastAndroidLockFingerprint = '';
 
-export function setOnAfterRender(fn) {
-  onAfterRenderCallback = typeof fn === 'function' ? fn : null;
-}
-
-export function render() {
-  const now = new Date();
-  store.dispatch({ type: 'BOOT_ROLLOVER', now, meta: { skipNotify: true } });
-  const state = store.getState();
-
+/**
+ * Pure selector deriving the active span/step/prescription view data from (state, ui, now).
+ * Performs zero store or uiState mutations.
+ */
+function computeHomeViewData(state, ui, now) {
   const schedule = buildDailySchedule(state, now);
   const selection = getCurrentOrNextBlock(state, now, schedule);
   const block = selection.block;
@@ -31,7 +26,328 @@ export function render() {
     ? selection.tomorrowSchedule.hifz
     : (selection.previewSchedule ? selection.previewSchedule.hifz : schedule.hifz);
 
-  evaluateStartGatedAlarms(now);
+  const isActive = selection.status === 'ACTIVE';
+  const isTomorrow = selection.status === 'TOMORROW';
+  const isSleepLock = block.id === 'sleep_block';
+  const isHifzActive = Boolean(state && state.hifzEnabled);
+  const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
+
+  const blockChanged = ui.lastRenderedBlockId !== block.id;
+  const effPreviewSubStep = blockChanged ? 0 : ui.previewSubStep;
+  const effCustomHifzPartIndex = blockChanged ? 0 : ui.customHifzPartIndex;
+  const effPendingNav = blockChanged ? false : ui.pendingNavToLastSpan;
+  const effLastCustomCtxKey = blockChanged ? '' : ui.lastCustomHifzContextKey;
+
+  if (showStepperPreview) {
+    const isPreviewingNext = !isActive || isSleepLock;
+    const shownStepIdx = isPreviewingNext
+      ? (effPreviewSubStep % activeHifz.totalSteps)
+      : Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
+    const stepData = activeHifz.steps[shownStepIdx];
+    const isAuditStep3Displayed = Boolean(shownStepIdx === 2 && String(stepData.label || '').includes('AUDIT'));
+    const stepSpans = Array.isArray(stepData.spans) && stepData.spans.length
+      ? stepData.spans
+      : (stepData.startText && stepData.finishText
+          ? [{ startText: stepData.startText, startSub: stepData.startSub, finishText: stepData.finishText, finishSub: stepData.finishSub, startPage: null, startRef: null }]
+          : []);
+    const spanCtxKey = `step:${block.id}:${selection.status}:${shownStepIdx}:${stepSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+    const ctxChanged = spanCtxKey !== ui.lastSpanContextKey;
+    const nextSpanIndex = ctxChanged
+      ? (effPendingNav ? Math.max(0, stepSpans.length - 1) : 0)
+      : (ui.activeSpanIndex >= stepSpans.length ? Math.max(0, stepSpans.length - 1) : ui.activeSpanIndex);
+    const nextPendingNav = ctxChanged ? false : effPendingNav;
+    const curSpan = stepSpans[nextSpanIndex] || null;
+    const previewStepNavMeta = isPreviewingNext
+      ? { totalSteps: activeHifz.totalSteps, curStepIdx: shownStepIdx, steps: activeHifz.steps }
+      : null;
+    const spanMeta = {
+      spans: stepSpans,
+      spanIndex: nextSpanIndex,
+      activeSpan: curSpan,
+      stepOrBlock: 'step',
+      partKey: `step:${shownStepIdx}`,
+      previewStepNav: previewStepNavMeta,
+      customHifzNav: null,
+      renderedAtMutationEpoch: ui.stateMutationEpoch,
+      renderedBlockId: block.id,
+      renderedStatus: selection.status
+    };
+    return {
+      schedule,
+      selection,
+      block,
+      activeHifz,
+      isActive,
+      isTomorrow,
+      isSleepLock,
+      isHifzActive,
+      showStepperPreview,
+      branch: 'stepper',
+      isPreviewingNext,
+      shownStepIdx,
+      stepData,
+      isAuditStep3Displayed,
+      currentDisplaySpans: stepSpans,
+      curSpan,
+      activeSpanIdx: nextSpanIndex,
+      previewStepNavMeta,
+      customHifzNavMeta: null,
+      uiPatch: {
+        lastRenderedBlockId: block.id,
+        previewSubStep: effPreviewSubStep,
+        customHifzPartIndex: 0,
+        lastCustomHifzContextKey: '',
+        activeSpanIndex: nextSpanIndex,
+        lastSpanContextKey: spanCtxKey,
+        pendingNavToLastSpan: nextPendingNav,
+        lastRenderedSpanMeta: spanMeta
+      }
+    };
+  }
+
+  if (block.id === 'presleep_gate' && isActive) {
+    const curGateSabaq = deriveActiveFrontier(state);
+    const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
+    const sunAuditOnly = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
+    const mGateStatus = getDailyManzilStatus(state, now);
+    const sGateStatus = getDailySabqiStatus(state);
+    const validSabqiCount = sGateStatus.validSabqiCount;
+    const manualFrozen = Boolean(state.sabaqManualFrozen);
+    const frozenNow = Boolean(state.sabaqFrozen);
+    const sabaqStopped = mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || frozenNow;
+    const hasAnyManzilToday = mGateStatus.hasDawnManzil || mGateStatus.hasMaghribManzil;
+    const effManzilNotPassed = hasAnyManzilToday && mGateStatus.manzilNotPassed;
+    const effSabqiNotPassed = validSabqiCount > 0 && sGateStatus.sabqiNotPassed;
+
+    let gateMode = 'sabaq';
+    let spanCtxKey = `gate:sabaq:${curGateDesc.startText}:${curGateDesc.finishText}`;
+    let gateSpans = [];
+    if (sabaqStopped) {
+      gateMode = 'stopped';
+      spanCtxKey = `gate:stopped:${block.id}`;
+    } else if (curGateDesc.isCompleted) {
+      gateMode = 'completed';
+      spanCtxKey = `gate:done:${block.id}`;
+    } else if (sunAuditOnly) {
+      gateMode = 'audit';
+      spanCtxKey = `gate:audit:${block.id}`;
+    } else if (curGateDesc.startText && curGateDesc.finishText) {
+      gateSpans = [{
+        startText: curGateDesc.startText,
+        startSub: curGateDesc.startSub,
+        finishText: curGateDesc.finishText,
+        finishSub: curGateDesc.finishSub,
+        startPage: curGateDesc.startPage || curGateDesc.approxPage || 1,
+        startRef: curGateDesc.startRef || null
+      }];
+    }
+    const spanMeta = {
+      spans: gateSpans,
+      spanIndex: 0,
+      activeSpan: gateSpans[0] || null,
+      stepOrBlock: 'rx',
+      partKey: gateMode === 'sabaq' ? 'gate:sabaq' : '',
+      previewStepNav: null,
+      customHifzNav: null,
+      renderedAtMutationEpoch: ui.stateMutationEpoch,
+      renderedBlockId: block.id,
+      renderedStatus: selection.status
+    };
+    return {
+      schedule,
+      selection,
+      block,
+      activeHifz,
+      isActive,
+      isTomorrow,
+      isSleepLock,
+      isHifzActive,
+      showStepperPreview,
+      branch: 'gate',
+      gateMode,
+      curGateSabaq,
+      curGateDesc,
+      sGateStatus,
+      validSabqiCount,
+      manualFrozen,
+      hasAnyManzilToday,
+      effManzilNotPassed,
+      effSabqiNotPassed,
+      isAuditStep3Displayed: false,
+      currentDisplaySpans: gateSpans,
+      curSpan: gateSpans[0] || null,
+      activeSpanIdx: 0,
+      previewStepNavMeta: null,
+      customHifzNavMeta: null,
+      uiPatch: {
+        lastRenderedBlockId: block.id,
+        previewSubStep: effPreviewSubStep,
+        customHifzPartIndex: 0,
+        lastCustomHifzContextKey: '',
+        activeSpanIndex: 0,
+        lastSpanContextKey: spanCtxKey,
+        pendingNavToLastSpan: false,
+        lastRenderedSpanMeta: spanMeta
+      }
+    };
+  }
+
+  const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
+  const customView = getCustomHifzBlockView(state, activeHifz, block, isTomPreview);
+  if (customView && customView.parts.length >= 1) {
+    const customCtxKey = `chv:${block.id}:${selection.status}:${customView.mode}:${customView.parts.map((pt) => `${pt.kind}:${pt.spans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`).join('||')}`;
+    const customChanged = customCtxKey !== effLastCustomCtxKey;
+    const rawPartIdx = customChanged ? 0 : effCustomHifzPartIndex;
+    const nextCustomPartIdx = Math.max(0, Math.min(customView.parts.length - 1, rawPartIdx));
+    const curSpanBase = customChanged ? 0 : ui.activeSpanIndex;
+    const curPendingBase = customChanged ? false : effPendingNav;
+    const activeCustomPart = customView.parts[nextCustomPartIdx];
+    const rxSpans = Array.isArray(activeCustomPart.spans) ? activeCustomPart.spans : [];
+    const rxCtxKey = `rx:${block.id}:${selection.status}:${customView.mode}:part${nextCustomPartIdx}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+    const rxCtxChanged = rxCtxKey !== ui.lastSpanContextKey;
+    const nextSpanIndex = rxCtxChanged
+      ? (curPendingBase ? Math.max(0, rxSpans.length - 1) : 0)
+      : (curSpanBase >= rxSpans.length ? Math.max(0, rxSpans.length - 1) : curSpanBase);
+    const nextPendingNav = rxCtxChanged ? false : curPendingBase;
+    const curRxSpan = rxSpans[nextSpanIndex] || null;
+    const customHifzNavMeta = { mode: customView.mode, parts: customView.parts, curPartIdx: nextCustomPartIdx };
+    const spanMeta = {
+      spans: rxSpans,
+      spanIndex: nextSpanIndex,
+      activeSpan: curRxSpan,
+      stepOrBlock: 'rx',
+      partKey: `custom:${customView.mode}:${nextCustomPartIdx}`,
+      previewStepNav: null,
+      customHifzNav: customHifzNavMeta,
+      renderedAtMutationEpoch: ui.stateMutationEpoch,
+      renderedBlockId: block.id,
+      renderedStatus: selection.status
+    };
+    return {
+      schedule,
+      selection,
+      block,
+      activeHifz,
+      isActive,
+      isTomorrow,
+      isSleepLock,
+      isHifzActive,
+      showStepperPreview,
+      branch: 'custom_hifz',
+      activeCustomPart,
+      isAuditStep3Displayed: false,
+      currentDisplaySpans: rxSpans,
+      curSpan: curRxSpan,
+      activeSpanIdx: nextSpanIndex,
+      previewStepNavMeta: null,
+      customHifzNavMeta,
+      uiPatch: {
+        lastRenderedBlockId: block.id,
+        previewSubStep: effPreviewSubStep,
+        customHifzPartIndex: nextCustomPartIdx,
+        lastCustomHifzContextKey: customCtxKey,
+        activeSpanIndex: nextSpanIndex,
+        lastSpanContextKey: rxCtxKey,
+        pendingNavToLastSpan: nextPendingNav,
+        lastRenderedSpanMeta: spanMeta
+      }
+    };
+  }
+
+  const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
+  const effTarget = sleepReadPreview ? activeHifz.targetShort : block.hifzTarget;
+  const effTargetStart = sleepReadPreview ? activeHifz.targetStart : block.hifzTargetStart;
+  const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
+  const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
+  const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
+  const rawRxSpans = sleepReadPreview
+    ? (Array.isArray(activeHifz.targetSpans) ? activeHifz.targetSpans : [])
+    : (Array.isArray(block.hifzTargetSpans) ? block.hifzTargetSpans : []);
+  const rxSpans = rawRxSpans.length
+    ? rawRxSpans
+    : (effTargetStart && effTargetFinish
+        ? [{ startText: effTargetStart, startSub: effTargetStartSub, finishText: effTargetFinish, finishSub: effTargetFinishSub, startPage: null, startRef: null }]
+        : []);
+  const rxCtxKey = `rx:${block.id}:${selection.status}:${isHifzActive ? 1 : 0}:${sleepReadPreview ? 1 : 0}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
+  const rxCtxChanged = rxCtxKey !== ui.lastSpanContextKey;
+  const nextSpanIndex = rxCtxChanged
+    ? 0
+    : (ui.activeSpanIndex >= rxSpans.length ? Math.max(0, rxSpans.length - 1) : ui.activeSpanIndex);
+  const nextPendingNav = rxCtxChanged ? false : effPendingNav;
+  const curRxSpan = rxSpans[nextSpanIndex] || null;
+  const spanMeta = {
+    spans: rxSpans,
+    spanIndex: nextSpanIndex,
+    activeSpan: curRxSpan,
+    stepOrBlock: 'rx',
+    partKey: 'rx',
+    previewStepNav: null,
+    customHifzNav: null,
+    renderedAtMutationEpoch: ui.stateMutationEpoch,
+    renderedBlockId: block.id,
+    renderedStatus: selection.status
+  };
+  return {
+    schedule,
+    selection,
+    block,
+    activeHifz,
+    isActive,
+    isTomorrow,
+    isSleepLock,
+    isHifzActive,
+    showStepperPreview,
+    branch: 'standard_rx',
+    sleepReadPreview,
+    effTarget,
+    isAuditStep3Displayed: false,
+    currentDisplaySpans: rxSpans,
+    curSpan: curRxSpan,
+    activeSpanIdx: nextSpanIndex,
+    previewStepNavMeta: null,
+    customHifzNavMeta: null,
+    uiPatch: {
+      lastRenderedBlockId: block.id,
+      previewSubStep: effPreviewSubStep,
+      customHifzPartIndex: 0,
+      lastCustomHifzContextKey: '',
+      activeSpanIndex: nextSpanIndex,
+      lastSpanContextKey: rxCtxKey,
+      pendingNavToLastSpan: nextPendingNav,
+      lastRenderedSpanMeta: spanMeta
+    }
+  };
+}
+
+export function reconcileUiState(state = store.getState(), now = new Date()) {
+  const plan = computeHomeViewData(state, uiState, now);
+  uiStore.patch(plan.uiPatch);
+  return plan;
+}
+
+/**
+ * Pure DOM + bridge projection of (state, uiState, now).
+ * Performs zero store dispatches, alarm evaluations, or uiState mutations.
+ */
+export function render(state = store.getState(), now = new Date()) {
+  const plan = computeHomeViewData(state, uiState, now);
+  const {
+    schedule,
+    selection,
+    block,
+    activeHifz,
+    isActive,
+    isTomorrow,
+    isSleepLock,
+    isHifzActive,
+    showStepperPreview,
+    isAuditStep3Displayed,
+    currentDisplaySpans,
+    curSpan,
+    activeSpanIdx,
+    previewStepNavMeta,
+    customHifzNavMeta
+  } = plan;
 
   dom.topLiveClock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const pt = schedule.prayerTimes;
@@ -55,9 +371,6 @@ export function render() {
   dom.topPrevPrayer.textContent = `${prevPrayer.name} ${prevPrayer.time}`;
   dom.topNextPrayer.textContent = `${nextPrayer.name} ${nextPrayer.time}`;
 
-  const isActive = selection.status === 'ACTIVE';
-  const isTomorrow = selection.status === 'TOMORROW';
-  const isSleepLock = block.id === 'sleep_block';
   const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 
   const timeSpanText = `${block.start} → ${block.end}`;
@@ -81,7 +394,6 @@ export function render() {
     dom.stateLabel.textContent = `BERIKUTNYA · ${timeSpanText}`;
   }
 
-  const isHifzActive = Boolean(state && state.hifzEnabled);
   const gateState = isHifzActive ? state.gateResultToday : null;
   const isSabaqFrozenNow = isHifzActive && Boolean(state.sabaqFrozen);
   const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
@@ -118,7 +430,7 @@ export function render() {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
     dom.freezeReasonText.textContent = 'KEMARIN BELUM DICATAT · TAHAN HARI';
     dom.freezeDayText.textContent = 'ISI EVALUASI!';
-  } else if (storageWarning) {
+  } else if (uiState.storageWarning) {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
     dom.freezeReasonText.textContent = 'PENYIMPANAN PENUH · BACKUP JADWAL';
     dom.freezeDayText.textContent = 'CADANGKAN';
@@ -159,59 +471,18 @@ export function render() {
 
   dom.blockTitle.textContent = block.title;
 
-  const showStepperPreview = isHifzActive && (block.isPrimaryHifz || (isSleepLock && Boolean(activeHifz)));
-  let currentDisplaySpans = [];
-  let isAuditStep3Displayed = false;
-  let previewStepNavMeta = null;
-  let customHifzNavMeta = null;
-
   if (showStepperPreview) {
-    setCustomHifzPartIndex(0);
-    setLastCustomHifzContextKey('');
+    const { isPreviewingNext, shownStepIdx, stepData } = plan;
     dom.hifzStepperContainer.classList.remove('hidden');
     dom.standardDetailContainer.classList.add('hidden');
     dom.blockProtocol.classList.add('hidden');
     if (dom.hifzPrescriptionText) dom.hifzPrescriptionText.textContent = '';
 
-    const isPreviewingNext = !isActive || isSleepLock;
-    const shownStepIdx = isPreviewingNext
-      ? (previewSubStep % activeHifz.totalSteps)
-      : Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
-
-    const stepData = activeHifz.steps[shownStepIdx];
-    isAuditStep3Displayed = Boolean(shownStepIdx === 2 && String(stepData.label || '').includes('AUDIT'));
     dom.subStepLabel.textContent = isPreviewingNext
       ? `${stepData.label} · PRATINJAU ${shownStepIdx + 1}/${activeHifz.totalSteps}`
       : stepData.label;
 
     dom.substepCard.classList.toggle('is-preview-tap', isPreviewingNext && activeHifz.totalSteps > 1);
-
-    const stepSpans = Array.isArray(stepData.spans) && stepData.spans.length
-      ? stepData.spans
-      : (stepData.startText && stepData.finishText
-          ? [{ startText: stepData.startText, startSub: stepData.startSub, finishText: stepData.finishText, finishSub: stepData.finishSub, startPage: null, startRef: null }]
-          : []);
-    const spanCtxKey = `step:${block.id}:${selection.status}:${shownStepIdx}:${stepSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
-    if (spanCtxKey !== lastSpanContextKey) {
-      setActiveSpanIndex(pendingNavToLastSpan ? Math.max(0, stepSpans.length - 1) : 0);
-      setPendingNavToLastSpan(false);
-      setLastSpanContextKey(spanCtxKey);
-    }
-    if (activeSpanIndex >= stepSpans.length) setActiveSpanIndex(Math.max(0, stepSpans.length - 1));
-    const curSpan = stepSpans[activeSpanIndex] || null;
-    currentDisplaySpans = stepSpans;
-    if (isPreviewingNext) {
-      previewStepNavMeta = { totalSteps: activeHifz.totalSteps, curStepIdx: shownStepIdx, steps: activeHifz.steps };
-    }
-    setLastRenderedSpanMeta({
-      spans: stepSpans,
-      spanIndex: activeSpanIndex,
-      activeSpan: curSpan,
-      stepOrBlock: 'step',
-      partKey: `step:${shownStepIdx}`,
-      previewStepNav: previewStepNavMeta,
-      customHifzNav: null
-    });
 
     const hasStepBounds = Boolean(curSpan && curSpan.startText && curSpan.finishText);
     if (hasStepBounds) {
@@ -243,29 +514,22 @@ export function render() {
     const isStdPreview = !isActive || isTomorrow || isSleepLock;
     dom.hifzPrescriptionBox.classList.toggle('is-preview-box', isStdPreview);
 
-    if (block.id === 'presleep_gate' && isActive) {
-      setCustomHifzPartIndex(0);
-      setLastCustomHifzContextKey('');
-      const curGateSabaq = deriveActiveFrontier(state);
-      const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
-      const sunAuditOnly = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
-      const mGateStatus = getDailyManzilStatus(state, now);
-      const sGateStatus = getDailySabqiStatus(state);
-      const validSabqiCount = sGateStatus.validSabqiCount;
-      const manualFrozen = Boolean(state.sabaqManualFrozen);
-      const frozenNow = Boolean(state.sabaqFrozen);
-      const sabaqStopped = mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || frozenNow;
-
+    if (plan.branch === 'gate') {
+      const {
+        gateMode,
+        curGateSabaq,
+        curGateDesc,
+        sGateStatus,
+        validSabqiCount,
+        manualFrozen,
+        hasAnyManzilToday,
+        effManzilNotPassed,
+        effSabqiNotPassed
+      } = plan;
       dom.hifzPrescriptionBox.classList.remove('hidden');
       dom.blockProtocol.classList.toggle('is-preview-box', false);
 
-      const hasAnyManzilToday = mGateStatus.hasDawnManzil || mGateStatus.hasMaghribManzil;
-      const effManzilNotPassed = hasAnyManzilToday && mGateStatus.manzilNotPassed;
-      const effSabqiNotPassed = validSabqiCount > 0 && sGateStatus.sabqiNotPassed;
-      if (sabaqStopped) {
-        setLastRenderedSpanMeta({ spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' });
-        setLastSpanContextKey(`gate:stopped:${block.id}`);
-        setActiveSpanIndex(0);
+      if (gateMode === 'stopped') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
         dom.prescriptionKicker.textContent = 'HAFALAN BARU DIHENTIKAN';
@@ -297,10 +561,7 @@ export function render() {
             : 'Sabqi diulang besok.';
           dom.hifzPrescriptionText.textContent = `${coreMsg}${manualSuffix}`;
         }
-      } else if (curGateDesc.isCompleted) {
-        setLastRenderedSpanMeta({ spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' });
-        setLastSpanContextKey(`gate:done:${block.id}`);
-        setActiveSpanIndex(0);
+      } else if (gateMode === 'completed') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
         dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET HAFALAN SELESAI';
@@ -312,10 +573,7 @@ export function render() {
               ? 'Semua target hafalan dan Sabqi sudah lulus ke Manzil.'
               : 'Target hafalan dan Sabqi sudah lulus ke Manzil.');
         dom.blockProtocol.textContent = 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
-      } else if (sunAuditOnly) {
-        setLastRenderedSpanMeta({ spans: [], spanIndex: 0, activeSpan: null, stepOrBlock: 'rx' });
-        setLastSpanContextKey(`gate:audit:${block.id}`);
-        setActiveSpanIndex(0);
+      } else if (gateMode === 'audit') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
         dom.prescriptionKicker.textContent = 'EVALUASI PEKANAN MINGGU';
@@ -326,12 +584,6 @@ export function render() {
         else dom.blockProtocol.textContent = 'Belum ada antrean Sabqi atau Manzil.';
       } else {
         const hasGateRxBounds = Boolean(curGateDesc.startText && curGateDesc.finishText);
-        const gateSpan = hasGateRxBounds
-          ? [{ startText: curGateDesc.startText, startSub: curGateDesc.startSub, finishText: curGateDesc.finishText, finishSub: curGateDesc.finishSub, startPage: curGateDesc.startPage || curGateDesc.approxPage || 1, startRef: curGateDesc.startRef || null }]
-          : [];
-        setLastSpanContextKey(`gate:sabaq:${curGateDesc.startText}:${curGateDesc.finishText}`);
-        setActiveSpanIndex(0);
-        setLastRenderedSpanMeta({ spans: gateSpan, spanIndex: 0, activeSpan: gateSpan[0] || null, stepOrBlock: 'rx' });
         dom.prescriptionKicker.textContent = 'EVALUASI HAFALAN BARU (SABAQ)';
         dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(curGateDesc.unitFull || curGateDesc.unitShort);
         dom.hifzPrescriptionText.classList.toggle('hidden', hasGateRxBounds);
@@ -346,130 +598,62 @@ export function render() {
         }
         dom.blockProtocol.textContent = '';
       }
+    } else if (plan.branch === 'custom_hifz') {
+      const { activeCustomPart } = plan;
+      dom.blockProtocol.classList.toggle('is-preview-box', false);
+      dom.blockProtocol.textContent = block.protocol;
+      dom.hifzPrescriptionBox.classList.remove('hidden');
+      dom.prescriptionKicker.textContent = activeCustomPart.kicker;
+      dom.hifzPrescriptionText.textContent = '';
+      dom.hifzPrescriptionText.classList.add('hidden');
+      if (curSpan && curSpan.startText && curSpan.finishText) {
+        dom.rxStartVal.textContent = curSpan.startText;
+        if (dom.rxStartSub) dom.rxStartSub.textContent = curSpan.startSub || '';
+        dom.rxFinishVal.textContent = curSpan.finishText;
+        if (dom.rxFinishSub) dom.rxFinishSub.textContent = curSpan.finishSub || '';
+        dom.rxStartFinish.classList.remove('hidden');
+      } else {
+        dom.rxStartFinish.classList.add('hidden');
+      }
     } else {
-      const isTomPreview = Boolean(selection.tomorrowSchedule || selection.previewSchedule);
-      const customView = getCustomHifzBlockView(state, activeHifz, block, isTomPreview);
+      const { sleepReadPreview, effTarget } = plan;
+      const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
+      const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
+      const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
 
-      if (customView && customView.parts.length >= 1) {
-        const customCtxKey = `chv:${block.id}:${selection.status}:${customView.mode}:${customView.parts.map((pt) => `${pt.kind}:${pt.spans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`).join('||')}`;
-        if (customCtxKey !== lastCustomHifzContextKey) {
-          setCustomHifzPartIndex(0);
-          setActiveSpanIndex(0);
-          setPendingNavToLastSpan(false);
-          setLastCustomHifzContextKey(customCtxKey);
-        }
-        if (customHifzPartIndex >= customView.parts.length) setCustomHifzPartIndex(Math.max(0, customView.parts.length - 1));
-        const activeCustomPart = customView.parts[customHifzPartIndex];
-        const rxSpans = Array.isArray(activeCustomPart.spans) ? activeCustomPart.spans : [];
-        const rxCtxKey = `rx:${block.id}:${selection.status}:${customView.mode}:part${customHifzPartIndex}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
-        if (rxCtxKey !== lastSpanContextKey) {
-          setActiveSpanIndex(pendingNavToLastSpan ? Math.max(0, rxSpans.length - 1) : 0);
-          setPendingNavToLastSpan(false);
-          setLastSpanContextKey(rxCtxKey);
-        }
-        if (activeSpanIndex >= rxSpans.length) setActiveSpanIndex(Math.max(0, rxSpans.length - 1));
-        const curRxSpan = rxSpans[activeSpanIndex] || null;
-        currentDisplaySpans = rxSpans;
-        customHifzNavMeta = { mode: customView.mode, parts: customView.parts, curPartIdx: customHifzPartIndex };
-        setLastRenderedSpanMeta({
-          spans: rxSpans,
-          spanIndex: activeSpanIndex,
-          activeSpan: curRxSpan,
-          stepOrBlock: 'rx',
-          partKey: `custom:${customView.mode}:${customHifzPartIndex}`,
-          previewStepNav: null,
-          customHifzNav: customHifzNavMeta
-        });
+      dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
+      dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
 
-        dom.blockProtocol.classList.toggle('is-preview-box', false);
-        dom.blockProtocol.textContent = block.protocol;
+      if (effTarget) {
+        const hasRxBounds = Boolean(curSpan && curSpan.startText && curSpan.finishText);
         dom.hifzPrescriptionBox.classList.remove('hidden');
-        dom.prescriptionKicker.textContent = activeCustomPart.kicker;
-        dom.hifzPrescriptionText.textContent = '';
-        dom.hifzPrescriptionText.classList.add('hidden');
-        if (curRxSpan && curRxSpan.startText && curRxSpan.finishText) {
-          dom.rxStartVal.textContent = curRxSpan.startText;
-          if (dom.rxStartSub) dom.rxStartSub.textContent = curRxSpan.startSub || '';
-          dom.rxFinishVal.textContent = curRxSpan.finishText;
-          if (dom.rxFinishSub) dom.rxFinishSub.textContent = curRxSpan.finishSub || '';
+        dom.prescriptionKicker.textContent = sleepReadPreview
+          ? (isReadBlockDone
+              ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
+              : 'PRATINJAU TARGET BACAAN BESOK')
+          : (!isHifzActive
+              ? (isReadBlockDone
+                  ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
+                  : 'TARGET BACAAN')
+              : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
+                  ? 'TARGET MANZIL MAGHRIB'
+                  : 'TARGET HAFALAN'));
+        dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
+        dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
+        if (hasRxBounds) {
+          dom.rxStartVal.textContent = curSpan.startText;
+          if (dom.rxStartSub) dom.rxStartSub.textContent = curSpan.startSub || '';
+          dom.rxFinishVal.textContent = curSpan.finishText;
+          if (dom.rxFinishSub) dom.rxFinishSub.textContent = curSpan.finishSub || '';
           dom.rxStartFinish.classList.remove('hidden');
         } else {
           dom.rxStartFinish.classList.add('hidden');
         }
       } else {
-        setCustomHifzPartIndex(0);
-        setLastCustomHifzContextKey('');
-        const sleepReadPreview = isSleepLock && !isHifzActive && Boolean(activeHifz);
-        const effTarget = sleepReadPreview ? activeHifz.targetShort : block.hifzTarget;
-        const effTargetStart = sleepReadPreview ? activeHifz.targetStart : block.hifzTargetStart;
-        const effTargetStartSub = sleepReadPreview ? activeHifz.targetStartSub : block.hifzTargetStartSub;
-        const effTargetFinish = sleepReadPreview ? activeHifz.targetFinish : block.hifzTargetFinish;
-        const effTargetFinishSub = sleepReadPreview ? activeHifz.targetFinishSub : block.hifzTargetFinishSub;
-        const rawRxSpans = sleepReadPreview
-          ? (Array.isArray(activeHifz.targetSpans) ? activeHifz.targetSpans : [])
-          : (Array.isArray(block.hifzTargetSpans) ? block.hifzTargetSpans : []);
-        const rxSpans = rawRxSpans.length
-          ? rawRxSpans
-          : (effTargetStart && effTargetFinish
-              ? [{ startText: effTargetStart, startSub: effTargetStartSub, finishText: effTargetFinish, finishSub: effTargetFinishSub, startPage: null, startRef: null }]
-              : []);
-        const rxCtxKey = `rx:${block.id}:${selection.status}:${isHifzActive ? 1 : 0}:${sleepReadPreview ? 1 : 0}:${rxSpans.map((sp) => `${sp.startText}->${sp.finishText}`).join('|')}`;
-        if (rxCtxKey !== lastSpanContextKey) {
-          setActiveSpanIndex(0);
-          setPendingNavToLastSpan(false);
-          setLastSpanContextKey(rxCtxKey);
-        }
-        if (activeSpanIndex >= rxSpans.length) setActiveSpanIndex(Math.max(0, rxSpans.length - 1));
-        const curRxSpan = rxSpans[activeSpanIndex] || null;
-        currentDisplaySpans = rxSpans;
-        setLastRenderedSpanMeta({
-          spans: rxSpans,
-          spanIndex: activeSpanIndex,
-          activeSpan: curRxSpan,
-          stepOrBlock: 'rx',
-          partKey: 'rx',
-          previewStepNav: null,
-          customHifzNav: null
-        });
-
-        const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
-        const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
-        const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
-
-        dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
-        dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
-
-        if (effTarget) {
-          const hasRxBounds = Boolean(curRxSpan && curRxSpan.startText && curRxSpan.finishText);
-          dom.hifzPrescriptionBox.classList.remove('hidden');
-          dom.prescriptionKicker.textContent = sleepReadPreview
-            ? (isReadBlockDone
-                ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
-                : 'PRATINJAU TARGET BACAAN BESOK')
-            : (!isHifzActive
-                ? (isReadBlockDone
-                    ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
-                    : 'TARGET BACAAN')
-                : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
-                    ? 'TARGET MANZIL MAGHRIB'
-                    : 'TARGET HAFALAN'));
-          dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
-          dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
-          if (hasRxBounds) {
-            dom.rxStartVal.textContent = curRxSpan.startText;
-            if (dom.rxStartSub) dom.rxStartSub.textContent = curRxSpan.startSub || '';
-            dom.rxFinishVal.textContent = curRxSpan.finishText;
-            if (dom.rxFinishSub) dom.rxFinishSub.textContent = curRxSpan.finishSub || '';
-            dom.rxStartFinish.classList.remove('hidden');
-          } else {
-            dom.rxStartFinish.classList.add('hidden');
-          }
-        } else {
-          dom.hifzPrescriptionBox.classList.add('hidden');
-          dom.hifzPrescriptionText.textContent = '';
-          dom.hifzPrescriptionText.classList.remove('hidden');
-          dom.rxStartFinish.classList.add('hidden');
-        }
+        dom.hifzPrescriptionBox.classList.add('hidden');
+        dom.hifzPrescriptionText.textContent = '';
+        dom.hifzPrescriptionText.classList.remove('hidden');
+        dom.rxStartFinish.classList.add('hidden');
       }
     }
     dom.standardDetailContainer.classList.toggle('hidden', dom.hifzPrescriptionBox.classList.contains('hidden'));
@@ -642,7 +826,7 @@ export function render() {
   const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
 
   const hasMultiSpan = currentDisplaySpans.length > 1;
-  const isLastSpan = !hasMultiSpan || activeSpanIndex >= currentDisplaySpans.length - 1;
+  const isLastSpan = !hasMultiSpan || activeSpanIdx >= currentDisplaySpans.length - 1;
   const isPreviewFooterState = isSleepLock || !isActive;
 
   if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = '<';
@@ -696,7 +880,7 @@ export function render() {
     if (hasMultiSpan) {
       if (dom.dawnSpanPrevBtn) {
         dom.dawnSpanPrevBtn.classList.remove('hidden');
-        dom.dawnSpanPrevBtn.disabled = activeSpanIndex <= 0;
+        dom.dawnSpanPrevBtn.disabled = activeSpanIdx <= 0;
       }
       if (isLastSpan) {
         if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add('has-pass-btn');
@@ -749,9 +933,9 @@ export function render() {
       if (previewStepNavMeta) {
         const curStep = previewStepNavMeta.curStepIdx;
         const totalSteps = previewStepNavMeta.totalSteps;
-        const hasNextInStep = activeSpanIndex < currentDisplaySpans.length - 1;
+        const hasNextInStep = activeSpanIdx < currentDisplaySpans.length - 1;
         const hasNextStep = curStep < totalSteps - 1;
-        dom.previewSpanPrevBtn.disabled = curStep === 0 && activeSpanIndex <= 0;
+        dom.previewSpanPrevBtn.disabled = curStep === 0 && activeSpanIdx <= 0;
         if (hasNextInStep) {
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = '>';
@@ -770,9 +954,9 @@ export function render() {
       } else if (customHifzNavMeta) {
         const curPart = customHifzNavMeta.curPartIdx;
         const totalParts = customHifzNavMeta.parts.length;
-        const hasNextInPart = activeSpanIndex < currentDisplaySpans.length - 1;
+        const hasNextInPart = activeSpanIdx < currentDisplaySpans.length - 1;
         const hasNextPart = curPart < totalParts - 1;
-        dom.previewSpanPrevBtn.disabled = curPart === 0 && activeSpanIndex <= 0;
+        dom.previewSpanPrevBtn.disabled = curPart === 0 && activeSpanIdx <= 0;
         if (hasNextInPart) {
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = '>';
@@ -785,8 +969,8 @@ export function render() {
           dom.previewSpanNextBtn.textContent = '>';
         }
       } else {
-        dom.previewSpanPrevBtn.disabled = activeSpanIndex <= 0;
-        dom.previewSpanNextBtn.disabled = activeSpanIndex >= currentDisplaySpans.length - 1;
+        dom.previewSpanPrevBtn.disabled = activeSpanIdx <= 0;
+        dom.previewSpanNextBtn.disabled = activeSpanIdx >= currentDisplaySpans.length - 1;
       }
     }
 
@@ -807,7 +991,7 @@ export function render() {
       if (isAuditStep3Displayed && hasMultiSpan) {
         if (dom.primaryInlinePrevBtn) {
           dom.primaryInlinePrevBtn.classList.remove('hidden');
-          dom.primaryInlinePrevBtn.disabled = activeSpanIndex <= 0;
+          dom.primaryInlinePrevBtn.disabled = activeSpanIdx <= 0;
         }
         if (isLastSpan) {
           if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
@@ -828,8 +1012,8 @@ export function render() {
       const customCurPart = customHifzNavMeta ? customHifzNavMeta.curPartIdx : 0;
       const showCustomInlineNav = customPartsCount > 1 || hasMultiSpan;
       if (showCustomInlineNav) {
-        const isFirstSpanAll = customCurPart === 0 && activeSpanIndex <= 0;
-        const isLastSpanAll = customCurPart >= customPartsCount - 1 && activeSpanIndex >= currentDisplaySpans.length - 1;
+        const isFirstSpanAll = customCurPart === 0 && activeSpanIdx <= 0;
+        const isLastSpanAll = customCurPart >= customPartsCount - 1 && activeSpanIdx >= currentDisplaySpans.length - 1;
         if (dom.primaryInlinePrevBtn) {
           dom.primaryInlinePrevBtn.classList.remove('hidden');
           dom.primaryInlinePrevBtn.disabled = isFirstSpanAll;
@@ -844,7 +1028,7 @@ export function render() {
           dom.primaryActionBtn.classList.add('hidden');
           dom.primaryActionBtn.disabled = true;
           if (dom.primaryInlineNextBtn) {
-            const isSwitchingToSabqi = activeSpanIndex >= currentDisplaySpans.length - 1 && customCurPart < customPartsCount - 1;
+            const isSwitchingToSabqi = activeSpanIdx >= currentDisplaySpans.length - 1 && customCurPart < customPartsCount - 1;
             dom.primaryInlineNextBtn.classList.remove('hidden');
             dom.primaryInlineNextBtn.disabled = false;
             dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? 'SABQI' : '>';
@@ -868,15 +1052,8 @@ export function render() {
     dom.undoBtn.classList.add('hidden');
   }
 
-  lastRenderedSpanMeta.renderedAtMutationEpoch = stateMutationEpoch;
-  lastRenderedSpanMeta.renderedBlockId = block.id;
-  lastRenderedSpanMeta.renderedStatus = selection.status;
-
-  if (lastRenderedBlockId !== block.id) {
-    lastRenderedBlockId = block.id;
-    setPreviewSubStep(0);
-    setCustomHifzPartIndex(0);
-    setPendingNavToLastSpan(false);
+  if (lastRenderedDomBlockId !== block.id) {
+    lastRenderedDomBlockId = block.id;
     const mainEl = document.querySelector('.shell-main-inner');
     if (mainEl) mainEl.scrollTop = 0;
   }
@@ -910,8 +1087,8 @@ export function render() {
       lockScreenTimerRunning,
       lockScreenTimerRunning ? Math.floor(lockScreenSeconds / 60) : 0
     ]);
-    if (window.__rutinitasAndroidLockFingerprint !== lockScreenFingerprint) {
-      window.__rutinitasAndroidLockFingerprint = lockScreenFingerprint;
+    if (lastAndroidLockFingerprint !== lockScreenFingerprint) {
+      lastAndroidLockFingerprint = lockScreenFingerprint;
       androidBridge.updateLockScreen(
         lockScreenTitle,
         lockScreenText,
@@ -936,34 +1113,39 @@ export function render() {
     continuousProgress: continuousBarMeta
   };
   lastRenderedMinuteKey = getRenderMinuteKey(now);
-  if (onAfterRenderCallback) onAfterRenderCallback();
+}
+
+export function renderHome(now = new Date()) {
+  const state = store.getState();
+  reconcileUiState(state, now);
+  render(state, now);
 }
 
 export function getRenderMinuteKey(now) {
   return `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
 }
 
-export function renderHeartbeat() {
+export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
   if (document.visibilityState !== 'visible') return;
 
-  const now = new Date();
   const context = lastRenderContext;
   if (!context || getRenderMinuteKey(now) !== lastRenderedMinuteKey || now.getTime() < context.renderedAtMs || now.getTime() - context.renderedAtMs >= 60000) {
-    render();
+    if (typeof onNeedFullRender === 'function') onNeedFullRender(now);
+    else renderHome(now);
     return;
   }
-
-  evaluateStartGatedAlarms(now);
 
   const elapsedSecs = Math.max(0, Math.floor((now.getTime() - context.renderedAtMs) / 1000));
   const targetSecs = Math.max(0, Math.floor(context.selection.targetSecs - elapsedSecs));
   if (context.isRunningFlex && context.selection.targetSecs > 0 && targetSecs === 0) {
-    render();
+    if (typeof onNeedFullRender === 'function') onNeedFullRender(now);
+    else renderHome(now);
     return;
   }
   if (context.continuousProgress && context.continuousProgress.active && context.continuousProgress.mode === 'wait'
       && context.selection.targetSecs > 0 && targetSecs === 0) {
-    render();
+    if (typeof onNeedFullRender === 'function') onNeedFullRender(now);
+    else renderHome(now);
     return;
   }
 

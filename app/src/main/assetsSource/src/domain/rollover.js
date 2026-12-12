@@ -1,12 +1,16 @@
 import { getLocalDateString } from '../lib/time.js';
 import { createDefaultState, normalizeState, isCanonicalSchemaObject } from '../state/schema.js';
-import { normalizeTargetConfig, normalizeMemorizedUnits } from './sabaq-engine.js';
+import { normalizeMemorizedUnits } from './interval-math.js';
+import { normalizeTargetConfig } from './sabaq-engine.js';
 import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from './sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeManzilCursor } from './manzil-engine.js';
 import { getDailyManzilStatus } from './schedule-engine.js';
 
-export function reconcileGateLogged(state, now = new Date()) {
-  if (state && state.gateAdvancedDate === getLocalDateString(now)) {
+export function reconcileGateLogged(state, now) {
+  // Hanya rekonsiliasi gerbang evaluasi saat Mode Hafalan aktif agar peralihan ke Mode Bacaan
+  // setelah Evaluasi 21:15 tidak menyuntikkan kembali 'presleep_gate' ke BOOT_ROLLOVER.
+  if (!state || !state.hifzEnabled) return state;
+  if (state.gateAdvancedDate === getLocalDateString(now)) {
     const existing = Array.isArray(state.completedBlocksToday) ? state.completedBlocksToday : [];
     const hasGate = existing.includes('presleep_gate');
     const nextGateResult = state.gateResultToday || 'passed';
@@ -40,7 +44,7 @@ export function syncManzilAndCursorState(state) {
   return { ...next, hifzPhase, manzilCursor };
 }
 
-export function applyStoppedDayProgression(state, dateObj = new Date()) {
+export function applyStoppedDayProgression(state, dateObj) {
   if (!state) return state;
   let next = {
     ...state,

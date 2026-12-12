@@ -61,9 +61,8 @@ const assert = Object.assign(
 
 const candidatePaths = [
   process.argv[2],
-  path.join(__dirname, 'Rutinitas.html'),
-  path.join(__dirname, 'assets', 'Rutinitas.html'),
-  path.join(__dirname, 'dist', 'Rutinitas.html')
+  path.join(__dirname, '..', 'assets', 'Rutinitas.html'),
+  path.join(__dirname, 'Rutinitas.html')
 ].filter(Boolean);
 
 const htmlPath = candidatePaths.find((p) => fs.existsSync(p));
@@ -804,8 +803,18 @@ function createAppHarness({
     getResumeCalls() { return audioLog.resumes; },
     getLastExportedText() { return lastExportedText; },
     now() { return new MockDate(); },
-    setNow(isoOrMs) { currentNowMs = typeof isoOrMs === 'number' ? isoOrMs : new RealDate(isoOrMs).getTime(); engine.render(); },
-    advanceMs(ms) { currentNowMs += ms; engine.render(); },
+    setNow(isoOrMs) {
+      currentNowMs = typeof isoOrMs === 'number' ? isoOrMs : new RealDate(isoOrMs).getTime();
+      const now = new MockDate();
+      engine.syncTime(now);
+      engine.render(now);
+    },
+    advanceMs(ms) {
+      currentNowMs += ms;
+      const now = new MockDate();
+      engine.syncTime(now);
+      engine.render(now);
+    },
     tick() { intervals.filter((x) => x.active).forEach((x) => x.fn()); },
     flushTimeouts(advanceMs = 0) {
       const targetMs = currentNowMs + Math.max(0, Number(advanceMs) || 0);
@@ -1814,7 +1823,7 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
 
   const h2 = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
   const fi = h2.el('importScheduleFileInput');
-  const parsedExportCheck = h2.ctx.validateAndParseBundle(JSON.parse(exported), { getSabqiUnits: h2.ctx.getSabqiUnits });
+  const parsedExportCheck = h2.ctx.validateAndParseBundle(JSON.parse(exported));
   assert.strictEqual(parsedExportCheck.ok, true);
   assert.strictEqual(parsedExportCheck.errors.length, 0);
   assert.ok(parsedExportCheck.statePatch && parsedExportCheck.statePatch.targetRange.targetJuz === 30);
@@ -3963,7 +3972,7 @@ test('35. [REGRESI BUG-10, BUG-16] Impor JSON Parsial Tidak Membocorkan State La
       HighVolumeMaghribOn: false
     }
   };
-  const partialParsed = h.ctx.validateAndParseBundle(partialImportObj, { getSabqiUnits: h.ctx.getSabqiUnits });
+  const partialParsed = h.ctx.validateAndParseBundle(partialImportObj);
   assert.strictEqual(partialParsed.ok, true);
   assert.strictEqual(partialParsed.statePatch.HighVolumeMaghribOn, true);
 
@@ -10060,7 +10069,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(clampedFromSchema.themePreference, 'system');
 
   for (const bad of malformedBundles) {
-    const res = hImp.ctx.validateAndParseBundle(bad, { getSabqiUnits: hImp.ctx.getSabqiUnits });
+    const res = hImp.ctx.validateAndParseBundle(bad);
     assert.strictEqual(res.ok, false, `validateAndParseBundle harus menolak: ${JSON.stringify(bad)}`);
     assert.ok(res.errors.length > 0 && typeof res.errors[0] === 'string' && res.errors[0].length > 0);
     fi.files = [{ _text: JSON.stringify(bad) }];
@@ -10084,7 +10093,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
       memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 195, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
     }
   };
-  assert.strictEqual(hImp.ctx.validateAndParseBundle(partialValidBundle, { getSabqiUnits: hImp.ctx.getSabqiUnits }).ok, true);
+  assert.strictEqual(hImp.ctx.validateAndParseBundle(partialValidBundle).ok, true);
   fi.files = [{ _text: JSON.stringify(partialValidBundle) }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
@@ -10198,7 +10207,513 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, '>');
 });
 
-test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + mode + undo + resetToday + rollover 7 hari + reload)', () => {
+test('71. [REGRESI BUG-1 TARGETRANGE SHRINK & EXPORT/IMPORT ROUND-TRIP] Penyusutan inpSabaqRangeStart/End, selSabaqEndSurah, inpSabaqEndAyah & Mode Bacaan Tanpa Meninggalkan Sabqi Luar Range', () => {
+  const assertExportRoundTripValid = (har, label) => {
+    const st = har.getState();
+    const bundle = har.ctx.buildExportBundle(st, har.ctx.getActiveLVPace(st));
+    const parsed = har.ctx.validateAndParseBundle(bundle);
+    assert.strictEqual(parsed.ok, true, `${label}: validasi ekspor gagal -> ${parsed.errors && parsed.errors.join('; ')}`);
+    const fi = har.el('importScheduleFileInput');
+    fi.files = [{ _text: JSON.stringify(bundle) }];
+    fi.dispatchEvent({ type: 'change', target: fi });
+    assert.strictEqual(har.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI', `${label}: impor UI gagal`);
+  };
+
+  // A. Gap wrap + inpSabaqRangeEnd (!clamped) dan clamped === true dengan sabqi di luar targetRange baru
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T21:20:00+07:00' });
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'one_page',
+    sundayNewSabaq: true,
+    targetRange: tCustomRange(h, 22, 41),
+    memorizedUnits: [
+      tFullPages(h, 22, 34, 'manzil', 7),
+      ...[35, 36, 37, 38, 39, 40].map((p, i) => tFullPages(h, p, p, 'sabqi', 5 - i))
+    ]
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeStart', '15');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  passManzilAndSabqiForTest(h, true);
+  h.click('gatePassBtn');
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, 15);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeEnd', '30');
+  assert.strictEqual(h.getState().memorizedUnits.filter((u) => u.status === 'sabqi').length, 0);
+  assertExportRoundTripValid(h, 'inpSabaqRangeEnd gap-wrap');
+
+  // A2. clamped === true dengan sabqi jauh di atas targetRange.endPage baru
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'one_page',
+    targetRange: tCustomRange(h, 15, 41),
+    memorizedUnits: [
+      tFullPages(h, 15, 20, 'manzil', 7),
+      ...[35, 36, 37, 38, 39, 40, 41].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
+    ]
+  });
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).currentPage, 21);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeEnd', '20');
+  assert.strictEqual(h.getState().memorizedUnits.some((u) => u.status === 'sabqi' && h.ctx.getSabqiUnitPageSpan(u).endPage > 20), false);
+  assertExportRoundTripValid(h, 'inpSabaqRangeEnd clamped');
+
+  // B. inpSabaqRangeStart memangkas unit sabqi multi_page dan ayah yang menggantung melewati awal rentang baru
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'multi_page',
+    pagesPerDay: 3,
+    targetRange: tCustomRange(h, 1, 30),
+    memorizedUnits: [
+      tFullPages(h, 1, 9, 'manzil', 7),
+      tFullPages(h, 10, 12, 'sabqi', 1),
+      tFullPages(h, 13, 15, 'sabqi', 0)
+    ]
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeStart', '11');
+  const clippedMulti = h.getState().memorizedUnits.filter((u) => u.status === 'sabqi');
+  assert.strictEqual(clippedMulti.length, 2);
+  assert.deepStrictEqual(h.ctx.getSabqiUnitPageSpan(clippedMulti[0]), { startPage: 11, endPage: 12 });
+  assert.strictEqual(clippedMulti[0].unitMode, 'multi_page');
+  h.setInput('inpSabaqRangeStart', '12');
+  const clippedOne = h.getState().memorizedUnits.filter((u) => u.status === 'sabqi');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitPageSpan(clippedOne[0]), { startPage: 12, endPage: 12 });
+  assert.strictEqual(clippedOne[0].unitMode, 'one_page');
+  assertExportRoundTripValid(h, 'inpSabaqRangeStart multi_page overhang');
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'ayah',
+    targetRange: tCustomRange(h, 22, 41),
+    memorizedUnits: [
+      tAyahUnit(h, 2, 142, 2, 149, 'sabqi', 0)
+    ]
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('inpSabaqRangeStart', '23');
+  const clippedAyah = h.getState().memorizedUnits.filter((u) => u.status === 'sabqi');
+  assert.strictEqual(clippedAyah.length, 1);
+  assert.strictEqual(clippedAyah[0].startCum, h.ctx.getCumulativeAyahIndex(2, 146));
+  assertExportRoundTripValid(h, 'inpSabaqRangeStart ayah overhang');
+
+  // C. selSabaqEndSurah & inpSabaqEndAyah dengan gap wrap di mode ayah
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'ayah',
+    targetRange: { targetJuz: 0, startPage: 15, endPage: 41, startSurah: 2, startAyah: 94, endSurah: 2, endAyah: 252 },
+    memorizedUnits: [
+      tAyahUnit(h, 2, 142, 2, 244, 'manzil', 7),
+      tAyahUnit(h, 2, 245, 2, 252, 'sabqi', 0)
+    ]
+  });
+  assert.strictEqual(h.ctx.deriveActiveFrontier(h.getState()).startAyah, 94);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.setInput('selSabaqEndSurah', '2');
+  h.setInput('inpSabaqEndAyah', '200');
+  assert.strictEqual(h.getState().memorizedUnits.filter((u) => u.status === 'sabqi').length, 0);
+  assertExportRoundTripValid(h, 'inpSabaqEndAyah gap-wrap');
+
+  // D. Mode Bacaan mewarisi sabqi dari Mode Hafalan lalu pindah target Juz 30 -> Juz 29
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    hifzEnabled: true,
+    sabaqMode: 'one_page',
+    targetRange: tRangeFromJuz(h, 30),
+    memorizedUnits: [585, 586, 587].map((p, i) => tFullPages(h, p, p, 'sabqi', 2 - i))
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.setInput('selSabaqTargetJuz', '29');
+  assert.strictEqual(h.getState().memorizedUnits.filter((u) => u.status === 'sabqi').length, 0);
+  assertExportRoundTripValid(h, 'Mode Bacaan targetJuz switch');
+  h.click('hifzModeToggleBtn');
+  assert.strictEqual(h.getState().hifzEnabled, true);
+});
+
+test('72. [REGRESI BUG-2 MERGE PARTIAL LINE UNITMODE] Ketepatan unitMode, getSabqiUnitLineRange, formatMemorizedUnitShort & Hal. 1–2 Pasca-Merge/Clip', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T21:20:00+07:00' });
+
+  // 1. Gabung Baris 1-4 + Baris 5-8 -> 'half_page', bukan 'one_page'
+  const mergedHalfTop = h.ctx.normalizeMemorizedUnits([
+    tLineUnit(h, 25, 1, 25, 4, 'manzil', 7, 'quarter_page'),
+    tLineUnit(h, 25, 5, 25, 8, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(mergedHalfTop.length, 1);
+  assert.strictEqual(mergedHalfTop[0].unitMode, 'half_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(mergedHalfTop[0]), { startLine: 1, endLine: 8 });
+  assert.strictEqual(h.ctx.formatMemorizedUnitShort(mergedHalfTop[0]), 'Halaman 25 Atas (Baris 1–8)');
+
+  // 2. Gabung Baris 1-8 + Baris 9-12 -> bukan 'one_page' dan tidak berlabel 'Atas'
+  const mergedThreeQuarter = h.ctx.normalizeMemorizedUnits([
+    ...mergedHalfTop,
+    tLineUnit(h, 25, 9, 25, 12, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(mergedThreeQuarter.length, 1);
+  assert.notStrictEqual(mergedThreeQuarter[0].unitMode, 'one_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(mergedThreeQuarter[0]), { startLine: 1, endLine: 12 });
+  assert.strictEqual(h.ctx.formatMemorizedUnitShort(mergedThreeQuarter[0]), 'Halaman 25 (Baris 1–12)');
+
+  // 3. Gabung Baris 5-8 + Baris 9-12 -> bukan 'one_page' dan tidak berlabel 'Atas'
+  const mergedMiddleHalf = h.ctx.normalizeMemorizedUnits([
+    tLineUnit(h, 25, 5, 25, 8, 'manzil', 7, 'quarter_page'),
+    tLineUnit(h, 25, 9, 25, 12, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(mergedMiddleHalf.length, 1);
+  assert.strictEqual(mergedMiddleHalf[0].unitMode, 'half_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(mergedMiddleHalf[0]), { startLine: 5, endLine: 12 });
+  assert.strictEqual(h.ctx.formatMemorizedUnitShort(mergedMiddleHalf[0]), 'Halaman 25 (Baris 5–12)');
+
+  // 4. Lengkapi Baris 13-15 -> baru naik menjadi 'one_page'
+  const mergedFull = h.ctx.normalizeMemorizedUnits([
+    ...mergedThreeQuarter,
+    tLineUnit(h, 25, 13, 25, 15, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(mergedFull.length, 1);
+  assert.strictEqual(mergedFull[0].unitMode, 'one_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(mergedFull[0]), { startLine: 1, endLine: 15 });
+  assert.strictEqual(h.ctx.formatMemorizedUnitShort(mergedFull[0]), 'Halaman 25');
+
+  // 5. Halaman pembuka 8 baris (Hal. 1 Baris 2-3 + 4-5 -> 'half_page'; lalu + 6-8 -> 'one_page') & perbaikan unitMode palsu
+  const p1Half = h.ctx.normalizeMemorizedUnits([
+    tLineUnit(h, 1, 2, 1, 3, 'manzil', 7, 'quarter_page'),
+    tLineUnit(h, 1, 4, 1, 5, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(p1Half[0].unitMode, 'half_page');
+  assert.strictEqual(h.ctx.formatMemorizedUnitShort(p1Half[0]), 'Halaman 1 Atas (Baris 2–5)');
+  const p1Full = h.ctx.normalizeMemorizedUnits([
+    ...p1Half,
+    tLineUnit(h, 1, 6, 1, 8, 'manzil', 7, 'quarter_page')
+  ]);
+  assert.strictEqual(p1Full[0].unitMode, 'one_page');
+
+  const bogusNormalized = h.ctx.normalizeMemorizedUnit(tLineUnit(h, 25, 1, 25, 8, 'sabqi', 0, 'one_page'));
+  assert.strictEqual(bogusNormalized.unitMode, 'half_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(bogusNormalized), { startLine: 1, endLine: 8 });
+
+  // 6. Alur gatePassBtn 9 hari penuh pada mode quarter_page mulai Hal. 25 (standalone & lanjutan Hal. 1–24) lalu ekspor/impor round-trip
+  const baseMs = new Date('2026-11-16T21:20:00+07:00').getTime();
+  h.setNow(baseMs);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'quarter_page',
+    sundayNewSabaq: true,
+    targetRange: tCustomRange(h, 25, 30),
+    memorizedUnits: []
+  });
+  for (let d = 0; d < 9; d += 1) {
+    h.setNow(baseMs + d * 86400000);
+    passManzilAndSabqiForTest(h);
+    h.click('gatePassBtn');
+  }
+  const unitsStandalone = h.getState().memorizedUnits;
+  const p25PartialManzil = unitsStandalone.find((u) => u.status === 'manzil' && h.ctx.getSabqiUnitPageSpan(u).startPage === 25);
+  assert.ok(p25PartialManzil && p25PartialManzil.unitMode === 'half_page');
+  assert.deepStrictEqual(h.ctx.getSabqiUnitLineRange(p25PartialManzil), { startLine: 1, endLine: 8 });
+  const bundle = h.ctx.buildExportBundle(h.getState(), h.ctx.getActiveLVPace(h.getState()));
+  assert.strictEqual(h.ctx.validateAndParseBundle(bundle).ok, true);
+
+  h.setNow(baseMs);
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    sabaqMode: 'quarter_page',
+    sundayNewSabaq: true,
+    memorizedUnits: [tFullPages(h, 1, 24, 'manzil', 7)]
+  });
+  for (let d = 0; d < 9; d += 1) {
+    h.setNow(baseMs + d * 86400000);
+    passManzilAndSabqiForTest(h);
+    h.click('gatePassBtn');
+  }
+  const p25PartialSpan = h.ctx.getPartialPageSpan(h.getState());
+  assert.ok(p25PartialSpan && p25PartialSpan.page === 25 && p25PartialSpan.label === 'Baris 1–8');
+  assert.strictEqual(h.ctx.getGraduatedFullPages(h.getState()).includes(25), false);
+});
+
+test('73. [REGRESI BUG-3 REAL MUSHAF_LINE_DATA 604 HAL & MIXED SPLIT-LINE / SHARED-LINE / HEADER GAPS] Verifikasi Lintas Mode Tanpa Masking Sintetis', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:10:00+07:00' });
+  h.ctx.setMushafLineMapFromPagesForTest(null);
+
+  // Part A: Pindai MUSHAF_LINE_DATA asli di seluruh 604 halaman untuk menemukan ayat terbelah, baris bersama, & halaman ber-header
+  let splitLineTests = 0;
+  let sharedLineTests = 0;
+  let headerContigTests = 0;
+
+  for (let pg = 1; pg <= 604; pg += 1) {
+    const ayahs = h.ctx.getAyahsOnPage(pg);
+    const realB = h.ctx.getRealPageAyahLineBounds(pg);
+    const pgStartCum = h.sandbox.MUSHAF_PAGE_START_CUM[pg];
+    const pgEndCum = h.sandbox.MUSHAF_PAGE_START_CUM[pg + 1] - 1;
+
+    // 1. Uji semua batas baris pemisah pada halaman yang memiliki ayat terbelah multi-baris (khususnya Hal. 23, 48, dll.)
+    for (let i = 0; i < ayahs.length; i += 1) {
+      const ref = ayahs[i];
+      const sLn = h.ctx.findMushafAyahLine(pg, ref.s, ref.a, true);
+      const eLn = h.ctx.findMushafAyahLine(pg, ref.s, ref.a, false);
+      if (sLn !== null && eLn !== null && sLn < eLn && (pg === 23 || pg === 48 || splitLineTests < 12)) {
+        const cutLn = Math.floor((sLn + eLn) / 2);
+        const splitUnits = [
+          tLineUnit(h, pg, realB.firstAyahLine, pg, cutLn, 'manzil', 7),
+          tLineUnit(h, pg, cutLn + 1, pg, realB.lastAyahLine, 'sabqi', 0)
+        ];
+        const covAy = h.ctx.getMergedCoveredAyahRangesForUnits(splitUnits, pgStartCum, pgEndCum);
+        assert.deepStrictEqual(covAy, [[pgStartCum, pgEndCum]], `Real Hal. ${pg} (${ref.s}:${ref.a}) hilang saat disatukan lintas Manzil/Sabqi`);
+
+        const withPrefix = pg === 1 ? splitUnits : [tFullPages(h, 1, pg - 1, 'manzil', 7), ...splitUnits];
+        const fAyah = h.ctx.deriveActiveFrontier({ hifzEnabled: true, sabaqMode: 'ayah', targetRange: h.ctx.getDefaultTargetRange(), memorizedUnits: withPrefix });
+        assert.ok(fAyah.sabaqCompleted || fAyah.currentPage > pg, `Real Hal. ${pg} tertahan di mode ayah setelah batas baris ${cutLn}`);
+        splitLineTests += 1;
+      }
+    }
+
+    // 2. Uji baris bersama (dua ayat berbagi satu baris fisik) pada halaman asli (mis. Hal. 582, 603, 604)
+    for (let i = 0; i < ayahs.length - 1; i += 1) {
+      const a1 = ayahs[i];
+      const a2 = ayahs[i + 1];
+      const e1 = h.ctx.findMushafAyahLine(pg, a1.s, a1.a, false);
+      const s2 = h.ctx.findMushafAyahLine(pg, a2.s, a2.a, true);
+      if (e1 !== null && s2 !== null && e1 === s2 && (pg === 582 || pg === 603 || pg === 604 || sharedLineTests < 12)) {
+        const firstRef = ayahs[0];
+        const lastRef = ayahs[ayahs.length - 1];
+        const bStatic = h.ctx.getPageLineBounds(pg);
+        const ayMan = tAyahUnit(h, firstRef.s, firstRef.a, a1.s, a1.a, 'manzil', 7);
+        const aySab = tAyahUnit(h, a2.s, a2.a, lastRef.s, lastRef.a, 'sabqi', 0);
+        const covLines = h.ctx.getMergedCoveredLineRangesForUnits([ayMan, aySab], pg, pg);
+        assert.deepStrictEqual(covLines, [[
+          h.ctx.toGlobalLineIndex(pg, bStatic.firstAyahLine),
+          h.ctx.toGlobalLineIndex(pg, bStatic.totalLines)
+        ]], `Real Hal. ${pg} kehilangan baris bersama ${e1} antara ${a1.s}:${a1.a} & ${a2.s}:${a2.a}`);
+        const sharedGlobal = h.ctx.toGlobalLineIndex(pg, e1);
+        assert.ok(covLines[0][0] <= sharedGlobal && sharedGlobal <= covLines[0][1]);
+
+        const inserted = h.ctx.insertMemorizedUnit([ayMan], tLineUnit(h, pg, realB.firstAyahLine, pg, realB.lastAyahLine, 'sabqi', 0));
+        const mergedAyAfter = h.ctx.getMergedCoveredAyahRangesForUnits(inserted, pgStartCum, pgEndCum);
+        assert.deepStrictEqual(mergedAyAfter, [[pgStartCum, pgEndCum]], `Real Hal. ${pg} gagal konservasi ayah setelah insertMemorizedUnit campuran`);
+        const manCov = h.ctx.getUnitCoveredAyahRanges(inserted.find((u) => u.status === 'manzil'), pgStartCum, pgEndCum);
+        const sabUnits = inserted.filter((u) => u.status === 'sabqi');
+        const sabCov = h.ctx.getMergedCoveredAyahRangesForUnits(sabUnits, pgStartCum, pgEndCum);
+        manCov.forEach(([ms, me]) => sabCov.forEach(([ss, se]) => {
+          assert.strictEqual(ms <= se && ss <= me, false, `Real Hal. ${pg} tumpang tindih Manzil/Sabqi di ${a1.s}:${a1.a}`);
+        }));
+        sharedLineTests += 1;
+        break;
+      }
+    }
+
+    // 3. Uji halaman 15 baris dengan baris pembuka > 1 atau celah header surah di tengah halaman (mis. Hal. 187, 582, 603, 604)
+    if (pg > 2 && realB.firstAyahLine > 1 && ayahs.length >= 2) {
+      const prevUnits = [
+        tFullPages(h, 1, pg - 1, 'manzil', 7),
+        tAyahUnit(h, ayahs[0].s, ayahs[0].a, ayahs[0].s, ayahs[0].a, 'sabqi', 0)
+      ];
+      const mergedL = h.ctx.getMergedCoveredLineRangesForUnits(prevUnits, 1, pg);
+      assert.strictEqual(mergedL.length, 1, `Real Hal. ${pg} terputus antar halaman karena header baris 1..${realB.firstAyahLine - 1}`);
+      headerContigTests += 1;
+    }
+    for (let ln = realB.firstAyahLine + 1; ln <= realB.lastAyahLine; ln += 1) {
+      if (!h.ctx.getMushafLineBoundaryAyah(pg, ln, true)) {
+        // Lewati uji bila baris bukan non-ayat; cek celah non-ayat antara ln-1 dan ln+2
+      }
+      const prevAy = h.ctx.getMushafLineBoundaryAyah(pg, ln - 1, false);
+      const curAy = h.ctx.getMushafLineBoundaryAyah(pg, ln, true);
+      if (prevAy && curAy && curAy.s > prevAy.s) {
+        const sAfterHeader = h.ctx.findMushafAyahLine(pg, curAy.s, curAy.a, true);
+        const eBeforeHeader = h.ctx.findMushafAyahLine(pg, prevAy.s, prevAy.a, false);
+        if (sAfterHeader !== null && eBeforeHeader !== null && sAfterHeader > eBeforeHeader + 1) {
+          assert.strictEqual(h.ctx.areLinesContiguousOnPage(pg, eBeforeHeader, sAfterHeader), true);
+          const u1 = tAyahUnit(h, ayahs[0].s, ayahs[0].a, prevAy.s, prevAy.a, 'manzil', 7);
+          const u2 = tLineUnit(h, pg, sAfterHeader, pg, realB.lastAyahLine, 'manzil', 7);
+          const proj = h.ctx.projectManzilFromMemorizedUnits([u1, u2], tCustomRange(h, pg, pg));
+          assert.ok(proj.fullPages.includes(pg), `Real Hal. ${pg} gagal penuh melintasi judul surah+basmalah (${eBeforeHeader} -> ${sAfterHeader})`);
+          headerContigTests += 1;
+          break;
+        }
+      }
+    }
+  }
+  assert.ok(splitLineTests > 0 && sharedLineTests > 0 && headerContigTests > 0);
+
+  // Part B: Fixture adversarial deterministik (2:150 berbagi Baris 9 dengan 2:151, 78:1+78:2 berbagi Baris 3 Hal. 582, & celah header Hal. 603)
+  const advPages = JSON.parse(buildSyntheticQuranMushafJson()).pages;
+  const arabicDigits = (v) => String(v).replace(/\d/gu, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  advPages[22] = [
+    { n: 1, t: 'ayah', c: 0, w: [[2, 146, 'ك'], [2, 146, arabicDigits(146)]] },
+    { n: 2, t: 'ayah', c: 0, w: [[2, 147, 'ك'], [2, 147, arabicDigits(147)]] },
+    { n: 3, t: 'ayah', c: 0, w: [[2, 148, 'ك']] },
+    { n: 4, t: 'ayah', c: 0, w: [[2, 148, arabicDigits(148)]] },
+    { n: 5, t: 'ayah', c: 0, w: [[2, 149, 'ك']] },
+    { n: 6, t: 'ayah', c: 0, w: [[2, 149, 'ك']] },
+    { n: 7, t: 'ayah', c: 0, w: [[2, 149, arabicDigits(149)]] },
+    { n: 8, t: 'ayah', c: 0, w: [[2, 150, 'وَمِنۡ']] },
+    { n: 9, t: 'ayah', c: 0, w: [[2, 150, arabicDigits(150)], [2, 151, 'ك']] },
+    { n: 10, t: 'ayah', c: 0, w: [[2, 151, arabicDigits(151)]] },
+    { n: 11, t: 'ayah', c: 0, w: [[2, 152, 'ك']] },
+    { n: 12, t: 'ayah', c: 0, w: [[2, 152, arabicDigits(152)]] },
+    { n: 13, t: 'ayah', c: 0, w: [[2, 153, 'ك']] },
+    { n: 14, t: 'ayah', c: 0, w: [[2, 153, 'ك']] },
+    { n: 15, t: 'ayah', c: 0, w: [[2, 153, arabicDigits(153)]] }
+  ];
+  advPages[581] = [
+    { n: 1, t: 'surah_name', c: 1, s: 78 },
+    { n: 2, t: 'basmallah', c: 1, s: 78 },
+    { n: 3, t: 'ayah', c: 0, w: [[78, 1, 'عَمَّ'], [78, 1, arabicDigits(1)], [78, 2, 'عَنِ'], [78, 2, arabicDigits(2)]] },
+    { n: 4, t: 'ayah', c: 0, w: [[78, 3, 'ك'], [78, 3, arabicDigits(3)], [78, 4, 'ك']] },
+    { n: 5, t: 'ayah', c: 0, w: [[78, 4, arabicDigits(4)], [78, 5, 'ك'], [78, 5, arabicDigits(5)]] },
+    ...Array.from({ length: 10 }, (_, idx) => {
+      const a = 6 + idx * 3;
+      return { n: 6 + idx, t: 'ayah', c: 0, w: [[78, a, 'ك'], [78, Math.min(40, a + 2), arabicDigits(Math.min(40, a + 2))]] };
+    })
+  ];
+  advPages[602] = [
+    { n: 1, t: 'ayah', c: 0, w: [[109, 1, 'قُلۡ'], [109, 3, arabicDigits(3)]] },
+    { n: 2, t: 'ayah', c: 0, w: [[109, 4, 'ك'], [109, 6, arabicDigits(6)]] },
+    { n: 3, t: 'surah_name', c: 1, s: 110 },
+    { n: 4, t: 'basmallah', c: 1, s: 110 },
+    { n: 5, t: 'ayah', c: 0, w: [[110, 1, 'إِذَا'], [110, 3, arabicDigits(3)]] },
+    { n: 6, t: 'surah_name', c: 1, s: 111 },
+    { n: 7, t: 'basmallah', c: 1, s: 111 },
+    ...Array.from({ length: 8 }, (_, idx) => {
+      const a = Math.min(5, 1 + Math.floor(idx / 2));
+      return { n: 8 + idx, t: 'ayah', c: 0, w: [[111, a, 'ك'], ...(idx % 2 === 1 ? [[111, a, arabicDigits(a)]] : [])] };
+    })
+  ];
+
+  try {
+    h.ctx.setMushafLineMapFromPagesForTest(advPages);
+
+    // B1: 2:150 terbelah L8–L9 berbagi L9 dengan 2:151; L9–L11 berhenti di tengah 2:152 (->152), L9–L12 menuntaskan 2:152 (->153)
+    const u23Base = [tFullPages(h, 1, 22, 'manzil', 7), tLineUnit(h, 23, 1, 23, 8, 'manzil', 7, 'half_page')];
+    const u23With150 = h.ctx.insertMemorizedUnit(u23Base, tAyahUnit(h, 2, 150, 2, 150, 'sabqi', 1));
+    const u23Partial152 = h.ctx.insertMemorizedUnit(u23With150, tLineUnit(h, 23, 9, 23, 11, 'sabqi', 0, 'quarter_page'));
+    assert.strictEqual(
+      h.ctx.deriveActiveFrontier({ hifzEnabled: true, sabaqMode: 'ayah', targetRange: h.ctx.getDefaultTargetRange(), memorizedUnits: u23Partial152 }).startAyah,
+      152
+    );
+    const u23 = h.ctx.insertMemorizedUnit(u23With150, tLineUnit(h, 23, 9, 23, 12, 'sabqi', 0, 'quarter_page'));
+    const f23Ayah = h.ctx.deriveActiveFrontier({ hifzEnabled: true, sabaqMode: 'ayah', targetRange: h.ctx.getDefaultTargetRange(), memorizedUnits: u23 });
+    assert.strictEqual(f23Ayah.startAyah, 153);
+    // getSabqiSpans TIDAK boleh menggabungkan L1-L8 dengan 2:151 ketika 2:150 belum dihafal
+    const spansWithGap = h.ctx.getSabqiSpans(
+      [tLineUnit(h, 23, 1, 23, 8, 'sabqi', 1, 'half_page'), tAyahUnit(h, 2, 151, 2, 151, 'sabqi', 0)],
+      h.ctx.getDefaultTargetRange()
+    );
+    assert.strictEqual(spansWithGap.length, 2);
+
+    // B2: 78:1 + 78:2 berbagi L3 pada Hal. 582: insert line(582 L3..L6) setelah ayah(78:1) tanpa duplikasi & tanpa celah
+    let u582 = [tFullPages(h, 1, 581, 'manzil', 7), tAyahUnit(h, 78, 1, 78, 1, 'manzil', 7)];
+    u582 = h.ctx.insertMemorizedUnit(u582, tLineUnit(h, 582, 3, 582, 6, 'sabqi', 0, 'quarter_page'));
+    const c582Start = h.ctx.getCumulativeAyahIndex(78, 1);
+    const c582End = h.ctx.getCumulativeAyahIndex(78, 8);
+    assert.deepStrictEqual(h.ctx.getMergedCoveredAyahRangesForUnits(u582, c582Start, c582End), [[c582Start, c582End]]);
+    const raw582Man = u582.filter((u) => u.status === 'manzil').flatMap((u) => h.ctx.getUnitCoveredAyahRanges(u, c582Start, c582End));
+    const raw582Sab = u582.filter((u) => u.status === 'sabqi').flatMap((u) => h.ctx.getUnitCoveredAyahRanges(u, c582Start, c582End));
+    raw582Man.forEach(([ms, me]) => raw582Sab.forEach(([ss, se]) => assert.strictEqual(ms <= se && ss <= me, false)));
+    assert.strictEqual(h.ctx.validateAndParseBundle(
+      h.ctx.buildExportBundle({ ...h.getState(), memorizedUnits: u582 }, 10)
+    ).ok, true);
+
+    // B3: Hal. 603 celah header L3..L4 (surah 110 + basmalah) meluluskan halaman penuh & menggabung span Sabqi
+    const u603Man = [tAyahUnit(h, 109, 1, 109, 6, 'manzil', 7), tLineUnit(h, 603, 5, 603, 15, 'manzil', 7)];
+    const proj603 = h.ctx.projectManzilFromMemorizedUnits(u603Man, tCustomRange(h, 603, 603));
+    assert.ok(proj603.fullPages.includes(603));
+    assert.strictEqual(proj603.partials.length, 0);
+    const sab603Spans = h.ctx.getSabqiSpans(
+      [tAyahUnit(h, 109, 1, 109, 6, 'sabqi', 1), tLineUnit(h, 603, 5, 603, 15, 'sabqi', 0)],
+      tCustomRange(h, 603, 603)
+    );
+    assert.strictEqual(sab603Spans.length, 1);
+  } finally {
+    h.ctx.setMushafLineMapFromPagesForTest(null);
+  }
+});
+
+test('74. [REGRESI BUG-4 ROLLOVER reconcileGateLogged, TOGGLE_FREEZE, TRANSISI FASE 3<->4 & KURZOR PARSIAL] Penjagaan Mode Bacaan & Transisi Manzil', () => {
+  // 1. reconcileGateLogged tidak boleh menyuntikkan kembali 'presleep_gate' ke Mode Bacaan setelah gerbang selesai lalu toggle mode
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T21:20:00+07:00' });
+  passManzilAndSabqiForTest(h, true);
+  h.click('gatePassBtn');
+  assert.ok(h.getState().completedBlocksToday.includes('presleep_gate'));
+  assert.strictEqual(h.getState().gateAdvancedDate, '2026-11-16');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.getState().hifzEnabled, false);
+  assert.strictEqual(h.getState().gateResultToday, null);
+  assert.strictEqual(h.getState().completedBlocksToday.includes('presleep_gate'), false);
+
+  // TOGGLE_FREEZE langsung saat Mode Bacaan wajib ditolak
+  h.engine.dispatch({ type: 'TOGGLE_FREEZE', targetState: true, now: h.now() });
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+
+  // Kembali ke Mode Hafalan di hari yang sama -> gerbang tetap terkunci agar tidak double-advance
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.getState().hifzEnabled, true);
+  assert.strictEqual(h.getState().completedBlocksToday.includes('presleep_gate'), true);
+  assert.strictEqual(h.getState().gateResultToday, 'passed');
+
+  // 2. Transisi Fase 3 -> Fase 4 saat Manzil gagal di fajar namun Sabqi lulus melengkapi halaman ke-142 via auto-rollover
+  h.setNow('2026-11-17T05:10:00+07:00');
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-17',
+    phaseDay: 1,
+    priorJuzList: [],
+    manzilCursor: { kind: 'page', value: 1 },
+    sabaqMode: 'one_page',
+    memorizedUnits: [
+      tFullPages(h, 1, 141, 'manzil', 7),
+      tFullPages(h, 142, 142, 'sabqi', 6)
+    ],
+    customRoutines: []
+  });
+  h.click('primaryActionBtn');
+  h.click('dawnStepRepeatBtn');
+  h.click('primaryActionBtn');
+  h.click('dawnStepPassBtn');
+  h.setNow('2026-11-18T05:10:00+07:00');
+  assert.strictEqual(h.getState().hifzPhase, 4);
+  assert.deepStrictEqual(h.getState().manzilCursor, { kind: 'juz', value: 1 });
+
+  // 3. Transisi Fase 4 -> Fase 3 via UPDATE_PRIOR_JUZ dan Fase 3 dengan pool kosong + hanya halaman parsial
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-18',
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    manzilCursor: { kind: 'juz', value: 5 },
+    sabaqMode: 'one_page'
+  });
+  assert.strictEqual(h.getState().hifzPhase, 4);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('manzilDropdownToggleBtn');
+  h.click('priorJuzCheckbox_8');
+  assert.strictEqual(h.getState().hifzPhase, 3);
+  assert.strictEqual(h.getState().manzilCursor.kind, 'page');
+  assert.strictEqual(h.getState().manzilCursor.value, 1);
+
+  h.click('priorJuzClearAllBtn');
+  h.engine.setState({
+    memorizedUnits: [tLineUnit(h, 1, 2, 1, 5, 'manzil', 7, 'half_page')],
+    sabaqMode: 'half_page'
+  });
+  assert.strictEqual(h.getState().manzilCursor, null);
+  const rxPartOnly = h.engine.getPrescription(h.now());
+  assert.strictEqual(rxPartOnly.steps[0].hasManzilTarget, true);
+  assert.strictEqual(rxPartOnly.steps[0].startText, 'Hal. 1 Baris 2');
+  assert.strictEqual(rxPartOnly.steps[0].finishText, 'Hal. 1 Baris 5');
+});
+
+test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
   let seed = 0x5EED2026;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
   const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -10255,6 +10770,32 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
     for (const gp of gradSet) {
       assert.strictEqual(sabqiPageSet.has(gp), false, `Step ${step}: full page ${gp} in both Manzil and Sabqi`);
     }
+    // 2b. Verify all 'sabqi' units stay strictly inside targetRange & no partial single-page unit falsely claims unitMode === 'one_page'
+    assert.strictEqual(
+      units.filter((u) => u.status === 'sabqi').length,
+      h.ctx.getSabqiUnits(units, tr).length,
+      `Step ${step}: out-of-range sabqi unit leaked outside targetRange`
+    );
+    for (const u of units) {
+      if (u.kind === 'line') {
+        const p1 = h.ctx.fromGlobalLineIndex(u.startLineIdx);
+        const p2 = h.ctx.fromGlobalLineIndex(u.endLineIdx);
+        if (p1.page === p2.page && u.unitMode === 'one_page') {
+          const sb = h.ctx.getPageLineBounds(p1.page);
+          assert.ok(p1.line <= sb.firstAyahLine && p2.line >= sb.totalLines,
+            `Step ${step}: partial single-page unit (${p1.page} ${p1.line}-${p2.line}) mislabeled one_page`);
+        }
+      }
+    }
+
+    const scopeStartCum = st.sabaqMode === 'ayah'
+      ? h.ctx.getCumulativeAyahIndex(tr.startSurah, tr.startAyah)
+      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.startPage];
+    const scopeEndCum = st.sabaqMode === 'ayah'
+      ? h.ctx.getCumulativeAyahIndex(tr.endSurah, tr.endAyah)
+      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.endPage + 1] - 1;
+    const totalAyahScope = scopeEndCum - scopeStartCum + 1;
+
     for (const ps of partials) {
       assert.strictEqual(gradSet.has(ps.page), false, `Step ${step}: page ${ps.page} in both full Manzil and partial Manzil`);
       const sabOnPg = sabqiUnits.filter((su) => {
@@ -10265,14 +10806,22 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
         const psS = h.ctx.getCumulativeAyahIndex(ps.from.s, ps.from.a);
         const psE = h.ctx.getCumulativeAyahIndex(ps.to.s, ps.to.a);
         for (const su of sabOnPg) {
-          for (const sr of h.ctx.getSabqiUnitCumRanges(su)) {
-            assert.strictEqual(psS <= sr.endCum && sr.startCum <= psE, false,
+          for (const [srS, srE] of h.ctx.getUnitCoveredAyahRanges(su, scopeStartCum, scopeEndCum)) {
+            assert.strictEqual(psS <= srE && srS <= psE, false,
               `Step ${step}: partial ayah page ${ps.page} overlaps Sabqi`);
           }
         }
       } else {
         const psSL = h.ctx.getPartialStartLine(ps);
         const psEL = h.ctx.getPartialEndLine(ps);
+        const psLineUnit = h.ctx.normalizeMemorizedUnit({
+          kind: 'line',
+          startLineIdx: h.ctx.toGlobalLineIndex(ps.page, psSL),
+          endLineIdx: h.ctx.toGlobalLineIndex(ps.page, psEL),
+          status: 'manzil',
+          sabqiPasses: 7
+        });
+        const psWholeAyahs = psLineUnit ? h.ctx.getUnitCoveredAyahRanges(psLineUnit, scopeStartCum, scopeEndCum) : [];
         for (const su of sabOnPg) {
           if (su.kind === 'line') {
             const sr = (su.unitMode === 'one_page' || su.unitMode === 'multi_page')
@@ -10280,20 +10829,19 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
               : h.ctx.getSabqiUnitLineRange(su);
             assert.strictEqual(psSL <= sr.endLine && sr.startLine <= psEL, false,
               `Step ${step}: partial physical lines page ${ps.page} (${psSL}-${psEL}) overlap Sabqi (${sr.startLine}-${sr.endLine})`);
+          } else {
+            for (const [psS, psE] of psWholeAyahs) {
+              for (const [srS, srE] of h.ctx.getUnitCoveredAyahRanges(su, scopeStartCum, scopeEndCum)) {
+                assert.strictEqual(psS <= srE && srS <= psE, false,
+                  `Step ${step}: partial line page ${ps.page} overlaps ayah Sabqi in ayah space`);
+              }
+            }
           }
         }
       }
     }
 
     // 3. Exact Ayah Conservation inside TotalTargetScope: Manzil ∩ Sabqi === ∅ & Manzil ∪ Sabqi ∪ Unmemorized === TotalTargetScope
-    const scopeStartCum = st.sabaqMode === 'ayah'
-      ? h.ctx.getCumulativeAyahIndex(tr.startSurah, tr.startAyah)
-      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.startPage];
-    const scopeEndCum = st.sabaqMode === 'ayah'
-      ? h.ctx.getCumulativeAyahIndex(tr.endSurah, tr.endAyah)
-      : h.sandbox.MUSHAF_PAGE_START_CUM[tr.endPage + 1] - 1;
-    const totalAyahScope = scopeEndCum - scopeStartCum + 1;
-
     const rawManzilAyahs = [];
     const rawSabqiAyahs = [];
     for (const u of units) {
@@ -10311,26 +10859,28 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
       }
       return total;
     };
-    const manzilAyahCount = countDisjoint(rawManzilAyahs);
-    const sabqiAyahCount = countDisjoint(rawSabqiAyahs);
+    countDisjoint(rawManzilAyahs);
+    countDisjoint(rawSabqiAyahs);
 
+    const manzilMergedAyahs = h.ctx.getMergedCoveredAyahRangesForUnits(
+      units.filter((u) => u.status === 'manzil'), scopeStartCum, scopeEndCum
+    );
+    const sabqiMergedAyahs = h.ctx.getMergedCoveredAyahRangesForUnits(
+      units.filter((u) => u.status === 'sabqi'), scopeStartCum, scopeEndCum
+    );
     let mi = 0;
     let si = 0;
-    while (mi < rawManzilAyahs.length && si < rawSabqiAyahs.length) {
-      const m = rawManzilAyahs[mi];
-      const s = rawSabqiAyahs[si];
+    while (mi < manzilMergedAyahs.length && si < sabqiMergedAyahs.length) {
+      const m = manzilMergedAyahs[mi];
+      const s = sabqiMergedAyahs[si];
       assert.strictEqual(m[0] <= s[1] && s[0] <= m[1], false, `Step ${step}: Manzil ∩ Sabqi != ∅ in ayah space`);
       if (m[1] < s[1]) mi += 1;
       else si += 1;
     }
+    const manzilAyahCount = manzilMergedAyahs.reduce((sum, [s, e]) => sum + (e - s + 1), 0);
+    const sabqiAyahCount = sabqiMergedAyahs.reduce((sum, [s, e]) => sum + (e - s + 1), 0);
 
-    const allAyahPairs = [...rawManzilAyahs, ...rawSabqiAyahs].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const mergedAyahs = [];
-    for (const [s, e] of allAyahPairs) {
-      const last = mergedAyahs[mergedAyahs.length - 1];
-      if (last && s <= last[1] + 1) last[1] = Math.max(last[1], e);
-      else mergedAyahs.push([s, e]);
-    }
+    const mergedAyahs = h.ctx.getMergedCoveredAyahRangesForUnits(units, scopeStartCum, scopeEndCum);
     assert.ok(mergedAyahs.length <= 1, `Step ${step}: interior ayah gap detected in TotalTargetScope`);
     if (mergedAyahs.length === 1) {
       assert.strictEqual(mergedAyahs[0][0], scopeStartCum, `Step ${step}: missing ayah prefix at start of TotalTargetScope`);
@@ -10342,24 +10892,16 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
     // 4. Exact Physical-Line Conservation inside TotalTargetScope: zero lost or duplicated lines
     const totalLineScope = pageAyahLinePrefix[tr.endPage] - pageAyahLinePrefix[tr.startPage - 1];
     const lineKindPairs = [];
-    const allLinePairs = [];
     for (const u of units) {
       for (const [s, e] of h.ctx.getUnitCoveredLineRanges(u, tr.startPage, tr.endPage)) {
         if (u.kind === 'line') lineKindPairs.push([s, e]);
-        allLinePairs.push([s, e]);
       }
     }
     lineKindPairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (let i = 1; i < lineKindPairs.length; i += 1) {
       assert.ok(lineKindPairs[i][0] > lineKindPairs[i - 1][1], `Step ${step}: duplicated physical line in line units`);
     }
-    allLinePairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const mergedLines = [];
-    for (const [s, e] of allLinePairs) {
-      const last = mergedLines[mergedLines.length - 1];
-      if (last && h.ctx.areGlobalLinesContiguous(last[1], s)) last[1] = Math.max(last[1], e);
-      else mergedLines.push([s, e]);
-    }
+    const mergedLines = h.ctx.getMergedCoveredLineRangesForUnits(units, tr.startPage, tr.endPage);
     assert.ok(mergedLines.length <= 1, `Step ${step}: interior physical-line gap detected in TotalTargetScope`);
     const coveredLineCount = mergedLines.length === 1 ? countPhysicalLines(mergedLines[0][0], mergedLines[0][1]) : 0;
     const unmemorizedLineCount = totalLineScope - coveredLineCount;
@@ -10431,7 +10973,19 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
         const curSt = h.getState();
         const curTr = curSt.targetRange;
         const curFr = h.ctx.deriveActiveFrontier(curSt);
-        if (!curFr.sabaqCompleted && !curFr.targetCompleted) {
+        if (rand() < 0.25 && curTr.endPage > curTr.startPage + 2) {
+          if (curFr.mode !== 'ayah') {
+            if (rand() < 0.5) {
+              h.setInput('inpSabaqRangeStart', String(randInt(curTr.startPage, Math.min(curTr.endPage, curFr.currentPage))));
+            } else {
+              h.setInput('inpSabaqRangeEnd', String(randInt(Math.max(curTr.startPage, curFr.currentPage - 2), curTr.endPage)));
+            }
+          } else if (curTr.endSurah > curFr.surahNum) {
+            h.setInput('selSabaqEndSurah', String(randInt(curFr.surahNum, curTr.endSurah)));
+          } else if (curTr.endAyah > curFr.startAyah) {
+            h.setInput('inpSabaqEndAyah', String(randInt(curFr.startAyah, curTr.endAyah)));
+          }
+        } else if (!curFr.sabaqCompleted && !curFr.targetCompleted) {
           if (curFr.mode === 'quarter_page' && curFr.subSlot > 0 && (curFr.currentPage === curTr.startPage || rand() < 0.4)) {
             h.setInput('selSabaqQuarterSlot', String(randInt(0, curFr.subSlot - 1)));
           } else if (curFr.mode === 'half_page' && curFr.subSlot > 0 && (curFr.currentPage === curTr.startPage || rand() < 0.4)) {
@@ -10473,6 +11027,11 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
       else h.tick();
     } else {
       h.window.dispatchEvent({ type: 'pagehide' });
+    }
+    if (step > 0 && step % 500 === 0) {
+      const bnd = h.ctx.buildExportBundle(h.getState(), h.ctx.getActiveLVPace(h.getState()));
+      const bndCheck = h.ctx.validateAndParseBundle(bnd);
+      assert.strictEqual(bndCheck.ok, true, `Step ${step}: export validation failed -> ${bndCheck.errors && bndCheck.errors.join('; ')}`);
     }
     if (step > 0 && step % 1000 === 0) h = h.reload();
 

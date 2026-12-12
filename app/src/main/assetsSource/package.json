@@ -5,7 +5,7 @@
   "main": "Rutinitas_test.js",
   "scripts": {
     "build": "node esbuild.mjs",
-    "test": "node esbuild.mjs && node Rutinitas_test.js dist/Rutinitas.html"
+    "test": "node esbuild.mjs && node Rutinitas_test.js"
   },
   "keywords": [],
   "type": "commonjs",

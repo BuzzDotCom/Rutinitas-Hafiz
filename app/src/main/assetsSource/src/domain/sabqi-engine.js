@@ -1,6 +1,7 @@
 import { getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getJuzNumberForPage } from '../data/mushaf.js';
-import { getStaticPageLineBounds, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
-import { parsePriorJuzList, normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, mergeCumRanges, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, normalizeMemorizedUnit, normalizeMemorizedUnits, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
+import { getStaticPageLineBounds, getRealPageAyahLineBounds, areLinesContiguousOnPage, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
+import { parsePriorJuzList, mergeCumRanges, getUnitCoveredAyahRanges, normalizeMemorizedUnit, normalizeMemorizedUnits } from './interval-math.js';
+import { normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
 
 function resolveUnitsAndScope(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
   const isStateObj = stateOrUnits && !Array.isArray(stateOrUnits) && typeof stateOrUnits === 'object';
@@ -50,10 +51,15 @@ export function getSabqiUnitLineRange(unit) {
   const p1L1 = fromGlobalLineIndex(norm.startLineIdx);
   const p2L2 = fromGlobalLineIndex(norm.endLineIdx);
   if (norm.unitMode === 'one_page' || norm.unitMode === 'multi_page') {
-    return {
-      startLine: 1,
-      endLine: p1L1.page === p2L2.page ? getPageLineBounds(p1L1.page).totalLines : p2L2.line
-    };
+    const b1 = getPageLineBounds(p1L1.page);
+    const b2 = getPageLineBounds(p2L2.page);
+    const isSinglePartial = p1L1.page === p2L2.page && (p1L1.line > b1.firstAyahLine || p2L2.line < b2.totalLines);
+    if (!isSinglePartial) {
+      return {
+        startLine: p1L1.line <= b1.firstAyahLine ? 1 : p1L1.line,
+        endLine: p1L1.page === p2L2.page ? b1.totalLines : p2L2.line
+      };
+    }
   }
   return {
     startLine: p1L1.line,
@@ -228,6 +234,9 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
     const cums = getSabqiUnitCumRanges(item);
     const startCum = cums.length ? cums[0].startCum : 0;
     const endCum = cums.length ? cums[cums.length - 1].endCum : 0;
+    const exactCums = getUnitCoveredAyahRanges(item, 0, 6235);
+    const exactStartCum = exactCums.length ? exactCums[0][0] : null;
+    const exactEndCum = exactCums.length ? exactCums[exactCums.length - 1][1] : null;
     const sp = getSabqiUnitPageSpan(item);
     const isLineItem = item.kind === 'line';
     let startLine = 1;
@@ -243,8 +252,8 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
       startLine = getPartialStartLine({ page: sp.startPage, from: fRef });
       endLine = getPartialEndLine({ page: sp.endPage, to: lRef });
     }
-    const bStart = getPageLineBounds(sp.startPage);
-    const bEnd = getPageLineBounds(sp.endPage);
+    const rStartBounds = getRealPageAyahLineBounds(sp.startPage);
+    const rEndBounds = getRealPageAyahLineBounds(sp.endPage);
     return {
       item,
       isLineItem,
@@ -252,10 +261,12 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
       endPage: sp.endPage,
       startLine,
       endLine,
-      isFullStart: isLineItem ? (startLine <= bStart.firstAyahLine) : (startCum <= MUSHAF_PAGE_START_CUM[sp.startPage]),
-      isFullEnd: isLineItem ? (endLine >= bEnd.totalLines) : (endCum >= MUSHAF_PAGE_START_CUM[sp.endPage + 1] - 1),
+      isFullStart: isLineItem ? (startLine <= rStartBounds.firstAyahLine) : (startCum <= MUSHAF_PAGE_START_CUM[sp.startPage]),
+      isFullEnd: isLineItem ? (endLine >= rEndBounds.lastAyahLine) : (endCum >= MUSHAF_PAGE_START_CUM[sp.endPage + 1] - 1),
       startCum,
-      endCum
+      endCum,
+      exactStartCum,
+      exactEndCum
     };
   }).sort((a, b) => a.startCum - b.startCum || a.startPage - b.startPage || a.startLine - b.startLine);
 
@@ -269,12 +280,20 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
     const prev = lastGrp.last;
     let canMerge = false;
     if (prev.isLineItem && cur.isLineItem) {
-      if (cur.startPage === prev.endPage) canMerge = cur.startLine <= prev.endLine + 1;
+      if (cur.startPage === prev.endPage) canMerge = areLinesContiguousOnPage(cur.startPage, prev.endLine, cur.startLine);
       else if (cur.startPage === prev.endPage + 1) canMerge = prev.isFullEnd && cur.isFullStart;
     } else if (!prev.isLineItem && !cur.isLineItem) {
       canMerge = cur.startCum <= prev.endCum + 1;
     } else {
-      canMerge = cur.startCum <= prev.endCum + 1 && cur.startPage <= prev.endPage + 1;
+      // Pada gabungan line + ayah, wajib periksa kesinambungan ayat utuh sekaligus baris fisik
+      // agar celah pada ayat terbelah (mis. L1-L8 + 2:151 tanpa 2:150) tidak tergabung palsu.
+      const linesContig = cur.startPage === prev.endPage
+        ? areLinesContiguousOnPage(cur.startPage, prev.endLine, cur.startLine)
+        : (cur.startPage === prev.endPage + 1 && prev.isFullEnd && cur.isFullStart);
+      const ayahsContig = prev.exactEndCum !== null && cur.exactStartCum !== null
+        ? cur.exactStartCum <= prev.exactEndCum + 1
+        : cur.startCum <= prev.endCum + 1;
+      canMerge = linesContig && ayahsContig;
     }
     if (canMerge) {
       lastGrp.items.push(cur.item);
@@ -461,10 +480,11 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
     });
     combined.sort((a, b) => a.sLn - b.sLn || a.eLn - b.eLn);
 
+    const realBounds = getRealPageAyahLineBounds(pg);
     const groups = [];
     combined.forEach((seg) => {
       const lastG = groups[groups.length - 1];
-      if (!lastG || seg.sLn > lastG.eLn + 1) {
+      if (!lastG || !areLinesContiguousOnPage(pg, lastG.eLn, seg.sLn)) {
         groups.push({ head: seg, tail: seg, sLn: seg.sLn, eLn: seg.eLn });
       } else {
         if (seg.eLn > lastG.eLn || (seg.eLn === lastG.eLn && seg.kind === 'ayah')) {
@@ -474,8 +494,8 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
       }
     });
 
-    const coversTop = groups.length === 1 && groups[0].sLn <= bounds.firstAyahLine;
-    const coversBot = groups.length === 1 && groups[0].eLn >= bounds.totalLines
+    const coversTop = groups.length === 1 && groups[0].sLn <= realBounds.firstAyahLine;
+    const coversBot = groups.length === 1 && groups[0].eLn >= realBounds.lastAyahLine
       && (groups[0].tail.kind === 'line' || groups[0].tail.cEnd >= pgEndC);
     if (coversTop && coversBot) {
       fullPageSet.add(pg);
@@ -483,7 +503,7 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
     }
 
     groups.forEach((g) => {
-      if (g.tail.kind === 'ayah' && g.sLn <= bounds.firstAyahLine) {
+      if (g.tail.kind === 'ayah' && g.sLn <= realBounds.firstAyahLine) {
         const fromRef = g.head.kind === 'ayah' ? g.head.from : getSurahAyahFromCumIndex(pgStartC);
         partials.push(createAyahPartialSpan(pg, fromRef, g.tail.to));
       } else {

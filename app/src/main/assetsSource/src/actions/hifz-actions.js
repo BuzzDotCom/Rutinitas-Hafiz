@@ -1,6 +1,6 @@
-import { store, activeSpanIndex, lastRenderedSpanMeta, setPreviewSubStep, setActiveSpanIndex, setCustomHifzPartIndex, setPendingNavToLastSpan } from '../state/store.js';
+import { store, uiState, uiStore } from '../state/store.js';
 import { unlockAudioContext } from '../platform/alarm-wakelock.js';
-import { render } from '../ui/home-renderer.js';
+import { renderHome } from '../ui/home-renderer.js';
 import { openQuranReader } from '../ui/quran-reader.js';
 
 export function handleDawnStepPass() {
@@ -14,19 +14,19 @@ export function handleDawnStepRepeat() {
 }
 
 export function shiftActiveSpanIndex(delta) {
-  const spans = lastRenderedSpanMeta && Array.isArray(lastRenderedSpanMeta.spans)
-    ? lastRenderedSpanMeta.spans
+  const spans = uiState.lastRenderedSpanMeta && Array.isArray(uiState.lastRenderedSpanMeta.spans)
+    ? uiState.lastRenderedSpanMeta.spans
     : [];
   if (spans.length <= 1) return;
-  const next = Math.max(0, Math.min(spans.length - 1, activeSpanIndex + delta));
-  if (next !== activeSpanIndex) {
-    setActiveSpanIndex(next);
-    render();
+  const next = Math.max(0, Math.min(spans.length - 1, uiState.activeSpanIndex + delta));
+  if (next !== uiState.activeSpanIndex) {
+    uiStore.patch({ activeSpanIndex: next });
+    renderHome();
   }
 }
 
 export function openQuranForActiveSpan() {
-  const span = lastRenderedSpanMeta && lastRenderedSpanMeta.activeSpan;
+  const span = uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.activeSpan;
   if (span && span.startPage) {
     openQuranReader({ jumpOverride: { page: span.startPage, ref: span.startRef || null } });
   } else {
@@ -35,28 +35,26 @@ export function openQuranForActiveSpan() {
 }
 
 export function handleNavSpanStep(delta) {
-  const meta = lastRenderedSpanMeta;
+  const meta = uiState.lastRenderedSpanMeta;
   if (!meta) return;
   if (meta.previewStepNav) {
     const { totalSteps, curStepIdx } = meta.previewStepNav;
     const spans = Array.isArray(meta.spans) ? meta.spans : [];
     if (delta > 0) {
-      if (activeSpanIndex < spans.length - 1) {
-        setActiveSpanIndex(activeSpanIndex + 1);
-        render();
+      if (uiState.activeSpanIndex < spans.length - 1) {
+        uiStore.patch({ activeSpanIndex: uiState.activeSpanIndex + 1 });
+        renderHome();
       } else if (curStepIdx < totalSteps - 1) {
-        setPreviewSubStep(curStepIdx + 1);
-        setActiveSpanIndex(0);
-        render();
+        uiStore.patch({ previewSubStep: curStepIdx + 1, activeSpanIndex: 0 });
+        renderHome();
       }
     } else if (delta < 0) {
-      if (activeSpanIndex > 0) {
-        setActiveSpanIndex(activeSpanIndex - 1);
-        render();
+      if (uiState.activeSpanIndex > 0) {
+        uiStore.patch({ activeSpanIndex: uiState.activeSpanIndex - 1 });
+        renderHome();
       } else if (curStepIdx > 0) {
-        setPreviewSubStep(curStepIdx - 1);
-        setPendingNavToLastSpan(true);
-        render();
+        uiStore.patch({ previewSubStep: curStepIdx - 1, pendingNavToLastSpan: true });
+        renderHome();
       }
     }
     return;
@@ -65,22 +63,20 @@ export function handleNavSpanStep(delta) {
     const { parts, curPartIdx } = meta.customHifzNav;
     const spans = Array.isArray(meta.spans) ? meta.spans : [];
     if (delta > 0) {
-      if (activeSpanIndex < spans.length - 1) {
-        setActiveSpanIndex(activeSpanIndex + 1);
-        render();
+      if (uiState.activeSpanIndex < spans.length - 1) {
+        uiStore.patch({ activeSpanIndex: uiState.activeSpanIndex + 1 });
+        renderHome();
       } else if (curPartIdx < parts.length - 1) {
-        setCustomHifzPartIndex(curPartIdx + 1);
-        setActiveSpanIndex(0);
-        render();
+        uiStore.patch({ customHifzPartIndex: curPartIdx + 1, activeSpanIndex: 0 });
+        renderHome();
       }
     } else if (delta < 0) {
-      if (activeSpanIndex > 0) {
-        setActiveSpanIndex(activeSpanIndex - 1);
-        render();
+      if (uiState.activeSpanIndex > 0) {
+        uiStore.patch({ activeSpanIndex: uiState.activeSpanIndex - 1 });
+        renderHome();
       } else if (curPartIdx > 0) {
-        setCustomHifzPartIndex(curPartIdx - 1);
-        setPendingNavToLastSpan(true);
-        render();
+        uiStore.patch({ customHifzPartIndex: curPartIdx - 1, pendingNavToLastSpan: true });
+        renderHome();
       }
     }
     return;
