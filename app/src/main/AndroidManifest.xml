@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="17"
-    android:versionName="1.0.16"
-    android:compileSdkVersion="36"
-    android:compileSdkVersionCodename="16"
-    package="com.rutinitas.hafiz"
-    platformBuildVersionCode="36"
-    platformBuildVersionName="16">
-    <uses-sdk
-        android:minSdkVersion="24"
-        android:targetSdkVersion="36"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -32,11 +22,9 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:supportsRtl="true"
-        android:extractNativeLibs="false"
         android:fullBackupContent="@xml/backup_rules"
         android:usesCleartextTraffic="false"
         android:roundIcon="@mipmap/ic_launcher"
-        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true">
         <activity

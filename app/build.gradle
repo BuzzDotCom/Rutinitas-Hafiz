@@ -3,14 +3,13 @@ plugins {
 }
 
 android {
-	namespace "com.rutinitas.hafiz"
-    compileSdkVersion 36
+    namespace = "com.rutinitas.hafiz"
+    compileSdk = 36
 
     defaultConfig {
         applicationId 'com.rutinitas.hafiz'
-        minSdkVersion 24
-        //noinspection ExpiringTargetSdkVersion,ExpiredTargetSdkVersion
-        targetSdkVersion 36
+        minSdk = 24
+        targetSdk = 36
         versionCode 17
         versionName "1.0.16"
 
@@ -26,6 +25,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            manifestPlaceholders = [appName: "Rutinitas Hafiz"]
         }
     }
 
@@ -34,8 +34,8 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    lintOptions {
-        abortOnError false
+    lint {
+        abortOnError = false
     }
 
     buildFeatures {
