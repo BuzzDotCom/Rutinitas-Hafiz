@@ -8,6 +8,7 @@ import {
 } from '../state/schema.js';
 import {
   hasFiniteNumber,
+  mergeCumRanges,
   areGlobalLinesContiguous,
   inferLineUnitMode,
   getUnitCoveredLineRanges,

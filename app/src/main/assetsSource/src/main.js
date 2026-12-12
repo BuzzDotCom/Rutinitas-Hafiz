@@ -411,7 +411,7 @@ const hifzModeToggleBtnEl = document.getElementById('hifzModeToggleBtn');
 
 if (hifzModeToggleBtnEl) {
   hifzModeToggleBtnEl.addEventListener('click', () => {
-    const nextState = store.dispatch({ type: 'TOGGLE_HIFZ_MODE' });
+    const nextState = store.dispatch({ type: 'TOGGLE_HIFZ_MODE', now: new Date() });
     showDrawerToast(nextState.hifzEnabled ? 'MODE HAFALAN' : 'MODE BACAAN');
   });
 }

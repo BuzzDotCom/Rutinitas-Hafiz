@@ -5726,7 +5726,7 @@
     });
     return Array.from(out).sort((a, b) => a - b);
   }
-  function mergeCumRanges2(ranges) {
+  function mergeCumRanges(ranges) {
     if (!Array.isArray(ranges) || !ranges.length) return [];
     const sorted = ranges.filter((r) => r && Number.isFinite(r.startCum) && Number.isFinite(r.endCum) && r.startCum <= r.endCum).map((r) => ({ startCum: Math.max(0, Math.floor(r.startCum)), endCum: Math.min(6235, Math.floor(r.endCum)) })).sort((a, b) => a.startCum - b.startCum || a.endCum - b.endCum);
     if (!sorted.length) return [];
@@ -5936,7 +5936,7 @@
         rawAyahs.push({ startCum: u.startCum, endCum: u.endCum });
       }
     });
-    mergeCumRanges2(rawAyahs).forEach((r) => {
+    mergeCumRanges(rawAyahs).forEach((r) => {
       getUnitCoveredLineRanges({ kind: "ayah", startCum: r.startCum, endCum: r.endCum }, minPage, maxPage).forEach((lr) => rawLines.push(lr));
     });
     return mergeLineRanges(rawLines);
@@ -5960,7 +5960,7 @@
     mergeLineRanges(rawLines).forEach(([s, e]) => {
       getUnitCoveredAyahRanges({ kind: "line", startLineIdx: s, endLineIdx: e }, lo, hi).forEach(([cs, ce]) => cumObjs.push({ startCum: cs, endCum: ce }));
     });
-    return mergeCumRanges2(cumObjs).map((r) => [r.startCum, r.endCum]);
+    return mergeCumRanges(cumObjs).map((r) => [r.startCum, r.endCum]);
   }
   function subtractIntervalPairs(basePairs, cutPairs) {
     let rem = basePairs.map((p) => [p[0], p[1]]);
@@ -9580,13 +9580,13 @@
       }
     });
     lineRanges.sort((a, b) => a.page - b.page || a.startLine - b.startLine || a.endLine - b.endLine);
-    return { lineRanges, ayahCumRanges: mergeCumRanges2(ayahCumRanges) };
+    return { lineRanges, ayahCumRanges: mergeCumRanges(ayahCumRanges) };
   }
   function getSabqiListCumRanges(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
     const list = getSabqiUnits(stateOrUnits, targetRangeOverride, frontierOverride);
     const out = [];
     list.forEach((item) => getSabqiUnitCumRanges(item).forEach((r) => out.push(r)));
-    return mergeCumRanges2(out);
+    return mergeCumRanges(out);
   }
   function extractSabqiUnitBound(unit, isStart) {
     const item = normalizeMemorizedUnit(unit);
@@ -10583,9 +10583,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         finishSub: combinedSpans[0].finishSub,
         spans: combinedSpans,
         j1PartialNote: "",
-        cumRanges: mergeCumRanges2([...dawnRanges, ...magRanges]),
+        cumRanges: mergeCumRanges([...dawnRanges, ...magRanges]),
         lineRanges: [...dawnHl.lineRanges, ...magHl.lineRanges],
-        ayahCumRanges: mergeCumRanges2([...dawnHl.ayahCumRanges, ...magHl.ayahCumRanges]),
+        ayahCumRanges: mergeCumRanges([...dawnHl.ayahCumRanges, ...magHl.ayahCumRanges]),
         dawnPart: { label: juzName(j1), pages: pagesText(j1), ayahRange: ayahText(j1), partialCue: "", startText: j1Spans[0].startText, startSub: j1Spans[0].startSub, finishText: j1Spans[0].finishText, finishSub: j1Spans[0].finishSub, spans: j1Spans, cumRanges: dawnRanges, ...dawnHl },
         maghribPart: { label: juzName(j2), pages: pagesText(j2), ayahRange: ayahText(j2), partialCue: "", startText: j2Spans[0].startText, startSub: j2Spans[0].startSub, finishText: j2Spans[0].finishText, finishSub: j2Spans[0].finishSub, spans: j2Spans, cumRanges: magRanges, ...magHl }
       };
@@ -13259,6 +13259,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
       }
       case "TOGGLE_HIFZ_MODE": {
+        const now = action.now || /* @__PURE__ */ new Date();
         const nextEnabled = !baseState.hifzEnabled;
         let nextTimers = clearPrimaryHifzTimersFrom(baseState.blockTimers);
         delete nextTimers.primary_hifz;
@@ -13290,7 +13291,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           delete nextTimers.lv_maghrib_manzil;
           delete nextTimers.hv_maghrib_manzil;
         }
-        return syncManzilAndCursorState(next);
+        return reconcileGateLogged(syncManzilAndCursorState(next), now);
       }
       case "UNDO":
         return reduceUndo(baseState);
@@ -17270,9 +17271,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const magObj = hifzCtx.maghribPart || null;
       if (!magObj) return buildTarget(dawnObj, "Manzil", "manzil");
       const combinedObj = {
-        cumRanges: mergeCumRanges2([...dawnObj.cumRanges || [], ...magObj.cumRanges || []]),
+        cumRanges: mergeCumRanges([...dawnObj.cumRanges || [], ...magObj.cumRanges || []]),
         lineRanges: [...dawnObj.lineRanges || [], ...magObj.lineRanges || []],
-        ayahCumRanges: mergeCumRanges2([...dawnObj.ayahCumRanges || [], ...magObj.ayahCumRanges || []])
+        ayahCumRanges: mergeCumRanges([...dawnObj.ayahCumRanges || [], ...magObj.ayahCumRanges || []])
       };
       const res = buildTarget(combinedObj, "Manzil", "manzil_all");
       if (!res) return null;
@@ -18426,7 +18427,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       var hifzModeToggleBtnEl = document.getElementById("hifzModeToggleBtn");
       if (hifzModeToggleBtnEl) {
         hifzModeToggleBtnEl.addEventListener("click", () => {
-          const nextState = store.dispatch({ type: "TOGGLE_HIFZ_MODE" });
+          const nextState = store.dispatch({ type: "TOGGLE_HIFZ_MODE", now: /* @__PURE__ */ new Date() });
           showDrawerToast(nextState.hifzEnabled ? "MODE HAFALAN" : "MODE BACAAN");
         });
       }

@@ -8,7 +8,7 @@ import { normalizeTargetRange, normalizeTargetConfig, deriveActiveFrontier, desc
 import { getSabqiUnits, graduateAgedSabqiUnits, finalizeTargetJuzGraduationIfDrained } from '../domain/sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
-import { syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
+import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
 
 export function pushUndo(undoStack, action) {
   if (!action || typeof action !== 'object') return Array.isArray(undoStack) ? undoStack : [];
@@ -1134,6 +1134,7 @@ export function reduce(state, action) {
     }
 
     case 'TOGGLE_HIFZ_MODE': {
+      const now = action.now || new Date();
       const nextEnabled = !baseState.hifzEnabled;
       let nextTimers = clearPrimaryHifzTimersFrom(baseState.blockTimers);
       delete nextTimers.primary_hifz;
@@ -1166,7 +1167,7 @@ export function reduce(state, action) {
         delete nextTimers.lv_maghrib_manzil;
         delete nextTimers.hv_maghrib_manzil;
       }
-      return syncManzilAndCursorState(next);
+      return reconcileGateLogged(syncManzilAndCursorState(next), now);
     }
 
     case 'UNDO':

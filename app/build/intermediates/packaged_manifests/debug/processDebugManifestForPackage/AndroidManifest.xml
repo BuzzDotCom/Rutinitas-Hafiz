@@ -38,7 +38,6 @@
         android:label="Rutinitas Debug"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:testOnly="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" >
         <activity
