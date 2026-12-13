@@ -4480,8 +4480,12 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.click('btnShowManzilList');
-  assert.ok(h.el('hifzCorpusListBox').children[0].textContent.includes('Halaman 1'));
-  assert.ok(h.el('hifzCorpusListBox').children[0].textContent.includes('Halaman 2'));
+  const partOnlyCard = h.el('hifzCorpusListBox').children[0];
+  assert.ok(partOnlyCard.querySelector('.hv-row-top').textContent.includes('HALAMAN PARSIAL 1–2 (2 PARSIAL)'));
+  const partOnlyRows = partOnlyCard.querySelectorAll('.hv-span-row');
+  assert.strictEqual(partOnlyRows.length, 2);
+  assert.strictEqual(partOnlyRows[0].querySelector('.hv-span-pages').textContent, 'Hal. 1 Baris 2 → Hal. 1 Baris 5');
+  assert.strictEqual(partOnlyRows[1].querySelector('.hv-span-pages').textContent, 'Hal. 2 Baris 3 → Hal. 2 Baris 4');
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -4497,8 +4501,12 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.click('btnShowManzilList');
-  assert.ok(h.el('hifzCorpusListBox').children[0].textContent.includes('HALAMAN 2'));
-  assert.ok(h.el('hifzCorpusListBox').children[0].textContent.includes('halaman 1 (Baris 2–4) & halaman 3 (Baris 1–4)'));
+  const mergedGapCard = h.el('hifzCorpusListBox').children[0];
+  assert.ok(mergedGapCard.querySelector('.hv-row-top').textContent.includes('HALAMAN 2 + PARSIAL 1 & 3 (1 HAL. + 2 PARSIAL)'));
+  const mergedGapRows = mergedGapCard.querySelectorAll('.hv-span-row');
+  assert.strictEqual(mergedGapRows.length, 2);
+  assert.strictEqual(mergedGapRows[0].querySelector('.hv-span-pages').textContent, 'Hal. 1 Baris 2 → Hal. 1 Baris 4');
+  assert.strictEqual(mergedGapRows[1].querySelector('.hv-span-pages').textContent, 'Hal. 2 Baris 1 → Hal. 3 Baris 4');
 
   h.engine.resetState({
     schemaVersion: 10,
@@ -10699,6 +10707,197 @@ test('74. [REGRESI BUG-4 ROLLOVER reconcileGateLogged, TOGGLE_FREEZE, TRANSISI F
   assert.strictEqual(rxPartOnly.steps[0].hasManzilTarget, true);
   assert.strictEqual(rxPartOnly.steps[0].startText, 'Hal. 1 Baris 2');
   assert.strictEqual(rxPartOnly.steps[0].finishText, 'Hal. 1 Baris 5');
+});
+
+test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz (Hal. 97+98 & 582–590), Merge Parsial Awal (Hal. 2,4,5,6 + 7–16), 3+ Juz/Halaman Bersama 293, serta Fase 3 & Fase 4', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  const stripJuz = (s) => String(s || '').replace(/^Juz\s+\d+\s*·\s*/i, '');
+
+  // 1 & 2. Replikasi persis skenario dua screenshot:
+  // Hal. 2 (B.3–6), Hal. 4 (B.1–8), Hal. 5 (B.1–8), Hal. 6 (B.5–15), Hal. 7–97 penuh, Hal. 98 (B.1–4), priorJuzList: [30]
+  // -> 114 halaman penuh (91 + 23) = 12 hari siklus; Hari 1/12 = Hal. 7–16 + parsial 2, 4, 5, 6; Hari 10/12 = Hal. 97 & 582–590 + parsial 98.
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [30],
+    lvPace: 10,
+    lvMaghribEnabled: false,
+    manzilCursor: { kind: 'page', value: 97 },
+    sabaqMode: 'one_page',
+    memorizedUnits: [
+      tLineUnit(h, 2, 3, 2, 6, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 4, 1, 4, 8, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 5, 1, 5, 8, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 6, 5, 6, 15, 'manzil', 7, 'half_page'),
+      tFullPages(h, 7, 97, 'manzil', 7),
+      tLineUnit(h, 98, 1, 98, 4, 'manzil', 7, 'quarter_page'),
+      ...[99, 100, 101, 102, 103, 104, 105].map((p, i) => tFullPages(h, p, p, 'sabqi', 6 - i))
+    ]
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('btnShowManzilList');
+
+  const cards = h.el('hifzCorpusListBox').children;
+  assert.strictEqual(cards.length, 12);
+
+  // Screenshot 2: Hari 1/12 — parsial Hal. 6 B.5–15 wajib bergabung dengan Hal. 7–16 menjadi Hal. 6 Baris 5 → Hal. 16 Baris 15
+  const day1Card = cards[0];
+  const day1Top = day1Card.querySelector('.hv-row-top').textContent;
+  assert.ok(day1Top.includes('SIKLUS HARI 1/12 · JUZ 1'));
+  assert.ok(day1Top.includes('HALAMAN 7–16 + PARSIAL 2 & 4–6 (10 HAL. + 4 PARSIAL)'));
+  assert.strictEqual(day1Card.textContent.includes('+ halaman 2'), false);
+  const day1Spans = day1Card.querySelectorAll('.hv-span-row');
+  assert.strictEqual(day1Spans.length, 4);
+  assert.strictEqual(day1Spans[0].querySelector('.hv-span-pages').textContent, 'Hal. 2 Baris 3 → Hal. 2 Baris 6');
+  assert.strictEqual(day1Spans[1].querySelector('.hv-span-pages').textContent, 'Hal. 4 Baris 1 → Hal. 4 Baris 8');
+  assert.strictEqual(day1Spans[2].querySelector('.hv-span-pages').textContent, 'Hal. 5 Baris 1 → Hal. 5 Baris 8');
+  assert.strictEqual(day1Spans[3].querySelector('.hv-span-pages').textContent, 'Hal. 6 Baris 5 → Hal. 16 Baris 15');
+  const b6Start = h.ctx.formatPageLineBoundary(6, 5, true);
+  const b16End = h.ctx.formatPageLineBoundary(16, 15, false);
+  assert.strictEqual(
+    day1Spans[3].querySelector('.hv-span-ayah').textContent,
+    `${stripJuz(b6Start.secondary)} → ${stripJuz(b16End.secondary)}`
+  );
+
+  // Screenshot 1: Hari 10/12 — dua rentang terpisah (Hal. 97–98 B.4 & Hal. 582–590) tanpa bug "An-Nisa' → Al-Buruj"
+  const day10Card = cards[9];
+  assert.ok(day10Card.classList.contains('is-current-hv'));
+  const day10Top = day10Card.querySelector('.hv-row-top').textContent;
+  assert.ok(day10Top.includes('SIKLUS HARI 10/12 · JUZ 5 & 30 · HARI INI'));
+  assert.ok(day10Top.includes('HALAMAN 97 & 582–590 + PARSIAL 98 (10 HAL. + 1 PARSIAL)'));
+  assert.strictEqual(day10Card.textContent.includes("An-Nisa' → Al-Buruj"), false);
+  assert.strictEqual(day10Card.textContent.includes('+ halaman 98'), false);
+  const day10Spans = day10Card.querySelectorAll('.hv-span-row');
+  assert.strictEqual(day10Spans.length, 2);
+  assert.strictEqual(day10Spans[0].querySelector('.hv-span-pages').textContent, 'Hal. 97 Baris 1 → Hal. 98 Baris 4');
+  assert.ok(day10Spans[0].querySelector('.hv-span-ayah').textContent.startsWith('Juz 5 · An-Nisa\' '));
+  assert.strictEqual(day10Spans[0].querySelector('.hv-span-ayah').textContent.includes('Al-Buruj'), false);
+  assert.strictEqual(day10Spans[1].querySelector('.hv-span-pages').textContent, 'Hal. 582 Baris 1 → Hal. 590 Baris 15');
+  assert.strictEqual(day10Spans[1].querySelector('.hv-span-ayah').textContent, "Juz 30 · An-Naba' 1 → Al-Buruj 22");
+
+  // 3a. 3+ Juz berbeda dalam 1 hari siklus (Juz 1, Juz 2, dan Juz 30 -> "JUZ 1, 2 & 30")
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [30],
+    lvPace: 10,
+    manzilCursor: { kind: 'page', value: 17 },
+    sabaqMode: 'one_page',
+    targetRange: tCustomRange(h, 17, 30),
+    memorizedUnits: [
+      tFullPages(h, 17, 22, 'manzil', 7),
+      tFullPages(h, 23, 23, 'sabqi', 0)
+    ]
+  });
+  h.engine.syncSettingsDrawerUI();
+  const multiJuzCard = h.el('hifzCorpusListBox').children[0];
+  assert.ok(multiJuzCard.querySelector('.hv-row-top').textContent.includes('SIKLUS HARI 1/3 · JUZ 1, 2 & 30 · HARI INI'));
+  const multiJuzSpans = multiJuzCard.querySelectorAll('.hv-span-row');
+  assert.strictEqual(multiJuzSpans.length, 2);
+  assert.strictEqual(multiJuzSpans[0].querySelector('.hv-span-pages').textContent, 'Hal. 17 Baris 1 → Hal. 22 Baris 15');
+  assert.ok(multiJuzSpans[0].querySelector('.hv-span-ayah').textContent.includes('Juz 1 · '));
+  assert.ok(multiJuzSpans[0].querySelector('.hv-span-ayah').textContent.includes('→ Juz 2 · '));
+  assert.strictEqual(multiJuzSpans[1].querySelector('.hv-span-pages').textContent, 'Hal. 582 Baris 1 → Hal. 585 Baris 15');
+  assert.ok(multiJuzSpans[1].querySelector('.hv-span-ayah').textContent.startsWith('Juz 30 · '));
+
+  // 3b. Akurasi surah pada halaman bersama (Hal. 293 dimulai dari Al-Isra' sebelum Al-Kahf, Hal. 604 Al-Ikhlas → An-Nas)
+  if (typeof h.ctx.getSurahRangeForPages === 'function') {
+    assert.strictEqual(h.ctx.getSurahRangeForPages(293, 293), "Al-Isra' → Al-Kahf");
+    assert.strictEqual(h.ctx.getSurahRangeForPages(293, 301), "Al-Isra' → Al-Kahf");
+    assert.strictEqual(h.ctx.getSurahRangeForPages(604, 604), 'Al-Ikhlas → An-Nas');
+  }
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [],
+    lvPace: 10,
+    manzilCursor: { kind: 'page', value: 293 },
+    sabaqMode: 'one_page',
+    targetRange: tCustomRange(h, 293, 304),
+    memorizedUnits: [
+      tFullPages(h, 293, 301, 'manzil', 7),
+      tFullPages(h, 302, 302, 'sabqi', 0)
+    ]
+  });
+  h.engine.syncSettingsDrawerUI();
+  const sharedCard = h.el('hifzCorpusListBox').children[0];
+  const sharedSpan = sharedCard.querySelectorAll('.hv-span-row')[0];
+  assert.strictEqual(sharedSpan.querySelector('.hv-span-pages').textContent, 'Hal. 293 Baris 1 → Hal. 301 Baris 15');
+  assert.ok(sharedSpan.querySelector('.hv-span-ayah').textContent.startsWith("Al-Isra' "));
+  assert.ok(sharedSpan.querySelector('.hv-span-ayah').textContent.endsWith('→ Al-Kahf 74'));
+
+  // 4. Fase 4 (> 7 Juz): tampilan DAFTAR MANZIL per-span & tanpa panah lintas celah pada Juz parsial
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [2, 3, 4, 5, 6, 7, 8, 9],
+    HighVolumeJuzPerDay: 1,
+    manzilCursor: { kind: 'juz', value: 1 },
+    sabaqMode: 'one_page',
+    memorizedUnits: [
+      tLineUnit(h, 2, 3, 2, 6, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 4, 1, 4, 8, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 5, 1, 5, 8, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 6, 5, 6, 15, 'manzil', 7, 'half_page'),
+      tFullPages(h, 7, 16, 'manzil', 7),
+      tFullPages(h, 18, 21, 'manzil', 7)
+    ]
+  });
+  h.engine.syncSettingsDrawerUI();
+  const hvCards = h.el('hifzCorpusListBox').children;
+  assert.strictEqual(hvCards.length, 9);
+
+  // Juz 1 parsial (celah di Hal. 17 + parsial awal bergabung Hal. 6 B.5–15 + Hal. 7–16)
+  const j1Card = hvCards[0];
+  assert.ok(j1Card.classList.contains('is-current-hv'));
+  const j1Top = j1Card.querySelector('.hv-row-top').textContent;
+  assert.ok(j1Top.includes('JUZ 1 · PARSIAL · HARI INI'));
+  assert.ok(j1Top.includes('HALAMAN 7–16 & 18–21 + PARSIAL 2 & 4–6 (14 HAL. + 4 PARSIAL)'));
+  assert.strictEqual(j1Card.textContent.includes('Al-Fatihah 1:1'), false);
+  const j1Spans = j1Card.querySelectorAll('.hv-span-row');
+  assert.strictEqual(j1Spans.length, 5);
+  assert.strictEqual(j1Spans[0].querySelector('.hv-span-pages').textContent, 'Hal. 2 Baris 3 → Hal. 2 Baris 6');
+  assert.strictEqual(j1Spans[1].querySelector('.hv-span-pages').textContent, 'Hal. 4 Baris 1 → Hal. 4 Baris 8');
+  assert.strictEqual(j1Spans[2].querySelector('.hv-span-pages').textContent, 'Hal. 5 Baris 1 → Hal. 5 Baris 8');
+  assert.strictEqual(j1Spans[3].querySelector('.hv-span-pages').textContent, 'Hal. 6 Baris 5 → Hal. 16 Baris 15');
+  assert.strictEqual(j1Spans[4].querySelector('.hv-span-pages').textContent, 'Hal. 18 Baris 1 → Hal. 21 Baris 15');
+  assert.strictEqual(j1Spans[4].querySelector('.hv-span-ayah').textContent, 'Al-Baqarah 113 → Al-Baqarah 141');
+
+  // Juz 2 lengkap
+  const j2Card = hvCards[1];
+  assert.ok(j2Card.querySelector('.hv-row-top').textContent.includes('JUZ 2'));
+  assert.ok(j2Card.querySelector('.hv-row-top').textContent.includes('HALAMAN 22–41 (20 HALAMAN)'));
+  const j2Spans = j2Card.querySelectorAll('.hv-span-row');
+  assert.strictEqual(j2Spans.length, 1);
+  assert.strictEqual(j2Spans[0].querySelector('.hv-span-pages').textContent, 'Hal. 22 Baris 1 → Hal. 41 Baris 15');
+  assert.strictEqual(j2Spans[0].querySelector('.hv-span-ayah').textContent, 'Al-Baqarah 2:142 → Al-Baqarah 2:252');
+
+  // Verifikasi getHighVolumeDailyRange tidak menarik panah lintas celah pada ayahRange
+  const rxHvP4 = h.engine.getPrescription(h.now());
+  assert.strictEqual(rxHvP4.hvRange.ayahRange.includes('Al-Fatihah 1:1'), false);
+  assert.ok(rxHvP4.hvRange.ayahRange.includes('halaman 2 · Baris 3–6'));
+  assert.ok(rxHvP4.hvRange.ayahRange.includes('Al-Baqarah 2:38 → Al-Baqarah 2:105'));
+  assert.ok(rxHvP4.hvRange.ayahRange.includes('Al-Baqarah 2:113 → Al-Baqarah 2:141'));
+
+  // Fase 4 dengan halaman bersama 293 pada Juz 15 parsial
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
+    HighVolumeJuzPerDay: 1,
+    manzilCursor: { kind: 'juz', value: 15 },
+    sabaqMode: 'one_page',
+    memorizedUnits: [tFullPages(h, 293, 301, 'manzil', 7)]
+  });
+  h.engine.syncSettingsDrawerUI();
+  const hvSharedRoster = h.ctx.getHighVolumeMemorizedJuzList([293, 294, 295, 296, 297, 298, 299, 300, 301], null, [1, 2, 3, 4, 5, 6, 7, 8]);
+  const j15Roster = hvSharedRoster.find((j) => j.juz === 15);
+  assert.strictEqual(j15Roster.start, "Al-Isra' 17:105");
+  assert.strictEqual(j15Roster.end, "Al-Kahf 18:74");
+  const j15Card = h.el('hifzCorpusListBox').children[8];
+  assert.ok(j15Card.querySelector('.hv-row-top').textContent.includes('JUZ 15 · PARSIAL · HARI INI'));
+  assert.ok(j15Card.querySelector('.hv-span-ayah').textContent.startsWith("Al-Isra' "));
+  assert.ok(j15Card.querySelector('.hv-span-ayah').textContent.endsWith('→ Al-Kahf 74'));
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
