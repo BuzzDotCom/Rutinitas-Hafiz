@@ -191,17 +191,14 @@
   <div id="settingsOverlay" class="settings-overlay hidden">
     <div id="settingsSheetModal" class="settings-modal">
       <div class="modal-header">
-        <div>
-          <h2 class="modal-title">Pengaturan &amp; Jadwal</h2>
-          <p id="settingsDateMeta" class="modal-subtitle">JUMAT, 20 NOVEMBER 2026 · &lt; 7 JUZ · HARI 1/1</p>
-        </div>
+        <h2 id="settingsModalTitle" class="modal-title">Jadwal Harian</h2>
+        <button id="openHelpManualBtn" type="button" class="help-circle-btn" aria-label="Panduan Aplikasi" aria-haspopup="dialog" aria-expanded="false">?</button>
       </div>
 
       <div class="drawer-scroll" id="drawerScrollBody">
 
         <!-- KATEGORI 1: JADWAL HARIAN, EDITOR AKTIVITAS & PROFIL 1-3 -->
         <section class="protocol-cat-panel" data-cat-panel="schedule">
-          <div class="cat-section-kicker">01 · Jadwal Harian</div>
 
           <div class="section-stack">
             <div class="section-header-inline">
@@ -261,7 +258,6 @@
 
         <!-- KATEGORI 2: HAFALAN -->
         <section class="protocol-cat-panel hidden" data-cat-panel="hifz">
-          <div class="cat-section-kicker">02 · Pengaturan Hafalan</div>
 
           <!-- 0. Sakelar Mode Bacaan dan Mode Hafalan -->
           <div id="hifzModeSection">
@@ -473,7 +469,6 @@
 
         <!-- KATEGORI 3: SHALAT & JANGKAR WAKTU -->
         <section class="protocol-cat-panel hidden" data-cat-panel="prayer">
-          <div class="cat-section-kicker">03 · Sumber Waktu Shalat, GPS &amp; Jeda Subuh</div>
 
           <div>
             <label for="selPrayerSource" class="field-label">Sumber Waktu Shalat</label>
@@ -540,7 +535,6 @@
 
         <!-- KATEGORI 4: SISTEM, ALARM & CADANGAN -->
         <section class="protocol-cat-panel hidden" data-cat-panel="system">
-          <div class="cat-section-kicker">04 · Tampilan &amp; Pengaturan</div>
 
           <div class="utility-stack">
             <div class="surface-setting-card">
@@ -747,6 +741,25 @@
       <div class="grid-2 editor-actions-row">
         <button type="button" id="cancelUnifiedBlockBtn" class="opt-btn-sm">BATAL</button>
         <button type="button" id="saveUnifiedBlockBtn" class="opt-btn-sm selected">SIMPAN AKTIVITAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANDUAN PENGGUNA APLIKASI (4 BUKU) -->
+  <div id="helpManualOverlay" class="confirm-overlay help-manual-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpManualHeading" aria-hidden="true">
+    <div id="helpManualModal" class="confirm-modal help-manual-modal">
+      <div class="help-manual-header">
+        <h2 id="helpManualHeading" class="confirm-title">Panduan Aplikasi</h2>
+        <button id="closeHelpManualBtn" type="button" class="close-btn" aria-label="Tutup panduan">✕</button>
+      </div>
+      <div id="helpBookTabs" class="help-book-tabs" role="tablist" aria-label="Pilih buku panduan">
+        <button type="button" class="help-book-tab is-active" data-help-book="hafalan" role="tab" aria-selected="true">Hafalan</button>
+        <button type="button" class="help-book-tab" data-help-book="jadwal" role="tab" aria-selected="false">Jadwal</button>
+        <button type="button" class="help-book-tab" data-help-book="quran" role="tab" aria-selected="false">Al-Qur'an</button>
+        <button type="button" class="help-book-tab" data-help-book="cadangan" role="tab" aria-selected="false">Cadangan</button>
+      </div>
+      <div id="helpManualScroll" class="help-manual-scroll" tabindex="0">
+        <div id="helpChaptersList" class="help-chapters-list"></div>
       </div>
     </div>
   </div>

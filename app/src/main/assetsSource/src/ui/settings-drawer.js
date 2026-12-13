@@ -1,4 +1,4 @@
-import { getLocalDateString, escapeHtml } from '../lib/time.js';
+import { escapeHtml } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getJuzNumberForSurahAyah, getPageEdgeAyah } from '../data/mushaf.js';
 import { store, uiState, uiStore } from '../state/store.js';
@@ -12,10 +12,16 @@ import { dom } from './dom-refs.js';
 import { syncAndroidSurfacePreferences } from '../platform/android-bridge.js';
 import { firedAlarmKeys } from '../platform/alarm-wakelock.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
+import { closeHelpManual } from './help-manual.js';
 import { getRenderMinuteKey } from './home-renderer.js';
 import { lastSyncedScheduleKey, unifiedEditorAnchorType, closeUnifiedBlockEditor, renderUnifiedScheduleTab } from './schedule-editor.js';
 
-export let lastSyncedMetaDate = '';
+const SETTINGS_TAB_TITLES = {
+  schedule: 'Jadwal Harian',
+  hifz: 'Pengaturan Hafalan',
+  prayer: 'Waktu Shalat',
+  system: 'Sistem & Tampilan'
+};
 
 export let toastTimeout = null;
 
@@ -71,6 +77,9 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   uiStore.patch({ activeSettingsCategory: valid.includes(cat) ? cat : 'schedule' });
   const categoryChanged = prevCategory !== uiState.activeSettingsCategory;
   if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
+  if (dom.settingsModalTitle) {
+    dom.settingsModalTitle.textContent = SETTINGS_TAB_TITLES[uiState.activeSettingsCategory] || SETTINGS_TAB_TITLES.schedule;
+  }
   document.querySelectorAll('.protocol-cat-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.dataset.catPanel !== uiState.activeSettingsCategory);
   });
@@ -289,12 +298,9 @@ export function syncSettingsDrawerUI(opts = {}) {
   const activeOnly = Boolean(opts && opts.activeOnly);
   const now = new Date();
   if (!activeOnly) uiStore.markSettingsPanelsDirty();
-  const todayDateStr = getLocalDateString(now);
-  if (lastSyncedMetaDate !== todayDateStr) uiStore.markSettingsPanelsDirty();
 
   const targetCat = uiState.activeSettingsCategory;
   const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}`;
-  const needMeta = uiState.dirtySettingsPanels._meta;
   const needSchedule = (!activeOnly || targetCat === 'schedule') && (uiState.dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
   const needHifz = !activeOnly || (targetCat === 'hifz' && uiState.dirtySettingsPanels.hifz);
   const needPrayer = !activeOnly || (targetCat === 'prayer' && uiState.dirtySettingsPanels.prayer);
@@ -303,14 +309,14 @@ export function syncSettingsDrawerUI(opts = {}) {
   if (!(opts && opts.skipCategorySync)) {
     setSettingsCategory(uiState.activeSettingsCategory, false, { skipNavSync: true, skipLazySync: true });
   }
-  if (!needMeta && !needSchedule && !needHifz && !needPrayer && !needSystem) return;
+  if (!needSchedule && !needHifz && !needPrayer && !needSystem) return;
 
   const scrollEl = dom.drawerScrollBody;
   const prevScrollTop = (scrollEl && !(opts && opts.resetScroll)) ? scrollEl.scrollTop : 0;
   let schedule = null;
   if (needSchedule && uiState.selectedScheduleDay === now.getDay()) {
     schedule = buildDailySchedule(state, now);
-  } else if (needMeta || needHifz || needPrayer) {
+  } else if (needHifz || needPrayer) {
     const prayerTimes = getActivePrayerTimes(state, now);
     schedule = {
       prayerTimes,
@@ -319,21 +325,6 @@ export function syncSettingsDrawerUI(opts = {}) {
   }
 
   const isHifzActive = Boolean(state && state.hifzEnabled);
-
-  if (needMeta && schedule) {
-    const dayNames = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
-    const monthNames = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
-    if (isHifzActive) {
-      const pMeta = schedule.hifz.phase;
-      const catShortMeta = pMeta === 4 ? '> 7 JUZ' : '< 7 JUZ';
-      const hvTag = pMeta === 4 ? ` · ${hvPace(state)} JUZ/HARI` : '';
-      dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · ${catShortMeta} · HARI ${schedule.hifz.displayDay}/${schedule.hifz.maxDays}${hvTag}`;
-    } else {
-      dom.settingsDateMeta.textContent = `${dayNames[now.getDay()]}, ${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()} · MODE BACAAN`;
-    }
-    uiState.dirtySettingsPanels._meta = false;
-    lastSyncedMetaDate = todayDateStr;
-  }
 
   if (needHifz) {
     const p = schedule.hifz.phase;
@@ -700,6 +691,7 @@ export function openJuzSwitchConfirmModal(curFrontier, nextJuz, sabqiCount) {
 
 export function closeSettingsDrawer(opts = {}) {
   commitPendingSettingsInputs();
+  closeHelpManual();
   closeJuzSwitchConfirmModal(true);
   closeUnifiedBlockEditor();
   if (typeof clearDrawerToast === 'function') clearDrawerToast();

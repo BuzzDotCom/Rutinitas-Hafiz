@@ -320,7 +320,7 @@
       flex-direction: column;
       justify-content: flex-start;
       align-items: center;
-      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-top: max(0.9rem, env(safe-area-inset-top));
     }
 
     .settings-modal {
@@ -331,7 +331,7 @@
       border: none;
       border-radius: 0;
       box-shadow: none;
-      padding: 0.4rem 1.25rem calc(5.8rem + env(safe-area-inset-bottom));
+      padding: 0 1.25rem calc(5.8rem + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       transition: none;
@@ -339,8 +339,274 @@
     }
 
     .modal-header {
-      padding-bottom: 0.75rem;
+      padding: 0.4rem 0 0.85rem;
       border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .help-circle-btn {
+      width: 1.45rem;
+      height: 1.45rem;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      box-shadow: 0 2px 6px var(--accent-shadow);
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .help-circle-btn::after {
+      content: '';
+      position: absolute;
+      inset: -0.45rem;
+    }
+
+    .help-circle-btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .help-circle-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Modal Panduan Pengguna (Hampir Layar Penuh) */
+    .confirm-overlay.help-manual-overlay {
+      z-index: 75;
+      padding: max(0.55rem, env(safe-area-inset-top)) 0.55rem max(0.55rem, env(safe-area-inset-bottom));
+    }
+
+    .help-manual-modal {
+      max-width: var(--sheet-max);
+      height: min(94dvh, 100%);
+      max-height: 94dvh;
+      padding: 0;
+      gap: 0;
+      background-color: var(--bg-pure);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+    }
+
+    .help-manual-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem 0.65rem;
+      background-color: var(--bg-surface);
+      flex-shrink: 0;
+    }
+
+    .help-book-tabs {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.88fr) minmax(0, 1.12fr) minmax(0, 1.1fr);
+      gap: 0.28rem;
+      padding: 0.25rem 0.75rem 0.7rem;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .help-book-tab {
+      min-height: 36px;
+      padding: 0.32rem 0.2rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: clamp(0.64rem, 2.75vw, 0.76rem);
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .help-book-tab:hover:not(.is-active) {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .help-book-tab.is-active {
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+      box-shadow: 0 2px 6px var(--accent-shadow);
+    }
+
+    .help-manual-scroll {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0.85rem 0.9rem calc(1.1rem + env(safe-area-inset-bottom));
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
+    }
+
+    .help-manual-scroll::-webkit-scrollbar { width: 4px; }
+    .help-manual-scroll::-webkit-scrollbar-track { background: transparent; }
+    .help-manual-scroll::-webkit-scrollbar-thumb {
+      background: var(--border-mid);
+      border-radius: 9999px;
+    }
+
+    .help-chapters-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .help-chapter-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+    }
+
+    .help-chapter-card.is-open {
+      border-color: var(--border-mid);
+    }
+
+    .help-chapter-trigger {
+      width: 100%;
+      padding: 0.8rem 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      text-align: left;
+      background-color: transparent;
+      transition: background-color 0.14s ease;
+    }
+
+    .help-chapter-trigger:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .help-chapter-trigger.is-open .cselect-chevron {
+      transform: rotate(180deg);
+      color: var(--accent-text);
+    }
+
+    .help-chapter-head {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.16rem;
+    }
+
+    .help-chapter-title {
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+      overflow-wrap: break-word;
+    }
+
+    .help-chapter-trigger.is-open .help-chapter-title {
+      color: var(--accent-text);
+    }
+
+    .help-chapter-sub {
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .help-chapter-body {
+      padding: 0.78rem 0.9rem 0.92rem;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 0.58rem;
+    }
+
+    .help-p {
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .help-p strong,
+    .help-list li strong,
+    .help-example-list li strong,
+    .help-note strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .help-list {
+      padding-left: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+      font-size: 0.79rem;
+      line-height: 1.56;
+      color: var(--text-secondary);
+    }
+
+    .help-example {
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--accent-border);
+      background-color: var(--accent-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .help-example-title {
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent-text);
+    }
+
+    .help-example-text,
+    .help-example-list {
+      font-size: 0.77rem;
+      line-height: 1.55;
+      color: var(--text-primary);
+    }
+
+    .help-example-list {
+      padding-left: 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.26rem;
+    }
+
+    .help-note {
+      padding: 0.6rem 0.78rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-subtle);
+      font-size: 0.76rem;
+      line-height: 1.52;
+      color: var(--text-secondary);
     }
 
     .grid-7-compact {
@@ -492,7 +758,8 @@
     }
 
     @media (max-width: 380px) {
-      body {
+      body,
+      .settings-modal {
         padding-left: 1rem;
         padding-right: 1rem;
       }

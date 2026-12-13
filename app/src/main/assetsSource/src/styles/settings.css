@@ -33,15 +33,21 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding-bottom: 0.85rem;
+      padding: 0.4rem 0 0.85rem;
       flex-shrink: 0;
     }
 
     .modal-title {
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
       letter-spacing: -0.02em;
-      color: var(--text-primary);
+      line-height: 1.4;
+      color: var(--accent-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .modal-subtitle {
@@ -107,17 +113,7 @@
     }
     .protocol-cat-panel.hidden { display: none !important; }
 
-    /* Tajuk Bagian Editorial Halus */
-    .cat-section-kicker {
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      line-height: 1.35;
-      color: var(--accent-text);
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--border-hairline);
-    }
+
 
     .field-label {
       display: block;

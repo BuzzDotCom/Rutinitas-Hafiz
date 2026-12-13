@@ -1107,11 +1107,14 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint',
     'blockWindow', 'subStepTime', 'detachedSabaqTitle', 'presetBandungBtn',
     'openScheduleSheetBtn', 'scheduleHandleSummary', 'sheetDragZone',
-    'closeSettingsBtn', 'protocolCatBar', 'unifiedDayGroup'
+    'closeSettingsBtn', 'protocolCatBar', 'unifiedDayGroup', 'settingsDateMeta'
   ]) {
     assert.strictEqual(htmlIds.includes(remId), false, `Elemen terhapus #${remId} masih ada di HTML`);
   }
   for (const reqId of [
+    'settingsModalTitle', 'openHelpManualBtn',
+    'helpManualOverlay', 'helpManualModal', 'closeHelpManualBtn',
+    'helpBookTabs', 'helpManualScroll', 'helpChaptersList',
     'scheduleWarnBanner', 'scheduleWarnText', 'scheduleWarnActionText', 'prayerReadOnlyPills',
     'subStepStartFinish', 'subStepStartVal', 'subStepStartSub',
     'subStepFinishVal', 'subStepFinishSub', 'subStepNote',
@@ -1153,6 +1156,13 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   }
   assert.ok(h.document.querySelectorAll('.cselect-trigger').length >= 5);
 
+  assert.strictEqual(h.document.querySelectorAll('.cat-section-kicker').length, 0);
+  const expectedTabTitles = {
+    schedule: 'Jadwal Harian',
+    hifz: 'Pengaturan Hafalan',
+    prayer: 'Waktu Shalat',
+    system: 'Sistem & Tampilan'
+  };
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
   for (const cat of ['schedule', 'hifz', 'prayer', 'system']) {
@@ -1162,6 +1172,8 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     const visiblePanels = h.document.querySelectorAll('.protocol-cat-panel').filter((p) => !p.classList.contains('hidden'));
     assert.strictEqual(visiblePanels.length, 1);
     assert.strictEqual(visiblePanels[0].dataset.catPanel, cat);
+    assert.strictEqual(h.el('settingsModalTitle').textContent, expectedTabTitles[cat]);
+    assert.strictEqual(h.el('openHelpManualBtn').textContent.trim(), '?');
   }
 
   h.setInput('themePreferenceSelect', 'dark');
@@ -7286,10 +7298,11 @@ test('56. [AUDIT PROGRESI MENYELURUH] Matriks 16 Kombinasi Subuh x Maghrib x Sab
     priorJuzList: [1]
   });
   hUi.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-  assert.ok(hUi.el('settingsDateMeta').textContent.includes('16 NOVEMBER 2026'));
+  assert.strictEqual(hUi.el('settingsDateMeta'), undefined);
+  assert.strictEqual(hUi.el('settingsModalTitle').textContent, 'Jadwal Harian');
+  assert.strictEqual(hUi.el('openHelpManualBtn').textContent, '?');
   assert.ok(hUi.el('vizDayLabel').textContent.includes('SENIN (HARI INI)'));
   hUi.setNow('2026-11-17T08:00:00+07:00');
-  assert.ok(hUi.el('settingsDateMeta').textContent.includes('17 NOVEMBER 2026'));
   assert.strictEqual(hUi.el('vizDayLabel').textContent.includes('(HARI INI)'), false);
 
   hUi.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
@@ -11052,6 +11065,159 @@ test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz
   assert.ok(j15Card.querySelector('.hv-row-top').textContent.includes('JUZ 15 · PARSIAL · HARI INI'));
   assert.ok(j15Card.querySelector('.hv-span-ayah').textContent.startsWith("Al-Isra' "));
   assert.ok(j15Card.querySelector('.hv-span-ayah').textContent.endsWith('→ Al-Kahf 74'));
+});
+
+test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Ketiadaan ? di Pembaca Qur\'an, 4 Buku Kontekstual, Bab Akordeon, Escape/Backdrop & Audit Bebas Jargon', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+
+  // 1. Pastikan tidak ada tombol '?' di dalam #quranReader
+  const quranButtons = h.el('quranReader').querySelectorAll('button');
+  assert.strictEqual(quranButtons.some((b) => b.textContent.includes('?')), false);
+  assert.strictEqual(h.el('quranReader').querySelectorAll('#openHelpManualBtn, .help-circle-btn').length, 0);
+
+  // 2. Pastikan CSS .modal-header dan .shell-header selaras serta aturan judul 1-baris hijau berlaku
+  const shellHeaderCss = htmlSource.match(/\.shell-header\s*\{[\s\S]*?\}/);
+  const modalHeaderCssBlocks = htmlSource.match(/(?:^|\n)\s*\.modal-header\s*\{[\s\S]*?\}/g) || [];
+  assert.ok(shellHeaderCss && /padding:\s*0\.4rem\s+0\s+0\.85rem/i.test(shellHeaderCss[0]));
+  assert.ok(modalHeaderCssBlocks.length >= 2);
+  assert.ok(/padding:\s*0\.4rem\s+0\s+0\.85rem/i.test(modalHeaderCssBlocks[modalHeaderCssBlocks.length - 1]));
+  const modalTitleCss = htmlSource.match(/(?:^|\n)\s*\.modal-title\s*\{[\s\S]*?\}/);
+  assert.ok(modalTitleCss && /color:\s*var\(--accent-text\)/i.test(modalTitleCss[0]) && /white-space:\s*nowrap/i.test(modalTitleCss[0]));
+  assert.strictEqual(h.document.querySelectorAll('.cat-section-kicker').length, 0);
+
+  // 3. Pemetaan pembukaan Buku Panduan dari keempat tab Pengaturan + penutupan via ✕, backdrop, dan Escape
+  const tabExpectations = [
+    ['schedule', 'Jadwal Harian', 'jadwal', 'backdrop'],
+    ['hifz', 'Pengaturan Hafalan', 'hafalan', 'close'],
+    ['prayer', 'Waktu Shalat', 'jadwal', 'escape'],
+    ['system', 'Sistem & Tampilan', 'cadangan', 'close']
+  ];
+
+  for (const [tab, expectedHeaderTitle, expectedBook, dismissMode] of tabExpectations) {
+    h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === tab);
+    assert.strictEqual(h.el('settingsModalTitle').textContent, expectedHeaderTitle);
+    assert.strictEqual(h.el('openHelpManualBtn').closest('.modal-header') !== null, true);
+
+    h.click('openHelpManualBtn');
+    assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), false);
+    assert.strictEqual(h.el('openHelpManualBtn').getAttribute('aria-expanded'), 'true');
+
+    const tabs = h.el('helpBookTabs').querySelectorAll('.help-book-tab');
+    assert.strictEqual(tabs.length, 4);
+    const activeTabs = tabs.filter((t) => t.classList.contains('is-active'));
+    assert.strictEqual(activeTabs.length, 1);
+    assert.strictEqual(activeTabs[0].dataset.helpBook, expectedBook);
+    assert.strictEqual(activeTabs[0].getAttribute('aria-selected'), 'true');
+
+    if (dismissMode === 'close') {
+      h.click('closeHelpManualBtn');
+    } else if (dismissMode === 'backdrop') {
+      h.el('helpManualModal').click();
+      assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), false);
+      h.el('helpManualOverlay').click();
+    } else {
+      h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
+    }
+    assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), true);
+    assert.strictEqual(h.el('openHelpManualBtn').getAttribute('aria-expanded'), 'false');
+  }
+
+  // 4. Prioritas Escape & penutupan popover lain saat membuka Panduan
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('manzilDropdownToggleBtn');
+  h.click('priorJuzDropdownBtn');
+  assert.strictEqual(h.el('priorJuzPopover').classList.contains('hidden'), false);
+  h.click('openHelpManualBtn');
+  assert.strictEqual(h.el('priorJuzPopover').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), false);
+
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
+
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+
+  // 5. Verifikasi semua 4 Buku, jumlah bab, akordeon (Bab 1 terbuka otomatis saat ganti buku), dan audit anti-jargon
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('openHelpManualBtn');
+
+  const expectedChapterCounts = {
+    hafalan: 8,
+    jadwal: 5,
+    quran: 3,
+    cadangan: 2
+  };
+  const forbiddenWordsRe = /\b(JSON|schema|state|localStorage|IndexedDB|DOM|timerKey|reducer|cursor|interval|payload|parse|string|array|fallback|snapshot|sync|WebView|overlay|token|hifzEnabled|manzilCursor|gatePassBtn|primary_hifz|after_block|skip_if_busy|startGated|sabqiPasses|quarter_page|lastTargetPage|undoStack)\b/i;
+  const skippedTopicsRe = /(Tes Suara Alarm|Tampil di Layar Kunci|Metode Hisab|Koordinat Manual|Ikuti perangkat|Setelan Notifikasi)/i;
+  const allManualText = [];
+
+  for (const [bookId, expCount] of Object.entries(expectedChapterCounts)) {
+    const tabBtn = h.el('helpBookTabs').querySelector(`.help-book-tab[data-help-book="${bookId}"]`);
+    h.el('helpManualScroll').scrollTop = 180;
+    tabBtn.click();
+    assert.strictEqual(h.el('helpManualScroll').scrollTop, 0);
+
+    const cards = h.el('helpChaptersList').querySelectorAll('.help-chapter-card');
+    assert.strictEqual(cards.length, expCount, `Jumlah bab salah pada buku ${bookId}`);
+
+    cards.forEach((card, idx) => {
+      const trig = card.querySelector('.help-chapter-trigger');
+      const body = card.querySelector('.help-chapter-body');
+      const title = card.querySelector('.help-chapter-title').textContent.trim();
+      const sub = card.querySelector('.help-chapter-sub').textContent.trim();
+
+      assert.ok(title.length > 5 && sub.length > 5);
+      assert.strictEqual(/^bab\s+\d+/i.test(title), false, `Judul tidak boleh memakai prefiks Bab X: ${title}`);
+      assert.strictEqual(trig.getAttribute('aria-expanded'), idx === 0 ? 'true' : 'false');
+      assert.strictEqual(body.classList.contains('hidden'), idx !== 0);
+
+      const fullCardText = `${title} ${sub} ${body.textContent}`;
+      assert.strictEqual(forbiddenWordsRe.test(fullCardText), false, `Istilah teknis ditemukan di ${bookId}: ${fullCardText.match(forbiddenWordsRe)}`);
+      assert.strictEqual(skippedTopicsRe.test(fullCardText), false, `Topik yang dilarang ditemukan di ${bookId}: ${fullCardText.match(skippedTopicsRe)}`);
+      allManualText.push(fullCardText);
+    });
+
+    if (cards.length > 1) {
+      const trig0 = cards[0].querySelector('.help-chapter-trigger');
+      const body0 = cards[0].querySelector('.help-chapter-body');
+      const trig1 = cards[1].querySelector('.help-chapter-trigger');
+      const body1 = cards[1].querySelector('.help-chapter-body');
+
+      trig1.click();
+      assert.strictEqual(trig1.getAttribute('aria-expanded'), 'true');
+      assert.strictEqual(body1.classList.contains('hidden'), false);
+
+      trig0.click();
+      assert.strictEqual(trig0.getAttribute('aria-expanded'), 'false');
+      assert.strictEqual(body0.classList.contains('hidden'), true);
+
+      trig1.click();
+      assert.strictEqual(trig1.getAttribute('aria-expanded'), 'false');
+      assert.strictEqual(body1.classList.contains('hidden'), true);
+    }
+  }
+
+  // Kembali ke buku Hafalan -> Bab 1 otomatis terbuka kembali dan Bab 2 tertutup
+  h.el('helpBookTabs').querySelector('.help-book-tab[data-help-book="hafalan"]').click();
+  const hafalanCards = h.el('helpChaptersList').querySelectorAll('.help-chapter-card');
+  assert.strictEqual(hafalanCards[0].querySelector('.help-chapter-body').classList.contains('hidden'), false);
+  assert.strictEqual(hafalanCards[1].querySelector('.help-chapter-body').classList.contains('hidden'), true);
+
+  const combinedText = allManualText.join('\n');
+  for (const requiredPhrase of [
+    'Sabaq', 'Sabqi', 'Manzil', '90 menit', '141 halaman',
+    '21:15', '22:00', 'Kanan', 'Kiri', 'h23',
+    'Disorot', 'Tidak disorot', 'Loncat kepada target', 'file cadangan'
+  ]) {
+    assert.ok(combinedText.includes(requiredPhrase), `Frasa wajib "${requiredPhrase}" tidak ditemukan di buku panduan`);
+  }
+
+  // 6. Penutupan pengaturan via bottom nav (home) juga memastikan #helpManualOverlay tertutup
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

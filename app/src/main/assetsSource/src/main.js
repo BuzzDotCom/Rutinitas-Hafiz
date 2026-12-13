@@ -19,6 +19,7 @@ import { applyThemePreference } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
+import { bindHelpManualEvents, openHelpManual, closeHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
@@ -38,6 +39,15 @@ setScheduleEditorUiCallbacks({
 setSettingsDrawerUiCallbacks({
   onSyncBottomNavPill: syncBottomNavPill
 });
+setHelpManualUiCallbacks({
+  onBeforeOpen: () => closePriorJuzPopover()
+});
+bindHelpManualEvents();
+if (dom.openHelpManualBtn) {
+  dom.openHelpManualBtn.addEventListener('click', () => {
+    openHelpManual(uiState.activeSettingsCategory);
+  });
+}
 
 /**
  * Clock-driven lifecycle sync: handles midnight rollover & start-gated alarm evaluation
@@ -230,6 +240,7 @@ document.addEventListener('keydown', (e) => {
     const customSelectPop = document.getElementById('customSelectPopover');
     if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
     if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return; }
+    if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return; }
     if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
     if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) { closeQuranReader(); return; }
     if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains('hidden')) { closeJuzSwitchConfirmModal(true); return; }
