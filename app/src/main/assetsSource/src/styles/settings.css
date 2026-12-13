@@ -1,4 +1,4 @@
-/* Drag-Up Bottom Sheet Pengaturan */
+/* Panel Pengaturan Terpadu */
     .settings-overlay {
       position: fixed;
       inset: 0;
@@ -1102,6 +1102,53 @@
     .hv-row-ayah {
       color: var(--text-primary);
       font-weight: 500;
+    }
+
+    /* Sub-baris bertumpuk per rentang berurutan di Daftar Manzil */
+    .hv-span-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-top: 0.15rem;
+    }
+
+    .hv-span-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0.38rem 0.55rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      min-width: 0;
+    }
+
+    .hv-row.is-current-hv .hv-span-row {
+      border-color: var(--accent-border);
+      background-color: var(--bg-pure);
+    }
+
+    .hv-span-pages {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.71rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .hv-span-ayah {
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text-secondary);
+      overflow-wrap: break-word;
+    }
+
+    .hv-row.is-current-hv .hv-span-ayah {
+      color: var(--text-primary);
     }
 
     .utility-stack {

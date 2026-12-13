@@ -1,9 +1,9 @@
 import { toMinutes, minutesToHHMM, formatStepDur } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
-import { QURAN_30_JUZ } from '../data/mushaf.js';
+import { QURAN_30_JUZ, getSurahByNumber, getPageEdgeAyah } from '../data/mushaf.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
 import { parsePriorJuzList, mergeCumRanges } from './interval-math.js';
-import { normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, buildLineGroupSpans, getPageLineCumRange, getPagesAndPartialsHighlight, getPagesAndPartialsCumRanges, createLinePartialSpan, makePageLineRanges, deriveActiveFrontier, getSabaqHighlight, getSabaqCumRanges, getSabaqTargetNote, describeCurrentSabaqUnit, getPartialStartLine, getPartialEndLine } from './sabaq-engine.js';
+import { normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, buildLineGroupSpans, getPageLineCumRange, getPagesAndPartialsHighlight, getPagesAndPartialsCumRanges, createLinePartialSpan, makePageLineRanges, deriveActiveFrontier, getSabaqHighlight, getSabaqCumRanges, getSabaqTargetNote, describeCurrentSabaqUnit, getPartialStartLine, getPartialEndLine } from './sabaq-engine.js';
 import { getSabqiUnits, getSabqiListHighlight, getSabqiListCumRanges, formatRolling7DaySabqi, getSabqiRangeSummary, projectManzilFromMemorizedUnits, getGraduatedFullPages } from './sabqi-engine.js';
 
 /**
@@ -301,25 +301,51 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
     if (fullPages.length) {
       const firstPg = fullPages[0];
       const lastPg = fullPages[fullPages.length - 1];
-      const isFullJuz = firstPg === startPg && lastPg >= endPg && fullPages.length === (endPg - startPg + 1) && jPartials.length === 0;
+      const hasGap = fullPages.length !== (lastPg - firstPg + 1);
+      const isFullJuz = firstPg === startPg && lastPg >= endPg && !hasGap && jPartials.length === 0;
+      const hasEarlierPartial = jPartials.some((ps) => ps.page < firstPg);
+      const hasLaterPartial = jPartials.some((ps) => ps.page > lastPg);
+      let startLabel = formatPhase4PageEdgeAyah(firstPg, 'start', jObj);
+      if (hasEarlierPartial) {
+        const firstPs = jPartials[0];
+        const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
+        startLabel = (firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine)
+          ? jObj.start
+          : formatPhase4AyahRef(firstRef.s, firstRef.a);
+      }
+      let endLabel = formatPhase4PageEdgeAyah(lastPg, 'end', jObj);
+      if (hasLaterPartial) {
+        const lastPs = jPartials[jPartials.length - 1];
+        const lastRef = lastPs.to || getBoundaryRefForPageLine(lastPs.page, getPartialEndLine(lastPs), false);
+        endLabel = (lastPs.page === endPg && getPartialEndLine(lastPs) >= getPageLineBounds(endPg).totalLines)
+          ? jObj.end
+          : formatPhase4AyahRef(lastRef.s, lastRef.a);
+      }
       roster.push({
         juz: jObj.juz,
         pages: groupPageRuns(fullPages),
         fullPagesList: fullPages,
-        start: firstPg === startPg ? jObj.start : `Halaman ${firstPg}`,
-        end: lastPg === endPg ? jObj.end : `Halaman ${lastPg}`,
+        start: startLabel,
+        end: endLabel,
+        hasGap,
         isPartial: !isFullJuz,
         partialSpans: jPartials,
         partialSpan: jPartials.length ? jPartials[jPartials.length - 1] : undefined
       });
     } else if (jPartials.length) {
+      const firstPs = jPartials[0];
       const lastPs = jPartials[jPartials.length - 1];
+      const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
+      const startLabel = (firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine)
+        ? jObj.start
+        : formatPhase4AyahRef(firstRef.s, firstRef.a);
       roster.push({
         juz: jObj.juz,
         pages: Array.from(new Set(jPartials.map((ps) => ps.page))).join(' & '),
         fullPagesList: [],
-        start: jObj.start,
-        end: `Halaman ${lastPs.page}`,
+        start: startLabel,
+        end: `Halaman ${lastPs.page} (${lastPs.label})`,
+        hasGap: jPartials.length > 1,
         isPartial: true,
         onlyPartialPage: jPartials.length === 1,
         partialSpans: jPartials,
@@ -329,6 +355,58 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
   }
 
   return roster.sort((a, b) => a.juz - b.juz);
+}
+
+function formatPhase4AyahRef(surahNum, ayahNum) {
+  return `${getSurahByNumber(surahNum).name} ${surahNum}:${ayahNum}`;
+}
+
+function formatPhase4PageEdgeAyah(pg, edge, juzObj) {
+  if (juzObj) {
+    const [jStartPg, jEndPg] = String(juzObj.pages || '').split('–').map(Number);
+    if (edge === 'start' && pg === jStartPg && juzObj.start) return juzObj.start;
+    if (edge === 'end' && pg === jEndPg && juzObj.end) return juzObj.end;
+  }
+  const ref = getPageEdgeAyah(pg, edge);
+  return formatPhase4AyahRef(ref.s, ref.a);
+}
+
+// [FIX-PHASE4-CROSS-GAP] Format setiap segmen halaman penuh berurutan dan halaman parsial
+// menurut urutan halaman agar celah di dalam Juz parsial tidak pernah menghasilkan "→" lintas celah.
+function formatPhase4PagesAndPartialsAyahRange(pages, partials, juzObj) {
+  const sortedPages = Array.from(new Set((pages || []).map(Number).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b);
+  const runs = [];
+  sortedPages.forEach((pg) => {
+    const last = runs[runs.length - 1];
+    if (last && pg === last[1] + 1) last[1] = pg;
+    else runs.push([pg, pg]);
+  });
+
+  const psList = (partials || []).filter(Boolean).slice().sort((a, b) => a.page - b.page || getPartialStartLine(a) - getPartialStartLine(b));
+  if (runs.length === 0 && psList.length > 0) {
+    return psList.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ');
+  }
+
+  const entries = [];
+  runs.forEach(([rStart, rEnd]) => {
+    const startTxt = formatPhase4PageEdgeAyah(rStart, 'start', juzObj);
+    const endTxt = formatPhase4PageEdgeAyah(rEnd, 'end', juzObj);
+    entries.push({
+      page: rStart,
+      line: 1,
+      text: startTxt === endTxt ? startTxt : `${startTxt} → ${endTxt}`
+    });
+  });
+  psList.forEach((ps) => {
+    entries.push({
+      page: ps.page,
+      line: getPartialStartLine(ps),
+      text: `halaman ${ps.page} · ${ps.label}`
+    });
+  });
+
+  entries.sort((a, b) => a.page - b.page || a.line - b.line);
+  return entries.map((e) => e.text).join(' + ');
 }
 
 export function getHVContext(state) {
@@ -393,11 +471,12 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
     return ps.length ? `${base} + halaman ${ps.map((x) => x.page).join(' & ')}` : base;
   };
   const ayahText = (j) => {
-    const ps = getPartialsOf(j);
-    if (j.onlyPartialPage) return `halaman ${j.partialSpan.page} · ${j.partialSpan.label}`;
-    if (isOnlyPartialPages(j)) return ps.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ');
-    const base = `${j.start} → ${j.end}`;
-    return ps.length ? `${base} + ${ps.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}` : base;
+    const jObj = QURAN_30_JUZ[j.juz - 1] || j;
+    return formatPhase4PagesAndPartialsAyahRange(
+      isOnlyPartialPages(j) ? [] : getFullPagesOf(j),
+      getPartialsOf(j),
+      jObj
+    );
   };
   const juzName = (j) => (j.isPartial ? `Juz ${j.juz} (halaman ${j.pages}${partialTail(j)})` : `Juz ${j.juz}`);
   const fullCumRangesOfJuz = (j) => getPagesAndPartialsCumRanges(
@@ -453,6 +532,7 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
           maghribPart: { label: `Juz ${j.juz} · halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} → ${j.end}`, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPageLineCumRange(p, mDiv.startLine, p, mDiv.endLine), lineRanges: makePageLineRanges(p, mDiv.startLine, p, mDiv.endLine), ayahCumRanges: [] }
         };
       }
+      const jObjSingle = QURAN_30_JUZ[j.juz - 1] || j;
       const lead = ps.filter((x) => x.page < p);
       const trail = ps.filter((x) => x.page > p);
       if (lead.length && !trail.length) {
@@ -460,8 +540,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
         const dawnSpans = buildLineGroupSpans([], lead);
         const magSpans = buildLineGroupSpans([p], []);
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
         };
       }
       if (trail.length && !lead.length) {
@@ -469,8 +549,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
         const dawnSpans = buildLineGroupSpans([p], []);
         const magSpans = buildLineGroupSpans([], trail);
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j.start} → ${j.end}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
         };
       }
       const leadList = lead.map((x) => x.page).join(' & ');
@@ -478,8 +558,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
       const dawnSpans = buildLineGroupSpans([p], lead);
       const magSpans = buildLineGroupSpans([], trail);
       return {
-        dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')} + ${j.start} → ${j.end}`, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-        maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} · ${x.label}`).join(' & '), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+        dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+        maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
       };
     }
     const splitAt = Math.ceil(fullPages.length / 2);
@@ -501,14 +581,9 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
     const magTail = magPs.length ? ` + halaman ${magPs.map((x) => x.page).join(' & ')}` : '';
     const dawnSpans = buildLineGroupSpans(dawnPages, dawnPs);
     const magSpans = buildLineGroupSpans(magPages, magPs);
-    const dawnAyahBase = `${j.start} → Akhir halaman ${dawnPages[dawnPages.length - 1]}`;
-    const dawnAyah = dawnPs.length
-      ? `${dawnAyahBase} + ${dawnPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}`
-      : dawnAyahBase;
-    const magAyahBase = `Awal halaman ${magPages[0]} → ${j.end}`;
-    const magAyah = magPs.length
-      ? `${magAyahBase} + ${magPs.map((x) => `halaman ${x.page} · ${x.label}`).join(' & ')}`
-      : magAyahBase;
+    const jObjSplit = QURAN_30_JUZ[j.juz - 1] || j;
+    const dawnAyah = formatPhase4PagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
+    const magAyah = formatPhase4PagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
     return {
       dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
       maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }

@@ -347,8 +347,12 @@ export function getJuzNumberForPage(pg) {
   return found ? found.juz : 1;
 }
 
+// [FIX-SHARED-PAGE-SURAH-RANGE] Gunakan batas ayat aktual awal/akhir halaman agar halaman bersama
+// (mis. Hal. 293 yang diawali Al-Isra' sebelum Al-Kahf, atau Hal. 604) tidak kehilangan surah pembuka.
 export function getSurahRangeForPages(firstPg, lastPg) {
-  const firstS = SURAHS_114.reduce((acc, s) => (s.page <= firstPg ? s : acc), SURAHS_114[0]);
-  const lastS = SURAHS_114.reduce((acc, s) => (s.page <= lastPg ? s : acc), SURAHS_114[0]);
+  const p1 = Math.max(1, Math.min(604, Math.round(Number(firstPg) || 1)));
+  const p2 = Math.max(p1, Math.min(604, Math.round(Number(lastPg) || p1)));
+  const firstS = getSurahByNumber(getPageEdgeAyah(p1, 'start').s);
+  const lastS = getSurahByNumber(getPageEdgeAyah(p2, 'end').s);
   return firstS.n === lastS.n ? firstS.name : `${firstS.name} → ${lastS.name}`;
 }

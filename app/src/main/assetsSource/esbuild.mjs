@@ -25,7 +25,7 @@ if (!fs.existsSync(indexHtmlPath)) {
 
 const rawHtml = fs.readFileSync(indexHtmlPath, 'utf8').replace(/\r\n/g, '\n');
 
-// 1. Read CSS files with per-file /*! === ... === */ banners and transform via esbuild
+// 1. Read CSS files with per-file /*! === ... === */ banners (minify via esbuild when --minify is enabled)
 const cssLinks = [];
 const linkRe = /^[ \t]*<link\s+rel="stylesheet"\s+href="([^"]+)"\s*>[ \t]*(?:\n|$)/gm;
 let linkMatch;
@@ -100,7 +100,7 @@ let bundledHtml = rawHtml.replace(linkRe, () => {
 });
 bundledHtml = bundledHtml.replace(scriptTagRe, () => `<script>\n${jsBundle}\n  </script>`);
 
-// 4. Write dist/Rutinitas.html and copy runtime assets alongside it
+// 4. Write Rutinitas.html (default ../assets/Rutinitas.html) and copy runtime assets alongside it
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outPath, bundledHtml, 'utf8');
 

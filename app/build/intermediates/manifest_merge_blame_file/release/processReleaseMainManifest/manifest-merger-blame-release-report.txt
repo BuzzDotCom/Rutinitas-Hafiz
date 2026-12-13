@@ -76,51 +76,52 @@
 38-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:27:9-48
 39        android:supportsRtl="true"
 39-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:24:9-35
-40        android:theme="@style/AppTheme"
-40-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:20:9-40
-41        android:usesCleartextTraffic="false" >
-41-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:26:9-45
-42        <activity
-42-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:30:9-40:20
-43            android:name="com.rutinitas.hafiz.MainActivity"
-43-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:31:13-60
-44            android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
-44-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:34:13-90
-45            android:exported="true"
-45-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:32:13-36
-46            android:launchMode="singleTop"
-46-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:33:13-43
-47            android:windowSoftInputMode="adjustResize" >
-47-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:35:13-55
-48            <intent-filter>
-48-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:36:13-39:29
-49                <action android:name="android.intent.action.MAIN" />
-49-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:17-68
-49-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:25-66
-50
-51                <category android:name="android.intent.category.LAUNCHER" />
-51-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:17-76
-51-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:27-74
-52            </intent-filter>
-53        </activity>
-54
-55        <service
-55-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:41:9-49:19
-56            android:name="com.rutinitas.hafiz.ScreenWakeService"
-56-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:42:13-65
-57            android:enabled="true"
-57-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:43:13-35
-58            android:exported="false"
-58-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:44:13-37
-59            android:foregroundServiceType="specialUse" >
-59-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:45:13-55
-60            <property
-60-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:46:13-48:88
-61                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-61-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:47:17-76
-62                android:value="Displays Islamic routine screen when the device wakes" />
-62-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:48:17-86
-63        </service>
-64    </application>
-65
-66</manifest>
+40        android:testOnly="true"
+41        android:theme="@style/AppTheme"
+41-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:20:9-40
+42        android:usesCleartextTraffic="false" >
+42-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:26:9-45
+43        <activity
+43-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:30:9-40:20
+44            android:name="com.rutinitas.hafiz.MainActivity"
+44-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:31:13-60
+45            android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
+45-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:34:13-90
+46            android:exported="true"
+46-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:32:13-36
+47            android:launchMode="singleTop"
+47-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:33:13-43
+48            android:windowSoftInputMode="adjustResize" >
+48-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:35:13-55
+49            <intent-filter>
+49-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:36:13-39:29
+50                <action android:name="android.intent.action.MAIN" />
+50-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:17-68
+50-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:37:25-66
+51
+52                <category android:name="android.intent.category.LAUNCHER" />
+52-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:17-76
+52-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:38:27-74
+53            </intent-filter>
+54        </activity>
+55
+56        <service
+56-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:41:9-49:19
+57            android:name="com.rutinitas.hafiz.ScreenWakeService"
+57-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:42:13-65
+58            android:enabled="true"
+58-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:43:13-35
+59            android:exported="false"
+59-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:44:13-37
+60            android:foregroundServiceType="specialUse" >
+60-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:45:13-55
+61            <property
+61-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:46:13-48:88
+62                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+62-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:47:17-76
+63                android:value="Displays Islamic routine screen when the device wakes" />
+63-->/home/dav/Downloads/unified/Rutinitas-Hafiz/app/src/main/AndroidManifest.xml:48:17-86
+64        </service>
+65    </application>
+66
+67</manifest>

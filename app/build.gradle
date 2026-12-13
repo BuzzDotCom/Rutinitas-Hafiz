@@ -3,6 +3,14 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        release {
+            storeFile file('/home/dav/Downloads/unified/Rutinitas-Hafiz/release.jks')
+            storePassword '4riantarA12'
+            keyPassword '4riantarA12'
+            keyAlias 'release'
+        }
+    }
     namespace = "com.rutinitas.hafiz"
     compileSdk = 36
 
@@ -26,6 +34,7 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             manifestPlaceholders = [appName: "Rutinitas Hafiz"]
+            signingConfig signingConfigs.release
         }
     }
 
