@@ -24,7 +24,7 @@ export function closeCustomSelectPopover() {
 
 export function syncCustomSelectTriggers(scopeEl = document) {
   const root = scopeEl && typeof scopeEl.querySelectorAll === 'function' ? scopeEl : document;
-  root.querySelectorAll('select.dark-select[data-cselect-ready="1"]').forEach((sel) => {
+  root.querySelectorAll('select[data-cselect-ready="1"]').forEach((sel) => {
     const trigger = sel._cselectTrigger;
     if (!trigger) return;
     const labelEl = trigger.querySelector('.cselect-trigger-text');
@@ -56,6 +56,7 @@ export function openCustomSelectPopover(sel, trigger) {
   }
 
   closeCustomSelectPopover();
+  if (priorJuzPopoverCloser) priorJuzPopoverCloser();
   activeCustomSelect = sel;
   activeCustomTrigger = trigger;
   trigger.classList.add('is-open');
@@ -154,10 +155,94 @@ export function openCustomSelectPopover(sel, trigger) {
   }
 }
 
+function lockAndForwardNativeSelect(sel, trigger) {
+  if (!sel || !trigger) return;
+  if (sel.style) sel.style.pointerEvents = 'none';
+  if (typeof sel.setAttribute === 'function') {
+    sel.setAttribute('aria-hidden', 'true');
+    sel.setAttribute('tabindex', '-1');
+  }
+  if (
+    (sel.dataset && sel.dataset.cselectTrapBound === '1')
+    || (typeof sel.getAttribute === 'function' && sel.getAttribute('data-cselect-trap-bound') === '1')
+  ) {
+    return;
+  }
+  if (sel.dataset) sel.dataset.cselectTrapBound = '1';
+  else if (typeof sel.setAttribute === 'function') sel.setAttribute('data-cselect-trap-bound', '1');
+
+  const onDirectSelectInteraction = (ev) => {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const pop = document.getElementById('customSelectPopover');
+    const alreadyOpenForThis = activeCustomSelect === sel && pop && !pop.classList.contains('hidden');
+    if (!alreadyOpenForThis && !sel.disabled && !trigger.disabled && typeof trigger.click === 'function') {
+      trigger.click();
+    }
+  };
+
+  ['mousedown', 'pointerdown', 'touchstart', 'click'].forEach((evtType) => {
+    sel.addEventListener(evtType, onDirectSelectInteraction, evtType === 'touchstart' ? { passive: false } : false);
+  });
+}
+
+function bindCustomSelectLabels(sel, trigger, labelsByFor) {
+  if (!sel || !sel.id || !trigger || !labelsByFor) return;
+  const matchedLabels = labelsByFor.get(sel.id);
+  if (!matchedLabels || matchedLabels.length === 0) return;
+
+  matchedLabels.forEach((lbl) => {
+    if (typeof trigger.getAttribute === 'function' && !trigger.getAttribute('aria-label') && typeof trigger.setAttribute === 'function') {
+      if (!lbl.id) lbl.id = `${sel.id}Label`;
+      const curLabelledBy = trigger.getAttribute('aria-labelledby');
+      if (!curLabelledBy) {
+        trigger.setAttribute('aria-labelledby', lbl.id);
+      } else if (!curLabelledBy.split(/\s+/).includes(lbl.id)) {
+        trigger.setAttribute('aria-labelledby', `${curLabelledBy} ${lbl.id}`);
+      }
+    }
+
+    if (
+      (lbl.dataset && lbl.dataset.cselectLabelBound === '1')
+      || (typeof lbl.getAttribute === 'function' && lbl.getAttribute('data-cselect-label-bound') === '1')
+    ) {
+      return;
+    }
+    if (lbl.dataset) lbl.dataset.cselectLabelBound = '1';
+    else if (typeof lbl.setAttribute === 'function') lbl.setAttribute('data-cselect-label-bound', '1');
+
+    lbl.addEventListener('click', (ev) => {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (!trigger.disabled && !sel.disabled && typeof trigger.click === 'function') {
+        trigger.click();
+      }
+    });
+  });
+}
+
 export function enhanceAllCustomSelects() {
   if (typeof window === 'undefined' || typeof document.createElement !== 'function') return;
-  document.querySelectorAll('select.dark-select').forEach((sel) => {
-    if (sel.dataset && sel.dataset.cselectReady === '1') return;
+
+  const labelsByFor = new Map();
+  if (typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('label[for]').forEach((lbl) => {
+      const targetFor = lbl && typeof lbl.getAttribute === 'function' ? lbl.getAttribute('for') : '';
+      if (!targetFor) return;
+      if (!labelsByFor.has(targetFor)) labelsByFor.set(targetFor, []);
+      labelsByFor.get(targetFor).push(lbl);
+    });
+  }
+
+  document.querySelectorAll('select.dark-select, select:not([data-native-select])').forEach((sel) => {
+    if (typeof sel.getAttribute === 'function' && sel.getAttribute('data-native-select') !== null) return;
+    if (sel.dataset && sel.dataset.cselectReady === '1') {
+      if (sel._cselectTrigger) {
+        lockAndForwardNativeSelect(sel, sel._cselectTrigger);
+        bindCustomSelectLabels(sel, sel._cselectTrigger, labelsByFor);
+      }
+      return;
+    }
     if (!sel.parentNode || typeof sel.parentNode.insertBefore !== 'function') return;
 
     const wrap = document.createElement('div');
@@ -193,9 +278,11 @@ export function enhanceAllCustomSelects() {
     wrap.appendChild(trigger);
 
     sel.classList.add('sr-only');
-    sel.setAttribute('tabindex', '-1');
     if (sel.dataset) sel.dataset.cselectReady = '1';
+    else if (typeof sel.setAttribute === 'function') sel.setAttribute('data-cselect-ready', '1');
     sel._cselectTrigger = trigger;
+    lockAndForwardNativeSelect(sel, trigger);
+    bindCustomSelectLabels(sel, trigger, labelsByFor);
 
     trigger.addEventListener('click', (ev) => {
       ev.stopPropagation();

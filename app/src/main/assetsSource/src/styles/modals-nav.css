@@ -298,6 +298,11 @@
       border: 0 !important;
     }
 
+    .cselect-wrap > select.sr-only {
+      pointer-events: none;
+      visibility: hidden;
+    }
+
     /* Ruang Bawah untuk Floating Pill Navbar */
     body {
       padding-bottom: calc(5.4rem + env(safe-area-inset-bottom));

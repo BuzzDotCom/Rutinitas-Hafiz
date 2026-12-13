@@ -184,13 +184,14 @@ export function renderHifzCorpusList(schedule) {
       dom.hifzCorpusListBox.appendChild(empty);
       return;
     }
+    // [UI-HIFZ-CORPUS-CARDS] Samakan struktur kartu .hv-span-list > .hv-span-row > .hv-span-ayah dengan Daftar Manzil (teks tetap sama).
     list.forEach((item, idx) => {
       const pg = getSabqiUnitPageSpan(item).startPage;
       const juzNo = getJuzNumberForPage(pg);
       const ageDays = Math.max(0, Math.min(6, Math.round(Number(item.sabqiPasses) || 0)));
       const div = document.createElement('div');
       div.className = 'hv-row' + (idx === list.length - 1 ? ' is-current-hv' : '');
-      div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · HARI ${ageDays + 1}/7${idx === list.length - 1 ? ' · TERBARU' : ''}</span><span>JUZ ${juzNo} · HALAMAN ${pg}</span></div><div class="hv-row-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div>`;
+      div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · HARI ${ageDays + 1}/7${idx === list.length - 1 ? ' · TERBARU' : ''}</span><span>JUZ ${juzNo} · HALAMAN ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div></div></div>`;
       dom.hifzCorpusListBox.appendChild(div);
     });
     return;
@@ -211,7 +212,7 @@ export function renderHifzCorpusList(schedule) {
         const pagesHeader = formatManzilCardPagesHeader([], emptyPartials);
         const div = document.createElement('div');
         div.className = 'hv-row is-current-hv';
-        div.innerHTML = `<div class="hv-row-top"><span>SIKLUS HARI 1/1 · ${escapeHtml(juzHeader)} · PARSIAL</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
+        div.innerHTML = `<div class="hv-row-top"><span>HARI 1/1 · ${escapeHtml(juzHeader)} · PARSIAL</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
         dom.hifzCorpusListBox.appendChild(div);
       } else {
         const empty = document.createElement('div');
@@ -245,7 +246,7 @@ export function renderHifzCorpusList(schedule) {
       const pagesHeader = formatManzilCardPagesHeader(chunk, chunkPartials);
       const div = document.createElement('div');
       div.className = `hv-row${isToday ? ' is-current-hv' : ''}`;
-      div.innerHTML = `<div class="hv-row-top"><span>SIKLUS HARI ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
+      div.innerHTML = `<div class="hv-row-top"><span>HARI ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
       dom.hifzCorpusListBox.appendChild(div);
     }
     return;

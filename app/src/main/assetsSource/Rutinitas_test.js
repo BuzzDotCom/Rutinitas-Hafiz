@@ -168,6 +168,9 @@ function createAppHarness({
     let rest = token.trim();
     if (!rest) return false;
 
+    const notChecks = [];
+    rest = rest.replace(/:not\(([^)]+)\)/g, (_, inner) => { notChecks.push(inner); return ''; });
+
     const attrRe = /\[([^=\]]+)(?:=["']?([^"'\]]*)["']?)?\]/g;
     const attrChecks = [];
     rest = rest.replace(attrRe, (_, k, v) => { attrChecks.push([k, v]); return ''; });
@@ -196,6 +199,10 @@ function createAppHarness({
       } else if (actualVal !== expectedVal) {
         return false;
       }
+    }
+
+    for (const neg of notChecks) {
+      if (matchesAtomicSelector(el, neg)) return false;
     }
     return true;
   }
@@ -452,10 +459,15 @@ function createAppHarness({
       dispatchEvent(evt) {
         const eventObj = typeof evt === 'string' ? { type: evt } : { ...(evt || {}) };
         if (!eventObj.target) eventObj.target = el;
-        if (!eventObj.preventDefault) eventObj.preventDefault = () => {};
+        eventObj.defaultPrevented = Boolean(eventObj.defaultPrevented);
+        const origPreventDefault = typeof eventObj.preventDefault === 'function' ? eventObj.preventDefault : null;
+        eventObj.preventDefault = () => {
+          eventObj.defaultPrevented = true;
+          if (origPreventDefault) origPreventDefault.call(eventObj);
+        };
         if (!eventObj.stopPropagation) eventObj.stopPropagation = () => {};
         (listeners[eventObj.type] || []).forEach((fn) => fn.call(el, eventObj));
-        return true;
+        return !eventObj.defaultPrevented;
       },
       click(evOverrides = {}) {
         if (el.disabled) return;
@@ -466,8 +478,8 @@ function createAppHarness({
           el.dispatchEvent({ type: 'change', target: el });
           return;
         }
-        el.dispatchEvent({ type: 'click', target: el, ...evOverrides });
-        if (el.tagName === 'LABEL' && attrMap.for) {
+        const notCanceled = el.dispatchEvent({ type: 'click', target: el, ...evOverrides });
+        if (notCanceled && el.tagName === 'LABEL' && attrMap.for) {
           const targetEl = elementsById.get(attrMap.for);
           if (targetEl && !targetEl.disabled) targetEl.click();
         }
@@ -2608,10 +2620,11 @@ test('19. Daftar Sabqi/Manzil atas untuk <7 Juz & >7 Juz, struktur 3 bagian (Daf
 
   const boxHtml = () => h.el('hifzCorpusListBox').children.map((c) => c.innerHTML || c.textContent || '').join(' ');
   assert.ok(boxHtml().includes('Halaman 28'));
+  assert.ok(h.el('hifzCorpusListBox').children[0].querySelectorAll('.hv-span-list .hv-span-row .hv-span-ayah').length === 1);
   assert.ok(h.el('hifzCorpusHint').textContent.includes('1-7'));
 
   h.click('btnShowManzilList');
-  assert.ok(boxHtml().includes('SIKLUS HARI'));
+  assert.ok(boxHtml().includes('HARI 1/'));
 
   h.engine.setState({
     priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -3767,6 +3780,130 @@ test('32. [REGRESI BUG-01, BUG-02] Custom Select Popover (#customSelectPopover),
   assert.strictEqual(polSel.disabled, true);
   assert.strictEqual(polSel._cselectTrigger.disabled, true);
   assert.strictEqual(polSel._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Tetap');
+  h.click('cancelUnifiedBlockBtn');
+
+  // Pastikan CSS & seluruh 18 <select> pada src/index.html terkunci dan ter-enhance dengan trigger kustom
+  const hiddenSelectCss = htmlSource.match(/\.cselect-wrap\s*>\s*select\.sr-only\s*\{[\s\S]*?\}/);
+  assert.ok(
+    hiddenSelectCss && /pointer-events:\s*none/i.test(hiddenSelectCss[0]) && /visibility:\s*hidden/i.test(hiddenSelectCss[0]),
+    'CSS .cselect-wrap > select.sr-only harus memiliki pointer-events: none dan visibility: hidden'
+  );
+  const cleanBodyHtml = htmlSource.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  const htmlSelectIds = parseHtmlTagTokens(cleanBodyHtml)
+    .filter((t) => t.type === 'open' && t.tagName === 'SELECT')
+    .map((t) => t.attrs.id);
+  const domSelects = h.document.querySelectorAll('select');
+  assert.strictEqual(domSelects.length, htmlSelectIds.length);
+  assert.strictEqual(htmlSelectIds.length, 18);
+  for (const selId of htmlSelectIds) {
+    assert.ok(selId, 'Setiap <select> harus memiliki id');
+    const sel = h.el(selId);
+    assert.ok(sel, `<select id="${selId}"> harus ada di DOM`);
+    assert.strictEqual(sel.dataset.cselectReady, '1', `<select id="${selId}"> harus ter-enhance`);
+    assert.strictEqual(sel.style.pointerEvents, 'none', `<select id="${selId}"> harus pointerEvents === 'none'`);
+    assert.strictEqual(sel.getAttribute('aria-hidden'), 'true', `<select id="${selId}"> harus aria-hidden="true"`);
+    assert.strictEqual(sel.getAttribute('tabindex'), '-1', `<select id="${selId}"> harus tabindex="-1"`);
+    assert.ok(sel._cselectTrigger, `<select id="${selId}"> harus memiliki _cselectTrigger`);
+  }
+
+  // Klik <label for="..."> untuk selSabaqMode, themePreferenceSelect, dan quranPagePicker:
+  // harus memanggil preventDefault(), tidak memicu native <select>, dan membuka #customSelectPopover lewat trigger
+  const labelTargets = [
+    { selId: 'selSabaqMode', navView: 'hifz', expectedCount: 5, sampleText: '1/4 Halaman per Hari' },
+    { selId: 'themePreferenceSelect', navView: 'system', expectedCount: 3, sampleText: 'Gelap' },
+    { selId: 'quranPagePicker', navView: null, expectedCount: 604, sampleText: 'Hal. 1 ' }
+  ];
+  for (const item of labelTargets) {
+    if (item.navView) h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === item.navView);
+    const lbl = h.document.querySelector(`label[for="${item.selId}"]`);
+    const sel = h.el(item.selId);
+    assert.ok(lbl && lbl.tagName === 'LABEL', `Label untuk #${item.selId} harus ada`);
+    assert.strictEqual(lbl.getAttribute('data-cselect-label-bound'), '1', `Label untuk #${item.selId} harus terikat`);
+    assert.strictEqual(pop.classList.contains('hidden'), true);
+
+    let prevented = false;
+    let stopped = false;
+    let nativeClicked = false;
+    const origClick = sel.click;
+    sel.click = (...args) => {
+      nativeClicked = true;
+      return origClick.apply(sel, args);
+    };
+    try {
+      lbl.click({
+        preventDefault() { prevented = true; },
+        stopPropagation() { stopped = true; }
+      });
+    } finally {
+      sel.click = origClick;
+    }
+
+    assert.strictEqual(prevented, true, `Klik label[for="${item.selId}"] harus memanggil preventDefault()`);
+    assert.strictEqual(stopped, true, `Klik label[for="${item.selId}"] harus memanggil stopPropagation()`);
+    assert.strictEqual(nativeClicked, false, `Klik label[for="${item.selId}"] tidak boleh meneruskan ke native <select>`);
+    assert.strictEqual(pop.classList.contains('hidden'), false, `Popover harus terbuka saat label[for="${item.selId}"] diklik`);
+    assert.strictEqual(h.document.activeElement, sel._cselectTrigger, `Fokus harus diarahkan ke custom trigger #${item.selId}`);
+    const popOpts = pop.querySelectorAll('.cselect-option');
+    assert.strictEqual(popOpts.length, item.expectedCount);
+    assert.ok(popOpts.some((btn) => btn.textContent.includes(item.sampleText)));
+
+    if (item.selId === 'themePreferenceSelect') {
+      popOpts.find((btn) => btn.textContent.includes('Gelap')).click();
+      assert.strictEqual(h.getState().themePreference, 'dark');
+      assert.strictEqual(h.document.documentElement.getAttribute('data-theme'), 'dark');
+    } else {
+      h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+    }
+    assert.strictEqual(pop.classList.contains('hidden'), true);
+  }
+
+  // Event langsung (mousedown, pointerdown, touchstart, click) pada native <select> diblokir dan diarahkan ke trigger kustom
+  // tanpa double-toggle menutup popover dalam satu urutan gesture touch WebView
+  const selMode = h.el('selSabaqMode');
+  for (const evtType of ['mousedown', 'pointerdown', 'touchstart', 'click']) {
+    let evPrevented = false;
+    let evStopped = false;
+    selMode.dispatchEvent({
+      type: evtType,
+      target: selMode,
+      preventDefault() { evPrevented = true; },
+      stopPropagation() { evStopped = true; }
+    });
+    assert.strictEqual(evPrevented, true, `Event ${evtType} pada native <select> harus memanggil preventDefault()`);
+    assert.strictEqual(evStopped, true, `Event ${evtType} pada native <select> harus memanggil stopPropagation()`);
+    assert.strictEqual(pop.classList.contains('hidden'), false, `Event ${evtType} pada native <select> harus membuka #customSelectPopover`);
+    h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+    assert.strictEqual(pop.classList.contains('hidden'), true);
+  }
+
+  for (const evtType of ['pointerdown', 'touchstart', 'mousedown', 'click']) {
+    let evPrevented = false;
+    selMode.dispatchEvent({
+      type: evtType,
+      target: selMode,
+      preventDefault() { evPrevented = true; }
+    });
+    assert.strictEqual(evPrevented, true);
+  }
+  assert.strictEqual(pop.classList.contains('hidden'), false, 'Urutan gesture pointerdown->touchstart->mousedown->click harus menjaga popover tetap terbuka');
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(pop.classList.contains('hidden'), true);
+
+  // Label pada <select> yang disabled tetap memanggil preventDefault() tanpa membuka popover
+  const lblMode = h.document.querySelector('label[for="selSabaqMode"]');
+  selMode.disabled = true;
+  selMode._cselectTrigger.disabled = true;
+  let disabledPrevented = false;
+  lblMode.click({ preventDefault() { disabledPrevented = true; } });
+  assert.strictEqual(disabledPrevented, true);
+  assert.strictEqual(pop.classList.contains('hidden'), true);
+  selMode.disabled = false;
+  selMode._cselectTrigger.disabled = false;
+
+  // Pastikan change programatik (h.setInput) tetap berfungsi penuh
+  h.setInput('selSabaqMode', 'half_page');
+  assert.strictEqual(h.getState().sabaqMode, 'half_page');
+  assert.strictEqual(selMode._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Halaman per Hari');
 });
 
 test('33. [REGRESI BUG-06, BUG-07, BUG-13, BUG-15, BUG-17] Sabqi Lintas Mode, Partial Prior-Juz, Scope Range & Multi-Page Ayah', () => {
@@ -4481,6 +4618,7 @@ test('40. [REGRESI BUG-35..BUG-38] Manzil Non-Wrap Day 2/2 (Hal. 11-14 + 15), De
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.click('btnShowManzilList');
   const partOnlyCard = h.el('hifzCorpusListBox').children[0];
+  assert.ok(partOnlyCard.querySelector('.hv-row-top').textContent.includes('HARI 1/1 · JUZ 1 · PARSIAL'));
   assert.ok(partOnlyCard.querySelector('.hv-row-top').textContent.includes('HALAMAN PARSIAL 1–2 (2 PARSIAL)'));
   const partOnlyRows = partOnlyCard.querySelectorAll('.hv-span-row');
   assert.strictEqual(partOnlyRows.length, 2);
@@ -10735,15 +10873,30 @@ test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz
     ]
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-  h.click('btnShowManzilList');
 
+  // Cek DAFTAR SABQI memakai struktur kartu bertumpuk yang sama persis tanpa mengubah teks
+  h.click('btnShowSabqiList');
+  const sabqiCards = h.el('hifzCorpusListBox').children;
+  assert.strictEqual(sabqiCards.length, 7);
+  const sabqiTop0 = sabqiCards[0].querySelectorAll('.hv-row-top span');
+  assert.strictEqual(sabqiTop0[0].textContent, 'SABQI #1 · HARI 7/7');
+  assert.strictEqual(sabqiTop0[1].textContent, 'JUZ 5 · HALAMAN 99');
+  assert.strictEqual(sabqiCards[0].querySelectorAll('.hv-span-list .hv-span-row .hv-span-ayah')[0].textContent, 'Halaman 99');
+  assert.ok(sabqiCards[6].classList.contains('is-current-hv'));
+  const sabqiTop6 = sabqiCards[6].querySelectorAll('.hv-row-top span');
+  assert.strictEqual(sabqiTop6[0].textContent, 'SABQI #7 · HARI 1/7 · TERBARU');
+  assert.strictEqual(sabqiTop6[1].textContent, 'JUZ 6 · HALAMAN 105');
+  assert.strictEqual(sabqiCards[6].querySelectorAll('.hv-span-list .hv-span-row .hv-span-ayah')[0].textContent, 'Halaman 105');
+
+  h.click('btnShowManzilList');
   const cards = h.el('hifzCorpusListBox').children;
   assert.strictEqual(cards.length, 12);
 
   // Screenshot 2: Hari 1/12 — parsial Hal. 6 B.5–15 wajib bergabung dengan Hal. 7–16 menjadi Hal. 6 Baris 5 → Hal. 16 Baris 15
   const day1Card = cards[0];
   const day1Top = day1Card.querySelector('.hv-row-top').textContent;
-  assert.ok(day1Top.includes('SIKLUS HARI 1/12 · JUZ 1'));
+  assert.ok(day1Top.includes('HARI 1/12 · JUZ 1'));
+  assert.strictEqual(day1Top.includes('SIKLUS HARI'), false);
   assert.ok(day1Top.includes('HALAMAN 7–16 + PARSIAL 2 & 4–6 (10 HAL. + 4 PARSIAL)'));
   assert.strictEqual(day1Card.textContent.includes('+ halaman 2'), false);
   const day1Spans = day1Card.querySelectorAll('.hv-span-row');
@@ -10763,7 +10916,8 @@ test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz
   const day10Card = cards[9];
   assert.ok(day10Card.classList.contains('is-current-hv'));
   const day10Top = day10Card.querySelector('.hv-row-top').textContent;
-  assert.ok(day10Top.includes('SIKLUS HARI 10/12 · JUZ 5 & 30 · HARI INI'));
+  assert.ok(day10Top.includes('HARI 10/12 · JUZ 5 & 30 · HARI INI'));
+  assert.strictEqual(day10Top.includes('SIKLUS HARI'), false);
   assert.ok(day10Top.includes('HALAMAN 97 & 582–590 + PARSIAL 98 (10 HAL. + 1 PARSIAL)'));
   assert.strictEqual(day10Card.textContent.includes("An-Nisa' → Al-Buruj"), false);
   assert.strictEqual(day10Card.textContent.includes('+ halaman 98'), false);
@@ -10791,7 +10945,7 @@ test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz
   });
   h.engine.syncSettingsDrawerUI();
   const multiJuzCard = h.el('hifzCorpusListBox').children[0];
-  assert.ok(multiJuzCard.querySelector('.hv-row-top').textContent.includes('SIKLUS HARI 1/3 · JUZ 1, 2 & 30 · HARI INI'));
+  assert.ok(multiJuzCard.querySelector('.hv-row-top').textContent.includes('HARI 1/3 · JUZ 1, 2 & 30 · HARI INI'));
   const multiJuzSpans = multiJuzCard.querySelectorAll('.hv-span-row');
   assert.strictEqual(multiJuzSpans.length, 2);
   assert.strictEqual(multiJuzSpans[0].querySelector('.hv-span-pages').textContent, 'Hal. 17 Baris 1 → Hal. 22 Baris 15');

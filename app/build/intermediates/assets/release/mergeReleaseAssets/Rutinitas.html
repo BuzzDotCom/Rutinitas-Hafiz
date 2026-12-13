@@ -1206,7 +1206,7 @@
     }
 
 /*! === src/styles/settings.css === */
-/* Drag-Up Bottom Sheet Pengaturan */
+/* Panel Pengaturan Terpadu */
     .settings-overlay {
       position: fixed;
       inset: 0;
@@ -2255,15 +2255,23 @@
       text-align: center;
     }
 
-    /* Tabel Referensi Sabqi & Manzil */
+    /* [UI-HIFZ-CORPUS-CARDS] Wadah cekung & kartu terpisah untuk Daftar Sabqi & Daftar Manzil */
     .hv-table-box {
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
       max-height: 230px;
       overflow-y: auto;
-      padding: 0.5rem 0.65rem;
-      background-color: var(--bg-surface);
+      padding: 0.55rem;
+      background-color: var(--bg-subtle);
       box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .hv-table-box > .field-hint {
+      flex-shrink: 0;
+      padding: 0.2rem 0.15rem;
     }
 
     .hv-table-box::-webkit-scrollbar { width: 4px; }
@@ -2275,41 +2283,101 @@
     .hv-row {
       display: flex;
       flex-direction: column;
-      padding: 0.55rem 0.5rem;
-      border-bottom: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      box-shadow: var(--shadow-xs);
       font-size: 0.76rem;
       line-height: 1.45;
+      min-width: 0;
     }
-
-    .hv-row:last-child { border-bottom: none; }
 
     .hv-row.is-current-hv {
       background-color: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      border-radius: var(--radius-sm);
-      padding: 0.6rem 0.65rem;
-      margin: 0.15rem 0;
-    }
-
-    .hv-row.is-current-hv .hv-row-top {
-      color: var(--accent-text);
+      border: 1.5px solid var(--accent);
     }
 
     .hv-row-top {
       display: flex;
       flex-wrap: wrap;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 0.35rem 0.6rem;
+      gap: 0.25rem 0.6rem;
+      padding-bottom: 0.35rem;
+      margin-bottom: 0.42rem;
+      border-bottom: 1px solid var(--border-hairline);
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      margin-bottom: 0.2rem;
     }
 
-    .hv-row-ayah {
+    .hv-row-top > span:first-child {
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.35;
       color: var(--text-primary);
+    }
+
+    .hv-row-top > span:last-child {
+      font-size: 0.68rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-secondary);
+    }
+
+    .hv-row.is-current-hv .hv-row-top {
+      border-bottom-color: var(--accent-border);
+    }
+
+    .hv-row.is-current-hv .hv-row-top > span:first-child {
+      color: var(--accent-text);
+    }
+
+    /* Sub-baris bertumpuk terpadu di Daftar Sabqi & Daftar Manzil */
+    .hv-span-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .hv-span-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      padding: 0.4rem 0.55rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-pure);
+      min-width: 0;
+    }
+
+    .hv-row.is-current-hv .hv-span-row {
+      border-color: var(--accent-border);
+      background-color: var(--bg-pure);
+    }
+
+    .hv-span-pages {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.71rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .hv-span-ayah {
+      font-family: var(--font-sans);
+      font-size: 0.73rem;
       font-weight: 500;
+      line-height: 1.4;
+      color: var(--text-secondary);
+      overflow-wrap: break-word;
+    }
+
+    .hv-row.is-current-hv .hv-span-ayah {
+      color: var(--text-primary);
     }
 
     .utility-stack {
@@ -2658,6 +2726,11 @@
       clip: rect(0, 0, 0, 0) !important;
       white-space: nowrap !important;
       border: 0 !important;
+    }
+
+    .cselect-wrap > select.sr-only {
+      pointer-events: none;
+      visibility: hidden;
     }
 
     /* Ruang Bawah untuk Floating Pill Navbar */
@@ -3768,7 +3841,7 @@
     </button>
   </footer>
 
-  <!-- BOTTOM SHEET PENGATURAN TERPADU -->
+  <!-- HALAMAN PENGATURAN TERPADU -->
   <div id="settingsOverlay" class="settings-overlay hidden">
     <div id="settingsSheetModal" class="settings-modal">
       <div class="modal-header">
@@ -4343,8 +4416,7 @@
     </div>
     <div id="priorJuzCheckboxList" class="prior-juz-grid"></div>
   </div>
-
-  <!-- FLOATING PILL BOTTOM NAVBAR (TANPA DRAG-UP) -->
+  <!-- PEMBACA AL-QUR'AN OFFLINE -->
   <section id="quranReader" class="quran-reader hidden" aria-label="Pembaca Al-Qur'an" aria-hidden="true">
     <div class="quran-reader-shell">
       <header class="quran-reader-header">
@@ -4396,7 +4468,7 @@
       <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda">Kembali ke Beranda</button>
     </div>
   </div>
-
+  <!-- FLOATING PILL BOTTOM NAVBAR -->
   <div class="bottom-nav-dock">
     <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama">
       <button type="button" class="nav-pill-btn is-active" data-nav-view="home" aria-label="Beranda">
@@ -4661,11 +4733,6 @@
       return pg >= a && pg <= b;
     });
     return found ? found.juz : 1;
-  }
-  function getSurahRangeForPages(firstPg, lastPg) {
-    const firstS = SURAHS_114.reduce((acc, s) => s.page <= firstPg ? s : acc, SURAHS_114[0]);
-    const lastS = SURAHS_114.reduce((acc, s) => s.page <= lastPg ? s : acc, SURAHS_114[0]);
-    return firstS.n === lastS.n ? firstS.name : `${firstS.name} \u2192 ${lastS.name}`;
   }
   var SURAHS_114, QURAN_30_JUZ, SURAH_CUM_AYAHS, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, JUZ_START_CUM;
   var init_mushaf = __esm({
@@ -10317,25 +10384,45 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (fullPages.length) {
         const firstPg = fullPages[0];
         const lastPg = fullPages[fullPages.length - 1];
-        const isFullJuz = firstPg === startPg && lastPg >= endPg && fullPages.length === endPg - startPg + 1 && jPartials.length === 0;
+        const hasGap = fullPages.length !== lastPg - firstPg + 1;
+        const isFullJuz = firstPg === startPg && lastPg >= endPg && !hasGap && jPartials.length === 0;
+        const hasEarlierPartial = jPartials.some((ps) => ps.page < firstPg);
+        const hasLaterPartial = jPartials.some((ps) => ps.page > lastPg);
+        let startLabel = formatPhase4PageEdgeAyah(firstPg, "start", jObj);
+        if (hasEarlierPartial) {
+          const firstPs = jPartials[0];
+          const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
+          startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatPhase4AyahRef(firstRef.s, firstRef.a);
+        }
+        let endLabel = formatPhase4PageEdgeAyah(lastPg, "end", jObj);
+        if (hasLaterPartial) {
+          const lastPs = jPartials[jPartials.length - 1];
+          const lastRef = lastPs.to || getBoundaryRefForPageLine(lastPs.page, getPartialEndLine(lastPs), false);
+          endLabel = lastPs.page === endPg && getPartialEndLine(lastPs) >= getPageLineBounds(endPg).totalLines ? jObj.end : formatPhase4AyahRef(lastRef.s, lastRef.a);
+        }
         roster.push({
           juz: jObj.juz,
           pages: groupPageRuns(fullPages),
           fullPagesList: fullPages,
-          start: firstPg === startPg ? jObj.start : `Halaman ${firstPg}`,
-          end: lastPg === endPg ? jObj.end : `Halaman ${lastPg}`,
+          start: startLabel,
+          end: endLabel,
+          hasGap,
           isPartial: !isFullJuz,
           partialSpans: jPartials,
           partialSpan: jPartials.length ? jPartials[jPartials.length - 1] : void 0
         });
       } else if (jPartials.length) {
+        const firstPs = jPartials[0];
         const lastPs = jPartials[jPartials.length - 1];
+        const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
+        const startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatPhase4AyahRef(firstRef.s, firstRef.a);
         roster.push({
           juz: jObj.juz,
           pages: Array.from(new Set(jPartials.map((ps) => ps.page))).join(" & "),
           fullPagesList: [],
-          start: jObj.start,
-          end: `Halaman ${lastPs.page}`,
+          start: startLabel,
+          end: `Halaman ${lastPs.page} (${lastPs.label})`,
+          hasGap: jPartials.length > 1,
           isPartial: true,
           onlyPartialPage: jPartials.length === 1,
           partialSpans: jPartials,
@@ -10344,6 +10431,50 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
     }
     return roster.sort((a, b) => a.juz - b.juz);
+  }
+  function formatPhase4AyahRef(surahNum, ayahNum) {
+    return `${getSurahByNumber(surahNum).name} ${surahNum}:${ayahNum}`;
+  }
+  function formatPhase4PageEdgeAyah(pg, edge, juzObj) {
+    if (juzObj) {
+      const [jStartPg, jEndPg] = String(juzObj.pages || "").split("\u2013").map(Number);
+      if (edge === "start" && pg === jStartPg && juzObj.start) return juzObj.start;
+      if (edge === "end" && pg === jEndPg && juzObj.end) return juzObj.end;
+    }
+    const ref = getPageEdgeAyah(pg, edge);
+    return formatPhase4AyahRef(ref.s, ref.a);
+  }
+  function formatPhase4PagesAndPartialsAyahRange(pages, partials, juzObj) {
+    const sortedPages = Array.from(new Set((pages || []).map(Number).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b);
+    const runs = [];
+    sortedPages.forEach((pg) => {
+      const last = runs[runs.length - 1];
+      if (last && pg === last[1] + 1) last[1] = pg;
+      else runs.push([pg, pg]);
+    });
+    const psList = (partials || []).filter(Boolean).slice().sort((a, b) => a.page - b.page || getPartialStartLine(a) - getPartialStartLine(b));
+    if (runs.length === 0 && psList.length > 0) {
+      return psList.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ");
+    }
+    const entries = [];
+    runs.forEach(([rStart, rEnd]) => {
+      const startTxt = formatPhase4PageEdgeAyah(rStart, "start", juzObj);
+      const endTxt = formatPhase4PageEdgeAyah(rEnd, "end", juzObj);
+      entries.push({
+        page: rStart,
+        line: 1,
+        text: startTxt === endTxt ? startTxt : `${startTxt} \u2192 ${endTxt}`
+      });
+    });
+    psList.forEach((ps) => {
+      entries.push({
+        page: ps.page,
+        line: getPartialStartLine(ps),
+        text: `halaman ${ps.page} \xB7 ${ps.label}`
+      });
+    });
+    entries.sort((a, b) => a.page - b.page || a.line - b.line);
+    return entries.map((e) => e.text).join(" + ");
   }
   function getHVContext(state) {
     const refState = state || {};
@@ -10409,11 +10540,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       return ps.length ? `${base} + halaman ${ps.map((x) => x.page).join(" & ")}` : base;
     };
     const ayahText = (j2) => {
-      const ps = getPartialsOf(j2);
-      if (j2.onlyPartialPage) return `halaman ${j2.partialSpan.page} \xB7 ${j2.partialSpan.label}`;
-      if (isOnlyPartialPages(j2)) return ps.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ");
-      const base = `${j2.start} \u2192 ${j2.end}`;
-      return ps.length ? `${base} + ${ps.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ")}` : base;
+      const jObj = QURAN_30_JUZ[j2.juz - 1] || j2;
+      return formatPhase4PagesAndPartialsAyahRange(
+        isOnlyPartialPages(j2) ? [] : getFullPagesOf(j2),
+        getPartialsOf(j2),
+        jObj
+      );
     };
     const juzName = (j2) => j2.isPartial ? `Juz ${j2.juz} (halaman ${j2.pages}${partialTail(j2)})` : `Juz ${j2.juz}`;
     const fullCumRangesOfJuz = (j2) => getPagesAndPartialsCumRanges(
@@ -10469,6 +10601,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${p} Bawah`, pages: `Halaman ${p} Bawah`, ayahRange: `Tengah halaman ${p} \u2192 ${j2.end}`, partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPageLineCumRange(p, mDiv.startLine, p, mDiv.endLine), lineRanges: makePageLineRanges(p, mDiv.startLine, p, mDiv.endLine), ayahCumRanges: [] }
           };
         }
+        const jObjSingle = QURAN_30_JUZ[j2.juz - 1] || j2;
         const lead = ps.filter((x) => x.page < p);
         const trail = ps.filter((x) => x.page > p);
         if (lead.length && !trail.length) {
@@ -10476,8 +10609,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const dawnSpans3 = buildLineGroupSpans([], lead);
           const magSpans3 = buildLineGroupSpans([p], []);
           return {
-            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: lead.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & "), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j2.start} \u2192 ${j2.end}`, partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
           };
         }
         if (trail.length && !lead.length) {
@@ -10485,8 +10618,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const dawnSpans3 = buildLineGroupSpans([p], []);
           const magSpans3 = buildLineGroupSpans([], trail);
           return {
-            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: `${j2.start} \u2192 ${j2.end}`, partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: trail.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & "), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
           };
         }
         const leadList = lead.map((x) => x.page).join(" & ");
@@ -10494,8 +10627,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const dawnSpans2 = buildLineGroupSpans([p], lead);
         const magSpans2 = buildLineGroupSpans([], trail);
         return {
-          dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: `${lead.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ")} + ${j2.start} \u2192 ${j2.end}`, partialCue: "", startText: dawnSpans2[0].startText, startSub: dawnSpans2[0].startSub, finishText: dawnSpans2[0].finishText, finishSub: dawnSpans2[0].finishSub, spans: dawnSpans2, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-          maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: trail.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & "), partialCue: "", startText: magSpans2[0].startText, startSub: magSpans2[0].startSub, finishText: magSpans2[0].finishText, finishSub: magSpans2[0].finishSub, spans: magSpans2, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+          dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: "", startText: dawnSpans2[0].startText, startSub: dawnSpans2[0].startSub, finishText: dawnSpans2[0].finishText, finishSub: dawnSpans2[0].finishSub, spans: dawnSpans2, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+          maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans2[0].startText, startSub: magSpans2[0].startSub, finishText: magSpans2[0].finishText, finishSub: magSpans2[0].finishSub, spans: magSpans2, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
         };
       }
       const splitAt = Math.ceil(fullPages.length / 2);
@@ -10517,10 +10650,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const magTail = magPs.length ? ` + halaman ${magPs.map((x) => x.page).join(" & ")}` : "";
       const dawnSpans = buildLineGroupSpans(dawnPages, dawnPs);
       const magSpans = buildLineGroupSpans(magPages, magPs);
-      const dawnAyahBase = `${j2.start} \u2192 Akhir halaman ${dawnPages[dawnPages.length - 1]}`;
-      const dawnAyah = dawnPs.length ? `${dawnAyahBase} + ${dawnPs.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ")}` : dawnAyahBase;
-      const magAyahBase = `Awal halaman ${magPages[0]} \u2192 ${j2.end}`;
-      const magAyah = magPs.length ? `${magAyahBase} + ${magPs.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ")}` : magAyahBase;
+      const jObjSplit = QURAN_30_JUZ[j2.juz - 1] || j2;
+      const dawnAyah = formatPhase4PagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
+      const magAyah = formatPhase4PagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
       return {
         dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: "", startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
         maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: "", startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
@@ -14269,7 +14401,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function syncCustomSelectTriggers(scopeEl = document) {
     const root = scopeEl && typeof scopeEl.querySelectorAll === "function" ? scopeEl : document;
-    root.querySelectorAll('select.dark-select[data-cselect-ready="1"]').forEach((sel) => {
+    root.querySelectorAll('select[data-cselect-ready="1"]').forEach((sel) => {
       const trigger = sel._cselectTrigger;
       if (!trigger) return;
       const labelEl = trigger.querySelector(".cselect-trigger-text");
@@ -14301,6 +14433,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       return;
     }
     closeCustomSelectPopover();
+    if (priorJuzPopoverCloser) priorJuzPopoverCloser();
     activeCustomSelect = sel;
     activeCustomTrigger = trigger;
     trigger.classList.add("is-open");
@@ -14383,10 +14516,79 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       selectedItemEl.scrollIntoView({ block: "nearest" });
     }
   }
+  function lockAndForwardNativeSelect(sel, trigger) {
+    if (!sel || !trigger) return;
+    if (sel.style) sel.style.pointerEvents = "none";
+    if (typeof sel.setAttribute === "function") {
+      sel.setAttribute("aria-hidden", "true");
+      sel.setAttribute("tabindex", "-1");
+    }
+    if (sel.dataset && sel.dataset.cselectTrapBound === "1" || typeof sel.getAttribute === "function" && sel.getAttribute("data-cselect-trap-bound") === "1") {
+      return;
+    }
+    if (sel.dataset) sel.dataset.cselectTrapBound = "1";
+    else if (typeof sel.setAttribute === "function") sel.setAttribute("data-cselect-trap-bound", "1");
+    const onDirectSelectInteraction = (ev) => {
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+      const pop = document.getElementById("customSelectPopover");
+      const alreadyOpenForThis = activeCustomSelect === sel && pop && !pop.classList.contains("hidden");
+      if (!alreadyOpenForThis && !sel.disabled && !trigger.disabled && typeof trigger.click === "function") {
+        trigger.click();
+      }
+    };
+    ["mousedown", "pointerdown", "touchstart", "click"].forEach((evtType) => {
+      sel.addEventListener(evtType, onDirectSelectInteraction, evtType === "touchstart" ? { passive: false } : false);
+    });
+  }
+  function bindCustomSelectLabels(sel, trigger, labelsByFor) {
+    if (!sel || !sel.id || !trigger || !labelsByFor) return;
+    const matchedLabels = labelsByFor.get(sel.id);
+    if (!matchedLabels || matchedLabels.length === 0) return;
+    matchedLabels.forEach((lbl) => {
+      if (typeof trigger.getAttribute === "function" && !trigger.getAttribute("aria-label") && typeof trigger.setAttribute === "function") {
+        if (!lbl.id) lbl.id = `${sel.id}Label`;
+        const curLabelledBy = trigger.getAttribute("aria-labelledby");
+        if (!curLabelledBy) {
+          trigger.setAttribute("aria-labelledby", lbl.id);
+        } else if (!curLabelledBy.split(/\s+/).includes(lbl.id)) {
+          trigger.setAttribute("aria-labelledby", `${curLabelledBy} ${lbl.id}`);
+        }
+      }
+      if (lbl.dataset && lbl.dataset.cselectLabelBound === "1" || typeof lbl.getAttribute === "function" && lbl.getAttribute("data-cselect-label-bound") === "1") {
+        return;
+      }
+      if (lbl.dataset) lbl.dataset.cselectLabelBound = "1";
+      else if (typeof lbl.setAttribute === "function") lbl.setAttribute("data-cselect-label-bound", "1");
+      lbl.addEventListener("click", (ev) => {
+        if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+        if (!trigger.disabled && !sel.disabled && typeof trigger.click === "function") {
+          trigger.click();
+        }
+      });
+    });
+  }
   function enhanceAllCustomSelects() {
     if (typeof window === "undefined" || typeof document.createElement !== "function") return;
-    document.querySelectorAll("select.dark-select").forEach((sel) => {
-      if (sel.dataset && sel.dataset.cselectReady === "1") return;
+    const labelsByFor = /* @__PURE__ */ new Map();
+    if (typeof document.querySelectorAll === "function") {
+      document.querySelectorAll("label[for]").forEach((lbl) => {
+        const targetFor = lbl && typeof lbl.getAttribute === "function" ? lbl.getAttribute("for") : "";
+        if (!targetFor) return;
+        if (!labelsByFor.has(targetFor)) labelsByFor.set(targetFor, []);
+        labelsByFor.get(targetFor).push(lbl);
+      });
+    }
+    document.querySelectorAll("select.dark-select, select:not([data-native-select])").forEach((sel) => {
+      if (typeof sel.getAttribute === "function" && sel.getAttribute("data-native-select") !== null) return;
+      if (sel.dataset && sel.dataset.cselectReady === "1") {
+        if (sel._cselectTrigger) {
+          lockAndForwardNativeSelect(sel, sel._cselectTrigger);
+          bindCustomSelectLabels(sel, sel._cselectTrigger, labelsByFor);
+        }
+        return;
+      }
       if (!sel.parentNode || typeof sel.parentNode.insertBefore !== "function") return;
       const wrap = document.createElement("div");
       wrap.className = "cselect-wrap";
@@ -14416,9 +14618,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       wrap.appendChild(sel);
       wrap.appendChild(trigger);
       sel.classList.add("sr-only");
-      sel.setAttribute("tabindex", "-1");
       if (sel.dataset) sel.dataset.cselectReady = "1";
+      else if (typeof sel.setAttribute === "function") sel.setAttribute("data-cselect-ready", "1");
       sel._cselectTrigger = trigger;
+      lockAndForwardNativeSelect(sel, trigger);
+      bindCustomSelectLabels(sel, trigger, labelsByFor);
       trigger.addEventListener("click", (ev) => {
         ev.stopPropagation();
         openCustomSelectPopover(sel, trigger);
@@ -16353,6 +16557,76 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll });
     }
   }
+  function parseManzilSpanBoundarySub(subText) {
+    const raw = String(subText || "").trim();
+    const match = raw.match(/^Juz\s+(\d+)\s*·\s*(.+)$/i);
+    if (match) return { juz: Number(match[1]), label: match[2].trim() };
+    return { juz: null, label: raw };
+  }
+  function collectDistinctJuzFromSpans(spans) {
+    const juzSet = /* @__PURE__ */ new Set();
+    (spans || []).forEach((sp) => {
+      const sInfo = parseManzilSpanBoundarySub(sp && sp.startSub);
+      const fInfo = parseManzilSpanBoundarySub(sp && sp.finishSub);
+      if (sInfo.juz) juzSet.add(sInfo.juz);
+      if (fInfo.juz) juzSet.add(fInfo.juz);
+      const sPg = Math.max(1, Math.min(604, Math.round(Number(sp && sp.startPage) || 1)));
+      const ePg = Math.max(sPg, Math.min(604, Math.round(Number(sp && sp.endPage) || sPg)));
+      for (let pg = sPg + 1; pg < ePg; pg += 1) {
+        const startEdge = getPageEdgeAyah(pg, "start");
+        const endEdge = getPageEdgeAyah(pg, "end");
+        juzSet.add(getJuzNumberForSurahAyah(startEdge.s, startEdge.a));
+        juzSet.add(getJuzNumberForSurahAyah(endEdge.s, endEdge.a));
+      }
+    });
+    return Array.from(juzSet).sort((a, b) => a - b);
+  }
+  function formatManzilCardJuzHeader(juzNums) {
+    const list = Array.from(new Set((juzNums || []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30))).sort((a, b) => a - b);
+    if (!list.length) return "JUZ \u2014";
+    if (list.length === 1) return `JUZ ${list[0]}`;
+    if (list.length === 2) return `JUZ ${list[0]} & ${list[1]}`;
+    return `JUZ ${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`;
+  }
+  function formatManzilCardPagesHeader(fullPages, partialSpans) {
+    const full = Array.from(new Set((fullPages || []).map(Number).filter((pg) => Number.isFinite(pg) && pg >= 1))).sort((a, b) => a - b);
+    const partialPages = Array.from(new Set((partialSpans || []).map((ps) => Number(ps && ps.page)).filter((pg) => Number.isFinite(pg) && pg >= 1))).sort((a, b) => a - b);
+    if (full.length && partialPages.length) {
+      return `HALAMAN ${groupPageRuns(full)} + PARSIAL ${groupPageRuns(partialPages)} (${full.length} HAL. + ${partialPages.length} PARSIAL)`;
+    }
+    if (full.length) {
+      return `HALAMAN ${groupPageRuns(full)} (${full.length} HALAMAN)`;
+    }
+    if (partialPages.length) {
+      return `HALAMAN PARSIAL ${groupPageRuns(partialPages)} (${partialPages.length} PARSIAL)`;
+    }
+    return "\u2014";
+  }
+  function formatManzilSpanPagesText(sp) {
+    if (!sp) return "";
+    return sp.startText === sp.finishText ? sp.startText : `${sp.startText} \u2192 ${sp.finishText}`;
+  }
+  function formatManzilSpanAyahText(sp, showJuzPrefix) {
+    const s = parseManzilSpanBoundarySub(sp && sp.startSub);
+    const f = parseManzilSpanBoundarySub(sp && sp.finishSub);
+    if (!s.label && !f.label) return "";
+    if (!f.label || s.juz === f.juz && s.label === f.label) {
+      return showJuzPrefix && s.juz ? `Juz ${s.juz} \xB7 ${s.label}` : s.label;
+    }
+    if (s.juz !== null && f.juz !== null && s.juz !== f.juz) {
+      return `Juz ${s.juz} \xB7 ${s.label} \u2192 Juz ${f.juz} \xB7 ${f.label}`;
+    }
+    const core = `${s.label} \u2192 ${f.label}`;
+    return showJuzPrefix && s.juz ? `Juz ${s.juz} \xB7 ${core}` : core;
+  }
+  function buildManzilCardSpansHtml(spans, showJuzPrefix, overrideAyahText = null) {
+    const itemsHtml = (spans || []).map((sp, idx) => {
+      const pagesLine = formatManzilSpanPagesText(sp);
+      const ayahLine = overrideAyahText && idx === 0 && spans.length === 1 ? overrideAyahText : formatManzilSpanAyahText(sp, showJuzPrefix);
+      return `<div class="hv-span-row"><div class="hv-span-pages">${escapeHtml(pagesLine)}</div><div class="hv-span-ayah">${escapeHtml(ayahLine)}</div></div>`;
+    }).join("");
+    return `<div class="hv-span-list">${itemsHtml}</div>`;
+  }
   function renderHifzCorpusList(schedule) {
     if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return;
     const state = store.getState();
@@ -16378,7 +16652,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const ageDays = Math.max(0, Math.min(6, Math.round(Number(item.sabqiPasses) || 0)));
         const div = document.createElement("div");
         div.className = "hv-row" + (idx === list.length - 1 ? " is-current-hv" : "");
-        div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} \xB7 HARI ${ageDays + 1}/7${idx === list.length - 1 ? " \xB7 TERBARU" : ""}</span><span>JUZ ${juzNo} \xB7 HALAMAN ${pg}</span></div><div class="hv-row-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div>`;
+        div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} \xB7 HARI ${ageDays + 1}/7${idx === list.length - 1 ? " \xB7 TERBARU" : ""}</span><span>JUZ ${juzNo} \xB7 HALAMAN ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div></div></div>`;
         dom.hifzCorpusListBox.appendChild(div);
       });
       return;
@@ -16388,41 +16662,49 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const pace2 = getActiveLVPace(state);
       if (lvCtx.pool.length === 0) {
         if (hintEl) hintEl.textContent = "Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.";
-        const empty = document.createElement("div");
-        empty.className = "field-hint";
-        empty.style.marginTop = "0";
         const emptyPartials = lvCtx.partials && lvCtx.partials.length ? lvCtx.partials : lvCtx.partial ? [lvCtx.partial] : [];
-        empty.textContent = emptyPartials.length ? `${emptyPartials.map((ps) => `Halaman ${ps.page} (${ps.label})`).join(" & ")} \xB7 menunggu kelengkapan halaman.` : "Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.";
-        dom.hifzCorpusListBox.appendChild(empty);
+        if (emptyPartials.length) {
+          const spans = buildLineGroupSpans([], emptyPartials);
+          const juzList = collectDistinctJuzFromSpans(spans);
+          const juzHeader = formatManzilCardJuzHeader(juzList);
+          const pagesHeader = formatManzilCardPagesHeader([], emptyPartials);
+          const div = document.createElement("div");
+          div.className = "hv-row is-current-hv";
+          div.innerHTML = `<div class="hv-row-top"><span>HARI 1/1 \xB7 ${escapeHtml(juzHeader)} \xB7 PARSIAL</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
+          dom.hifzCorpusListBox.appendChild(div);
+        } else {
+          const empty = document.createElement("div");
+          empty.className = "field-hint";
+          empty.style.marginTop = "0";
+          empty.textContent = "Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.";
+          dom.hifzCorpusListBox.appendChild(empty);
+        }
         return;
       }
       if (hintEl) hintEl.textContent = `Daftar Manzil < 7 Juz (${pace2} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
       const totalDays = Math.max(1, Math.ceil(lvCtx.pool.length / pace2));
       const todayPages = new Set(schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages || []);
+      const unlistedPs = (lvCtx.partials || (lvCtx.partial ? [lvCtx.partial] : [])).filter((ps) => ps && !lvCtx.pool.includes(ps.page));
+      const attachOf = (psPage) => {
+        let anchor = null;
+        for (let i = 0; i < lvCtx.pool.length; i += 1) {
+          if (lvCtx.pool[i] <= psPage) anchor = lvCtx.pool[i];
+          else break;
+        }
+        return anchor !== null ? anchor : lvCtx.pool[0];
+      };
       for (let dIdx = 0; dIdx < totalDays; dIdx += 1) {
         const chunk = lvCtx.pool.slice(dIdx * pace2, (dIdx + 1) * pace2);
         if (!chunk.length) continue;
         const isToday = chunk.some((pg) => todayPages.has(pg)) && dIdx + 1 === schedule.hifz.displayDay;
-        const firstPg = chunk[0];
-        const lastPg = chunk[chunk.length - 1];
-        const surahSpan = getSurahRangeForPages(firstPg, lastPg);
-        const jStart = getJuzNumberForPage(firstPg);
-        const jEnd = getJuzNumberForPage(lastPg);
-        const juzSpan = jStart === jEnd ? `JUZ ${jStart}` : `JUZ ${jStart} & ${jEnd}`;
-        const unlistedPs = (lvCtx.partials || (lvCtx.partial ? [lvCtx.partial] : [])).filter((ps) => ps && !lvCtx.pool.includes(ps.page));
-        const attachOf = (psPage) => {
-          let anchor = null;
-          for (let i = 0; i < lvCtx.pool.length; i += 1) {
-            if (lvCtx.pool[i] <= psPage) anchor = lvCtx.pool[i];
-            else break;
-          }
-          return anchor !== null ? anchor : lvCtx.pool[0];
-        };
         const chunkPartials = unlistedPs.filter((ps) => chunk.includes(attachOf(ps.page)));
-        const partialTail = chunkPartials.length ? ` + ${chunkPartials.map((ps) => `halaman ${ps.page} (${ps.label})`).join(" & ")}` : "";
+        const spans = buildLineGroupSpans(chunk, chunkPartials);
+        const juzList = collectDistinctJuzFromSpans(spans);
+        const juzSpan = formatManzilCardJuzHeader(juzList);
+        const pagesHeader = formatManzilCardPagesHeader(chunk, chunkPartials);
         const div = document.createElement("div");
         div.className = `hv-row${isToday ? " is-current-hv" : ""}`;
-        div.innerHTML = `<div class="hv-row-top"><span>SIKLUS HARI ${dIdx + 1}/${totalDays} \xB7 ${juzSpan}${isToday ? " \xB7 HARI INI" : ""}</span><span>HALAMAN ${groupPageRuns(chunk)} (${chunk.length} HALAMAN)</span></div><div class="hv-row-ayah">${escapeHtml(surahSpan)}${escapeHtml(partialTail)}</div>`;
+        div.innerHTML = `<div class="hv-row-top"><span>HARI ${dIdx + 1}/${totalDays} \xB7 ${escapeHtml(juzSpan)}${isToday ? " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
         dom.hifzCorpusListBox.appendChild(div);
       }
       return;
@@ -16448,13 +16730,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     roster.forEach((item) => {
       const isToday = activeSet.has(item.juz);
       const ps = Array.isArray(item.partialSpans) && item.partialSpans.length ? item.partialSpans : item.partialSpan ? [item.partialSpan] : [];
-      const onlyPs = Boolean(item.onlyPartialPage) || ps.length > 1 && String(item.pages) === ps.map((x) => x.page).join(" & ");
-      const psJoin = ps.map((x) => x.page).join(" & ");
-      const pTail = onlyPs ? "" : ps.length ? ` + halaman ${psJoin}` : "";
-      const pMetaTail = onlyPs ? "" : ps.length ? ` + ${psJoin}` : "";
+      const fullPages = Array.isArray(item.fullPagesList) ? item.fullPagesList : [];
+      const spans = buildLineGroupSpans(fullPages, ps);
+      const pagesHeader = formatManzilCardPagesHeader(fullPages, ps);
+      const overrideAyahText = !item.isPartial && spans.length === 1 ? `${item.start} \u2192 ${item.end}` : null;
       const div = document.createElement("div");
       div.className = `hv-row${isToday ? " is-current-hv" : ""}`;
-      div.innerHTML = `<div class="hv-row-top"><span>${item.isPartial ? `JUZ ${item.juz} (HALAMAN ${item.pages}${pTail})` : `JUZ ${item.juz}`}${isToday ? " \xB7 HARI INI" : ""}</span><span>HALAMAN ${item.pages}${pMetaTail}</span></div><div class="hv-row-ayah">${escapeHtml(onlyPs ? ps.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ") : `${item.start} \u2192 ${item.end}${ps.length ? ` + ${ps.map((x) => `halaman ${x.page} \xB7 ${x.label}`).join(" & ")}` : ""}`)}</div>`;
+      div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? " \xB7 PARSIAL" : ""}${isToday ? " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
       dom.hifzCorpusListBox.appendChild(div);
     });
   }
