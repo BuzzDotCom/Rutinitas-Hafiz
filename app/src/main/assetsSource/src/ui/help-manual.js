@@ -582,7 +582,10 @@ export function renderHelpManual() {
 
   if (dom.helpBookTabs) {
     dom.helpBookTabs.querySelectorAll('.help-book-tab').forEach((btn) => {
-      const isSelected = btn.dataset.helpBook === book.id;
+      const bookId = btn.dataset && btn.dataset.helpBook;
+      const matched = HELP_BOOKS.find((b) => b.id === bookId);
+      if (matched && !btn.textContent) btn.textContent = matched.tabLabel;
+      const isSelected = bookId === book.id;
       btn.classList.toggle('is-active', isSelected);
       btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
     });
@@ -696,7 +699,11 @@ export function bindHelpManualEvents() {
   if (helpEventsBound) return;
   helpEventsBound = true;
 
+  if (dom.openHelpManualBtn && dom.openHelpManualBtn.textContent.trim() !== '?') {
+    dom.openHelpManualBtn.textContent = '?';
+  }
   if (dom.closeHelpManualBtn) {
+    if (!dom.closeHelpManualBtn.textContent) dom.closeHelpManualBtn.textContent = '✕';
     dom.closeHelpManualBtn.addEventListener('click', closeHelpManual);
   }
   if (dom.helpManualOverlay) {

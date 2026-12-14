@@ -11070,7 +11070,11 @@ test('75. [DAFTAR MANZIL PER-SPAN & AKURASI JUZ/SURAH] Anti Cross-Gap Lintas Juz
 test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Ketiadaan ? di Pembaca Qur\'an, 4 Buku Kontekstual, Bab Akordeon, Escape/Backdrop & Audit Bebas Jargon', () => {
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
 
-  // 1. Pastikan tidak ada tombol '?' di dalam #quranReader
+  // 1. Pastikan tidak ada tombol '?' di dalam #quranReader (HTML maupun DOM)
+  const quranReaderHtmlMatch = htmlSource.match(/<section id="quranReader"[\s\S]*?<\/section>/);
+  assert.ok(quranReaderHtmlMatch);
+  assert.strictEqual(quranReaderHtmlMatch[0].includes('?'), false);
+  assert.strictEqual(quranReaderHtmlMatch[0].includes('openHelpManualBtn'), false);
   const quranButtons = h.el('quranReader').querySelectorAll('button');
   assert.strictEqual(quranButtons.some((b) => b.textContent.includes('?')), false);
   assert.strictEqual(h.el('quranReader').querySelectorAll('#openHelpManualBtn, .help-circle-btn').length, 0);

@@ -2956,9 +2956,8 @@
       font-weight: 500;
       line-height: 1.35;
       color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: break-word;
     }
 
     .help-chapter-body {
@@ -15032,7 +15031,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (!book) return;
     if (dom.helpBookTabs) {
       dom.helpBookTabs.querySelectorAll(".help-book-tab").forEach((btn) => {
-        const isSelected = btn.dataset.helpBook === book.id;
+        const bookId = btn.dataset && btn.dataset.helpBook;
+        const matched = HELP_BOOKS.find((b) => b.id === bookId);
+        if (matched && !btn.textContent) btn.textContent = matched.tabLabel;
+        const isSelected = bookId === book.id;
         btn.classList.toggle("is-active", isSelected);
         btn.setAttribute("aria-selected", isSelected ? "true" : "false");
       });
@@ -15127,7 +15129,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function bindHelpManualEvents() {
     if (helpEventsBound) return;
     helpEventsBound = true;
+    if (dom.openHelpManualBtn && dom.openHelpManualBtn.textContent.trim() !== "?") {
+      dom.openHelpManualBtn.textContent = "?";
+    }
     if (dom.closeHelpManualBtn) {
+      if (!dom.closeHelpManualBtn.textContent) dom.closeHelpManualBtn.textContent = "\u2715";
       dom.closeHelpManualBtn.addEventListener("click", closeHelpManual);
     }
     if (dom.helpManualOverlay) {

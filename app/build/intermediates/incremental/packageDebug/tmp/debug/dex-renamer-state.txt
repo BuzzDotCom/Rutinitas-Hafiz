@@ -1,4 +1,4 @@
-#Mon Dec 14 01:43:47 WIB 2026
+#Mon Dec 14 21:27:52 WIB 2026
 base.0=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
 base.1=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/1/classes.dex
 base.2=/home/dav/Downloads/unified/Rutinitas-Hafiz/app/build/intermediates/dex/debug/mergeProjectDexDebug/11/classes.dex

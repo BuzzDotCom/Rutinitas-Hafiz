@@ -530,9 +530,8 @@
       font-weight: 500;
       line-height: 1.35;
       color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: break-word;
     }
 
     .help-chapter-body {
