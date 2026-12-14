@@ -1129,7 +1129,8 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'quranReader', 'quranNextPageBtn', 'quranHeaderSearchBtn', 'quranHeaderPrimary', 'quranLocationStatus',
     'quranPrevPageBtn', 'quranSearchOverlay', 'quranSearchModal', 'quranSearchHeading', 'quranSearchCloseBtn',
     'quranTargetPicker', 'quranPagePicker', 'quranSurahPicker', 'quranJumpInput', 'quranJumpBtn',
-    'quranSearchFeedback', 'quranCloseBtn', 'quranSourceAttribution'
+    'quranSearchFeedback', 'quranCloseBtn', 'quranSourceAttribution',
+    'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn'
   ]) {
     assert.ok(htmlIds.includes(reqId), `Elemen wajib #${reqId} tidak ada di HTML`);
   }
@@ -4257,6 +4258,7 @@ test('37. [REGRESI BUG-08, BUG-12, BUG-14, BUG-19] Rantai Transitive after_block
 test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popover', () => {
   const bridgeCalls = [];
   let gpsCalls = 0;
+  let exactAllowed = false;
   const h = createAppHarness({
     fixedNowIso: '2026-11-16T08:00:00+07:00',
     prefersDarkMode: false,
@@ -4284,6 +4286,8 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
       openOverlaySettings: () => bridgeCalls.push(['overlay']),
       openNotificationSettings: () => bridgeCalls.push(['notif']),
       openDeviceDateTimeSettings: () => bridgeCalls.push(['datetime']),
+      canScheduleExactAlarms: () => exactAllowed,
+      openExactAlarmSettings: () => bridgeCalls.push(['exactAlarm']),
       updateLockScreen: () => {}
     }
   });
@@ -4292,16 +4296,26 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
   assert.strictEqual(h.el('toggleLockScreenSurfaceBtn').textContent, 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
+  assert.strictEqual(h.el('openExactAlarmSettingsBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('exactAlarmPermissionHint').classList.contains('hidden'), false);
   h.click('toggleLockScreenSurfaceBtn');
   h.click('openOverlaySettingsBtn');
   h.click('openDeviceDateTimeSettingsBtn');
   h.click('openNotificationSettingsBtn');
+  h.click('openExactAlarmSettingsBtn');
   h.click('exportScheduleBtn');
   assert.ok(bridgeCalls.some((c) => c[0] === 'lockscreen' && c[1] === true));
   assert.ok(bridgeCalls.some((c) => c[0] === 'overlay'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'datetime'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'notif'));
+  assert.ok(bridgeCalls.some((c) => c[0] === 'exactAlarm'));
   assert.ok(bridgeCalls.some((c) => c[0] === 'saveJson' && c[2] === true));
+
+  exactAllowed = true;
+  h.document.visibilityState = 'visible';
+  h.document.dispatchEvent({ type: 'visibilitychange' });
+  assert.strictEqual(h.el('openExactAlarmSettingsBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('exactAlarmPermissionHint').classList.contains('hidden'), true);
 
   const hWeb = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', prefersDarkMode: false });
   assert.strictEqual(hWeb.document.documentElement.getAttribute('data-theme'), 'light');
@@ -11222,6 +11236,564 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), true);
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+});
+
+test('77. [PENGATURAN LANJUTAN: WAKTU EVALUASI & TIDUR] Clamping 18:00..23:40 & 19:00..23:59, Jarak >=15m, Penolakan JSON, Langit-Langit Jadwal, Progress Bar Tidur, Rollover & Backup', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+
+  // 1. Akordeon Pengaturan Lanjutan terlipat secara default di tab Sistem dengan kontrol awal terkunci otomatis
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(h.el('advancedSettingsBody').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('advancedSettingsToggleBtn').getAttribute('aria-expanded'), 'false');
+  h.click('advancedSettingsToggleBtn');
+  assert.strictEqual(h.el('advancedSettingsBody').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('advancedSettingsToggleBtn').getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(h.el('inpAdvEvalStart').value, '21:15');
+  assert.strictEqual(h.el('inpAdvSleepStart').value, '22:00');
+  assert.strictEqual(h.el('inpAdvManzilMins').disabled, true);
+  assert.strictEqual(h.el('inpAdvSabqiMins').disabled, true);
+  assert.strictEqual(h.el('inpAdvSabaqMins').disabled, true);
+  assert.strictEqual(h.el('inpAdvHifzWindowMins').disabled, true);
+
+  // 2. Uji clamping batas min/maks & aturan jarak minimal 15 menit (eval <= sleep - 15m)
+  h.setInput('inpAdvEvalStart', '17:00');
+  assert.strictEqual(h.getState().evalStartTime, '18:00');
+  assert.strictEqual(h.el('inpAdvEvalStart').value, '18:00');
+
+  h.setInput('inpAdvSleepStart', '18:30');
+  assert.strictEqual(h.getState().sleepStartTime, '19:00');
+  assert.strictEqual(h.el('inpAdvSleepStart').value, '19:00');
+
+  h.setInput('inpAdvEvalStart', '23:50');
+  assert.strictEqual(h.getState().evalStartTime, '18:45');
+  assert.strictEqual(h.el('inpAdvEvalStart').value, '18:45');
+
+  h.setInput('inpAdvSleepStart', '23:59');
+  h.setInput('inpAdvEvalStart', '23:50');
+  assert.strictEqual(h.getState().sleepStartTime, '23:59');
+  assert.strictEqual(h.getState().evalStartTime, '23:40');
+
+  h.setInput('inpAdvSleepStart', '20:00');
+  assert.strictEqual(h.getState().sleepStartTime, '20:00');
+  assert.strictEqual(h.getState().evalStartTime, '19:45');
+
+  // 3. Uji commitPendingSettingsInputs saat mengetik tanpa blur lalu berpindah tab/menutup Pengaturan
+  h.el('inpAdvSleepStart').focus();
+  h.el('inpAdvSleepStart').value = '23:30';
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.getState().sleepStartTime, '23:30');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.setInput('inpAdvEvalStart', '20:30');
+  assert.strictEqual(h.getState().evalStartTime, '20:30');
+
+  // 4. Verifikasi langit-langit jadwal, blok Evaluasi dinamis, defer past evalStartTime, countdown tidur & progress bar
+  h.engine.setState({
+    completedBlocksToday: ['primary_hifz'],
+    customRoutines: [
+      { id: 'flex_late', title: 'Belajar Malam', anchor: { type: 'fixed', time: '20:15' }, windowMins: 40, durationMins: 40, isFlexible: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+    ]
+  });
+  const schedCustom = h.engine.getSchedule(new Date('2026-11-16T08:00:00+07:00'));
+  const gateBlk = schedCustom.blocks.find((b) => b.id === 'presleep_gate');
+  const sleepBlk = schedCustom.blocks.find((b) => b.id === 'sleep_block');
+  assert.strictEqual(gateBlk.start, '20:30');
+  assert.strictEqual(gateBlk.end, '23:30');
+  assert.strictEqual(gateBlk.windowMins, 180);
+  assert.strictEqual(sleepBlk.start, '23:30');
+  assert.strictEqual(sleepBlk.windowMins, 300);
+  assert.strictEqual(schedCustom.deferredBlocks.some((d) => d.id === 'flex_late'), true);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA 20:30'));
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  h.setNow('2026-11-16T20:29:00+07:00');
+  const selUp = h.engine.getSelection(h.now());
+  assert.strictEqual(selUp.block.id, 'presleep_gate');
+  assert.strictEqual(selUp.status, 'UPCOMING');
+
+  h.setNow('2026-11-16T20:30:00+07:00');
+  const selGate = h.engine.getSelection(h.now());
+  assert.strictEqual(selGate.block.id, 'presleep_gate');
+  assert.strictEqual(selGate.status, 'ACTIVE');
+  assert.strictEqual(selGate.targetSecs, 180 * 60);
+
+  h.setNow('2026-11-16T23:30:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'sleep_block');
+  assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, 5 * 3600);
+  assert.strictEqual(h.el('stateLabel').textContent, 'TERKUNCI · 23:30 → 04:30');
+  assert.strictEqual(h.el('stepBarFill').style.width, '0.00%');
+
+  h.setNow('2026-11-17T02:00:00+07:00');
+  assert.strictEqual(h.getState().gateResultToday, 'unlogged_prev');
+  assert.strictEqual(h.el('stepBarFill').style.width, '50.00%');
+
+  // 5. Mode Bacaan menggunakan sleepStartTime sebagai langit-langit jadwal
+  h.setNow('2026-11-17T08:00:00+07:00');
+  h.engine.setState({
+    hifzEnabled: false,
+    evalStartTime: '20:30',
+    sleepStartTime: '23:30',
+    customRoutines: [
+      { id: 'late_read_skip', title: 'Baca Malam Lewat', anchor: { type: 'fixed', time: '23:20' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [2], enabled: true }
+    ]
+  });
+  const readSched = h.engine.getSchedule(h.now());
+  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 23:30');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA TIDUR 23:30'));
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 6. Penolakan upload JSON bila rentang waktu salah atau eval > sleep - 15m, serta round-trip backup valid
+  const invalidAdvBundles = [
+    { schemaVersion: 10, advancedSettings: { evalStartTime: '17:59', sleepStartTime: '22:00' } },
+    { schemaVersion: 10, advancedSettings: { evalStartTime: '23:41', sleepStartTime: '23:59' } },
+    { schemaVersion: 10, advancedSettings: { evalStartTime: '18:00', sleepStartTime: '18:59' } },
+    { schemaVersion: 10, advancedSettings: { evalStartTime: '21:50', sleepStartTime: '22:00' } },
+    { schemaVersion: 10, advancedSettings: { unknownKey: true } },
+    { schemaVersion: 10, advancedSettings: { manzilMins: 0 } },
+    { schemaVersion: 10, advancedSettings: { hifzWindowMins: 4 } }
+  ];
+  const fi = h.el('importScheduleFileInput');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  for (const bad of invalidAdvBundles) {
+    assert.strictEqual(h.ctx.validateAndParseBundle(bad).ok, false);
+    fi.files = [{ _text: JSON.stringify(bad) }];
+    fi.dispatchEvent({ type: 'change', target: fi });
+    assert.ok(h.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:'));
+  }
+
+  h.click('exportScheduleBtn');
+  const exported = h.getLastExportedText();
+  const h2 = createHifzHarness({ fixedNowIso: '2026-11-17T08:00:00+07:00' });
+  const fi2 = h2.el('importScheduleFileInput');
+  fi2.files = [{ _text: exported }];
+  fi2.dispatchEvent({ type: 'change', target: fi2 });
+  assert.strictEqual(h2.getState().evalStartTime, '20:30');
+  assert.strictEqual(h2.getState().sleepStartTime, '23:30');
+});
+
+test('78. [PENGATURAN LANJUTAN: DURASI FAJAR, RENTANG TOTAL, BACAAN & LIVE TIMER] Mode Otomatis/Manual, Redistribusi Proporsional, Reset Bawaan & Round-Trip', () => {
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+
+  // 1. Pertahankan pembagian baku 45/45 & 55/35 saat default otomatis aktif
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 3, false, true), { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: 30 });
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 4, false, true), { manzilMins: 55, sabqiMins: 35, sabaqMins: 0, windowMins: 90, baseSabaqMins: 25 });
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 4, true, true), { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: 30 });
+
+  // 2. Matikan autoSubstepDurations -> set 40/20/15 dengan hifzWindowAuto = true (total 75m)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('advancedSettingsToggleBtn');
+  h.click('toggleAdvAutoSubstepsBtn');
+  assert.strictEqual(h.el('inpAdvManzilMins').disabled, false);
+  assert.strictEqual(h.el('inpAdvSabqiMins').disabled, false);
+  assert.strictEqual(h.el('inpAdvSabaqMins').disabled, false);
+  h.setInput('inpAdvManzilMins', '40');
+  h.setInput('inpAdvSabqiMins', '20');
+  h.setInput('inpAdvSabaqMins', '15');
+
+  assert.strictEqual(h.el('inpAdvHifzWindowMins').value, '75');
+  assert.strictEqual(h.ctx.getPrimaryHifzWindowMins(h.getState()), 75);
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 3, false, false), { manzilMins: 40, sabqiMins: 20, sabaqMins: 15, windowMins: 75, baseSabaqMins: 15 });
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 3, false, true), { manzilMins: 50, sabqiMins: 25, sabaqMins: 0, windowMins: 75, baseSabaqMins: 15 });
+
+  h.engine.setState({ sabaqMode: 'multi_page', pagesPerDay: 3 });
+  assert.match(h.engine.getPrescription(h.now()).steps[2].cue, /15 menit/);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'RENTANG 75 MENIT');
+  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:15:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '40:00');
+
+  // 3. Matikan hifzWindowAuto -> set 100m & cek redistribusi proporsional saat Sabaq dihentikan (100 * 40 / 60 = 67 & 33)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('toggleAdvHifzWindowAutoBtn');
+  assert.strictEqual(h.el('inpAdvHifzWindowMins').disabled, false);
+  h.setInput('inpAdvHifzWindowMins', '100');
+  assert.strictEqual(h.ctx.getPrimaryHifzWindowMins(h.getState()), 100);
+  assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 3, false, true), { manzilMins: 67, sabqiMins: 33, sabaqMins: 0, windowMins: 100, baseSabaqMins: 15 });
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'RENTANG 100 MENIT');
+  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:40:00');
+
+  // 4. Uji rekalkulasi durSecs timer aktif secara langsung (termasuk reset alarmFired & Mode Bacaan)
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.durSecs, 40 * 60);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_window.durSecs, 100 * 60);
+
+  // Majukan 45 menit (melebihi 40m -> alarm berbunyi dan alarmFired === true)
+  h.setNow('2026-11-16T05:45:00+07:00');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+  assert.strictEqual(h.getChimeCount(), 1);
+
+  // Naikkan manzilMins ke 60 & hifzWindowMins ke 120 saat timer aktif -> alarmFired kembali false dan berbunyi lagi pada menit 60!
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.setInput('inpAdvManzilMins', '60');
+  h.setInput('inpAdvHifzWindowMins', '120');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.durSecs, 60 * 60);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, false);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_window.durSecs, 120 * 60);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('liveTimer').textContent, '15:00');
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'SISA RENTANG 120 MENIT');
+  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:15:00');
+
+  h.setNow('2026-11-16T06:00:00+07:00');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+  assert.strictEqual(h.getOscillatorCount(), 12);
+
+  // Reset ke Bawaan saat timer berjalan mengembalikan seluruh setelan & durSecs ke 30m/90m
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('resetAdvancedSettingsBtn');
+  assert.strictEqual(h.getState().autoSubstepDurations, true);
+  assert.strictEqual(h.getState().hifzWindowAuto, true);
+  assert.strictEqual(h.getState().manzilMins, 30);
+  assert.strictEqual(h.getState().hifzWindowMins, 90);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.durSecs, 30 * 60);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_window.durSecs, 90 * 60);
+
+  // 5. Mode Bacaan: readingDurationMins mengatur jadwal dan timer aktif primary_hifz
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.setNow('2026-11-16T05:00:00+07:00');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz.durSecs, 30 * 60);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.setInput('inpAdvReadingDurMins', '50');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz.durSecs, 50 * 60);
+  assert.strictEqual(h.engine.getSchedule(h.now()).blocks.find((b) => b.id === 'primary_hifz').windowMins, 50);
+
+  // 5b. Penolakan keras jika manzil + sabqi + sabaq > total hifz (UI, reducer & JSON upload)
+  h.click('resetAdvancedSettingsBtn');
+  h.click('toggleAdvHifzWindowAutoBtn'); // hifzWindowAuto: false (90m)
+  h.setInput('inpAdvHifzWindowMins', '80'); // ditolak karena langkah otomatis 90m > 80m
+  assert.strictEqual(h.getState().hifzWindowMins, 90);
+  assert.strictEqual(h.el('inpAdvHifzWindowMins').value, '90');
+  assert.ok(h.el('drawerFeedback').textContent.startsWith('DITOLAK:'));
+
+  h.click('toggleAdvAutoSubstepsBtn'); // autoSubstepDurations: false (30/30/30 = 90m)
+  h.setInput('inpAdvManzilMins', '40'); // 40+30+30=100 > 90 -> ditolak
+  assert.strictEqual(h.getState().manzilMins, 30);
+  assert.strictEqual(h.el('inpAdvManzilMins').value, '30');
+  assert.ok(h.el('drawerFeedback').textContent.startsWith('DITOLAK:'));
+
+  h.setInput('inpAdvSabqiMins', '40'); // 30+40+30=100 > 90 -> ditolak
+  assert.strictEqual(h.getState().sabqiMins, 30);
+  h.setInput('inpAdvSabaqMins', '40'); // 30+30+40=100 > 90 -> ditolak
+  assert.strictEqual(h.getState().sabaqMins, 30);
+  h.setInput('inpAdvHifzWindowMins', '85'); // 90 > 85 -> ditolak
+  assert.strictEqual(h.getState().hifzWindowMins, 90);
+
+  // Dengan hifzWindowAuto = true, jumlah melebihi batas maksimum 480m juga ditolak
+  h.click('toggleAdvHifzWindowAutoBtn'); // hifzWindowAuto: true
+  h.setInput('inpAdvManzilMins', '200');
+  h.setInput('inpAdvSabqiMins', '200');
+  h.setInput('inpAdvSabaqMins', '100'); // 200+200+100=500 > 480 -> ditolak
+  assert.strictEqual(h.getState().sabaqMins, 30);
+  assert.ok(h.el('drawerFeedback').textContent.startsWith('DITOLAK:'));
+
+  // Validasi JSON menolak bundel dengan manzil + sabqi + sabaq > total hifz
+  for (const badDurBundle of [
+    { schemaVersion: 10, advancedSettings: { autoSubstepDurations: false, manzilMins: 40, sabqiMins: 30, sabaqMins: 30, hifzWindowAuto: false, hifzWindowMins: 90 } },
+    { schemaVersion: 10, advancedSettings: { autoSubstepDurations: true, hifzWindowAuto: false, hifzWindowMins: 75 } },
+    { schemaVersion: 10, advancedSettings: { autoSubstepDurations: false, manzilMins: 200, sabqiMins: 200, sabaqMins: 100, hifzWindowAuto: true } }
+  ]) {
+    assert.strictEqual(h.ctx.validateAndParseBundle(badDurBundle).ok, false);
+  }
+
+  // 6. Round-trip Ekspor/Impor JSON untuk seluruh 9 field advancedSettings
+  h.click('resetAdvancedSettingsBtn');
+  h.setInput('inpAdvReadingDurMins', '50');
+  h.click('toggleAdvAutoSubstepsBtn');
+  h.setInput('inpAdvManzilMins', '25');
+  h.setInput('inpAdvSabqiMins', '35');
+  h.setInput('inpAdvSabaqMins', '20');
+  h.click('toggleAdvHifzWindowAutoBtn');
+  h.setInput('inpAdvHifzWindowMins', '95');
+  h.setInput('inpAdvEvalStart', '20:45');
+  h.setInput('inpAdvSleepStart', '22:30');
+  h.click('exportScheduleBtn');
+  const exported = h.getLastExportedText();
+
+  const h2 = createHifzHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  const fi2 = h2.el('importScheduleFileInput');
+  fi2.files = [{ _text: exported }];
+  fi2.dispatchEvent({ type: 'change', target: fi2 });
+  assert.strictEqual(h2.getState().evalStartTime, '20:45');
+  assert.strictEqual(h2.getState().sleepStartTime, '22:30');
+  assert.strictEqual(h2.getState().autoSubstepDurations, false);
+  assert.strictEqual(h2.getState().manzilMins, 25);
+  assert.strictEqual(h2.getState().sabqiMins, 35);
+  assert.strictEqual(h2.getState().sabaqMins, 20);
+  assert.strictEqual(h2.getState().hifzWindowAuto, false);
+  assert.strictEqual(h2.getState().hifzWindowMins, 95);
+  assert.strictEqual(h2.getState().readingDurationMins, 50);
+});
+
+test('79. [MINI-TIMELINE 24 JAM #dayBlockTrack: 2 JALUR, ZONA TIDUR, SPLIT-LANE, DEFERRED & TAP-TO-SCROLL] Lengkap', () => {
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        evalStartTime: '21:15',
+        sleepStartTime: '22:30',
+        customRoutines: [
+          { id: 'c_early', title: 'Tahajjud Awal', anchor: { type: 'fixed', time: '03:00' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'c_col_a', title: 'Kuliah A', anchor: { type: 'fixed', time: '10:00' }, windowMins: 60, durationMins: 60, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'c_col_b', title: 'Kuliah B', anchor: { type: 'fixed', time: '10:30' }, windowMins: 60, durationMins: 60, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'c_hifz_dzuhur', title: 'Murajaah Siang', anchor: { type: 'fixed', time: '12:30' }, windowMins: 30, durationMins: 30, isFlexible: true, includeHifzTarget: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+          { id: 'c_iso', title: 'Rapat Terpisah', anchor: { type: 'fixed', time: '14:00' }, windowMins: 60, durationMins: 60, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+          { id: 'c_def_strict', title: 'Kajian Ketat Malam', anchor: { type: 'fixed', time: '20:45' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'c_def_shift', title: 'Bacaan Tertunda', anchor: { type: 'fixed', time: '20:50' }, windowMins: 40, durationMins: 40, isFlexible: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+        ]
+      }
+    }
+  });
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+
+  // 1. Sumbu statis 00:00..23:59 + aturan CSS tick vertikal pada posisi waktu sebenarnya
+  const axisMatch = htmlSource.match(/<div class="day-block-axis">([\s\S]*?)<\/div>/);
+  assert.ok(axisMatch);
+  const axisHtmlTexts = Array.from(axisMatch[1].matchAll(/<span>([^<]+)<\/span>/g), (m) => m[1].trim());
+  assert.deepStrictEqual(axisHtmlTexts, ['00:00', '06:00', '12:00', '18:00', '23:59'], 'Sumbu 24h harus 00:00..23:59');
+  assert.strictEqual(h.document.querySelectorAll('.day-block-axis span').length, 5);
+  assert.ok(/\.day-block-axis\s*>\s*span::before\s*\{[^}]*width:\s*1px/i.test(htmlSource));
+  assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(2\)\s*\{[^}]*left:\s*25%/i.test(htmlSource));
+  assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(3\)\s*\{[^}]*left:\s*50%/i.test(htmlSource));
+  assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(4\)\s*\{[^}]*left:\s*75%/i.test(htmlSource));
+  assert.ok(h.el('vizDayLabel').textContent.includes('00:00–23:59'));
+
+  // 2. Zona Tidur bereaksi terhadap Tahajjud 03:00 (0..180m = 12.50%) dan sleepStartTime 22:30 (1350..1440m = 6.25%)
+  const sleepZones = h.el('dayBlockTrack').children.filter((el) => el.classList.contains('day-block-sleep-zone'));
+  assert.strictEqual(sleepZones.length, 2);
+  assert.strictEqual(sleepZones[0].style.left, '0.00%');
+  assert.strictEqual(sleepZones[0].style.width, '12.50%');
+  assert.strictEqual(sleepZones[1].style.left, '93.75%');
+  assert.strictEqual(sleepZones[1].style.width, '6.25%');
+
+  // 3. Pemisahan 2 jalur: Hifz bawaan + kustom Hifz (includeHifzTarget) + Evaluasi di .is-lane-top, kustom non-Hifz di .is-lane-bottom; tanpa teks di dalam segmen
+  const segs = h.el('dayBlockTrack').children.filter((el) => el.classList.contains('day-block-seg'));
+  assert.strictEqual(sleepZones.every((z) => z.textContent === ''), true, 'Zona tidur tidak boleh berisi teks');
+  assert.strictEqual(segs.every((s) => s.textContent === ''), true, 'Segmen visualizer tidak boleh berisi teks');
+
+  const hifzSeg = segs.find((s) => s.dataset.blockId === 'primary_hifz');
+  const customHifzSeg = segs.find((s) => s.dataset.blockId === 'c_hifz_dzuhur');
+  const gateSeg = segs.find((s) => s.dataset.blockId === 'presleep_gate');
+  assert.ok(hifzSeg && hifzSeg.classList.contains('is-hifz') && hifzSeg.classList.contains('is-lane-top'));
+  assert.ok(customHifzSeg && customHifzSeg.classList.contains('is-custom') && customHifzSeg.classList.contains('is-custom-hifz') && customHifzSeg.classList.contains('is-lane-top'));
+  assert.strictEqual(customHifzSeg.classList.contains('is-lane-bottom'), false);
+  assert.ok(gateSeg && gateSeg.classList.contains('is-gate') && gateSeg.classList.contains('is-lane-top'));
+
+  // 4. Split-lane untuk aktivitas bertabrakan (10:00 & 10:30), non-split untuk aktivitas terpisah (14:00), dan deferred dashed
+  const segColA = segs.find((s) => s.dataset.blockId === 'c_col_a');
+  const segColB = segs.find((s) => s.dataset.blockId === 'c_col_b');
+  const segIso = segs.find((s) => s.dataset.blockId === 'c_iso');
+  const segDef = segs.find((s) => s.dataset.blockId === 'c_def_shift');
+
+  assert.ok(segColA.classList.contains('is-lane-bottom') && segColA.classList.contains('split-lane'));
+  assert.ok(segColB.classList.contains('is-lane-bottom') && segColB.classList.contains('split-lane'));
+  assert.notStrictEqual(segColA.dataset.sublane, segColB.dataset.sublane);
+  assert.strictEqual(segColA.dataset.sublanes, '2');
+
+  assert.ok(segIso.classList.contains('is-lane-bottom') && !segIso.classList.contains('split-lane'));
+  assert.ok(segDef && segDef.classList.contains('is-custom') && segDef.classList.contains('is-lane-bottom') && segDef.classList.contains('is-deferred'));
+
+  // 5. Tap-to-scroll pada segmen #dayBlockTrack menggulirkan & menyorot kartu di #unifiedTimelineList lalu menghapus sorotan
+  const targetCard = h.el('unifiedTimelineList').children.find((r) => r.dataset.blockId === 'c_col_b');
+  let scrolledArgs = null;
+  targetCard.scrollIntoView = (opts) => { scrolledArgs = opts; };
+  segColB.click();
+  assert.deepStrictEqual(scrolledArgs, { behavior: 'smooth', block: 'nearest' }, 'Tap segmen harus memanggil scrollIntoView');
+  assert.strictEqual(targetCard.classList.contains('is-flash-highlight'), true);
+  h.flushTimeouts(1500);
+  assert.strictEqual(targetCard.classList.contains('is-flash-highlight'), false);
+});
+
+test('80. [ANDROID BACKGROUND TIMER ALARMS & EXACT ALARM UI] Sinkronisasi Jadwal/Pembatalan Alarm Android, Anti-Duplikat Boot/Visibility, & Tombol Izin Alarm Tepat Waktu', () => {
+  const alarmCalls = [];
+  let exactAllowed = false;
+  let firedQueue = [];
+  const createTimerBridge = () => ({
+    isSystemDarkMode: () => false,
+    setSystemTheme: () => {},
+    updateLockScreen: () => {},
+    setTimerAlarmEnabled: (enabled) => alarmCalls.push(['setEnabled', enabled]),
+    scheduleTimerAlarm: (timerKey, triggerAtMs, startedAtMs, title, body) => alarmCalls.push(['schedule', timerKey, triggerAtMs, startedAtMs, title, body]),
+    cancelTimerAlarm: (timerKey) => alarmCalls.push(['cancel', timerKey]),
+    cancelAllTimerAlarms: () => alarmCalls.push(['cancelAll']),
+    consumeFiredTimerAlarms: () => {
+      const out = JSON.stringify(firedQueue);
+      firedQueue = [];
+      return out;
+    },
+    canScheduleExactAlarms: () => exactAllowed,
+    openExactAlarmSettings: () => alarmCalls.push(['openExact'])
+  });
+
+  // 1. Siklus START_TIMER -> RESET_TIMER -> UNDO -> DAWN_STEP_PASS -> COMPLETE_BLOCK -> TOGGLE_TIMER_ALARM -> RESET_TODAY -> Foreground Expiry
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    androidBridge: createTimerBridge()
+  });
+  assert.ok(alarmCalls.some((c) => c[0] === 'setEnabled' && c[1] === true));
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancelAll'));
+  alarmCalls.length = 0;
+
+  // START_TIMER (Langkah 1: primary_hifz_step_0)
+  h.click('primaryActionBtn');
+  const startStep0 = h.getState().blockTimers.primary_hifz_step_0;
+  assert.ok(startStep0 && startStep0.startedAtMs);
+  assert.strictEqual(alarmCalls.filter((c) => c[0] === 'schedule' && c[1] === 'primary_hifz_window').length, 0);
+  const schedStep0 = alarmCalls.find((c) => c[0] === 'schedule' && c[1] === 'primary_hifz_step_0');
+  assert.ok(schedStep0);
+  assert.strictEqual(schedStep0[2], startStep0.startedAtMs + startStep0.durSecs * 1000);
+  assert.strictEqual(schedStep0[3], startStep0.startedAtMs);
+  assert.ok(typeof schedStep0[4] === 'string' && schedStep0[4].length > 0);
+  assert.ok(typeof schedStep0[5] === 'string' && schedStep0[5].length > 0);
+
+  // RESET_TIMER memanggil cancelTimerAlarm('primary_hifz_step_0')
+  alarmCalls.length = 0;
+  h.click('resetTimerBtn');
+  assert.deepStrictEqual(alarmCalls.filter((c) => c[0] === 'cancel').map((c) => c[1]), ['primary_hifz_step_0']);
+
+  // UNDO dari RESET_TIMER menjadwalkan ulang primary_hifz_step_0
+  alarmCalls.length = 0;
+  h.click('undoBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'schedule' && c[1] === 'primary_hifz_step_0'));
+
+  // DAWN_STEP_PASS membatalkan primary_hifz_step_0
+  alarmCalls.length = 0;
+  h.click('dawnStepPassBtn');
+  assert.deepStrictEqual(alarmCalls.filter((c) => c[0] === 'cancel').map((c) => c[1]), ['primary_hifz_step_0']);
+
+  // Langkah 2 & 3 (COMPLETE_BLOCK membatalkan primary_hifz_step_2)
+  h.click('primaryActionBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'schedule' && c[1] === 'primary_hifz_step_1'));
+  alarmCalls.length = 0;
+  h.click('dawnStepPassBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancel' && c[1] === 'primary_hifz_step_1'));
+  alarmCalls.length = 0;
+  h.click('primaryActionBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'schedule' && c[1] === 'primary_hifz_step_2'));
+  alarmCalls.length = 0;
+  h.click('primaryActionBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancel' && c[1] === 'primary_hifz_step_2'));
+
+  // TOGGLE_TIMER_ALARM nonaktif -> setTimerAlarmEnabled(false) + cancelAllTimerAlarms()
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(h.el('openExactAlarmSettingsBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('exactAlarmPermissionHint').classList.contains('hidden'), false);
+  alarmCalls.length = 0;
+  h.click('openExactAlarmSettingsBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'openExact'));
+
+  exactAllowed = true;
+  h.document.visibilityState = 'visible';
+  h.document.dispatchEvent({ type: 'visibilitychange' });
+  assert.strictEqual(h.el('openExactAlarmSettingsBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('exactAlarmPermissionHint').classList.contains('hidden'), true);
+
+  alarmCalls.length = 0;
+  h.click('toggleTimerAlarmBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'setEnabled' && c[1] === false));
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancelAll'));
+
+  // Re-aktifkan alarm, mulai timer lagi, lalu RESET_TODAY -> cancelAllTimerAlarms()
+  h.click('toggleTimerAlarmBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'setEnabled' && c[1] === true));
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  h.click('resetTodayBtn');
+  h.click('primaryActionBtn');
+  alarmCalls.length = 0;
+  h.click('resetTodayBtn');
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancelAll'));
+
+  // Foreground expiry: WebAudio berbunyi dan membatalkan alarm Android agar tidak duplikat
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.getOscillatorCount(), 0);
+  alarmCalls.length = 0;
+  h.setNow('2026-11-16T05:30:00+07:00');
+  assert.strictEqual(h.getChimeCount(), 1);
+  assert.strictEqual(h.getOscillatorCount(), 6);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+  assert.ok(alarmCalls.some((c) => c[0] === 'cancel' && c[1] === 'primary_hifz_step_0'));
+
+  // Regresi UNDO setelah timer selesai (termasuk setelah reload saat firedAlarmKeys kosong): TIDAK boleh berbunyi saat UNDO
+  h.click('resetTimerBtn');
+  const hUndoReload = h.reload();
+  hUndoReload.click('undoBtn');
+  assert.strictEqual(hUndoReload.getOscillatorCount(), 0);
+  assert.strictEqual(hUndoReload.getChimeCount(), 0);
+  assert.strictEqual(hUndoReload.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+
+  hUndoReload.click('resetTimerBtn');
+  const stUndoNoFlag = JSON.parse(JSON.stringify(hUndoReload.getState()));
+  if (stUndoNoFlag.undoStack.length > 0 && stUndoNoFlag.undoStack[stUndoNoFlag.undoStack.length - 1].prevTimer) {
+    delete stUndoNoFlag.undoStack[stUndoNoFlag.undoStack.length - 1].prevTimer.alarmFired;
+  }
+  hUndoReload.engine.setState({ undoStack: stUndoNoFlag.undoStack });
+  hUndoReload.click('undoBtn');
+  assert.strictEqual(hUndoReload.getOscillatorCount(), 0);
+  assert.strictEqual(hUndoReload.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+
+  // 2. Boot dengan timer kadaluarsa yang sudah berbunyi di background via Android -> WebAudio TIDAK bunyi ulang
+  const bootStartMs = new Date('2026-11-16T05:00:00+07:00').getTime();
+  firedQueue = [`primary_hifz_step_0_${bootStartMs}`];
+  const hBoot = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:35:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        timerAlarmEnabled: true,
+        blockTimers: {
+          primary_hifz_window: { startedAtMs: bootStartMs, durSecs: 5400 },
+          primary_hifz_step_0: { startedAtMs: bootStartMs, durSecs: 1800 }
+        }
+      }
+    },
+    androidBridge: createTimerBridge()
+  });
+  assert.strictEqual(hBoot.getChimeCount(), 0);
+  assert.strictEqual(hBoot.getOscillatorCount(), 0);
+  assert.strictEqual(hBoot.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
+
+  // 3. visibilitychange === 'visible' setelah timer selesai saat layar mati/latar belakang -> WebAudio TIDAK bunyi ulang
+  const hVis = createHifzHarness({
+    fixedNowIso: '2026-11-16T12:05:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        timerAlarmEnabled: true,
+        completedBlocksToday: ['primary_hifz']
+      }
+    },
+    androidBridge: createTimerBridge()
+  });
+  hVis.click('primaryActionBtn');
+  const dzuhurStartMs = hVis.getState().blockTimers.daily_dzuhur_hifz.startedAtMs;
+  const contextsBeforeHide = hVis.getChimeCount();
+  assert.strictEqual(hVis.getOscillatorCount(), 0);
+  hVis.document.visibilityState = 'hidden';
+  hVis.document.dispatchEvent({ type: 'visibilitychange' });
+  firedQueue = [`daily_dzuhur_hifz_${dzuhurStartMs}`];
+  hVis.flushTimeouts(20 * 60 * 1000);
+  hVis.document.visibilityState = 'visible';
+  hVis.document.dispatchEvent({ type: 'visibilitychange' });
+  assert.strictEqual(hVis.getOscillatorCount(), 0);
+  assert.strictEqual(hVis.getChimeCount(), contextsBeforeHide);
+  assert.strictEqual(hVis.getState().blockTimers.daily_dzuhur_hifz.alarmFired, true);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

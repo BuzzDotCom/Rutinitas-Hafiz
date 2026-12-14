@@ -1,7 +1,9 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
 import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
-import { buildDailySchedule } from '../domain/schedule-engine.js';
+import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
+
+let timelineFlashTimeout = null;
 import { dom } from './dom-refs.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
 import { getRenderMinuteKey } from './home-renderer.js';
@@ -523,15 +525,17 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   });
 
   const isHifzActive = Boolean(state && state.hifzEnabled);
-  const ceilingMins = isHifzActive ? 1275 : 1320;
+  const bounds = getDayBounds(state);
+  const ceilingMins = bounds.dayCeilingMins;
   const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
   const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
+  const sleepBlk = schedule.blocks.find((b) => b.id === 'sleep_block');
   const trackEl = document.getElementById('dayBlockTrack');
   const vizLabelEl = document.getElementById('vizDayLabel');
   const vizBadgeEl = document.getElementById('vizLoadBadge');
   const vizBreakEl = document.getElementById('vizLoadBreakdown');
 
-  if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? ' (HARI INI)' : ''} · 04:30–22:00`;
+  if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? ' (HARI INI)' : ''} · 00:00–23:59`;
 
   const isHifzLoadBlock = (b) => b.layer === 'hifz' || Boolean(b.includeHifzTarget);
   const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
@@ -563,7 +567,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     const metricParts = [
       `${isHifzActive ? 'HAFALAN' : 'BACAAN'} ${Math.round(totalHifz)} MENIT`,
       `AKTIVITAS ${Math.round(totalCustom)} MENIT`,
-      `${isHifzActive ? 'JEDA 21:15' : 'JEDA TIDUR 22:00'}: ${schedule.slackBeforeGateMins} MENIT`
+      `${isHifzActive ? `JEDA ${bounds.evalStartTime}` : `JEDA TIDUR ${bounds.sleepStartTime}`}: ${schedule.slackBeforeGateMins} MENIT`
     ];
     metricParts.forEach((txt, idx) => {
       if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
@@ -576,30 +580,167 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   if (trackEl) {
     trackEl.innerHTML = '';
-    const spanStart = 270;
-    const spanEnd = 1320;
+    // [TIMELINE-24H-2LANE] Sumbu penuh 24 jam (00:00..23:59) tanpa teks di dalam segmen agar tidak terpotong:
+    // Jalur atas memuat seluruh aktivitas Hifz/Bacaan (termasuk kustom bertarget hafalan) & Evaluasi;
+    // Jalur bawah memuat aktivitas kustom non-Hafalan dengan split-lane otomatis saat bentrok.
+    const spanStart = 0;
+    const spanEnd = 1440;
     const spanTotal = spanEnd - spanStart;
-    const addSeg = (startM, endM, cls, label) => {
+    const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes('04:30');
+
+    const addSleepZone = (startM, endM) => {
       const s = Math.max(spanStart, Math.min(spanEnd, startM));
+      const e = Math.max(s, Math.min(spanEnd, endM));
+      if (e <= s) return;
+      const leftPct = ((s - spanStart) / spanTotal) * 100;
+      const widthPct = ((e - s) / spanTotal) * 100;
+      const zone = document.createElement('div');
+      zone.className = 'day-block-sleep-zone';
+      zone.style.left = `${leftPct.toFixed(2)}%`;
+      zone.style.width = `${widthPct.toFixed(2)}%`;
+      zone.setAttribute('aria-label', 'Waktu Tidur');
+      trackEl.appendChild(zone);
+    };
+    addSleepZone(0, wakeMins);
+    addSleepZone(bounds.sleepStartMins, 1440);
+
+    const scrollToTimelineCard = (blockId) => {
+      const timelineListEl = document.getElementById('unifiedTimelineList');
+      if (!timelineListEl || !blockId) return;
+      const cards = Array.from(timelineListEl.children || []);
+      const targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+      if (!targetRow) return;
+      cards.forEach((c) => c.classList && c.classList.remove('is-flash-highlight'));
+      if (timelineFlashTimeout) {
+        clearTimeout(timelineFlashTimeout);
+        timelineFlashTimeout = null;
+      }
+      if (typeof targetRow.scrollIntoView === 'function') {
+        targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      targetRow.classList.add('is-flash-highlight');
+      timelineFlashTimeout = setTimeout(() => {
+        targetRow.classList.remove('is-flash-highlight');
+        timelineFlashTimeout = null;
+      }, 1400);
+    };
+
+    const addSeg = (startM, endM, cls, blockId = null, titleHint = '', styleOverrides = null, extraAttrs = null) => {
+      const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
       const e = Math.max(s + 4, Math.min(spanEnd, endM));
       const leftPct = ((s - spanStart) / spanTotal) * 100;
       const widthPct = ((e - s) / spanTotal) * 100;
-      const seg = document.createElement('div');
+      const seg = document.createElement('button');
+      seg.type = 'button';
       seg.className = `day-block-seg ${cls}`;
       seg.style.left = `${leftPct.toFixed(2)}%`;
       seg.style.width = `${widthPct.toFixed(2)}%`;
-      if (widthPct >= 11) seg.textContent = label;
+      if (styleOverrides) {
+        if (styleOverrides.top !== undefined) seg.style.top = styleOverrides.top;
+        if (styleOverrides.height !== undefined) seg.style.height = styleOverrides.height;
+      }
+      if (blockId) seg.dataset.blockId = String(blockId);
+      if (extraAttrs) {
+        Object.entries(extraAttrs).forEach(([k, v]) => { seg.dataset[k] = String(v); });
+      }
+      if (titleHint) seg.setAttribute('aria-label', titleHint);
+      if (blockId) seg.addEventListener('click', () => scrollToTimelineCard(String(blockId)));
       trackEl.appendChild(seg);
+      return seg;
     };
 
-    activePreGateBlocks.forEach((b) => {
-      const segCls = b.layer === 'hifz'
-        ? 'is-hifz'
-        : (b.includeHifzTarget ? 'is-custom is-custom-hifz' : 'is-custom');
-      addSeg(b.startMins, b.endMins, segCls, '');
+    const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
+      const prepared = items.map((b) => {
+        const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
+        const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
+        return { block: b, rawS, rawE, laneIdx: 0 };
+      }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
+
+      const clusters = [];
+      prepared.forEach((item) => {
+        const lastCluster = clusters[clusters.length - 1];
+        if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
+          clusters.push({ items: [item], maxEnd: item.rawE });
+        } else {
+          lastCluster.items.push(item);
+          lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
+        }
+      });
+
+      clusters.forEach((cluster) => {
+        const laneEnds = [];
+        cluster.items.forEach((item) => {
+          let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
+          if (assigned < 0) {
+            assigned = laneEnds.length;
+            laneEnds.push(item.rawE);
+          } else {
+            laneEnds[assigned] = item.rawE;
+          }
+          item.laneIdx = assigned;
+        });
+        const totalLanes = laneEnds.length;
+        cluster.items.forEach((item) => {
+          const b = item.block;
+          const clsList = [...buildItemClasses(b), laneCls];
+          if (totalLanes > 1) clsList.push('split-lane');
+
+          let styleOv = null;
+          let extraAttrs = null;
+          if (totalLanes > 1) {
+            const gap = 1;
+            const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
+            const topPx = laneTopPx + item.laneIdx * (subH + gap);
+            styleOv = { top: `${topPx}px`, height: `${subH}px` };
+            extraAttrs = { sublane: item.laneIdx, sublanes: totalLanes };
+          }
+          addSeg(b.startMins, b.endMins, clsList.join(' '), b.id, b.title, styleOv, extraAttrs);
+        });
+      });
+    };
+
+    const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
+
+    // Jalur Atas: Blok Hafalan/Bacaan bawaan + kustom bertarget hafalan (includeHifzTarget) + Evaluasi
+    const topLaneItems = [
+      ...allDayAndDeferred.filter((b) => isHifzLoadBlock(b)),
+      ...mutedDisabledCustom.filter((m) => Boolean(m.includeHifzTarget))
+    ];
+    if (isHifzActive) {
+      topLaneItems.push({
+        id: 'presleep_gate',
+        title: 'Evaluasi Sebelum Tidur',
+        startMins: bounds.evalStartMins,
+        endMins: bounds.sleepStartMins,
+        isGate: true,
+        isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
+      });
+    }
+    layoutLaneSegments(topLaneItems, 3, 19, 'is-lane-top', (b) => {
+      if (b.isGate) {
+        return ['is-gate', ...(b.isCompleted ? ['is-completed'] : [])];
+      }
+      const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
+      const cls = b.layer === 'hifz' ? ['is-hifz'] : ['is-custom', 'is-custom-hifz'];
+      if (b.isMutedDisabled) cls.push('is-disabled');
+      if (isOverflow) cls.push('is-deferred');
+      if (b.isCompleted) cls.push('is-completed');
+      return cls;
     });
-    mutedDisabledCustom.filter((m) => m.startMins < ceilingMins).forEach((m) => addSeg(m.startMins, m.endMins, 'is-custom is-disabled', 'NONAKTIF'));
-    if (isHifzActive) addSeg(1275, 1320, 'is-gate', 'EVALUASI');
+
+    // Jalur Bawah: Aktivitas kustom non-Hafalan (aktif + tertunda + nonaktif)
+    const bottomLaneItems = [
+      ...allDayAndDeferred.filter((b) => b.layer === 'custom' && !b.includeHifzTarget),
+      ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
+    ];
+    layoutLaneSegments(bottomLaneItems, 25, 20, 'is-lane-bottom', (b) => {
+      const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
+      const cls = ['is-custom'];
+      if (b.isMutedDisabled) cls.push('is-disabled');
+      if (isOverflow) cls.push('is-deferred');
+      if (b.isCompleted) cls.push('is-completed');
+      return cls;
+    });
 
     if (isToday) {
       const now = new Date();
@@ -642,19 +783,19 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   if (isHifzActive) {
     combinedItems.push({
       kind: 'gate',
-      start: 1275,
+      start: bounds.evalStartMins,
       data: {
         ...(gateBlock || {}),
         id: 'presleep_gate',
         layer: 'hifz',
         title: 'Evaluasi Sebelum Tidur & Kunci Tidur',
-        origStart: '21:15',
-        origEnd: '22:00',
-        start: '21:15',
-        end: '22:00',
-        windowMins: 45,
-        origWindowMins: 45,
-        effectiveDurationMins: 45,
+        origStart: bounds.evalStartTime,
+        origEnd: bounds.sleepStartTime,
+        start: bounds.evalStartTime,
+        end: bounds.sleepStartTime,
+        windowMins: bounds.gateWindowMins,
+        origWindowMins: bounds.gateWindowMins,
+        effectiveDurationMins: bounds.gateWindowMins,
         shiftMins: 0,
         compressedFromMins: null,
         isDeferred: false,
@@ -674,6 +815,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     const isDef = Boolean(b.isDeferred);
 
     row.className = `routine-item timeline-row${isMuted ? ' is-muted-disabled' : ''}${isDef ? ' is-deferred' : ''}${isSkip ? ' is-skipped' : ''}${b.isCompleted ? ' is-completed' : ''}`;
+    if (b.id) row.dataset.blockId = String(b.id);
 
     const rawRoutine = b.layer === 'custom'
       ? (state.customRoutines || []).find((r) => r.id === b.id)

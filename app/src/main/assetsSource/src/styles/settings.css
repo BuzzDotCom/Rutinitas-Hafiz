@@ -380,21 +380,70 @@
       gap: 0.5rem;
     }
 
+    /* [TIMELINE-24H-2LANE] Track 24 jam setinggi 3rem (48px) dengan pemisah 2 jalur horizontal, grid 6-jam, dan zona tidur. */
     .day-block-track {
       position: relative;
       width: 100%;
-      height: 1.5rem;
-      border-radius: var(--radius-sm);
+      height: 3rem;
+      border-radius: 2px /* var(--radius-sm) */;
       border: 1px solid var(--border-hairline);
       background-color: var(--bg-subtle);
+      background-image:
+        linear-gradient(
+          to bottom,
+          transparent calc(50% - 0.5px),
+          var(--border-hairline) calc(50% - 0.5px),
+          var(--border-hairline) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        ),
+        linear-gradient(
+          to right,
+          transparent calc(25% - 0.5px),
+          var(--border-hairline) calc(25% - 0.5px),
+          var(--border-hairline) calc(25% + 0.5px),
+          transparent calc(25% + 0.5px),
+          transparent calc(50% - 0.5px),
+          var(--border-hairline) calc(50% - 0.5px),
+          var(--border-hairline) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px),
+          transparent calc(75% - 0.5px),
+          var(--border-hairline) calc(75% - 0.5px),
+          var(--border-hairline) calc(75% + 0.5px),
+          transparent calc(75% + 0.5px)
+        );
       overflow: hidden;
+    }
+
+    .day-block-sleep-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      z-index: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background-color: var(--bg-hover);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 4px,
+        var(--border-hairline) 4px,
+        var(--border-hairline) 6px
+      );
     }
 
     .day-block-seg {
       position: absolute;
       top: 3px;
-      bottom: 3px;
-      border-radius: 0.3rem;
+      height: 19px;
+      z-index: 1;
+      border-radius: 2px;
       min-width: 4px;
       display: flex;
       align-items: center;
@@ -405,6 +454,24 @@
       overflow: hidden;
       white-space: nowrap;
       padding: 0 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .day-block-seg.is-lane-top {
+      top: 3px;
+      height: 19px;
+    }
+
+    .day-block-seg.is-lane-bottom {
+      top: 25px;
+      height: 20px;
+    }
+
+    .day-block-seg.split-lane {
+      font-size: 8px;
+      padding: 0 2px;
+      border-radius: 2px;
     }
 
     .day-block-seg.is-hifz {
@@ -436,6 +503,13 @@
       border: 1px dashed var(--disabled-border);
     }
 
+    .day-block-seg.is-deferred {
+      z-index: 2;
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1.5px dashed var(--accent);
+    }
+
     .day-block-seg.is-gate {
       background-color: var(--text-primary);
       color: var(--bg-surface);
@@ -447,17 +521,77 @@
       bottom: 0;
       width: 2px;
       background-color: var(--text-primary);
-      z-index: 3;
+      z-index: 4;
       pointer-events: none;
     }
 
+    /* [TIMELINE-24H-TICKS] Label 00:00, 06:00, 12:00, 18:00, 23:59 beserta tick vertikal pada posisi waktu sebenarnya. */
     .day-block-axis {
-      display: flex;
-      justify-content: space-between;
+      position: relative;
+      width: 100%;
+      height: 1.3rem;
+      margin-top: -0.5rem;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.65rem;
+      line-height: 1.1;
       color: var(--text-muted);
+    }
+
+    .day-block-axis > span {
+      position: absolute;
+      top: 0.42rem;
+      white-space: nowrap;
+    }
+
+    .day-block-axis > span::before {
+      content: "";
+      position: absolute;
+      top: -0.42rem;
+      width: 1px;
+      height: 0.32rem;
+      background-color: var(--border-strong);
+    }
+
+    .day-block-axis > span:nth-child(1) {
+      left: 0;
+    }
+    .day-block-axis > span:nth-child(1)::before {
+      left: 0;
+    }
+
+    .day-block-axis > span:nth-child(2) {
+      left: 25%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(2)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(3) {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(3)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(4) {
+      left: 75%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(4)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(5) {
+      right: 0;
+    }
+    .day-block-axis > span:nth-child(5)::before {
+      right: 0;
     }
 
     /* Daftar Timeline & Rutinitas */
@@ -484,6 +618,24 @@
     .routine-item:hover {
       border-color: var(--border-mid);
       box-shadow: var(--shadow-sm);
+    }
+
+    .timeline-row.is-flash-highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .adv-time-input {
+      width: 6.5rem;
+      flex-shrink: 0;
+    }
+
+    .sub-card input:disabled {
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      color: var(--disabled-text);
+      cursor: not-allowed;
+      box-shadow: none;
     }
 
     .timeline-row.is-completed {

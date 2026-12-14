@@ -6,8 +6,26 @@ import { parsePriorJuzList } from '../domain/interval-math.js';
 import { getActivePrayerTimes } from '../domain/prayer-calc.js';
 import { normalizeTargetRange, getPageDivisionLineRange, formatBarisSpanText, formatMemorizedUnitShort, buildLineGroupSpans, deriveActiveFrontier } from '../domain/sabaq-engine.js';
 import { getSabqiUnits, getSabqiUnitPageSpan } from '../domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getMemorizedPageSet, groupPageRuns, getLVManzilSlice, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, hvPace, hvHasMaghribManzil, getHifzPrescription } from '../domain/manzil-engine.js';
-import { buildDailySchedule } from '../domain/schedule-engine.js';
+import {
+  resolveAutoHifzPhase,
+  getActiveLVPace,
+  getLVManzilContext,
+  getManzilPageCursor,
+  getManzilJuzCursor,
+  getMemorizedPageSet,
+  groupPageRuns,
+  getLVManzilSlice,
+  getHighVolumeMemorizedJuzList,
+  getHVContext,
+  getHighVolumeDailyRange,
+  hvPace,
+  hvHasMaghribManzil,
+  getHifzPrescription,
+  getPrimaryHifzWindowMins,
+  getDawnHifzStepDurations,
+  getReadingDurationMins
+} from '../domain/manzil-engine.js';
+import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
 import { syncAndroidSurfacePreferences } from '../platform/android-bridge.js';
 import { firedAlarmKeys } from '../platform/alarm-wakelock.js';
@@ -74,8 +92,12 @@ export let pendingJuzSwitch = null;
 export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   const valid = ['schedule', 'hifz', 'prayer', 'system'];
   const prevCategory = uiState.activeSettingsCategory;
-  uiStore.patch({ activeSettingsCategory: valid.includes(cat) ? cat : 'schedule' });
-  const categoryChanged = prevCategory !== uiState.activeSettingsCategory;
+  const nextCategory = valid.includes(cat) ? cat : 'schedule';
+  const categoryChanged = prevCategory !== nextCategory;
+  if (categoryChanged && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    commitPendingSettingsInputs();
+  }
+  uiStore.patch({ activeSettingsCategory: nextCategory });
   if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
   if (dom.settingsModalTitle) {
     dom.settingsModalTitle.textContent = SETTINGS_TAB_TITLES[uiState.activeSettingsCategory] || SETTINGS_TAB_TITLES.schedule;
@@ -576,7 +598,86 @@ export function syncSettingsDrawerUI(opts = {}) {
 
     const alarmOn = state.timerAlarmEnabled !== false;
     dom.toggleTimerAlarmBtn.classList.toggle('selected', alarmOn);
+    dom.toggleTimerAlarmBtn.setAttribute('aria-pressed', alarmOn ? 'true' : 'false');
     dom.toggleTimerAlarmBtn.textContent = alarmOn ? 'ALARM: AKTIF' : 'ALARM: NONAKTIF';
+
+    const bounds = getDayBounds(state);
+    const hifzPreviewState = { ...state, hifzEnabled: true };
+    const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
+    const hvcNow = phaseNow === 4 ? getHVContext(hifzPreviewState) : null;
+    const hasMagNow = Boolean(
+      phaseNow === 4 && hvHasMaghribManzil(hifzPreviewState) && hvcNow
+      && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
+    );
+    const stepDursNow = getDawnHifzStepDurations(hifzPreviewState, phaseNow, hasMagNow, false);
+    const autoSubstepsOn = state.autoSubstepDurations !== false;
+    const hifzWinAutoOn = state.hifzWindowAuto !== false;
+    const effHifzWinMins = getPrimaryHifzWindowMins(hifzPreviewState);
+    const effReadMins = getReadingDurationMins(state);
+
+    if (dom.advancedSettingsSummary) {
+      dom.advancedSettingsSummary.textContent = isHifzActive
+        ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Subuh`
+        : `Tidur ${bounds.sleepStartTime} · Bacaan ${effReadMins}m`;
+    }
+    if (dom.inpAdvEvalStart && document.activeElement !== dom.inpAdvEvalStart) {
+      dom.inpAdvEvalStart.value = bounds.evalStartTime;
+    }
+    if (dom.inpAdvSleepStart && document.activeElement !== dom.inpAdvSleepStart) {
+      dom.inpAdvSleepStart.value = bounds.sleepStartTime;
+    }
+    if (dom.toggleAdvAutoSubstepsBtn) {
+      dom.toggleAdvAutoSubstepsBtn.classList.toggle('selected', autoSubstepsOn);
+      dom.toggleAdvAutoSubstepsBtn.setAttribute('aria-pressed', autoSubstepsOn ? 'true' : 'false');
+      dom.toggleAdvAutoSubstepsBtn.textContent = autoSubstepsOn
+        ? 'DURASI LANGKAH FAJAR: OTOMATIS'
+        : 'DURASI LANGKAH FAJAR: MANUAL';
+    }
+    if (dom.inpAdvManzilMins) {
+      dom.inpAdvManzilMins.disabled = autoSubstepsOn;
+      if (document.activeElement !== dom.inpAdvManzilMins) {
+        dom.inpAdvManzilMins.value = String(autoSubstepsOn ? stepDursNow.manzilMins : state.manzilMins);
+      }
+    }
+    if (dom.inpAdvSabqiMins) {
+      dom.inpAdvSabqiMins.disabled = autoSubstepsOn;
+      if (document.activeElement !== dom.inpAdvSabqiMins) {
+        dom.inpAdvSabqiMins.value = String(autoSubstepsOn ? stepDursNow.sabqiMins : state.sabqiMins);
+      }
+    }
+    if (dom.inpAdvSabaqMins) {
+      dom.inpAdvSabaqMins.disabled = autoSubstepsOn;
+      if (document.activeElement !== dom.inpAdvSabaqMins) {
+        dom.inpAdvSabaqMins.value = String(autoSubstepsOn ? stepDursNow.sabaqMins : state.sabaqMins);
+      }
+    }
+    if (dom.toggleAdvHifzWindowAutoBtn) {
+      dom.toggleAdvHifzWindowAutoBtn.classList.toggle('selected', hifzWinAutoOn);
+      dom.toggleAdvHifzWindowAutoBtn.setAttribute('aria-pressed', hifzWinAutoOn ? 'true' : 'false');
+      dom.toggleAdvHifzWindowAutoBtn.textContent = hifzWinAutoOn
+        ? 'RENTANG TOTAL HAFALAN: OTOMATIS'
+        : 'RENTANG TOTAL HAFALAN: MANUAL';
+    }
+    if (dom.inpAdvHifzWindowMins) {
+      dom.inpAdvHifzWindowMins.disabled = hifzWinAutoOn;
+      if (document.activeElement !== dom.inpAdvHifzWindowMins) {
+        dom.inpAdvHifzWindowMins.value = String(hifzWinAutoOn ? effHifzWinMins : state.hifzWindowMins);
+      }
+    }
+    if (dom.inpAdvReadingDurMins && document.activeElement !== dom.inpAdvReadingDurMins) {
+      dom.inpAdvReadingDurMins.value = String(effReadMins);
+    }
+    [
+      dom.inpAdvEvalStart,
+      dom.inpAdvSleepStart,
+      dom.inpAdvManzilMins,
+      dom.inpAdvSabqiMins,
+      dom.inpAdvSabaqMins,
+      dom.inpAdvHifzWindowMins,
+      dom.inpAdvReadingDurMins
+    ].forEach((el) => {
+      if (el && el.dataset && document.activeElement !== el) el.dataset.lastSyncedVal = String(el.value);
+    });
 
     if (dom.storageEngineStatus) {
       const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
@@ -608,6 +709,10 @@ export function applySabqiFreezeToggle(targetState) {
     showDrawerToast('TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK');
     return;
   }
+  ['primary_hifz_step_0', 'primary_hifz_step_1'].forEach((k) => {
+    const r = prevSt.blockTimers && prevSt.blockTimers[k];
+    if (r && r.startedAtMs) firedAlarmKeys.delete(`${k}_${r.startedAtMs}`);
+  });
   const nextSt = store.dispatch({ type: 'TOGGLE_FREEZE', targetState, now: nowFreeze });
   if (nextSt === prevSt) return;
   ['primary_hifz_step_0', 'primary_hifz_step_1'].forEach((k) => {
@@ -630,7 +735,14 @@ export function commitPendingSettingsInputs() {
     dom.inpSabaqStartAyah,
     dom.inpSabaqEndAyah,
     dom.inpSabaqAyahsPerDay,
-    dom.inpSabaqApproxPage
+    dom.inpSabaqApproxPage,
+    dom.inpAdvEvalStart,
+    dom.inpAdvSleepStart,
+    dom.inpAdvManzilMins,
+    dom.inpAdvSabqiMins,
+    dom.inpAdvSabaqMins,
+    dom.inpAdvHifzWindowMins,
+    dom.inpAdvReadingDurMins
   ];
   const pending = [];
   candidates.forEach((el) => {
@@ -705,6 +817,8 @@ export let sabaqAccordionOpen = false;
 
 export let manzilAccordionOpen = false;
 
+export let advancedSettingsAccordionOpen = false;
+
 export const priorJuzCheckboxEls = [];
 
 export function setHifzAccordion(which, open) {
@@ -724,6 +838,13 @@ export function setHifzAccordion(which, open) {
     if (dom.manzilDropdownToggleBtn) {
       dom.manzilDropdownToggleBtn.classList.toggle('is-open', manzilAccordionOpen);
       dom.manzilDropdownToggleBtn.setAttribute('aria-expanded', manzilAccordionOpen ? 'true' : 'false');
+    }
+  } else if (which === 'advanced') {
+    advancedSettingsAccordionOpen = Boolean(open);
+    if (dom.advancedSettingsBody) dom.advancedSettingsBody.classList.toggle('hidden', !advancedSettingsAccordionOpen);
+    if (dom.advancedSettingsToggleBtn) {
+      dom.advancedSettingsToggleBtn.classList.toggle('is-open', advancedSettingsAccordionOpen);
+      dom.advancedSettingsToggleBtn.setAttribute('aria-expanded', advancedSettingsAccordionOpen ? 'true' : 'false');
     }
   }
 }

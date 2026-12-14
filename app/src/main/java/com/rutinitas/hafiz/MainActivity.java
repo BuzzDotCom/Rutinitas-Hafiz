@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 /* JADX INFO: loaded from: classes.dex */
 public final class MainActivity extends Activity {
     public static final /* synthetic */ int r = 0;
+    public static volatile boolean isAppInForeground = false;
     public WebView webView;
     public FrameLayout rootContainer;
     public OnBackInvokedCallback backCallback;
@@ -52,8 +54,10 @@ public final class MainActivity extends Activity {
     public boolean hasCountdown;
     public boolean isLockScreenActive;
     public boolean hasRequestedNotificationPerm;
+    public boolean hasRequestedTimerAlarmPerm;
     public String lastNotificationSignature = "";
     public boolean isDarkTheme;
+    private TimerAlarmReceiver timeChangeReceiver;
 
     public static String truncateText(String str, String str2, int i) {
         String strReplaceAll = str == null ? "" : str.trim().replaceAll("\\s+", " ");
@@ -148,7 +152,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT < 30 || (rootWindowInsets = getWindow().getDecorView().getRootWindowInsets()) == null || !rootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-            this.webView.evaluateJavascript("(() => { const quran = document.getElementById('quranReader'); const quranClose = document.getElementById('quranCloseBtn'); if (quran && !quran.classList.contains('hidden') && quranClose) { quranClose.click(); return 'closed'; } const close = document.getElementById('closeSettingsBtn'); const overlay = document.getElementById('settingsOverlay'); if (overlay && !overlay.classList.contains('hidden') && close) { close.click(); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
+            this.webView.evaluateJavascript("(() => { const ids = ['customSelectPopover','priorJuzPopover','helpManualOverlay','quranSearchOverlay','quranReader','confirmJuzSwitchOverlay','confirmDeleteOverlay','unifiedBlockEditorOverlay','settingsOverlay']; const isOpen = ids.some((id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); }); if (isOpen) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
                 @Override // android.webkit.ValueCallback
                 public final void onReceiveValue(Object obj) {
                     int i = MainActivity.r;
@@ -300,13 +304,31 @@ public final class MainActivity extends Activity {
             notificationChannel.enableVibration(false);
             notificationChannel.enableLights(false);
             ((NotificationManager) getSystemService(NotificationManager.class)).createNotificationChannel(notificationChannel);
+            TimerAlarmReceiver.ensureTimerAlarmChannel(this);
         }
         this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
         registerBackCallback();
+        this.timeChangeReceiver = new TimerAlarmReceiver();
+        IntentFilter timeFilter = new IntentFilter();
+        timeFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        timeFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        if (i >= 33) {
+            registerReceiver(this.timeChangeReceiver, timeFilter, 2);
+        } else {
+            registerReceiver(this.timeChangeReceiver, timeFilter);
+        }
     }
 
     @Override // android.app.Activity
     public final void onDestroy() {
+        isAppInForeground = false;
+        if (this.timeChangeReceiver != null) {
+            try {
+                unregisterReceiver(this.timeChangeReceiver);
+            } catch (Exception ignored) {
+            }
+            this.timeChangeReceiver = null;
+        }
         if (Build.VERSION.SDK_INT >= 33 && this.backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(this.backCallback);
             this.backCallback = null;
@@ -331,7 +353,15 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(i, strArr, iArr);
         if (i != 4101) {
             if (i == 4102 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0) {
-                updateOngoingNotification();
+                if (this.isLockScreenActive && this.lockScreenTitle != null && getSurfacePrefs().getBoolean("notification_enabled", true)) {
+                    updateOngoingNotification();
+                }
+                return;
+            }
+            if (i == 4105) {
+                if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0 && this.webView != null) {
+                    this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
+                }
                 return;
             }
             return;
@@ -346,7 +376,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override // android.app.Activity
+    public final void onPause() {
+        isAppInForeground = false;
+        super.onPause();
+    }
+
+    @Override // android.app.Activity
     public final void onResume() {
+        isAppInForeground = true;
         super.onResume();
         // [LOCKSCREEN-DEFAULT-OFF] Match default false on fresh install
         applyLockScreenSetting(getSurfacePrefs().getBoolean("lockscreen_enabled", false), false);
@@ -354,6 +391,9 @@ public final class MainActivity extends Activity {
         NotificationManager notificationManager = (NotificationManager) getSystemService(NotificationManager.class);
         if (this.isLockScreenActive && this.lockScreenTitle != null && getSurfacePrefs().getBoolean("notification_enabled", true) && z && notificationManager != null && notificationManager.areNotificationsEnabled()) {
             updateOngoingNotification();
+        }
+        if (this.webView != null) {
+            this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
         }
     }
 }

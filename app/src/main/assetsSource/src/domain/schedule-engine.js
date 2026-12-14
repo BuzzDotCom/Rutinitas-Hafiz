@@ -1,10 +1,61 @@
 import { toMinutes, minutesToHHMM, getLocalDateString } from '../lib/time.js';
-import { PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS } from '../state/constants.js';
+import {
+  PRIMARY_HIFZ_WINDOW_KEY,
+  DEFAULT_EVAL_START_TIME,
+  DEFAULT_SLEEP_START_TIME,
+  MIN_EVAL_START_MINS,
+  MAX_EVAL_START_MINS,
+  MIN_SLEEP_START_MINS,
+  MAX_SLEEP_START_MINS,
+  MIN_EVAL_SLEEP_GAP_MINS
+} from '../state/constants.js';
 import { normalizeCustomRoutine, getActiveCustomRoutinesForDay, resolveAnchorStartMins, blocksOverlap, getAfterBlockDescendantIds, getEffectiveRoutineDisplay } from './routine-model.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
 import { deriveActiveFrontier } from './sabaq-engine.js';
 import { getSabqiUnits } from './sabqi-engine.js';
-import { resolveAutoHifzPhase, getMaghribManzilWindow, getHifzPrescription, formatManzilReadingTarget } from './manzil-engine.js';
+import {
+  resolveAutoHifzPhase,
+  getMaghribManzilWindow,
+  getHifzPrescription,
+  formatManzilReadingTarget,
+  getPrimaryHifzWindowMins,
+  getReadingDurationMins
+} from './manzil-engine.js';
+
+// [ADVANCED-SETTINGS] Mengembalikan batas jam evaluasi & waktu tidur tervalidasi dari state.
+export function getDayBounds(state) {
+  const ref = state || {};
+  let sleepStartMins = toMinutes(ref.sleepStartTime || DEFAULT_SLEEP_START_TIME);
+  if (!Number.isFinite(sleepStartMins) || sleepStartMins <= 0) sleepStartMins = toMinutes(DEFAULT_SLEEP_START_TIME);
+  sleepStartMins = Math.max(MIN_SLEEP_START_MINS, Math.min(MAX_SLEEP_START_MINS, Math.round(sleepStartMins)));
+
+  let evalStartMins = toMinutes(ref.evalStartTime || DEFAULT_EVAL_START_TIME);
+  if (!Number.isFinite(evalStartMins) || evalStartMins <= 0) evalStartMins = toMinutes(DEFAULT_EVAL_START_TIME);
+  evalStartMins = Math.max(MIN_EVAL_START_MINS, Math.min(MAX_EVAL_START_MINS, Math.round(evalStartMins)));
+
+  if (evalStartMins > sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS) {
+    evalStartMins = sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS;
+  }
+
+  const evalStartTime = minutesToHHMM(evalStartMins);
+  const sleepStartTime = minutesToHHMM(sleepStartMins);
+  const isHifzActive = Boolean(ref.hifzEnabled);
+  const gateWindowMins = Math.max(MIN_EVAL_SLEEP_GAP_MINS, sleepStartMins - evalStartMins);
+  const dayCeilingMins = isHifzActive ? evalStartMins : sleepStartMins;
+  const dayCeilingClockLabel = isHifzActive ? evalStartTime : sleepStartTime;
+  const dayCeilingLabel = isHifzActive ? `Evaluasi ${evalStartTime}` : `Waktu Tidur ${sleepStartTime}`;
+
+  return {
+    evalStartTime,
+    sleepStartTime,
+    evalStartMins,
+    sleepStartMins,
+    gateWindowMins,
+    dayCeilingMins,
+    dayCeilingLabel,
+    dayCeilingClockLabel
+  };
+}
 
 export function getDailyManzilStatus(state, dateObj = new Date()) {
   if (!state || !state.hifzEnabled) {
@@ -74,8 +125,9 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
     return { startMins: startedMins, endMins: projectedEnd, shiftMins: Math.max(0, startedMins - plannedStartMins), isCompleted: false, isRunning: true };
   }
 
+  const plannedWindowDur = Math.max(0, plannedEndMins - plannedStartMins);
   const effectiveStart = Math.max(plannedStartMins, nowMins);
-  const effectiveEnd = effectiveStart + remStepsMins;
+  const effectiveEnd = effectiveStart + (stepIdx === 0 ? plannedWindowDur : remStepsMins);
   return { startMins: effectiveStart, endMins: effectiveEnd, shiftMins: Math.max(0, effectiveStart - plannedStartMins), isCompleted: false, isRunning: false };
 }
 
@@ -88,14 +140,15 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
   const completedSet = sameCompletedDate ? new Set(refState.completedBlocksToday || []) : new Set();
 
   const isHifzActive = Boolean(refState.hifzEnabled);
+  const bounds = getDayBounds(refState);
   const prayerTimes = getActivePrayerTimes(refState, dateObj);
   const activePhase = resolveAutoHifzPhase(refState);
   const hifz = getHifzPrescription(refState, dateObj, manzilAhead, isPreview);
   const magWin = getMaghribManzilWindow(prayerTimes);
-  const gateCeilingMins = isHifzActive ? toMinutes('21:15') : toMinutes('22:00');
-  const ceilingLabel = isHifzActive ? 'Evaluasi 21:15' : 'Waktu Tidur 22:00';
-  const ceilingClockLabel = isHifzActive ? '21:15' : '22:00';
-  const dawnDurMins = isHifzActive ? 90 : 30;
+  const gateCeilingMins = bounds.dayCeilingMins;
+  const ceilingLabel = bounds.dayCeilingLabel;
+  const ceilingClockLabel = bounds.dayCeilingClockLabel;
+  const dawnDurMins = isHifzActive ? getPrimaryHifzWindowMins(refState) : getReadingDurationMins(refState);
   const plannedHifzStartMins = toMinutes(hifz.windowStart);
   const plannedHifzEndMins = plannedHifzStartMins + dawnDurMins;
   const liveHifz = getLivePrimaryHifzWindow(refState, plannedHifzStartMins, plannedHifzEndMins, dateObj, isLiveSchedule, completedSet, hifz);
@@ -125,7 +178,7 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
     conflictPolicy: 'strict',
     title: isHifzActive ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
     protocol: isHifzActive
-      ? 'Selesaikan Manzil, Sabqi & Sabaq secara berurutan (90 menit). Tanpa distraksi ponsel sebelum tuntas.'
+      ? `Selesaikan Manzil, Sabqi & Sabaq secara berurutan (${dawnDurMins} menit). Tanpa distraksi ponsel sebelum tuntas.`
       : 'Baca target Al-Qur\'an hari ini dengan tartil dan fokus.',
     hifzTarget: isHifzActive ? null : hifz.targetShort,
     hifzTargetStart: isHifzActive ? null : (hifz.targetStart || null),
@@ -342,7 +395,7 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
         const originalHits = strictBlocks.filter((o) =>
           blocksOverlap(originalHifzStartMins, originalHifzStartMins + hifzDur, o.startMins, o.endMins)
         );
-        conflicts.push(`${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? 'evaluasi 21:15' : 'waktu tidur 22:00'}`);
+        conflicts.push(`${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
         sMins = originalHifzStartMins;
       }
       if (sMins !== primaryHifzBlock.startMins) {
@@ -738,24 +791,24 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
   const presleepGate = {
     id: 'presleep_gate',
     layer: 'hifz',
-    start: '21:15',
-    end: '22:00',
-    origStart: '21:15',
-    origEnd: '22:00',
-    startMins: gateCeilingMins,
-    endMins: toMinutes('22:00'),
-    windowMins: 45,
-    origWindowMins: 45,
-    durationMins: 45,
-    origDurationMins: 45,
-    effectiveDurationMins: 45,
+    start: bounds.evalStartTime,
+    end: bounds.sleepStartTime,
+    origStart: bounds.evalStartTime,
+    origEnd: bounds.sleepStartTime,
+    startMins: bounds.evalStartMins,
+    endMins: bounds.sleepStartMins,
+    windowMins: bounds.gateWindowMins,
+    origWindowMins: bounds.gateWindowMins,
+    durationMins: bounds.gateWindowMins,
+    origDurationMins: bounds.gateWindowMins,
+    effectiveDurationMins: bounds.gateWindowMins,
     shiftMins: 0,
     compressedFromMins: null,
     isDeferred: false,
     isCompleted: sameCompletedDate && completedSet.has('presleep_gate'),
     isFlexible: false,
     title: 'Evaluasi Sebelum Tidur',
-    protocol: 'Cek Hafalan hari ini SEBELUM 22:00.'
+    protocol: `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
   };
 
   const earliestDayStartMins = dayBlocks.length
@@ -763,17 +816,17 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
     : toMinutes('04:30');
   const wakeMins = Math.min(toMinutes('04:30'), earliestDayStartMins);
   const wakeHHMM = minutesToHHMM(wakeMins);
-  const sleepDurationMins = (1440 - toMinutes('22:00')) + wakeMins;
+  const sleepDurationMins = (1440 - bounds.sleepStartMins) + wakeMins;
 
   const sleepBlock = {
     id: 'sleep_block',
     layer: 'hifz',
-    start: '22:00',
+    start: bounds.sleepStartTime,
     end: wakeHHMM,
-    origStart: '22:00',
+    origStart: bounds.sleepStartTime,
     origEnd: wakeHHMM,
-    startMins: toMinutes('22:00'),
-    endMins: toMinutes('22:00') + sleepDurationMins,
+    startMins: bounds.sleepStartMins,
+    endMins: bounds.sleepStartMins + sleepDurationMins,
     windowMins: sleepDurationMins,
     origWindowMins: sleepDurationMins,
     durationMins: sleepDurationMins,
@@ -822,13 +875,20 @@ export function getBlockTimerKey(state, block) {
 }
 
 export function getPrimaryHifzWindowStatus(state, now) {
+  const defaultWinSecs = getPrimaryHifzWindowMins(state) * 60;
   const rec = state.blockTimers && state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
   if (!rec || !Number.isFinite(Number(rec.startedAtMs))) {
-    return { running: false, remainingSecs: PRIMARY_HIFZ_WINDOW_SECS, overrunSecs: 0 };
+    return { running: false, remainingSecs: defaultWinSecs, overrunSecs: 0, windowMins: Math.round(defaultWinSecs / 60) };
   }
+  const activeWinSecs = Number(rec.durSecs) > 0 ? Number(rec.durSecs) : defaultWinSecs;
   const elapsedSecs = Math.max(0, Math.floor((now.getTime() - Number(rec.startedAtMs)) / 1000));
-  const diff = PRIMARY_HIFZ_WINDOW_SECS - elapsedSecs;
-  return { running: true, remainingSecs: Math.max(0, diff), overrunSecs: diff < 0 ? Math.abs(diff) : 0 };
+  const diff = activeWinSecs - elapsedSecs;
+  return {
+    running: true,
+    remainingSecs: Math.max(0, diff),
+    overrunSecs: diff < 0 ? Math.abs(diff) : 0,
+    windowMins: Math.round(activeWinSecs / 60)
+  };
 }
 
 export function getFlexTimerStatus(state, block, now, hifz = null) {
@@ -847,6 +907,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
   }
   const refState = state || {};
   const isHifzActive = Boolean(refState.hifzEnabled);
+  const bounds = getDayBounds(refState);
   const schedule = scheduleOverride || buildDailySchedule(refState, now);
   const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -865,10 +926,10 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
   );
 
   const todayWakeMins = computeWakeBoundary(schedule);
-  if (nowMins >= toMinutes('22:00') || nowMins < todayWakeMins) {
+  if (nowMins >= bounds.sleepStartMins || nowMins < todayWakeMins) {
     let wakeMins = todayWakeMins;
     let previewSched = schedule;
-    if (nowMins >= toMinutes('22:00')) {
+    if (nowMins >= bounds.sleepStartMins) {
       const tomorrow = new Date(now.getTime());
       tomorrow.setDate(tomorrow.getDate() + 1);
       previewSched = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
@@ -877,14 +938,14 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     const wakeHHMM = minutesToHHMM(wakeMins);
     const sleepBlk = { ...schedule.blocks[schedule.blocks.length - 1], end: wakeHHMM, endMins: wakeMins };
     const wakeSecs = wakeMins * 60;
-    const target = nowMins >= toMinutes('22:00') ? (24 * 3600 - nowSecs) + wakeSecs : wakeSecs - nowSecs;
+    const target = nowMins >= bounds.sleepStartMins ? (24 * 3600 - nowSecs) + wakeSecs : wakeSecs - nowSecs;
     return { block: sleepBlk, status: 'ACTIVE', targetSecs: Math.max(0, target), timerRunning: true, previewSchedule: previewSched };
   }
 
-  if (isHifzActive && nowMins >= toMinutes('21:15') && nowMins < toMinutes('22:00')) {
+  if (isHifzActive && nowMins >= bounds.evalStartMins && nowMins < bounds.sleepStartMins) {
     const gateBlk = schedule.blocks.find((b) => b.id === 'presleep_gate');
     if (!completed.has('presleep_gate') && gateBlk) {
-      return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (22 * 3600) - nowSecs), timerRunning: true };
+      return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (bounds.sleepStartMins * 60) - nowSecs), timerRunning: true };
     }
   }
 
@@ -904,7 +965,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     return { block: activeStrict, status: 'ACTIVE', targetSecs: Math.max(0, (endMins * 60) - nowSecs), timerRunning: true, preemptedFlex: true };
   }
 
-  const dayCeilingMins = isHifzActive ? toMinutes('21:15') : toMinutes('22:00');
+  const dayCeilingMins = bounds.dayCeilingMins;
   for (let i = 0; i < dayBlocks.length; i++) {
     const b = dayBlocks[i];
     if (completed.has(b.id) || b.isDeferred) continue;
@@ -930,10 +991,10 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
   }
 
   const gateBlk = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
-  if (gateBlk && !completed.has('presleep_gate') && nowMins < toMinutes('22:00')) {
-    const gateStartSecs = toMinutes('21:15') * 60;
+  if (gateBlk && !completed.has('presleep_gate') && nowMins < bounds.sleepStartMins) {
+    const gateStartSecs = bounds.evalStartMins * 60;
     if (nowSecs < gateStartSecs) return { block: gateBlk, status: 'UPCOMING', targetSecs: gateStartSecs - nowSecs, timerRunning: false };
-    return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (22 * 3600) - nowSecs), timerRunning: true };
+    return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (bounds.sleepStartMins * 60) - nowSecs), timerRunning: true };
   }
 
   const tomorrow = new Date(now.getTime());

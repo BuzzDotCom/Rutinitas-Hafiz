@@ -1,9 +1,9 @@
 import { toMinutes, formatHMS } from '../lib/time.js';
-import { PRIMARY_HIFZ_WINDOW_SECS, SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
+import { SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
-import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
-import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
+import { formatReadingTargetForDisplay, getCustomHifzBlockView, getPrimaryHifzWindowMins } from '../domain/manzil-engine.js';
+import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
 
 let lastRenderedDomBlockId = null;
@@ -711,12 +711,13 @@ export function render(state = store.getState(), now = new Date()) {
     dom.stepperBars.classList.add('is-continuous');
     dom.stepBars.forEach((bar) => bar.classList.remove('active'));
     if (isSleepLock || !isActive) {
+      const bounds = getDayBounds(state);
       let totalWaitSecs = 60;
       if (isSleepLock) {
         const wakeM = typeof block.endMins === 'number' ? block.endMins : toMinutes(block.end);
-        totalWaitSecs = Math.max(60, ((1440 - 1320) + wakeM) * 60);
+        totalWaitSecs = Math.max(60, ((1440 - bounds.sleepStartMins) + wakeM) * 60);
       } else if (isTomorrow) {
-        const dayCeil = isHifzActive ? 1275 : 1320;
+        const dayCeil = bounds.dayCeilingMins;
         const nextStart = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
         totalWaitSecs = Math.max(60, ((1440 - dayCeil) + nextStart) * 60);
       } else {
@@ -755,19 +756,20 @@ export function render(state = store.getState(), now = new Date()) {
   if (dom.timersGrid) dom.timersGrid.classList.toggle('is-single', !showDualSubtimer);
   if (showDualSubtimer) {
     const winStatus = getPrimaryHifzWindowStatus(state, now);
+    const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(state);
     dom.windowSubtimerBox.classList.remove('hidden');
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running) {
       if (winStatus.overrunSecs > 0) {
-        dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT · LEWAT';
+        dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT · LEWAT`;
         dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
       } else {
-        dom.windowSubtimerKicker.textContent = 'SISA RENTANG 90 MENIT';
+        dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
         dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       }
     } else {
-      dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
-      dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
+      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+      dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     }
   } else {
     dom.windowSubtimerBox.classList.add('hidden');
@@ -1175,17 +1177,19 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
   }
 
   if (context.block.isPrimaryHifz && !context.isTomorrow) {
-    const winStatus = getPrimaryHifzWindowStatus(store.getState(), now);
+    const stNow = store.getState();
+    const winStatus = getPrimaryHifzWindowStatus(stNow, now);
+    const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running && winStatus.overrunSecs > 0) {
-      dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT · LEWAT';
+      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT · LEWAT`;
       dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
     } else if (winStatus.running) {
-      dom.windowSubtimerKicker.textContent = 'SISA RENTANG 90 MENIT';
+      dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
       dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     } else {
-      dom.windowSubtimerKicker.textContent = 'RENTANG 90 MENIT';
-      dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
+      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+      dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     }
   }
 }

@@ -1,5 +1,6 @@
 package com.rutinitas.hafiz.bridge;
 
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -12,6 +13,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.rutinitas.hafiz.MainActivity;
+import com.rutinitas.hafiz.TimerAlarmReceiver;
 
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
@@ -94,14 +96,113 @@ public final class RutinitasJsBridge {
         mainActivity.runOnUiThread(() -> {
             try {
                 mainActivity.startActivity(Build.VERSION.SDK_INT >= 26
-                        ? new Intent("android.settings.CHANNEL_NOTIFICATION_SETTINGS")
+                        ? new Intent("android.settings.APP_NOTIFICATION_SETTINGS")
                             .putExtra("android.provider.extra.APP_PACKAGE", mainActivity.getPackageName())
-                            .putExtra("android.provider.extra.CHANNEL_ID", "active_routine_v2")
                         : new Intent("android.settings.APPLICATION_DETAILS_SETTINGS",
                             Uri.fromParts("package", mainActivity.getPackageName(), null)));
             } catch (ActivityNotFoundException unused) {
                 mainActivity.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS",
                         Uri.fromParts("package", mainActivity.getPackageName(), null)));
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void setTimerAlarmEnabled(boolean z) {
+        MainActivity mainActivity = this.a;
+        boolean wasEnabled = TimerAlarmReceiver.isTimerAlarmEnabled(mainActivity);
+        TimerAlarmReceiver.setTimerAlarmEnabled(mainActivity, z);
+        if (!z) {
+            TimerAlarmReceiver.cancelAllTimerAlarms(mainActivity);
+            return;
+        }
+        if (!wasEnabled && Build.VERSION.SDK_INT >= 33
+                && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                && !mainActivity.hasRequestedTimerAlarmPerm) {
+            mainActivity.hasRequestedTimerAlarmPerm = true;
+            mainActivity.runOnUiThread(() -> mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4105));
+        }
+    }
+
+    @JavascriptInterface
+    public void scheduleTimerAlarm(String timerKey, double triggerAtMs, double startedAtMs, String title, String body) {
+        if (Double.isNaN(triggerAtMs) || Double.isInfinite(triggerAtMs)
+                || Double.isNaN(startedAtMs) || Double.isInfinite(startedAtMs)) {
+            return;
+        }
+        TimerAlarmReceiver.scheduleTimerAlarm(
+                this.a,
+                timerKey,
+                Math.round(triggerAtMs),
+                Math.round(startedAtMs),
+                title,
+                body
+        );
+    }
+
+    @JavascriptInterface
+    public void cancelTimerAlarm(String timerKey) {
+        TimerAlarmReceiver.cancelTimerAlarm(this.a, timerKey);
+    }
+
+    @JavascriptInterface
+    public void cancelAllTimerAlarms() {
+        TimerAlarmReceiver.cancelAllTimerAlarms(this.a);
+    }
+
+    @JavascriptInterface
+    public String consumeFiredTimerAlarms() {
+        return TimerAlarmReceiver.consumeFiredTimerAlarms(this.a);
+    }
+
+    @JavascriptInterface
+    public boolean canScheduleExactAlarms() {
+        return TimerAlarmReceiver.canScheduleExactAlarms(this.a);
+    }
+
+    @JavascriptInterface
+    public void openExactAlarmSettings() {
+        MainActivity mainActivity = this.a;
+        mainActivity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    mainActivity.startActivity(new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
+                            Uri.parse("package:" + mainActivity.getPackageName())));
+                    return;
+                } catch (ActivityNotFoundException | SecurityException unused) {
+                    // Fallback ke detail aplikasi di bawah
+                }
+            }
+            mainActivity.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS",
+                    Uri.fromParts("package", mainActivity.getPackageName(), null)));
+        });
+    }
+
+    @JavascriptInterface
+    public void testTimerAlarmNotification() {
+        MainActivity mainActivity = this.a;
+        mainActivity.runOnUiThread(() -> {
+            TimerAlarmReceiver.ensureTimerAlarmChannel(mainActivity);
+            if (Build.VERSION.SDK_INT >= 33
+                    && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                if (!mainActivity.hasRequestedTimerAlarmPerm) {
+                    mainActivity.hasRequestedTimerAlarmPerm = true;
+                    mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4105);
+                } else {
+                    Toast.makeText(mainActivity, "Izinkan notifikasi Android agar alarm berbunyi saat layar mati.", Toast.LENGTH_LONG).show();
+                }
+                return;
+            }
+            NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
+            if (nm == null || !nm.areNotificationsEnabled()) {
+                Toast.makeText(mainActivity, "Notifikasi Android sedang diblokir untuk aplikasi ini.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(TimerAlarmReceiver.CHANNEL_ID);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    Toast.makeText(mainActivity, "Saluran notifikasi Alarm Selesai Timer sedang dimatikan.", Toast.LENGTH_LONG).show();
+                }
             }
         });
     }

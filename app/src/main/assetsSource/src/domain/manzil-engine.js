@@ -1,5 +1,12 @@
 import { toMinutes, minutesToHHMM, formatStepDur } from '../lib/time.js';
-import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
+import {
+  DEFAULT_MANUAL_PRAYER_TIMES,
+  DEFAULT_MANZIL_MINS,
+  DEFAULT_SABQI_MINS,
+  DEFAULT_SABAQ_MINS,
+  DEFAULT_HIFZ_WINDOW_MINS,
+  DEFAULT_READING_DURATION_MINS
+} from '../state/constants.js';
 import { QURAN_30_JUZ, getSurahByNumber, getPageEdgeAyah } from '../data/mushaf.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
 import { parsePriorJuzList, mergeCumRanges } from './interval-math.js';
@@ -716,21 +723,96 @@ export function hvHasMaghribManzil(state) {
   return resolveAutoHifzPhase(state) === 4 && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
 }
 
-export function getSabaqPaceWarning(s) {
+// [ADVANCED-SETTINGS] Helper murni durasi Bacaan Subuh (5..480 menit).
+export function getReadingDurationMins(state) {
+  const raw = Number(state && state.readingDurationMins);
+  if (!Number.isFinite(raw)) return DEFAULT_READING_DURATION_MINS;
+  return Math.max(5, Math.min(480, Math.round(raw)));
+}
+
+// [ADVANCED-SETTINGS] Helper murni total rentang utama Hafalan/Bacaan Subuh.
+export function getPrimaryHifzWindowMins(state) {
+  const ref = state || {};
+  if (!ref.hifzEnabled) return getReadingDurationMins(ref);
+  if (ref.hifzWindowAuto === false) {
+    const rawWin = Number(ref.hifzWindowMins);
+    return Number.isFinite(rawWin) ? Math.max(5, Math.min(480, Math.round(rawWin))) : DEFAULT_HIFZ_WINDOW_MINS;
+  }
+  if (ref.autoSubstepDurations === false) {
+    const m = Number.isFinite(Number(ref.manzilMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.manzilMins)))) : DEFAULT_MANZIL_MINS;
+    const s = Number.isFinite(Number(ref.sabqiMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabqiMins)))) : DEFAULT_SABQI_MINS;
+    const b = Number.isFinite(Number(ref.sabaqMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabaqMins)))) : DEFAULT_SABAQ_MINS;
+    return m + s + b;
+  }
+  return DEFAULT_HIFZ_WINDOW_MINS;
+}
+
+// [ADVANCED-SETTINGS] Durasi sub-langkah Fajar (otomatis/manual + redistribusi proporsional saat Sabaq berhenti).
+export function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, skipSabaq = false) {
+  const ref = state || {};
+  if (!ref.hifzEnabled) {
+    const readMins = getReadingDurationMins(ref);
+    return { manzilMins: readMins, sabqiMins: 0, sabaqMins: 0, windowMins: readMins, baseSabaqMins: readMins };
+  }
+  const autoSubsteps = ref.autoSubstepDurations !== false;
+  const autoWindow = ref.hifzWindowAuto !== false;
+
+  let m;
+  let s;
+  let b;
+  if (autoSubsteps) {
+    if (phase === 4) {
+      m = hasMaghrib ? 40 : 45;
+      s = 20;
+      b = hasMaghrib ? 30 : 25;
+    } else {
+      m = 30;
+      s = 30;
+      b = 30;
+    }
+  } else {
+    m = Number.isFinite(Number(ref.manzilMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.manzilMins)))) : DEFAULT_MANZIL_MINS;
+    s = Number.isFinite(Number(ref.sabqiMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabqiMins)))) : DEFAULT_SABQI_MINS;
+    b = Number.isFinite(Number(ref.sabaqMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabaqMins)))) : DEFAULT_SABAQ_MINS;
+  }
+
+  const totalWindow = autoWindow
+    ? (m + s + b)
+    : (Number.isFinite(Number(ref.hifzWindowMins)) ? Math.max(5, Math.min(480, Math.round(Number(ref.hifzWindowMins)))) : DEFAULT_HIFZ_WINDOW_MINS);
+
+  if (!skipSabaq) {
+    return { manzilMins: m, sabqiMins: s, sabaqMins: b, windowMins: totalWindow, baseSabaqMins: b };
+  }
+
+  // Pertahankan rasio baku 45/45 & 55/35 saat pengaturan otomatis bawaan aktif.
+  if (autoSubsteps && autoWindow) {
+    if (phase === 4 && !hasMaghrib) {
+      return { manzilMins: 55, sabqiMins: 35, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
+    }
+    return { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
+  }
+
+  const mDur = Math.max(1, Math.round((totalWindow * m) / (m + s)));
+  const sDur = Math.max(1, totalWindow - mDur);
+  return { manzilMins: mDur, sabqiMins: sDur, sabaqMins: 0, windowMins: totalWindow, baseSabaqMins: b };
+}
+
+export function getSabaqPaceWarning(s, sabaqMins = 30) {
   const mode = (s && (s.mode || s.sabaqMode)) || 'half_page';
   const ppd = Math.max(1, Math.min(20, Math.round(Number(s && s.pagesPerDay) || 2)));
   const apd = Math.max(1, Math.min(150, Math.round(Number(s && s.ayahsPerDay) || 10)));
+  const stepMins = Math.max(1, Math.round(Number(sabaqMins) || 30));
   if (mode === 'multi_page' && ppd > 1) {
-    return ` ⚠ ${ppd} halaman dalam satu langkah 30 menit (~${Math.round(30 / ppd)} menit per halaman): rawan tidak lancar.`;
+    return ` ⚠ ${ppd} halaman dalam satu langkah ${stepMins} menit (~${Math.round(stepMins / ppd)} menit per halaman): rawan tidak lancar.`;
   }
   if (mode === 'ayah' && apd > 15) {
-    return ` ⚠ ${apd} ayat melebihi ~1 halaman dalam 30 menit: pertimbangkan turunkan target.`;
+    return ` ⚠ ${apd} ayat melebihi ~1 halaman dalam ${stepMins} menit: pertimbangkan turunkan target.`;
   }
   return '';
 }
 
 export function getDawnHifzWindow(state, prayerTimes) {
-  const durationMins = (state && state.hifzEnabled) ? 90 : 30;
+  const durationMins = getPrimaryHifzWindowMins(state);
   const subuhMins = toMinutes(prayerTimes.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
   const rawOff = Number(state && state.subuhOffsetMins);
   const offsetMins = Number.isFinite(rawOff) ? rawOff : 15;
@@ -756,7 +838,6 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
   const frontier = deriveActiveFrontier(refState);
   const sabaqDesc = describeCurrentSabaqUnit(frontier);
   const targetNote = getSabaqTargetNote({ sabaqMode: frontier.mode, targetRange: frontier.targetRange });
-  const paceWarn = getSabaqPaceWarning(frontier).trim();
   const formatFrozenTargetShort = (hasManzilTarget) => {
     const validSabqiCnt = getSabqiUnits(refState, frontier.targetRange, frontier).length;
     const mFailToday = !isPreview && Boolean(refState.manzilFailedToday) && Boolean(hasManzilTarget);
@@ -779,9 +860,11 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     : [];
 
   if (!isHifzActive) {
+    const readMins = getReadingDurationMins(refState);
+    const readPaceWarn = getSabaqPaceWarning(frontier, readMins).trim();
     const sabaqCumRanges = getSabaqCumRanges(frontier);
     const sabaqHl = getSabaqHighlight(frontier);
-    const readingCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
+    const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(' ');
     return {
       phase: 3,
       isReadingOnly: true,
@@ -800,8 +883,8 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
       steps: [
         {
           label: 'BACAAN AL-QURAN HARIAN',
-          duration: formatStepDur(30),
-          durationMins: 30,
+          duration: formatStepDur(readMins),
+          durationMins: readMins,
           target: sabaqDesc.unitFull,
           startText: sabaqDesc.startText,
           startSub: sabaqDesc.startSub,
@@ -940,7 +1023,9 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     let stelvFinish = sabaqDesc.finishText;
     let stelvFinishSub = sabaqDesc.finishSub;
     let stelvSpans = sabaqSingleSpan;
-    let stelvCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
+    const previewDur3 = getDawnHifzStepDurations(refState, 3, false, isFrozen);
+    const paceWarn3 = getSabaqPaceWarning(frontier, previewDur3.baseSabaqMins).trim();
+    let stelvCue = [sabaqDesc.cue, paceWarn3].filter(Boolean).join(' ');
     let stelvCumRanges = sabaqCumRanges;
     let stelvLineRanges = sabaqHl.lineRanges;
     let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -985,8 +1070,10 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
     const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
     const totalSteps = skipStelv ? 2 : 3;
-    const mDur = skipStelv ? 45 : 30;
-    const sDur = skipStelv ? 45 : 30;
+    const dur3 = getDawnHifzStepDurations(refState, 3, false, skipStelv);
+    const mDur = dur3.manzilMins;
+    const sDur = dur3.sabqiMins;
+    const bDur = dur3.sabaqMins;
     const manzilStepLabel = slice.poolSize === 0
       ? (unlistedPartials.length > 0 ? `1. MANZIL (${unlistedPartials.length} HALAMAN PARSIAL)` : '1. MANZIL (BELUM ADA)')
       : (maghribPart
@@ -1029,8 +1116,8 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     if (!skipStelv) {
       steps.push({
         label: stelvLabel,
-        duration: formatStepDur(30),
-        durationMins: 30,
+        duration: formatStepDur(bDur),
+        durationMins: bDur,
         target: stelvTarget,
         startText: stelvStart,
         startSub: stelvStartSub,
@@ -1063,7 +1150,9 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
   let stelvFinish = sabaqDesc.finishText;
   let stelvFinishSub = sabaqDesc.finishSub;
   let stelvSpans = sabaqSingleSpan;
-  let stelvCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(' ');
+  const dur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, isFrozen);
+  const paceWarn4 = getSabaqPaceWarning(frontier, dur4.baseSabaqMins).trim();
+  let stelvCue = [sabaqDesc.cue, paceWarn4].filter(Boolean).join(' ');
   let stelvCumRanges = sabaqCumRanges;
   let stelvLineRanges = sabaqHl.lineRanges;
   let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -1107,10 +1196,10 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     targetShort = hv.count > 0 ? `${sabaqDesc.unitShort} + Manzil ${hv.juzLabel}` : sabaqDesc.unitShort;
   }
 
-  let m1Dur, sDur, sabaqDur;
-  if (skipStelv) { m1Dur = hasMaghrib ? 45 : 55; sDur = hasMaghrib ? 45 : 35; sabaqDur = 0; }
-  else if (hasMaghrib) { m1Dur = 40; sDur = 20; sabaqDur = 30; }
-  else { m1Dur = 45; sDur = 20; sabaqDur = 25; }
+  const stepDur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, skipStelv);
+  const m1Dur = stepDur4.manzilMins;
+  const sDur = stepDur4.sabqiMins;
+  const sabaqDur = stepDur4.sabaqMins;
 
   const manzilStepTarget = hasMaghrib
     ? formatManzilReadingTarget(hv.dawnPart.label, hv.dawnPart.pages, hv.dawnPart.ayahRange)

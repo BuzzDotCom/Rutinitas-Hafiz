@@ -9,6 +9,75 @@ export let wakeLockPending = false;
 
 export const firedAlarmKeys = new Set();
 
+let foregroundTimerCancelHandler = null;
+
+export function setForegroundTimerCancelHandler(fn) {
+  foregroundTimerCancelHandler = typeof fn === 'function' ? fn : null;
+}
+
+export function consumeAndroidFiredAlarms() {
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  if (!bridge || typeof bridge.consumeFiredTimerAlarms !== 'function') return [];
+  let raw = '[]';
+  try {
+    raw = bridge.consumeFiredTimerAlarms();
+  } catch (_) {
+    return [];
+  }
+  let list;
+  try {
+    list = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+  } catch (_) {
+    return [];
+  }
+  if (!Array.isArray(list) || list.length === 0) return [];
+
+  const consumed = [];
+  list.forEach((item) => {
+    const id = typeof item === 'string' ? item.trim() : '';
+    if (!id) return;
+    firedAlarmKeys.add(id);
+    consumed.push(id);
+  });
+
+  if (consumed.length === 0) return [];
+
+  const state = store.getState();
+  const blockTimers = (state && state.blockTimers) || {};
+  const keysToMark = [];
+  for (const [tKey, rec] of Object.entries(blockTimers)) {
+    if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+    if (firedAlarmKeys.has(`${tKey}_${rec.startedAtMs}`)) {
+      keysToMark.push(tKey);
+    }
+  }
+  if (keysToMark.length > 0) {
+    store.dispatch({ type: 'MARK_ALARMS_FIRED', keys: keysToMark, meta: { skipNotify: true } });
+  }
+  return consumed;
+}
+
+export function suppressExpiredTimersSilently(now = new Date()) {
+  const state = store.getState();
+  const entries = Object.entries((state && state.blockTimers) || {});
+  if (entries.length === 0) return [];
+  const nowMs = now instanceof Date && Number.isFinite(now.getTime()) ? now.getTime() : Date.now();
+  const keysToMark = [];
+  for (const [tKey, rec] of entries) {
+    if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+    const elapsedSecs = Math.floor((nowMs - rec.startedAtMs) / 1000);
+    const durSecs = Number(rec.durSecs) || 0;
+    if (durSecs > 0 && elapsedSecs >= durSecs) {
+      firedAlarmKeys.add(`${tKey}_${rec.startedAtMs}`);
+      keysToMark.push(tKey);
+    }
+  }
+  if (keysToMark.length > 0) {
+    store.dispatch({ type: 'MARK_ALARMS_FIRED', keys: keysToMark, meta: { skipNotify: true } });
+  }
+  return keysToMark;
+}
+
 export function ensureAudioContext() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -118,8 +187,22 @@ export function evaluateStartGatedAlarms(now) {
 
   if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;
 
+  const hasPotentialDue = entries.some(([tKey, rec]) => {
+    if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) return false;
+    const instanceId = `${tKey}_${rec.startedAtMs}`;
+    if (firedAlarmKeys.has(instanceId)) return false;
+    const elapsedSecs = Math.floor((now.getTime() - rec.startedAtMs) / 1000);
+    const durSecs = Number(rec.durSecs) || 0;
+    return durSecs > 0 && elapsedSecs >= durSecs;
+  });
+  if (hasPotentialDue) {
+    consumeAndroidFiredAlarms();
+  }
+
+  const latestEntries = Object.entries((store.getState() && store.getState().blockTimers) || {});
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
   const firedKeys = [];
-  for (const [tKey, rec] of entries) {
+  for (const [tKey, rec] of latestEntries) {
     if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
     const alarmInstanceId = `${tKey}_${rec.startedAtMs}`;
     if (firedAlarmKeys.has(alarmInstanceId)) {
@@ -132,6 +215,12 @@ export function evaluateStartGatedAlarms(now) {
       firedAlarmKeys.add(alarmInstanceId);
       firedKeys.push(tKey);
       playTimerClockChime(false);
+      if (bridge && typeof bridge.cancelTimerAlarm === 'function') {
+        bridge.cancelTimerAlarm(tKey);
+      }
+      if (foregroundTimerCancelHandler) {
+        foregroundTimerCancelHandler(tKey);
+      }
     }
   }
   if (firedKeys.length > 0) {

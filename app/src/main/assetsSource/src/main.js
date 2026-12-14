@@ -10,24 +10,45 @@ import { computeAstronomicalPrayerTimes } from './domain/prayer-calc.js';
 import { parsePriorJuzList, areGlobalLinesContiguous, inferLineUnitMode, getUnitCoveredLineRanges, getUnitCoveredAyahRanges, getMergedCoveredLineRangesForUnits, getMergedCoveredAyahRangesForUnits, normalizeMemorizedUnit, normalizeMemorizedUnits, insertMemorizedUnit } from './domain/interval-math.js';
 import { getDefaultTargetRange, normalizeTargetRange, normalizeTargetConfig, getTargetRangeFromJuzPreset, getCustomPageRangePatch, getPageLineBounds, getPageDivisionLineRange, resolveMushafLineRangeForPage, getMushafLineBoundaryAyah, findMushafAyahLine, getBoundaryRefForPageLine, formatPageLineBoundary, formatSurahAyahBoundary, buildLineGroupSpans, getPartialSpanCumRanges, getPagesAndPartialsHighlight, stepAyahBack, getPartialStartLine, getPartialEndLine, formatMemorizedUnitShort, deriveActiveFrontier, getSabaqHighlight, describeCurrentSabaqUnit, synthesizePreviousSabaqUnit, buildBackfilledMemorizedUnits, computeModeSwitchFrontier, clipMemorizedUnitsSabqiToRange, planSabaqTargetJuzChange, planSabaqRangeStartChange, planSabaqRangeEndChange, planSabaqPageChange, planSabaqSlotChange, planSabaqPagesPerDayChange, planSabaqSurahChange, planSabaqStartAyahChange, planSabaqEndSurahChange, planSabaqEndAyahChange, planSabaqAyahsPerDayChange, planSabaqApproxPageChange, planSabaqModeChange, planSundaySabaqToggle } from './domain/sabaq-engine.js';
 import { getSabqiUnitPageSpan, getSabqiUnitLineRange, getSabqiUnitCumRanges, getSabqiUnits, getSabqiListHighlight, getSabqiRangeSummary, extractSabqiUnitBound, getSabqiSpans, getSabqiCoveredPageSet, projectManzilFromMemorizedUnits, getAllPartialPageSpans, getPartialPageSpan, getGraduatedFullPages, getUnclampedGraduatedNewPage, getMaxGraduatedNewPage, graduateAgedSabqiUnits } from './domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, getLVManzilSlice, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, hvPace, getSabaqPaceWarning, getHifzPrescription, formatReadingTargetForDisplay } from './domain/manzil-engine.js';
-import { getDailySabqiStatus, buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
+import {
+  resolveAutoHifzPhase,
+  getActiveLVPace,
+  getLVManzilContext,
+  getManzilPageCursor,
+  getManzilJuzCursor,
+  getLVManzilSlice,
+  advanceLowVolumeManzilCursor,
+  shiftLowVolumeManzilCursor,
+  getHighVolumeMemorizedJuzList,
+  getHVContext,
+  getHighVolumeDailyRange,
+  getHighVolumePrevCursor,
+  hvPace,
+  getSabaqPaceWarning,
+  getHifzPrescription,
+  formatReadingTargetForDisplay,
+  getPrimaryHifzWindowMins,
+  getDawnHifzStepDurations,
+  getReadingDurationMins
+} from './domain/manzil-engine.js';
+import { getDayBounds, getDailySabqiStatus, buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference } from './platform/android-bridge.js';
-import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms } from './platform/alarm-wakelock.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, syncAndroidSurfacePreferences } from './platform/android-bridge.js';
+import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
 import { bindHelpManualEvents, openHelpManual, closeHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
-import { sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
+import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
 store.setPersistHandler((nextState) => saveState(nextState));
+setForegroundTimerCancelHandler((tKey) => forgetSyncedTimerAlarm(tKey));
 
 setPriorJuzPopoverCloser(closePriorJuzPopover);
 setGpsToastHandler(showDrawerToast);
@@ -58,11 +79,14 @@ function syncTime(now = new Date()) {
   const nextState = store.dispatch({ type: 'BOOT_ROLLOVER', now, meta: { skipNotify: true } });
   const rolledOver = nextState !== prevState;
   evaluateStartGatedAlarms(now);
+  if (rolledOver) {
+    syncTimerAlarmsToAndroid(store.getState(), now, { type: 'BOOT_ROLLOVER' });
+  }
   const drawerOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
   if (rolledOver || drawerOpen) {
     syncSettingsDrawerUI({ activeOnly: !rolledOver, skipCategorySync: true });
   }
-  return nextState;
+  return store.getState();
 }
 
 function tickHeartbeat() {
@@ -87,7 +111,11 @@ store.subscribe((_nextState, _prevState, action) => {
   }
   syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
   const now = new Date();
+  if (type === 'UNDO') {
+    suppressExpiredTimersSilently(now);
+  }
   evaluateStartGatedAlarms(now);
+  syncTimerAlarmsToAndroid(store.getState(), now, action);
   renderHome(now);
 });
 
@@ -673,9 +701,28 @@ dom.themePreferenceSelect.addEventListener('change', () => {
   store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
 });
 
+if (dom.openExactAlarmSettingsBtn) {
+  dom.openExactAlarmSettingsBtn.addEventListener('click', () => {
+    const bridge = window.RutinitasAndroid;
+    if (bridge && typeof bridge.openExactAlarmSettings === 'function') {
+      bridge.openExactAlarmSettings();
+    } else {
+      showDrawerToast('BUKA SETELAN ANDROID · IZINKAN ALARM TEPAT WAKTU');
+    }
+  });
+}
+
 dom.testTimerAlarmBtn.addEventListener('click', () => {
   playTimerClockChime(true);
-  showDrawerToast('ALARM DIBUNYIKAN');
+  const bridge = window.RutinitasAndroid;
+  if (bridge && typeof bridge.testTimerAlarmNotification === 'function') {
+    bridge.testTimerAlarmNotification();
+  }
+  if (bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()) {
+    showDrawerToast('ALARM DIBUNYIKAN · IZINKAN ALARM TEPAT WAKTU');
+  } else {
+    showDrawerToast('ALARM DIBUNYIKAN');
+  }
 });
 
 dom.resetTodayBtn.addEventListener('click', () => {
@@ -685,16 +732,207 @@ dom.resetTodayBtn.addEventListener('click', () => {
   showDrawerToast('PROGRES & TIMER HARI INI DIRESET');
 });
 
+// [ADVANCED-SETTINGS] Pengikatan UI Pengaturan Lanjutan (lipat bawaan, validasi jam/durasi, timer aktif & reset).
+function clearPrimaryAlarmDedupe(stateObj, forceRunning = false) {
+  const timers = stateObj && stateObj.blockTimers;
+  if (!timers) return;
+  ['primary_hifz', 'primary_hifz_step_0', 'primary_hifz_step_1', 'primary_hifz_step_2'].forEach((k) => {
+    const r = timers[k];
+    if (r && r.startedAtMs && (forceRunning || r.alarmFired === false)) {
+      firedAlarmKeys.delete(`${k}_${r.startedAtMs}`);
+    }
+  });
+}
+
+function formatStepOverflowRejectionToast(stateObj, patch) {
+  const autoSub = patch.autoSubstepDurations !== undefined ? Boolean(patch.autoSubstepDurations) : (stateObj.autoSubstepDurations !== false);
+  const winAuto = patch.hifzWindowAuto !== undefined ? Boolean(patch.hifzWindowAuto) : (stateObj.hifzWindowAuto !== false);
+  const m = patch.manzilMins !== undefined ? Math.max(1, Math.min(240, Math.round(Number(patch.manzilMins) || 30))) : stateObj.manzilMins;
+  const s = patch.sabqiMins !== undefined ? Math.max(1, Math.min(240, Math.round(Number(patch.sabqiMins) || 30))) : stateObj.sabqiMins;
+  const b = patch.sabaqMins !== undefined ? Math.max(1, Math.min(240, Math.round(Number(patch.sabaqMins) || 30))) : stateObj.sabaqMins;
+  const subSum = autoSub ? 90 : (m + s + b);
+  const totalHifz = winAuto ? 480 : (patch.hifzWindowMins !== undefined ? Math.max(5, Math.min(480, Math.round(Number(patch.hifzWindowMins) || 90))) : stateObj.hifzWindowMins);
+  if (patch.hifzWindowMins !== undefined && !winAuto && subSum > totalHifz) {
+    return `DITOLAK: RENTANG HAFALAN (${totalHifz}M) KURANG DARI MANZIL+SABQI+SABAQ (${subSum}M)`;
+  }
+  return `DITOLAK: MANZIL+SABQI+SABAQ (${subSum}M) MELEBIHI RENTANG HAFALAN (${totalHifz}M)`;
+}
+
+function applyAdvancedPatchAndSyncInput(patch, el, stateKey, toastMsg) {
+  const prevState = store.getState();
+  // Hapus dedupe SEBELUM dispatch karena store.subscribe memanggil evaluateStartGatedAlarms secara sinkron.
+  clearPrimaryAlarmDedupe(prevState, true);
+  const nextState = store.dispatch({ type: 'UPDATE_ADVANCED_SETTINGS', patch, now: new Date() });
+  clearPrimaryAlarmDedupe(nextState, false);
+  if (el && stateKey && nextState[stateKey] !== undefined) {
+    el.value = String(nextState[stateKey]);
+    if (el.dataset) el.dataset.lastSyncedVal = String(nextState[stateKey]);
+  }
+  const rejected = nextState === prevState
+    && stateKey && patch[stateKey] !== undefined
+    && Number(patch[stateKey]) !== Number(prevState[stateKey]);
+  if (rejected) {
+    showDrawerToast(formatStepOverflowRejectionToast(prevState, patch));
+    return nextState;
+  }
+  if (toastMsg) showDrawerToast(toastMsg);
+  return nextState;
+}
+
+if (dom.advancedSettingsToggleBtn) {
+  dom.advancedSettingsToggleBtn.addEventListener('click', () => {
+    setHifzAccordion('advanced', !advancedSettingsAccordionOpen);
+  });
+}
+
+if (dom.inpAdvEvalStart) {
+  dom.inpAdvEvalStart.addEventListener('change', () => {
+    const rawVal = String(dom.inpAdvEvalStart.value || '').trim();
+    if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
+    const nextState = applyAdvancedPatchAndSyncInput({ evalStartTime: rawVal }, dom.inpAdvEvalStart, 'evalStartTime', null);
+    showDrawerToast(
+      nextState.evalStartTime !== rawVal
+        ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)`
+        : `MULAI EVALUASI: ${nextState.evalStartTime}`
+    );
+  });
+}
+
+if (dom.inpAdvSleepStart) {
+  dom.inpAdvSleepStart.addEventListener('change', () => {
+    const rawVal = String(dom.inpAdvSleepStart.value || '').trim();
+    if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
+    const nextState = applyAdvancedPatchAndSyncInput({ sleepStartTime: rawVal }, dom.inpAdvSleepStart, 'sleepStartTime', null);
+    showDrawerToast(`MULAI TIDUR: ${nextState.sleepStartTime}`);
+  });
+}
+
+if (dom.toggleAdvAutoSubstepsBtn) {
+  dom.toggleAdvAutoSubstepsBtn.addEventListener('click', () => {
+    const nextAuto = !(store.getState().autoSubstepDurations !== false);
+    const nextState = applyAdvancedPatchAndSyncInput({ autoSubstepDurations: nextAuto }, null, null, null);
+    showDrawerToast(nextState.autoSubstepDurations ? 'DURASI LANGKAH FAJAR: OTOMATIS' : 'DURASI LANGKAH FAJAR: MANUAL');
+  });
+}
+
+if (dom.inpAdvManzilMins) {
+  dom.inpAdvManzilMins.addEventListener('change', () => {
+    const prevState = store.getState();
+    const rawVal = Number(dom.inpAdvManzilMins.value);
+    const nextState = applyAdvancedPatchAndSyncInput(
+      { manzilMins: rawVal },
+      dom.inpAdvManzilMins,
+      'manzilMins',
+      null
+    );
+    if (nextState !== prevState || rawVal === prevState.manzilMins) {
+      showDrawerToast(`DURASI MANZIL SUBUH: ${nextState.manzilMins} MENIT`);
+    }
+  });
+}
+
+if (dom.inpAdvSabqiMins) {
+  dom.inpAdvSabqiMins.addEventListener('change', () => {
+    const prevState = store.getState();
+    const rawVal = Number(dom.inpAdvSabqiMins.value);
+    const nextState = applyAdvancedPatchAndSyncInput(
+      { sabqiMins: rawVal },
+      dom.inpAdvSabqiMins,
+      'sabqiMins',
+      null
+    );
+    if (nextState !== prevState || rawVal === prevState.sabqiMins) {
+      showDrawerToast(`DURASI SABQI SUBUH: ${nextState.sabqiMins} MENIT`);
+    }
+  });
+}
+
+if (dom.inpAdvSabaqMins) {
+  dom.inpAdvSabaqMins.addEventListener('change', () => {
+    const prevState = store.getState();
+    const rawVal = Number(dom.inpAdvSabaqMins.value);
+    const nextState = applyAdvancedPatchAndSyncInput(
+      { sabaqMins: rawVal },
+      dom.inpAdvSabaqMins,
+      'sabaqMins',
+      null
+    );
+    if (nextState !== prevState || rawVal === prevState.sabaqMins) {
+      showDrawerToast(`DURASI SABAQ SUBUH: ${nextState.sabaqMins} MENIT`);
+    }
+  });
+}
+
+if (dom.toggleAdvHifzWindowAutoBtn) {
+  dom.toggleAdvHifzWindowAutoBtn.addEventListener('click', () => {
+    const nextWinAuto = !(store.getState().hifzWindowAuto !== false);
+    const nextState = applyAdvancedPatchAndSyncInput({ hifzWindowAuto: nextWinAuto }, null, null, null);
+    showDrawerToast(nextState.hifzWindowAuto ? 'RENTANG TOTAL HAFALAN: OTOMATIS' : 'RENTANG TOTAL HAFALAN: MANUAL');
+  });
+}
+
+if (dom.inpAdvHifzWindowMins) {
+  dom.inpAdvHifzWindowMins.addEventListener('change', () => {
+    const prevState = store.getState();
+    const rawVal = Number(dom.inpAdvHifzWindowMins.value);
+    const nextState = applyAdvancedPatchAndSyncInput(
+      { hifzWindowMins: rawVal },
+      dom.inpAdvHifzWindowMins,
+      'hifzWindowMins',
+      null
+    );
+    if (nextState !== prevState || rawVal === prevState.hifzWindowMins) {
+      showDrawerToast(`RENTANG HAFALAN SUBUH: ${nextState.hifzWindowMins} MENIT`);
+    }
+  });
+}
+
+if (dom.inpAdvReadingDurMins) {
+  dom.inpAdvReadingDurMins.addEventListener('change', () => {
+    const nextState = applyAdvancedPatchAndSyncInput(
+      { readingDurationMins: Number(dom.inpAdvReadingDurMins.value) },
+      dom.inpAdvReadingDurMins,
+      'readingDurationMins',
+      null
+    );
+    showDrawerToast(`DURASI BACAAN SUBUH: ${nextState.readingDurationMins} MENIT`);
+  });
+}
+
+if (dom.resetAdvancedSettingsBtn) {
+  dom.resetAdvancedSettingsBtn.addEventListener('click', () => {
+    clearPrimaryAlarmDedupe(store.getState(), true);
+    const nextState = store.dispatch({ type: 'RESET_ADVANCED_SETTINGS', now: new Date() });
+    clearPrimaryAlarmDedupe(nextState, false);
+    showDrawerToast('PENGATURAN LANJUTAN DIKEMBALIKAN KE BAWAAN');
+  });
+}
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pagehide', commitPendingSettingsInputs);
   window.addEventListener('beforeunload', commitPendingSettingsInputs);
+}
+
+if (typeof window !== 'undefined') {
+  window.__onAndroidAppResume = () => {
+    const now = new Date();
+    uiStore.markSettingsPanelsDirty();
+    consumeAndroidFiredAlarms();
+    syncTime(now);
+    syncTimerAlarmsToAndroid(store.getState(), now);
+    syncAndroidSurfacePreferences();
+    renderHome(now);
+  };
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     const now = new Date();
     uiStore.markSettingsPanelsDirty();
+    consumeAndroidFiredAlarms();
     syncTime(now);
+    syncTimerAlarmsToAndroid(store.getState(), now);
+    syncAndroidSurfacePreferences();
     renderHome(now);
   } else {
     commitPendingSettingsInputs();
@@ -719,13 +957,19 @@ applyThemePreference();
 restoreFromIndexedDBIfNeeded(() => {
   applyThemePreference();
   const now = new Date();
+  consumeAndroidFiredAlarms();
   syncTime(now);
+  syncTimerAlarmsToAndroid(store.getState(), now, { type: 'RESTORE_IDB_STATE' });
+  syncAndroidSurfacePreferences();
   renderHome(now);
   maybeRefreshGpsOnBoot();
 });
 
 const bootNow = new Date();
+consumeAndroidFiredAlarms();
 syncTime(bootNow);
+syncTimerAlarmsToAndroid(store.getState(), bootNow);
+syncAndroidSurfacePreferences();
 renderHome(bootNow);
 
 if (typeof window.matchMedia === 'function') {
@@ -883,6 +1127,10 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getHighVolumePrevCursor,
     getSabaqPaceWarning,
     getHifzPrescription,
+    getPrimaryHifzWindowMins,
+    getDawnHifzStepDurations,
+    getReadingDurationMins,
+    getDayBounds,
     getDailySabqiStatus,
     getActiveQuranHifzTarget,
     fitQuranMushafLines

@@ -1,12 +1,45 @@
 import { getLocalDateString } from '../lib/time.js';
-import { MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, PRAYER_METHODS } from './constants.js';
-import { createDefaultState, normalizeState, validateAndParseBundle } from './schema.js';
+import {
+  MAX_UNDO_STACK,
+  PRIMARY_HIFZ_WINDOW_KEY,
+  ROUTINE_PROFILE_IDS,
+  PRAYER_METHODS,
+  DEFAULT_EVAL_START_TIME,
+  DEFAULT_SLEEP_START_TIME,
+  DEFAULT_MANZIL_MINS,
+  DEFAULT_SABQI_MINS,
+  DEFAULT_SABAQ_MINS,
+  DEFAULT_HIFZ_WINDOW_MINS,
+  DEFAULT_READING_DURATION_MINS
+} from './constants.js';
+import { STATE_FIELDS, createDefaultState, normalizeState, normalizeFromSchema, validateAndParseBundle } from './schema.js';
 import { fromGlobalLineIndex } from '../data/mushaf-line-map.js';
 import { normalizeCustomRoutine, normalizeRoutineProfilesMap, syncActiveRoutineProfileStore, cascadeSyncAfterBlockChildren } from '../domain/routine-model.js';
 import { parsePriorJuzList, normalizeMemorizedUnits, insertMemorizedUnit } from '../domain/interval-math.js';
 import { normalizeTargetRange, normalizeTargetConfig, deriveActiveFrontier, describeCurrentSabaqUnit, rebuildMemorizedUnitsUpToFrontier, clipMemorizedUnitsSabqiToRange, buildReadingCursorFromFrontier } from '../domain/sabaq-engine.js';
 import { getSabqiUnits, graduateAgedSabqiUnits, finalizeTargetJuzGraduationIfDrained } from '../domain/sabqi-engine.js';
-import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, getManzilJuzCursor, resolveLVManzilIndex, getLVManzilSlice, alignLVManzilCursor, advanceLowVolumeManzilCursor, shiftLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, getHighVolumeDailyRange, getHighVolumePrevCursor, advanceHighVolumeManzilCursor, normalizeManzilCursor, hvPace, getHifzPrescription } from '../domain/manzil-engine.js';
+import {
+  resolveAutoHifzPhase,
+  getActiveLVPace,
+  getLVManzilContext,
+  getManzilPageCursor,
+  getManzilJuzCursor,
+  resolveLVManzilIndex,
+  getLVManzilSlice,
+  alignLVManzilCursor,
+  advanceLowVolumeManzilCursor,
+  shiftLowVolumeManzilCursor,
+  getHighVolumeMemorizedJuzList,
+  getHVContext,
+  getHighVolumeDailyRange,
+  getHighVolumePrevCursor,
+  advanceHighVolumeManzilCursor,
+  normalizeManzilCursor,
+  hvPace,
+  getHifzPrescription,
+  getPrimaryHifzWindowMins,
+  getReadingDurationMins
+} from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
 
@@ -411,6 +444,55 @@ function reduceGateDecision(state, action) {
   });
 
   return next;
+}
+
+// [ADVANCED-SETTINGS] Sinkronkan durSecs & alarmFired pada timer utama jika berubah saat timer berjalan.
+function syncRunningPrimaryTimers(nextState, now) {
+  const timers = nextState.blockTimers;
+  if (!timers || typeof timers !== 'object') return nextState;
+  const nextTimers = { ...timers };
+  let changed = false;
+  const elapsedOf = (rec) => Math.max(0, Math.floor((now.getTime() - Number(rec.startedAtMs)) / 1000));
+
+  if (nextTimers[PRIMARY_HIFZ_WINDOW_KEY] && Number.isFinite(Number(nextTimers[PRIMARY_HIFZ_WINDOW_KEY].startedAtMs))) {
+    const newWinSecs = getPrimaryHifzWindowMins(nextState) * 60;
+    const prevRec = nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
+    if (prevRec.durSecs !== newWinSecs) {
+      const rec = { ...prevRec, durSecs: newWinSecs };
+      if (elapsedOf(rec) < newWinSecs) rec.alarmFired = false;
+      nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = rec;
+      changed = true;
+    }
+  }
+
+  if (nextState.hifzEnabled) {
+    const updatedHifz = getHifzPrescription(nextState, now);
+    [0, 1, 2].forEach((idx) => {
+      const key = `primary_hifz_step_${idx}`;
+      const prevRec = nextTimers[key];
+      const stepObj = updatedHifz.steps && updatedHifz.steps[idx];
+      if (prevRec && Number.isFinite(Number(prevRec.startedAtMs)) && stepObj) {
+        const newStepSecs = Math.max(1, Number(stepObj.durationMins) || 30) * 60;
+        if (prevRec.durSecs !== newStepSecs) {
+          const rec = { ...prevRec, durSecs: newStepSecs };
+          if (elapsedOf(rec) < newStepSecs) rec.alarmFired = false;
+          nextTimers[key] = rec;
+          changed = true;
+        }
+      }
+    });
+  } else if (nextTimers.primary_hifz && Number.isFinite(Number(nextTimers.primary_hifz.startedAtMs))) {
+    const newReadSecs = getReadingDurationMins(nextState) * 60;
+    const prevRec = nextTimers.primary_hifz;
+    if (prevRec.durSecs !== newReadSecs) {
+      const rec = { ...prevRec, durSecs: newReadSecs };
+      if (elapsedOf(rec) < newReadSecs) rec.alarmFired = false;
+      nextTimers.primary_hifz = rec;
+      changed = true;
+    }
+  }
+
+  return changed ? { ...nextState, blockTimers: nextTimers } : nextState;
 }
 
 function reduceToggleFreeze(state, action) {
@@ -914,7 +996,7 @@ export function reduce(state, action) {
       };
       let startedWindow = false;
       if (block.isPrimaryHifz && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
-        nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: PRIMARY_HIFZ_WINDOW_SECS };
+        nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: getPrimaryHifzWindowMins(baseState) * 60 };
         startedWindow = true;
       }
       return {
@@ -1131,6 +1213,69 @@ export function reduce(state, action) {
 
     case 'TOGGLE_TIMER_ALARM': {
       return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
+    }
+
+    case 'UPDATE_ADVANCED_SETTINGS': {
+      const now = action.now || new Date();
+      const patch = action.patch || {};
+      const advKeys = [
+        'evalStartTime', 'sleepStartTime', 'autoSubstepDurations',
+        'manzilMins', 'sabqiMins', 'sabaqMins',
+        'hifzWindowAuto', 'hifzWindowMins', 'readingDurationMins'
+      ];
+      const candidate = { ...baseState };
+      advKeys.forEach((k) => {
+        if (patch[k] !== undefined) {
+          candidate[k] = normalizeFromSchema(STATE_FIELDS[k], patch[k]);
+        }
+      });
+
+      const subSum = candidate.autoSubstepDurations !== false
+        ? DEFAULT_HIFZ_WINDOW_MINS
+        : (candidate.manzilMins + candidate.sabqiMins + candidate.sabaqMins);
+
+      // Saat sakelar otomatis/manual berpindah tanpa menyertakan angka batas bertentangan, sesuaikan batas pasangannya;
+      // jika input angka manzil/sabqi/sabaq atau hifzWindowMins melanggar manzil+sabqi+sabaq <= totalHifz, tolak mutasi.
+      if (candidate.hifzWindowAuto === false && subSum > candidate.hifzWindowMins) {
+        if (patch.hifzWindowAuto === false && patch.hifzWindowMins === undefined && subSum <= 480) {
+          candidate.hifzWindowMins = subSum;
+        } else if (patch.autoSubstepDurations === true && patch.hifzWindowMins === undefined) {
+          candidate.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+        } else if (patch.autoSubstepDurations === false
+            && patch.manzilMins === undefined && patch.sabqiMins === undefined && patch.sabaqMins === undefined) {
+          const cap = Math.max(3, candidate.hifzWindowMins);
+          const ratio = cap / subSum;
+          candidate.manzilMins = Math.max(1, Math.floor(candidate.manzilMins * ratio));
+          candidate.sabqiMins = Math.max(1, Math.floor(candidate.sabqiMins * ratio));
+          candidate.sabaqMins = Math.max(1, cap - candidate.manzilMins - candidate.sabqiMins);
+        } else {
+          return baseState;
+        }
+      } else if (candidate.hifzWindowAuto !== false && subSum > 480) {
+        return baseState;
+      }
+
+      const norm = normalizeState(candidate);
+      const next = { ...baseState };
+      advKeys.forEach((k) => { next[k] = norm[k]; });
+      return syncRunningPrimaryTimers(next, now);
+    }
+
+    case 'RESET_ADVANCED_SETTINGS': {
+      const now = action.now || new Date();
+      const next = {
+        ...baseState,
+        evalStartTime: DEFAULT_EVAL_START_TIME,
+        sleepStartTime: DEFAULT_SLEEP_START_TIME,
+        autoSubstepDurations: true,
+        manzilMins: DEFAULT_MANZIL_MINS,
+        sabqiMins: DEFAULT_SABQI_MINS,
+        sabaqMins: DEFAULT_SABAQ_MINS,
+        hifzWindowAuto: true,
+        hifzWindowMins: DEFAULT_HIFZ_WINDOW_MINS,
+        readingDurationMins: DEFAULT_READING_DURATION_MINS
+      };
+      return syncRunningPrimaryTimers(next, now);
     }
 
     case 'TOGGLE_HIFZ_MODE': {

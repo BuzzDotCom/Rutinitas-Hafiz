@@ -1588,21 +1588,70 @@
       gap: 0.5rem;
     }
 
+    /* [TIMELINE-24H-2LANE] Track 24 jam setinggi 3rem (48px) dengan pemisah 2 jalur horizontal, grid 6-jam, dan zona tidur. */
     .day-block-track {
       position: relative;
       width: 100%;
-      height: 1.5rem;
-      border-radius: var(--radius-sm);
+      height: 3rem;
+      border-radius: 2px /* var(--radius-sm) */;
       border: 1px solid var(--border-hairline);
       background-color: var(--bg-subtle);
+      background-image:
+        linear-gradient(
+          to bottom,
+          transparent calc(50% - 0.5px),
+          var(--border-hairline) calc(50% - 0.5px),
+          var(--border-hairline) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        ),
+        linear-gradient(
+          to right,
+          transparent calc(25% - 0.5px),
+          var(--border-hairline) calc(25% - 0.5px),
+          var(--border-hairline) calc(25% + 0.5px),
+          transparent calc(25% + 0.5px),
+          transparent calc(50% - 0.5px),
+          var(--border-hairline) calc(50% - 0.5px),
+          var(--border-hairline) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px),
+          transparent calc(75% - 0.5px),
+          var(--border-hairline) calc(75% - 0.5px),
+          var(--border-hairline) calc(75% + 0.5px),
+          transparent calc(75% + 0.5px)
+        );
       overflow: hidden;
+    }
+
+    .day-block-sleep-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      z-index: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background-color: var(--bg-hover);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 4px,
+        var(--border-hairline) 4px,
+        var(--border-hairline) 6px
+      );
     }
 
     .day-block-seg {
       position: absolute;
       top: 3px;
-      bottom: 3px;
-      border-radius: 0.3rem;
+      height: 19px;
+      z-index: 1;
+      border-radius: 2px;
       min-width: 4px;
       display: flex;
       align-items: center;
@@ -1613,6 +1662,24 @@
       overflow: hidden;
       white-space: nowrap;
       padding: 0 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .day-block-seg.is-lane-top {
+      top: 3px;
+      height: 19px;
+    }
+
+    .day-block-seg.is-lane-bottom {
+      top: 25px;
+      height: 20px;
+    }
+
+    .day-block-seg.split-lane {
+      font-size: 8px;
+      padding: 0 2px;
+      border-radius: 2px;
     }
 
     .day-block-seg.is-hifz {
@@ -1644,6 +1711,13 @@
       border: 1px dashed var(--disabled-border);
     }
 
+    .day-block-seg.is-deferred {
+      z-index: 2;
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1.5px dashed var(--accent);
+    }
+
     .day-block-seg.is-gate {
       background-color: var(--text-primary);
       color: var(--bg-surface);
@@ -1655,17 +1729,77 @@
       bottom: 0;
       width: 2px;
       background-color: var(--text-primary);
-      z-index: 3;
+      z-index: 4;
       pointer-events: none;
     }
 
+    /* [TIMELINE-24H-TICKS] Label 00:00, 06:00, 12:00, 18:00, 23:59 beserta tick vertikal pada posisi waktu sebenarnya. */
     .day-block-axis {
-      display: flex;
-      justify-content: space-between;
+      position: relative;
+      width: 100%;
+      height: 1.3rem;
+      margin-top: -0.5rem;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.65rem;
+      line-height: 1.1;
       color: var(--text-muted);
+    }
+
+    .day-block-axis > span {
+      position: absolute;
+      top: 0.42rem;
+      white-space: nowrap;
+    }
+
+    .day-block-axis > span::before {
+      content: "";
+      position: absolute;
+      top: -0.42rem;
+      width: 1px;
+      height: 0.32rem;
+      background-color: var(--border-strong);
+    }
+
+    .day-block-axis > span:nth-child(1) {
+      left: 0;
+    }
+    .day-block-axis > span:nth-child(1)::before {
+      left: 0;
+    }
+
+    .day-block-axis > span:nth-child(2) {
+      left: 25%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(2)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(3) {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(3)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(4) {
+      left: 75%;
+      transform: translateX(-50%);
+    }
+    .day-block-axis > span:nth-child(4)::before {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .day-block-axis > span:nth-child(5) {
+      right: 0;
+    }
+    .day-block-axis > span:nth-child(5)::before {
+      right: 0;
     }
 
     /* Daftar Timeline & Rutinitas */
@@ -1692,6 +1826,24 @@
     .routine-item:hover {
       border-color: var(--border-mid);
       box-shadow: var(--shadow-sm);
+    }
+
+    .timeline-row.is-flash-highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .adv-time-input {
+      width: 6.5rem;
+      flex-shrink: 0;
+    }
+
+    .sub-card input:disabled {
+      background-color: var(--disabled-bg);
+      border-color: var(--disabled-border);
+      color: var(--disabled-text);
+      cursor: not-allowed;
+      box-shadow: none;
     }
 
     .timeline-row.is-completed {
@@ -4139,11 +4291,11 @@
             </div>
             <div id="dayBlockTrack" class="day-block-track"></div>
             <div class="day-block-axis">
-              <span>04:30</span>
-              <span>09:00</span>
-              <span>13:30</span>
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
               <span>18:00</span>
-              <span>22:00</span>
+              <span>23:59</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
               BEBAN AKTIF 0 MENIT · JEDA 21:15: 0 MENIT
@@ -4482,12 +4634,15 @@
               <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
 
-            <div>
-              <label class="field-label">Alarm Selesai Timer</label>
+            <div class="surface-setting-card">
+              <div class="surface-setting-title">Alarm Selesai Timer</div>
               <div class="grid-2">
                 <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
                 <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
+              <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
+              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
             </div>
 
             <div class="settings-section-block">
@@ -4504,6 +4659,62 @@
               <button id="resetTodayBtn" type="button" class="btn-reset">
                 Reset Aktivitas Hari Ini
               </button>
+            </div>
+
+            <div id="advancedSettingsAccordionSection" class="settings-section-block hifz-accordion">
+              <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
+                <span class="hifz-accordion-head">
+                  <span class="hifz-accordion-title">Pengaturan Lanjutan</span>
+                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">21:15–22:00 · 90m Subuh</span>
+                </span>
+                <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+
+              <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
+                <div class="sub-card">
+                  <div class="input-row">
+                    <label for="inpAdvEvalStart" class="input-row-label">Mulai Evaluasi (Mode Hafalan)</label>
+                    <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSleepStart" class="input-row-label">Mulai Waktu Tidur</label>
+                    <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
+                  </div>
+                  <p class="field-hint field-hint-tight">
+                    Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
+                  </p>
+                </div>
+
+                <div class="sub-card">
+                  <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
+                  <div class="input-row">
+                    <label for="inpAdvManzilMins" class="input-row-label">Manzil Subuh (Menit)</label>
+                    <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSabqiMins" class="input-row-label">Sabqi Subuh (Menit)</label>
+                    <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSabaqMins" class="input-row-label">Sabaq Subuh (Menit)</label>
+                    <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                </div>
+
+                <div class="sub-card">
+                  <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
+                  <div class="input-row">
+                    <label for="inpAdvHifzWindowMins" class="input-row-label">Rentang Hafalan Subuh (Menit)</label>
+                    <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvReadingDurMins" class="input-row-label">Durasi Bacaan Subuh (Menit)</label>
+                    <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
+                  </div>
+                </div>
+
+                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width">Kembalikan ke Bawaan</button>
+              </div>
             </div>
 
             <p id="storageEngineStatus" class="field-hint">
@@ -4834,7 +5045,7 @@
   });
 
   // src/state/constants.js
-  var STORAGE_KEY, WINDOW_NAME_PREFIX, SCHEMA_VERSION, MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES, PRAYER_METHODS, IDB_DB_NAME, IDB_STORE_NAME, SHOW_SPAN_NAV_BEFORE_START, QURAN_PREFS_KEY, QURAN_DEFAULT_BASMALA;
+  var STORAGE_KEY, WINDOW_NAME_PREFIX, SCHEMA_VERSION, MAX_UNDO_STACK, PRIMARY_HIFZ_WINDOW_KEY, PRIMARY_HIFZ_WINDOW_SECS, ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES, DEFAULT_EVAL_START_TIME, DEFAULT_SLEEP_START_TIME, MIN_EVAL_START_MINS, MAX_EVAL_START_MINS, MIN_SLEEP_START_MINS, MAX_SLEEP_START_MINS, MIN_EVAL_SLEEP_GAP_MINS, DEFAULT_MANZIL_MINS, DEFAULT_SABQI_MINS, DEFAULT_SABAQ_MINS, DEFAULT_HIFZ_WINDOW_MINS, DEFAULT_READING_DURATION_MINS, PRAYER_METHODS, IDB_DB_NAME, IDB_STORE_NAME, SHOW_SPAN_NAV_BEFORE_START, QURAN_PREFS_KEY, QURAN_DEFAULT_BASMALA;
   var init_constants = __esm({
     "src/state/constants.js"() {
       /*! === src/state/constants.js === */
@@ -4868,6 +5079,18 @@
         maghrib: "17:55",
         isya: "19:08"
       };
+      DEFAULT_EVAL_START_TIME = "21:15";
+      DEFAULT_SLEEP_START_TIME = "22:00";
+      MIN_EVAL_START_MINS = 18 * 60;
+      MAX_EVAL_START_MINS = 23 * 60 + 40;
+      MIN_SLEEP_START_MINS = 19 * 60;
+      MAX_SLEEP_START_MINS = 23 * 60 + 59;
+      MIN_EVAL_SLEEP_GAP_MINS = 15;
+      DEFAULT_MANZIL_MINS = 30;
+      DEFAULT_SABQI_MINS = 30;
+      DEFAULT_SABAQ_MINS = 30;
+      DEFAULT_HIFZ_WINDOW_MINS = 90;
+      DEFAULT_READING_DURATION_MINS = 30;
       PRAYER_METHODS = {
         kemenag: { label: "Kemenag RI", fajr: 20, isha: 18, ishaMin: 0, ihtiyat: 2 },
         mwl: { label: "MWL", fajr: 18, isha: 17, ishaMin: 0, ihtiyat: 0 },
@@ -6497,6 +6720,13 @@
     }
     return true;
   }
+  function normalizeClockClamped(raw, fallbackTime, minMins, maxMins) {
+    if (typeof raw !== "string") return fallbackTime;
+    const trimmed = raw.trim();
+    if (!SCHEMA_HHMM_RE.test(trimmed)) return fallbackTime;
+    const mins = Math.max(minMins, Math.min(maxMins, toMinutes(trimmed)));
+    return minutesToHHMM(mins);
+  }
   function resolveSchemaProp(specVal, ctx) {
     return typeof specVal === "function" ? specVal(ctx.parent || {}, ctx.rawParent || {}, ctx) : specVal;
   }
@@ -6821,7 +7051,8 @@
       routineProfiles: s.routineProfiles,
       customRoutines: s.customRoutines,
       hifzProgress: {},
-      prayerSettings: {}
+      prayerSettings: {},
+      advancedSettings: {}
     };
     Object.keys(BUNDLE_SCHEMA.fields.appearanceSettings.fields).forEach((k) => {
       bundle.appearanceSettings[k] = s[k];
@@ -6837,6 +7068,9 @@
     });
     Object.keys(BUNDLE_SCHEMA.fields.prayerSettings.fields).forEach((k) => {
       bundle.prayerSettings[k] = s[k];
+    });
+    Object.keys(BUNDLE_SCHEMA.fields.advancedSettings.fields).forEach((k) => {
+      bundle.advancedSettings[k] = s[k];
     });
     return bundle;
   }
@@ -6889,6 +7123,12 @@
         if (ps[k] !== void 0) {
           statePatch[k] = k === "prayerSource" ? normalizeFromSchema(STATE_FIELDS.prayerSource, ps[k]) : ps[k];
         }
+      });
+    }
+    if (bundle.advancedSettings !== void 0) {
+      const adv = bundle.advancedSettings;
+      Object.keys(BUNDLE_SCHEMA.fields.advancedSettings.fields).forEach((k) => {
+        statePatch[k] = adv[k] !== void 0 ? normalizeFromSchema(STATE_FIELDS[k], adv[k]) : createDefaultFromSchema(STATE_FIELDS[k]);
       });
     }
     return { ok: true, errors: [], statePatch };
@@ -7544,6 +7784,35 @@
           values: ["system", "light", "dark"],
           default: "system"
         },
+        evalStartTime: {
+          type: "string",
+          pattern: SCHEMA_HHMM_RE,
+          patternMsg: "format jam harus HH:MM.",
+          default: DEFAULT_EVAL_START_TIME,
+          customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_EVAL_START_TIME, MIN_EVAL_START_MINS, MAX_EVAL_START_MINS)
+        },
+        sleepStartTime: {
+          type: "string",
+          pattern: SCHEMA_HHMM_RE,
+          patternMsg: "format jam harus HH:MM.",
+          default: DEFAULT_SLEEP_START_TIME,
+          customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_SLEEP_START_TIME, MIN_SLEEP_START_MINS, MAX_SLEEP_START_MINS)
+        },
+        autoSubstepDurations: {
+          type: "boolean",
+          strictBooleanFallback: true,
+          default: true
+        },
+        manzilMins: { type: "int", min: 1, max: 240, default: DEFAULT_MANZIL_MINS },
+        sabqiMins: { type: "int", min: 1, max: 240, default: DEFAULT_SABQI_MINS },
+        sabaqMins: { type: "int", min: 1, max: 240, default: DEFAULT_SABAQ_MINS },
+        hifzWindowAuto: {
+          type: "boolean",
+          strictBooleanFallback: true,
+          default: true
+        },
+        hifzWindowMins: { type: "int", min: 5, max: 480, default: DEFAULT_HIFZ_WINDOW_MINS },
+        readingDurationMins: { type: "int", min: 5, max: 480, default: DEFAULT_READING_DURATION_MINS },
         updatedAt: {
           type: "float",
           min: 0,
@@ -7595,6 +7864,15 @@
         "undoStack",
         "timerAlarmEnabled",
         "themePreference",
+        "evalStartTime",
+        "sleepStartTime",
+        "autoSubstepDurations",
+        "manzilMins",
+        "sabqiMins",
+        "sabaqMins",
+        "hifzWindowAuto",
+        "hifzWindowMins",
+        "readingDurationMins",
         "updatedAt"
       ];
       ORDERED_STATE_FIELDS = {};
@@ -7610,11 +7888,38 @@
           if (!src.sabaqMode && src.mode && SABAQ_MODES.includes(src.mode)) {
             next.sabaqMode = src.mode;
           }
+          const sleepMins = Math.max(MIN_SLEEP_START_MINS, Math.min(MAX_SLEEP_START_MINS, toMinutes(next.sleepStartTime)));
+          let evalMins = Math.max(MIN_EVAL_START_MINS, Math.min(MAX_EVAL_START_MINS, toMinutes(next.evalStartTime)));
+          if (evalMins > sleepMins - MIN_EVAL_SLEEP_GAP_MINS) {
+            evalMins = sleepMins - MIN_EVAL_SLEEP_GAP_MINS;
+          }
+          next.sleepStartTime = minutesToHHMM(sleepMins);
+          next.evalStartTime = minutesToHHMM(evalMins);
+          if (next.autoSubstepDurations === false) {
+            const cap = next.hifzWindowAuto === false ? next.hifzWindowMins : 480;
+            let subSum = next.manzilMins + next.sabqiMins + next.sabaqMins;
+            if (subSum > cap) {
+              if (next.hifzWindowAuto === false && cap < 480) {
+                next.hifzWindowMins = Math.min(480, subSum);
+              }
+              const hardCap = next.hifzWindowAuto === false ? next.hifzWindowMins : 480;
+              subSum = next.manzilMins + next.sabqiMins + next.sabaqMins;
+              if (subSum > hardCap) {
+                const ratio = hardCap / subSum;
+                next.manzilMins = Math.max(1, Math.floor(next.manzilMins * ratio));
+                next.sabqiMins = Math.max(1, Math.floor(next.sabqiMins * ratio));
+                next.sabaqMins = Math.max(1, hardCap - next.manzilMins - next.sabqiMins);
+              }
+            }
+          } else if (next.hifzWindowAuto === false && next.hifzWindowMins < DEFAULT_HIFZ_WINDOW_MINS) {
+            next.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+          }
           const activeStepTimer = next.blockTimers[`primary_hifz_step_${next.primarySubStep}`];
           if (activeStepTimer && !next.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
+            const winMins = next.hifzWindowAuto === false ? next.hifzWindowMins : next.autoSubstepDurations === false ? next.manzilMins + next.sabqiMins + next.sabaqMins : DEFAULT_HIFZ_WINDOW_MINS;
             next.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = {
               startedAtMs: Number(activeStepTimer.startedAtMs),
-              durSecs: PRIMARY_HIFZ_WINDOW_SECS
+              durSecs: Number.isFinite(winMins) ? winMins * 60 : PRIMARY_HIFZ_WINDOW_SECS
             };
           }
           const activeId = next.activeRoutineProfileId;
@@ -7700,10 +8005,61 @@
               gpsMethod: STATE_FIELDS.gpsMethod,
               subuhOffsetMins: STATE_FIELDS.subuhOffsetMins
             }
+          },
+          advancedSettings: {
+            type: "object",
+            nonEmpty: true,
+            unknownKeys: "reject",
+            fields: {
+              evalStartTime: STATE_FIELDS.evalStartTime,
+              sleepStartTime: STATE_FIELDS.sleepStartTime,
+              autoSubstepDurations: STATE_FIELDS.autoSubstepDurations,
+              manzilMins: STATE_FIELDS.manzilMins,
+              sabqiMins: STATE_FIELDS.sabqiMins,
+              sabaqMins: STATE_FIELDS.sabaqMins,
+              hifzWindowAuto: STATE_FIELDS.hifzWindowAuto,
+              hifzWindowMins: STATE_FIELDS.hifzWindowMins,
+              readingDurationMins: STATE_FIELDS.readingDurationMins
+            },
+            validate: (val, path, errors) => {
+              if (typeof val.evalStartTime === "string" && SCHEMA_HHMM_RE.test(val.evalStartTime)) {
+                const eM = toMinutes(val.evalStartTime);
+                if (eM < MIN_EVAL_START_MINS || eM > MAX_EVAL_START_MINS) {
+                  errors.push(`${path}.evalStartTime: harus berada pada rentang 18:00..23:40.`);
+                }
+              }
+              if (typeof val.sleepStartTime === "string" && SCHEMA_HHMM_RE.test(val.sleepStartTime)) {
+                const sM = toMinutes(val.sleepStartTime);
+                if (sM < MIN_SLEEP_START_MINS || sM > MAX_SLEEP_START_MINS) {
+                  errors.push(`${path}.sleepStartTime: harus berada pada rentang 19:00..23:59.`);
+                }
+              }
+              const effEval = val.evalStartTime !== void 0 ? val.evalStartTime : DEFAULT_EVAL_START_TIME;
+              const effSleep = val.sleepStartTime !== void 0 ? val.sleepStartTime : DEFAULT_SLEEP_START_TIME;
+              if (typeof effEval === "string" && SCHEMA_HHMM_RE.test(effEval) && typeof effSleep === "string" && SCHEMA_HHMM_RE.test(effSleep)) {
+                const eM = toMinutes(effEval);
+                const sM = toMinutes(effSleep);
+                if (eM > sM - MIN_EVAL_SLEEP_GAP_MINS) {
+                  errors.push(`${path}: evalStartTime harus minimal 15 menit sebelum sleepStartTime.`);
+                }
+              }
+              const effAutoSub = typeof val.autoSubstepDurations === "boolean" ? val.autoSubstepDurations : true;
+              const effWinAuto = typeof val.hifzWindowAuto === "boolean" ? val.hifzWindowAuto : true;
+              const effM = Number.isInteger(val.manzilMins) ? val.manzilMins : DEFAULT_MANZIL_MINS;
+              const effS = Number.isInteger(val.sabqiMins) ? val.sabqiMins : DEFAULT_SABQI_MINS;
+              const effB = Number.isInteger(val.sabaqMins) ? val.sabaqMins : DEFAULT_SABAQ_MINS;
+              const effWin = Number.isInteger(val.hifzWindowMins) ? val.hifzWindowMins : DEFAULT_HIFZ_WINDOW_MINS;
+              const subSum = effAutoSub ? DEFAULT_HIFZ_WINDOW_MINS : effM + effS + effB;
+              if (!effWinAuto && subSum > effWin) {
+                errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi rentang total Hafalan (${effWin}m).`);
+              } else if (effWinAuto && subSum > 480) {
+                errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi batas maksimum 480 menit.`);
+              }
+            }
           }
         },
         validate: (val, _path, errors) => {
-          if (val.customRoutines === void 0 && val.routineProfiles === void 0 && val.hifzProgress === void 0 && val.prayerSettings === void 0) {
+          if (val.customRoutines === void 0 && val.routineProfiles === void 0 && val.hifzProgress === void 0 && val.prayerSettings === void 0 && val.advancedSettings === void 0) {
             errors.push("File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.");
           }
           if (val.activeRoutineProfileId !== void 0 && isPlainObject(val.routineProfiles) && ROUTINE_PROFILE_IDS.includes(val.activeRoutineProfileId) && !Object.prototype.hasOwnProperty.call(val.routineProfiles, val.activeRoutineProfileId)) {
@@ -11074,20 +11430,81 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function hvHasMaghribManzil(state) {
     return resolveAutoHifzPhase(state) === 4 && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
   }
-  function getSabaqPaceWarning(s) {
+  function getReadingDurationMins(state) {
+    const raw = Number(state && state.readingDurationMins);
+    if (!Number.isFinite(raw)) return DEFAULT_READING_DURATION_MINS;
+    return Math.max(5, Math.min(480, Math.round(raw)));
+  }
+  function getPrimaryHifzWindowMins(state) {
+    const ref = state || {};
+    if (!ref.hifzEnabled) return getReadingDurationMins(ref);
+    if (ref.hifzWindowAuto === false) {
+      const rawWin = Number(ref.hifzWindowMins);
+      return Number.isFinite(rawWin) ? Math.max(5, Math.min(480, Math.round(rawWin))) : DEFAULT_HIFZ_WINDOW_MINS;
+    }
+    if (ref.autoSubstepDurations === false) {
+      const m = Number.isFinite(Number(ref.manzilMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.manzilMins)))) : DEFAULT_MANZIL_MINS;
+      const s = Number.isFinite(Number(ref.sabqiMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabqiMins)))) : DEFAULT_SABQI_MINS;
+      const b = Number.isFinite(Number(ref.sabaqMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabaqMins)))) : DEFAULT_SABAQ_MINS;
+      return m + s + b;
+    }
+    return DEFAULT_HIFZ_WINDOW_MINS;
+  }
+  function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, skipSabaq = false) {
+    const ref = state || {};
+    if (!ref.hifzEnabled) {
+      const readMins = getReadingDurationMins(ref);
+      return { manzilMins: readMins, sabqiMins: 0, sabaqMins: 0, windowMins: readMins, baseSabaqMins: readMins };
+    }
+    const autoSubsteps = ref.autoSubstepDurations !== false;
+    const autoWindow = ref.hifzWindowAuto !== false;
+    let m;
+    let s;
+    let b;
+    if (autoSubsteps) {
+      if (phase === 4) {
+        m = hasMaghrib ? 40 : 45;
+        s = 20;
+        b = hasMaghrib ? 30 : 25;
+      } else {
+        m = 30;
+        s = 30;
+        b = 30;
+      }
+    } else {
+      m = Number.isFinite(Number(ref.manzilMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.manzilMins)))) : DEFAULT_MANZIL_MINS;
+      s = Number.isFinite(Number(ref.sabqiMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabqiMins)))) : DEFAULT_SABQI_MINS;
+      b = Number.isFinite(Number(ref.sabaqMins)) ? Math.max(1, Math.min(240, Math.round(Number(ref.sabaqMins)))) : DEFAULT_SABAQ_MINS;
+    }
+    const totalWindow = autoWindow ? m + s + b : Number.isFinite(Number(ref.hifzWindowMins)) ? Math.max(5, Math.min(480, Math.round(Number(ref.hifzWindowMins)))) : DEFAULT_HIFZ_WINDOW_MINS;
+    if (!skipSabaq) {
+      return { manzilMins: m, sabqiMins: s, sabaqMins: b, windowMins: totalWindow, baseSabaqMins: b };
+    }
+    if (autoSubsteps && autoWindow) {
+      if (phase === 4 && !hasMaghrib) {
+        return { manzilMins: 55, sabqiMins: 35, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
+      }
+      return { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
+    }
+    const mDur = Math.max(1, Math.round(totalWindow * m / (m + s)));
+    const sDur = Math.max(1, totalWindow - mDur);
+    return { manzilMins: mDur, sabqiMins: sDur, sabaqMins: 0, windowMins: totalWindow, baseSabaqMins: b };
+  }
+  function getSabaqPaceWarning(s, sabaqMins = 30) {
     const mode = s && (s.mode || s.sabaqMode) || "half_page";
     const ppd = Math.max(1, Math.min(20, Math.round(Number(s && s.pagesPerDay) || 2)));
     const apd = Math.max(1, Math.min(150, Math.round(Number(s && s.ayahsPerDay) || 10)));
+    const stepMins = Math.max(1, Math.round(Number(sabaqMins) || 30));
     if (mode === "multi_page" && ppd > 1) {
-      return ` \u26A0 ${ppd} halaman dalam satu langkah 30 menit (~${Math.round(30 / ppd)} menit per halaman): rawan tidak lancar.`;
+      return ` \u26A0 ${ppd} halaman dalam satu langkah ${stepMins} menit (~${Math.round(stepMins / ppd)} menit per halaman): rawan tidak lancar.`;
     }
     if (mode === "ayah" && apd > 15) {
-      return ` \u26A0 ${apd} ayat melebihi ~1 halaman dalam 30 menit: pertimbangkan turunkan target.`;
+      return ` \u26A0 ${apd} ayat melebihi ~1 halaman dalam ${stepMins} menit: pertimbangkan turunkan target.`;
     }
     return "";
   }
   function getDawnHifzWindow(state, prayerTimes) {
-    const durationMins = state && state.hifzEnabled ? 90 : 30;
+    const durationMins = getPrimaryHifzWindowMins(state);
     const subuhMins = toMinutes(prayerTimes.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
     const rawOff = Number(state && state.subuhOffsetMins);
     const offsetMins = Number.isFinite(rawOff) ? rawOff : 15;
@@ -11111,7 +11528,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const frontier = deriveActiveFrontier(refState);
     const sabaqDesc = describeCurrentSabaqUnit(frontier);
     const targetNote = getSabaqTargetNote({ sabaqMode: frontier.mode, targetRange: frontier.targetRange });
-    const paceWarn = getSabaqPaceWarning(frontier).trim();
     const formatFrozenTargetShort = (hasManzilTarget) => {
       const validSabqiCnt = getSabqiUnits(refState, frontier.targetRange, frontier).length;
       const mFailToday = !isPreview && Boolean(refState.manzilFailedToday) && Boolean(hasManzilTarget);
@@ -11130,9 +11546,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       startRef: sabaqDesc.startRef || null
     }] : [];
     if (!isHifzActive) {
+      const readMins = getReadingDurationMins(refState);
+      const readPaceWarn = getSabaqPaceWarning(frontier, readMins).trim();
       const sabaqCumRanges2 = getSabaqCumRanges(frontier);
       const sabaqHl2 = getSabaqHighlight(frontier);
-      const readingCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(" ");
+      const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(" ");
       return {
         phase: 3,
         isReadingOnly: true,
@@ -11151,8 +11569,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         steps: [
           {
             label: "BACAAN AL-QURAN HARIAN",
-            duration: formatStepDur(30),
-            durationMins: 30,
+            duration: formatStepDur(readMins),
+            durationMins: readMins,
             target: sabaqDesc.unitFull,
             startText: sabaqDesc.startText,
             startSub: sabaqDesc.startSub,
@@ -11270,7 +11688,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       let stelvFinish2 = sabaqDesc.finishText;
       let stelvFinishSub2 = sabaqDesc.finishSub;
       let stelvSpans2 = sabaqSingleSpan;
-      let stelvCue2 = [sabaqDesc.cue, paceWarn].filter(Boolean).join(" ");
+      const previewDur3 = getDawnHifzStepDurations(refState, 3, false, isFrozen);
+      const paceWarn3 = getSabaqPaceWarning(frontier, previewDur3.baseSabaqMins).trim();
+      let stelvCue2 = [sabaqDesc.cue, paceWarn3].filter(Boolean).join(" ");
       let stelvCumRanges2 = sabaqCumRanges2;
       let stelvLineRanges2 = sabaqHl2.lineRanges;
       let stelvAyahCumRanges2 = sabaqHl2.ayahCumRanges;
@@ -11311,8 +11731,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
       const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
       const totalSteps = skipStelv2 ? 2 : 3;
-      const mDur = skipStelv2 ? 45 : 30;
-      const sDur2 = skipStelv2 ? 45 : 30;
+      const dur3 = getDawnHifzStepDurations(refState, 3, false, skipStelv2);
+      const mDur = dur3.manzilMins;
+      const sDur2 = dur3.sabqiMins;
+      const bDur = dur3.sabaqMins;
       const manzilStepLabel = slice.poolSize === 0 ? unlistedPartials.length > 0 ? `1. MANZIL (${unlistedPartials.length} HALAMAN PARSIAL)` : "1. MANZIL (BELUM ADA)" : maghribPart ? `1. MANZIL (${dawnPageCount} HALAMAN \xB7 SUBUH)` : slice.count < lvPace ? `1. MANZIL (${slice.count} HALAMAN)` : `1. MANZIL (${lvPace} HALAMAN/HARI)`;
       const steps2 = [
         {
@@ -11351,8 +11773,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (!skipStelv2) {
         steps2.push({
           label: stelvLabel2,
-          duration: formatStepDur(30),
-          durationMins: 30,
+          duration: formatStepDur(bDur),
+          durationMins: bDur,
           target: stelvTarget2,
           startText: stelvStart2,
           startSub: stelvStartSub2,
@@ -11382,7 +11804,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     let stelvFinish = sabaqDesc.finishText;
     let stelvFinishSub = sabaqDesc.finishSub;
     let stelvSpans = sabaqSingleSpan;
-    let stelvCue = [sabaqDesc.cue, paceWarn].filter(Boolean).join(" ");
+    const dur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, isFrozen);
+    const paceWarn4 = getSabaqPaceWarning(frontier, dur4.baseSabaqMins).trim();
+    let stelvCue = [sabaqDesc.cue, paceWarn4].filter(Boolean).join(" ");
     let stelvCumRanges = sabaqCumRanges;
     let stelvLineRanges = sabaqHl.lineRanges;
     let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -11422,20 +11846,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     } else {
       targetShort = hv.count > 0 ? `${sabaqDesc.unitShort} + Manzil ${hv.juzLabel}` : sabaqDesc.unitShort;
     }
-    let m1Dur, sDur, sabaqDur;
-    if (skipStelv) {
-      m1Dur = hasMaghrib ? 45 : 55;
-      sDur = hasMaghrib ? 45 : 35;
-      sabaqDur = 0;
-    } else if (hasMaghrib) {
-      m1Dur = 40;
-      sDur = 20;
-      sabaqDur = 30;
-    } else {
-      m1Dur = 45;
-      sDur = 20;
-      sabaqDur = 25;
-    }
+    const stepDur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, skipStelv);
+    const m1Dur = stepDur4.manzilMins;
+    const sDur = stepDur4.sabqiMins;
+    const sabaqDur = stepDur4.sabaqMins;
     const manzilStepTarget = hasMaghrib ? formatManzilReadingTarget(hv.dawnPart.label, hv.dawnPart.pages, hv.dawnPart.ayahRange) : formatManzilReadingTarget(hv.juzLabel, hv.pagesLabel, hv.ayahRange);
     const manzilSpans = hv.count === 0 ? [] : hasMaghrib ? hv.dawnPart.spans || [] : hv.spans || [];
     const manzilStepStart = manzilSpans.length ? manzilSpans[0].startText : null;
@@ -11594,6 +12008,35 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   });
 
   // src/domain/schedule-engine.js
+  function getDayBounds(state) {
+    const ref = state || {};
+    let sleepStartMins = toMinutes(ref.sleepStartTime || DEFAULT_SLEEP_START_TIME);
+    if (!Number.isFinite(sleepStartMins) || sleepStartMins <= 0) sleepStartMins = toMinutes(DEFAULT_SLEEP_START_TIME);
+    sleepStartMins = Math.max(MIN_SLEEP_START_MINS, Math.min(MAX_SLEEP_START_MINS, Math.round(sleepStartMins)));
+    let evalStartMins = toMinutes(ref.evalStartTime || DEFAULT_EVAL_START_TIME);
+    if (!Number.isFinite(evalStartMins) || evalStartMins <= 0) evalStartMins = toMinutes(DEFAULT_EVAL_START_TIME);
+    evalStartMins = Math.max(MIN_EVAL_START_MINS, Math.min(MAX_EVAL_START_MINS, Math.round(evalStartMins)));
+    if (evalStartMins > sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS) {
+      evalStartMins = sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS;
+    }
+    const evalStartTime = minutesToHHMM(evalStartMins);
+    const sleepStartTime = minutesToHHMM(sleepStartMins);
+    const isHifzActive = Boolean(ref.hifzEnabled);
+    const gateWindowMins = Math.max(MIN_EVAL_SLEEP_GAP_MINS, sleepStartMins - evalStartMins);
+    const dayCeilingMins = isHifzActive ? evalStartMins : sleepStartMins;
+    const dayCeilingClockLabel = isHifzActive ? evalStartTime : sleepStartTime;
+    const dayCeilingLabel = isHifzActive ? `Evaluasi ${evalStartTime}` : `Waktu Tidur ${sleepStartTime}`;
+    return {
+      evalStartTime,
+      sleepStartTime,
+      evalStartMins,
+      sleepStartMins,
+      gateWindowMins,
+      dayCeilingMins,
+      dayCeilingLabel,
+      dayCeilingClockLabel
+    };
+  }
   function getDailyManzilStatus(state, dateObj = /* @__PURE__ */ new Date()) {
     if (!state || !state.hifzEnabled) {
       return {
@@ -11650,8 +12093,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const projectedEnd = Math.max(startedMins + minDurationMins, liveFloorEnd);
       return { startMins: startedMins, endMins: projectedEnd, shiftMins: Math.max(0, startedMins - plannedStartMins), isCompleted: false, isRunning: true };
     }
+    const plannedWindowDur = Math.max(0, plannedEndMins - plannedStartMins);
     const effectiveStart = Math.max(plannedStartMins, nowMins);
-    const effectiveEnd = effectiveStart + remStepsMins;
+    const effectiveEnd = effectiveStart + (stepIdx === 0 ? plannedWindowDur : remStepsMins);
     return { startMins: effectiveStart, endMins: effectiveEnd, shiftMins: Math.max(0, effectiveStart - plannedStartMins), isCompleted: false, isRunning: false };
   }
   function buildDailySchedule(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
@@ -11661,14 +12105,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const nowMins = isPreview ? 0 : dateObj.getHours() * 60 + dateObj.getMinutes();
     const completedSet = sameCompletedDate ? new Set(refState.completedBlocksToday || []) : /* @__PURE__ */ new Set();
     const isHifzActive = Boolean(refState.hifzEnabled);
+    const bounds = getDayBounds(refState);
     const prayerTimes = getActivePrayerTimes(refState, dateObj);
     const activePhase = resolveAutoHifzPhase(refState);
     const hifz = getHifzPrescription(refState, dateObj, manzilAhead, isPreview);
     const magWin = getMaghribManzilWindow(prayerTimes);
-    const gateCeilingMins = isHifzActive ? toMinutes("21:15") : toMinutes("22:00");
-    const ceilingLabel = isHifzActive ? "Evaluasi 21:15" : "Waktu Tidur 22:00";
-    const ceilingClockLabel = isHifzActive ? "21:15" : "22:00";
-    const dawnDurMins = isHifzActive ? 90 : 30;
+    const gateCeilingMins = bounds.dayCeilingMins;
+    const ceilingLabel = bounds.dayCeilingLabel;
+    const ceilingClockLabel = bounds.dayCeilingClockLabel;
+    const dawnDurMins = isHifzActive ? getPrimaryHifzWindowMins(refState) : getReadingDurationMins(refState);
     const plannedHifzStartMins = toMinutes(hifz.windowStart);
     const plannedHifzEndMins = plannedHifzStartMins + dawnDurMins;
     const liveHifz = getLivePrimaryHifzWindow(refState, plannedHifzStartMins, plannedHifzEndMins, dateObj, isLiveSchedule, completedSet, hifz);
@@ -11696,7 +12141,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       startGated: true,
       conflictPolicy: "strict",
       title: isHifzActive ? "Hafalan Al-Quran Subuh" : "Bacaan Al-Quran Subuh",
-      protocol: isHifzActive ? "Selesaikan Manzil, Sabqi & Sabaq secara berurutan (90 menit). Tanpa distraksi ponsel sebelum tuntas." : "Baca target Al-Qur'an hari ini dengan tartil dan fokus.",
+      protocol: isHifzActive ? `Selesaikan Manzil, Sabqi & Sabaq secara berurutan (${dawnDurMins} menit). Tanpa distraksi ponsel sebelum tuntas.` : "Baca target Al-Qur'an hari ini dengan tartil dan fokus.",
       hifzTarget: isHifzActive ? null : hifz.targetShort,
       hifzTargetStart: isHifzActive ? null : hifz.targetStart || null,
       hifzTargetStartSub: isHifzActive ? null : hifz.targetStartSub || null,
@@ -11989,7 +12434,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const originalHits = strictBlocks.filter(
             (o) => blocksOverlap(originalHifzStartMins, originalHifzStartMins + hifzDur, o.startMins, o.endMins)
           );
-          conflicts.push(`${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? "evaluasi 21:15" : "waktu tidur 22:00"}`);
+          conflicts.push(`${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
           sMins = originalHifzStartMins;
         }
         if (sMins !== primaryHifzBlock.startMins) {
@@ -12278,38 +12723,38 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const presleepGate = {
       id: "presleep_gate",
       layer: "hifz",
-      start: "21:15",
-      end: "22:00",
-      origStart: "21:15",
-      origEnd: "22:00",
-      startMins: gateCeilingMins,
-      endMins: toMinutes("22:00"),
-      windowMins: 45,
-      origWindowMins: 45,
-      durationMins: 45,
-      origDurationMins: 45,
-      effectiveDurationMins: 45,
+      start: bounds.evalStartTime,
+      end: bounds.sleepStartTime,
+      origStart: bounds.evalStartTime,
+      origEnd: bounds.sleepStartTime,
+      startMins: bounds.evalStartMins,
+      endMins: bounds.sleepStartMins,
+      windowMins: bounds.gateWindowMins,
+      origWindowMins: bounds.gateWindowMins,
+      durationMins: bounds.gateWindowMins,
+      origDurationMins: bounds.gateWindowMins,
+      effectiveDurationMins: bounds.gateWindowMins,
       shiftMins: 0,
       compressedFromMins: null,
       isDeferred: false,
       isCompleted: sameCompletedDate && completedSet.has("presleep_gate"),
       isFlexible: false,
       title: "Evaluasi Sebelum Tidur",
-      protocol: "Cek Hafalan hari ini SEBELUM 22:00."
+      protocol: `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
     };
     const earliestDayStartMins = dayBlocks.length ? Math.min(...dayBlocks.map((b) => typeof b.origStartMins === "number" ? b.origStartMins : b.startMins)) : toMinutes("04:30");
     const wakeMins = Math.min(toMinutes("04:30"), earliestDayStartMins);
     const wakeHHMM = minutesToHHMM(wakeMins);
-    const sleepDurationMins = 1440 - toMinutes("22:00") + wakeMins;
+    const sleepDurationMins = 1440 - bounds.sleepStartMins + wakeMins;
     const sleepBlock = {
       id: "sleep_block",
       layer: "hifz",
-      start: "22:00",
+      start: bounds.sleepStartTime,
       end: wakeHHMM,
-      origStart: "22:00",
+      origStart: bounds.sleepStartTime,
       origEnd: wakeHHMM,
-      startMins: toMinutes("22:00"),
-      endMins: toMinutes("22:00") + sleepDurationMins,
+      startMins: bounds.sleepStartMins,
+      endMins: bounds.sleepStartMins + sleepDurationMins,
       windowMins: sleepDurationMins,
       origWindowMins: sleepDurationMins,
       durationMins: sleepDurationMins,
@@ -12346,13 +12791,20 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     return block.id;
   }
   function getPrimaryHifzWindowStatus(state, now) {
+    const defaultWinSecs = getPrimaryHifzWindowMins(state) * 60;
     const rec = state.blockTimers && state.blockTimers[PRIMARY_HIFZ_WINDOW_KEY];
     if (!rec || !Number.isFinite(Number(rec.startedAtMs))) {
-      return { running: false, remainingSecs: PRIMARY_HIFZ_WINDOW_SECS, overrunSecs: 0 };
+      return { running: false, remainingSecs: defaultWinSecs, overrunSecs: 0, windowMins: Math.round(defaultWinSecs / 60) };
     }
+    const activeWinSecs = Number(rec.durSecs) > 0 ? Number(rec.durSecs) : defaultWinSecs;
     const elapsedSecs = Math.max(0, Math.floor((now.getTime() - Number(rec.startedAtMs)) / 1e3));
-    const diff = PRIMARY_HIFZ_WINDOW_SECS - elapsedSecs;
-    return { running: true, remainingSecs: Math.max(0, diff), overrunSecs: diff < 0 ? Math.abs(diff) : 0 };
+    const diff = activeWinSecs - elapsedSecs;
+    return {
+      running: true,
+      remainingSecs: Math.max(0, diff),
+      overrunSecs: diff < 0 ? Math.abs(diff) : 0,
+      windowMins: Math.round(activeWinSecs / 60)
+    };
   }
   function getFlexTimerStatus(state, block, now, hifz = null) {
     const tKey = getBlockTimerKey(state, block);
@@ -12369,6 +12821,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     const refState = state || {};
     const isHifzActive = Boolean(refState.hifzEnabled);
+    const bounds = getDayBounds(refState);
     const schedule = scheduleOverride || buildDailySchedule(refState, now);
     const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
     const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -12382,10 +12835,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       isHifzActive && !completed.has("presleep_gate") && mStatusToday && !mStatusToday.manzilNotPassed
     );
     const todayWakeMins = computeWakeBoundary(schedule);
-    if (nowMins >= toMinutes("22:00") || nowMins < todayWakeMins) {
+    if (nowMins >= bounds.sleepStartMins || nowMins < todayWakeMins) {
       let wakeMins = todayWakeMins;
       let previewSched = schedule;
-      if (nowMins >= toMinutes("22:00")) {
+      if (nowMins >= bounds.sleepStartMins) {
         const tomorrow2 = new Date(now.getTime());
         tomorrow2.setDate(tomorrow2.getDate() + 1);
         previewSched = buildDailySchedule(refState, tomorrow2, canAdvancePreviewManzil ? 1 : 0, true);
@@ -12394,13 +12847,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const wakeHHMM = minutesToHHMM(wakeMins);
       const sleepBlk = { ...schedule.blocks[schedule.blocks.length - 1], end: wakeHHMM, endMins: wakeMins };
       const wakeSecs = wakeMins * 60;
-      const target = nowMins >= toMinutes("22:00") ? 24 * 3600 - nowSecs + wakeSecs : wakeSecs - nowSecs;
+      const target = nowMins >= bounds.sleepStartMins ? 24 * 3600 - nowSecs + wakeSecs : wakeSecs - nowSecs;
       return { block: sleepBlk, status: "ACTIVE", targetSecs: Math.max(0, target), timerRunning: true, previewSchedule: previewSched };
     }
-    if (isHifzActive && nowMins >= toMinutes("21:15") && nowMins < toMinutes("22:00")) {
+    if (isHifzActive && nowMins >= bounds.evalStartMins && nowMins < bounds.sleepStartMins) {
       const gateBlk2 = schedule.blocks.find((b) => b.id === "presleep_gate");
       if (!completed.has("presleep_gate") && gateBlk2) {
-        return { block: gateBlk2, status: "ACTIVE", targetSecs: Math.max(0, 22 * 3600 - nowSecs), timerRunning: true };
+        return { block: gateBlk2, status: "ACTIVE", targetSecs: Math.max(0, bounds.sleepStartMins * 60 - nowSecs), timerRunning: true };
       }
     }
     const dayBlocks = schedule.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
@@ -12418,7 +12871,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
       return { block: activeStrict, status: "ACTIVE", targetSecs: Math.max(0, endMins * 60 - nowSecs), timerRunning: true, preemptedFlex: true };
     }
-    const dayCeilingMins = isHifzActive ? toMinutes("21:15") : toMinutes("22:00");
+    const dayCeilingMins = bounds.dayCeilingMins;
     for (let i = 0; i < dayBlocks.length; i++) {
       const b = dayBlocks[i];
       if (completed.has(b.id) || b.isDeferred) continue;
@@ -12442,10 +12895,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
     }
     const gateBlk = isHifzActive ? schedule.blocks.find((b) => b.id === "presleep_gate") : null;
-    if (gateBlk && !completed.has("presleep_gate") && nowMins < toMinutes("22:00")) {
-      const gateStartSecs = toMinutes("21:15") * 60;
+    if (gateBlk && !completed.has("presleep_gate") && nowMins < bounds.sleepStartMins) {
+      const gateStartSecs = bounds.evalStartMins * 60;
       if (nowSecs < gateStartSecs) return { block: gateBlk, status: "UPCOMING", targetSecs: gateStartSecs - nowSecs, timerRunning: false };
-      return { block: gateBlk, status: "ACTIVE", targetSecs: Math.max(0, 22 * 3600 - nowSecs), timerRunning: true };
+      return { block: gateBlk, status: "ACTIVE", targetSecs: Math.max(0, bounds.sleepStartMins * 60 - nowSecs), timerRunning: true };
     }
     const tomorrow = new Date(now.getTime());
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -13008,6 +13461,50 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     });
     return next;
   }
+  function syncRunningPrimaryTimers(nextState, now) {
+    const timers = nextState.blockTimers;
+    if (!timers || typeof timers !== "object") return nextState;
+    const nextTimers = { ...timers };
+    let changed = false;
+    const elapsedOf = (rec) => Math.max(0, Math.floor((now.getTime() - Number(rec.startedAtMs)) / 1e3));
+    if (nextTimers[PRIMARY_HIFZ_WINDOW_KEY] && Number.isFinite(Number(nextTimers[PRIMARY_HIFZ_WINDOW_KEY].startedAtMs))) {
+      const newWinSecs = getPrimaryHifzWindowMins(nextState) * 60;
+      const prevRec = nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
+      if (prevRec.durSecs !== newWinSecs) {
+        const rec = { ...prevRec, durSecs: newWinSecs };
+        if (elapsedOf(rec) < newWinSecs) rec.alarmFired = false;
+        nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = rec;
+        changed = true;
+      }
+    }
+    if (nextState.hifzEnabled) {
+      const updatedHifz = getHifzPrescription(nextState, now);
+      [0, 1, 2].forEach((idx) => {
+        const key = `primary_hifz_step_${idx}`;
+        const prevRec = nextTimers[key];
+        const stepObj = updatedHifz.steps && updatedHifz.steps[idx];
+        if (prevRec && Number.isFinite(Number(prevRec.startedAtMs)) && stepObj) {
+          const newStepSecs = Math.max(1, Number(stepObj.durationMins) || 30) * 60;
+          if (prevRec.durSecs !== newStepSecs) {
+            const rec = { ...prevRec, durSecs: newStepSecs };
+            if (elapsedOf(rec) < newStepSecs) rec.alarmFired = false;
+            nextTimers[key] = rec;
+            changed = true;
+          }
+        }
+      });
+    } else if (nextTimers.primary_hifz && Number.isFinite(Number(nextTimers.primary_hifz.startedAtMs))) {
+      const newReadSecs = getReadingDurationMins(nextState) * 60;
+      const prevRec = nextTimers.primary_hifz;
+      if (prevRec.durSecs !== newReadSecs) {
+        const rec = { ...prevRec, durSecs: newReadSecs };
+        if (elapsedOf(rec) < newReadSecs) rec.alarmFired = false;
+        nextTimers.primary_hifz = rec;
+        changed = true;
+      }
+    }
+    return changed ? { ...nextState, blockTimers: nextTimers } : nextState;
+  }
   function reduceToggleFreeze(state, action) {
     if (!state || !state.hifzEnabled) return state;
     const now = action.now || /* @__PURE__ */ new Date();
@@ -13473,7 +13970,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         };
         let startedWindow = false;
         if (block.isPrimaryHifz && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
-          nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: PRIMARY_HIFZ_WINDOW_SECS };
+          nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { startedAtMs, durSecs: getPrimaryHifzWindowMins(baseState) * 60 };
           startedWindow = true;
         }
         return {
@@ -13664,6 +14161,67 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
       case "TOGGLE_TIMER_ALARM": {
         return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
+      }
+      case "UPDATE_ADVANCED_SETTINGS": {
+        const now = action.now || /* @__PURE__ */ new Date();
+        const patch = action.patch || {};
+        const advKeys = [
+          "evalStartTime",
+          "sleepStartTime",
+          "autoSubstepDurations",
+          "manzilMins",
+          "sabqiMins",
+          "sabaqMins",
+          "hifzWindowAuto",
+          "hifzWindowMins",
+          "readingDurationMins"
+        ];
+        const candidate = { ...baseState };
+        advKeys.forEach((k) => {
+          if (patch[k] !== void 0) {
+            candidate[k] = normalizeFromSchema(STATE_FIELDS[k], patch[k]);
+          }
+        });
+        const subSum = candidate.autoSubstepDurations !== false ? DEFAULT_HIFZ_WINDOW_MINS : candidate.manzilMins + candidate.sabqiMins + candidate.sabaqMins;
+        if (candidate.hifzWindowAuto === false && subSum > candidate.hifzWindowMins) {
+          if (patch.hifzWindowAuto === false && patch.hifzWindowMins === void 0 && subSum <= 480) {
+            candidate.hifzWindowMins = subSum;
+          } else if (patch.autoSubstepDurations === true && patch.hifzWindowMins === void 0) {
+            candidate.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+          } else if (patch.autoSubstepDurations === false && patch.manzilMins === void 0 && patch.sabqiMins === void 0 && patch.sabaqMins === void 0) {
+            const cap = Math.max(3, candidate.hifzWindowMins);
+            const ratio = cap / subSum;
+            candidate.manzilMins = Math.max(1, Math.floor(candidate.manzilMins * ratio));
+            candidate.sabqiMins = Math.max(1, Math.floor(candidate.sabqiMins * ratio));
+            candidate.sabaqMins = Math.max(1, cap - candidate.manzilMins - candidate.sabqiMins);
+          } else {
+            return baseState;
+          }
+        } else if (candidate.hifzWindowAuto !== false && subSum > 480) {
+          return baseState;
+        }
+        const norm = normalizeState(candidate);
+        const next = { ...baseState };
+        advKeys.forEach((k) => {
+          next[k] = norm[k];
+        });
+        return syncRunningPrimaryTimers(next, now);
+      }
+      case "RESET_ADVANCED_SETTINGS": {
+        const now = action.now || /* @__PURE__ */ new Date();
+        const next = {
+          ...baseState,
+          evalStartTime: DEFAULT_EVAL_START_TIME,
+          sleepStartTime: DEFAULT_SLEEP_START_TIME,
+          autoSubstepDurations: true,
+          manzilMins: DEFAULT_MANZIL_MINS,
+          sabqiMins: DEFAULT_SABQI_MINS,
+          sabaqMins: DEFAULT_SABAQ_MINS,
+          hifzWindowAuto: true,
+          hifzWindowMins: DEFAULT_HIFZ_WINDOW_MINS,
+          readingDurationMins: DEFAULT_READING_DURATION_MINS
+        };
+        return syncRunningPrimaryTimers(next, now);
       }
       case "TOGGLE_HIFZ_MODE": {
         const now = action.now || /* @__PURE__ */ new Date();
@@ -14155,6 +14713,20 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         helpChaptersList: document.getElementById("helpChaptersList"),
         themePreferenceSelect: document.getElementById("themePreferenceSelect"),
         openDeviceDateTimeSettingsBtn: document.getElementById("openDeviceDateTimeSettingsBtn"),
+        advancedSettingsAccordionSection: document.getElementById("advancedSettingsAccordionSection"),
+        advancedSettingsToggleBtn: document.getElementById("advancedSettingsToggleBtn"),
+        advancedSettingsSummary: document.getElementById("advancedSettingsSummary"),
+        advancedSettingsBody: document.getElementById("advancedSettingsBody"),
+        inpAdvEvalStart: document.getElementById("inpAdvEvalStart"),
+        inpAdvSleepStart: document.getElementById("inpAdvSleepStart"),
+        toggleAdvAutoSubstepsBtn: document.getElementById("toggleAdvAutoSubstepsBtn"),
+        inpAdvManzilMins: document.getElementById("inpAdvManzilMins"),
+        inpAdvSabqiMins: document.getElementById("inpAdvSabqiMins"),
+        inpAdvSabaqMins: document.getElementById("inpAdvSabaqMins"),
+        toggleAdvHifzWindowAutoBtn: document.getElementById("toggleAdvHifzWindowAutoBtn"),
+        inpAdvHifzWindowMins: document.getElementById("inpAdvHifzWindowMins"),
+        inpAdvReadingDurMins: document.getElementById("inpAdvReadingDurMins"),
+        resetAdvancedSettingsBtn: document.getElementById("resetAdvancedSettingsBtn"),
         sabaqDropdownToggleBtn: document.getElementById("sabaqDropdownToggleBtn"),
         sabaqDropdownSummary: document.getElementById("sabaqDropdownSummary"),
         sabaqDropdownBody: document.getElementById("sabaqDropdownBody"),
@@ -14229,6 +14801,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         prayerTimingHint: document.getElementById("prayerTimingHint"),
         toggleTimerAlarmBtn: document.getElementById("toggleTimerAlarmBtn"),
         testTimerAlarmBtn: document.getElementById("testTimerAlarmBtn"),
+        exactAlarmPermissionHint: document.getElementById("exactAlarmPermissionHint"),
+        openExactAlarmSettingsBtn: document.getElementById("openExactAlarmSettingsBtn"),
         toggleLockScreenSurfaceBtn: document.getElementById("toggleLockScreenSurfaceBtn"),
         lockScreenActivationHint: document.getElementById("lockScreenActivationHint"),
         openOverlaySettingsBtn: document.getElementById("openOverlaySettingsBtn"),
@@ -14274,68 +14848,68 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
   });
 
-  // src/platform/android-bridge.js
-  function syncAndroidSurfacePreferences() {
-    const bridge = window.RutinitasAndroid;
-    try {
-      if (bridge && typeof bridge.isLockScreenSurfaceEnabled === "function") {
-        uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
-      } else {
-        const storedLock = localStorage.getItem("rutinitas_lockscreen_surface");
-        uiStore.patch({ lockScreenSurfaceEnabled: storedLock === "true" });
-      }
-      if (bridge && typeof bridge.isNotificationSurfaceEnabled === "function") {
-        uiStore.patch({ notificationSurfaceEnabled: Boolean(bridge.isNotificationSurfaceEnabled()) });
-      } else {
-        const stored = localStorage.getItem("rutinitas_notification_surface");
-        uiStore.patch({ notificationSurfaceEnabled: stored === null ? true : stored === "true" });
-      }
-    } catch (_) {
-    }
-    if (dom.toggleLockScreenSurfaceBtn) {
-      dom.toggleLockScreenSurfaceBtn.classList.toggle("selected", uiState.lockScreenSurfaceEnabled);
-      dom.toggleLockScreenSurfaceBtn.textContent = uiState.lockScreenSurfaceEnabled ? "TAMPIL DI LAYAR KUNCI \xB7 AKTIF" : "TAMPIL DI LAYAR KUNCI \xB7 NONAKTIF";
-    }
-    if (dom.lockScreenActivationHint) {
-      dom.lockScreenActivationHint.textContent = uiState.lockScreenSurfaceEnabled ? "Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android." : "Nonaktif: tetap di balik kunci layar Android.";
-    }
-    if (dom.toggleNotificationSurfaceBtn) {
-      dom.toggleNotificationSurfaceBtn.classList.toggle("selected", uiState.notificationSurfaceEnabled);
-      dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled ? "NOTIFIKASI RUTINITAS \xB7 AKTIF" : "NOTIFIKASI RUTINITAS \xB7 NONAKTIF";
-    }
-  }
-  function applyThemePreference() {
-    const state = store.getState();
-    const preference = state && ["system", "light", "dark"].includes(state.themePreference) ? state.themePreference : "system";
-    let systemDark = false;
-    const androidBridge = window.RutinitasAndroid;
-    if (androidBridge && typeof androidBridge.isSystemDarkMode === "function") {
-      systemDark = Boolean(androidBridge.isSystemDarkMode());
-    } else if (typeof window.matchMedia === "function") {
-      systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    }
-    const isDark = preference === "dark" || preference === "system" && systemDark;
-    const effectiveTheme = isDark ? "dark" : "light";
-    if (document.documentElement) document.documentElement.setAttribute("data-theme", effectiveTheme);
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#0F1612" : "#F5F7F3");
-    if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
-      dom.themePreferenceSelect.value = preference;
-    }
-    if (androidBridge && typeof androidBridge.setSystemTheme === "function") {
-      androidBridge.setSystemTheme(isDark);
-    }
-    return effectiveTheme;
-  }
-  var init_android_bridge = __esm({
-    "src/platform/android-bridge.js"() {
-      init_store();
-      init_dom_refs();
-      /*! === src/platform/android-bridge.js === */
-    }
-  });
-
   // src/platform/alarm-wakelock.js
+  function setForegroundTimerCancelHandler(fn) {
+    foregroundTimerCancelHandler = typeof fn === "function" ? fn : null;
+  }
+  function consumeAndroidFiredAlarms() {
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    if (!bridge || typeof bridge.consumeFiredTimerAlarms !== "function") return [];
+    let raw = "[]";
+    try {
+      raw = bridge.consumeFiredTimerAlarms();
+    } catch (_) {
+      return [];
+    }
+    let list;
+    try {
+      list = typeof raw === "string" ? JSON.parse(raw || "[]") : raw;
+    } catch (_) {
+      return [];
+    }
+    if (!Array.isArray(list) || list.length === 0) return [];
+    const consumed = [];
+    list.forEach((item) => {
+      const id = typeof item === "string" ? item.trim() : "";
+      if (!id) return;
+      firedAlarmKeys.add(id);
+      consumed.push(id);
+    });
+    if (consumed.length === 0) return [];
+    const state = store.getState();
+    const blockTimers = state && state.blockTimers || {};
+    const keysToMark = [];
+    for (const [tKey, rec] of Object.entries(blockTimers)) {
+      if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+      if (firedAlarmKeys.has(`${tKey}_${rec.startedAtMs}`)) {
+        keysToMark.push(tKey);
+      }
+    }
+    if (keysToMark.length > 0) {
+      store.dispatch({ type: "MARK_ALARMS_FIRED", keys: keysToMark, meta: { skipNotify: true } });
+    }
+    return consumed;
+  }
+  function suppressExpiredTimersSilently(now = /* @__PURE__ */ new Date()) {
+    const state = store.getState();
+    const entries = Object.entries(state && state.blockTimers || {});
+    if (entries.length === 0) return [];
+    const nowMs = now instanceof Date && Number.isFinite(now.getTime()) ? now.getTime() : Date.now();
+    const keysToMark = [];
+    for (const [tKey, rec] of entries) {
+      if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+      const elapsedSecs = Math.floor((nowMs - rec.startedAtMs) / 1e3);
+      const durSecs = Number(rec.durSecs) || 0;
+      if (durSecs > 0 && elapsedSecs >= durSecs) {
+        firedAlarmKeys.add(`${tKey}_${rec.startedAtMs}`);
+        keysToMark.push(tKey);
+      }
+    }
+    if (keysToMark.length > 0) {
+      store.dispatch({ type: "MARK_ALARMS_FIRED", keys: keysToMark, meta: { skipNotify: true } });
+    }
+    return keysToMark;
+  }
   function ensureAudioContext() {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -14442,8 +15016,21 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const hasAnyRunningTimer = entries.length > 0;
     syncWakeLock(hasAnyRunningTimer);
     if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;
+    const hasPotentialDue = entries.some(([tKey, rec]) => {
+      if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) return false;
+      const instanceId = `${tKey}_${rec.startedAtMs}`;
+      if (firedAlarmKeys.has(instanceId)) return false;
+      const elapsedSecs = Math.floor((now.getTime() - rec.startedAtMs) / 1e3);
+      const durSecs = Number(rec.durSecs) || 0;
+      return durSecs > 0 && elapsedSecs >= durSecs;
+    });
+    if (hasPotentialDue) {
+      consumeAndroidFiredAlarms();
+    }
+    const latestEntries = Object.entries(store.getState() && store.getState().blockTimers || {});
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
     const firedKeys = [];
-    for (const [tKey, rec] of entries) {
+    for (const [tKey, rec] of latestEntries) {
       if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
       const alarmInstanceId = `${tKey}_${rec.startedAtMs}`;
       if (firedAlarmKeys.has(alarmInstanceId)) {
@@ -14456,13 +15043,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         firedAlarmKeys.add(alarmInstanceId);
         firedKeys.push(tKey);
         playTimerClockChime(false);
+        if (bridge && typeof bridge.cancelTimerAlarm === "function") {
+          bridge.cancelTimerAlarm(tKey);
+        }
+        if (foregroundTimerCancelHandler) {
+          foregroundTimerCancelHandler(tKey);
+        }
       }
     }
     if (firedKeys.length > 0) {
       store.dispatch({ type: "MARK_ALARMS_FIRED", keys: firedKeys, meta: { skipNotify: true } });
     }
   }
-  var audioCtx, wakeLockSentinel, wakeLockPending, firedAlarmKeys;
+  var audioCtx, wakeLockSentinel, wakeLockPending, firedAlarmKeys, foregroundTimerCancelHandler;
   var init_alarm_wakelock = __esm({
     "src/platform/alarm-wakelock.js"() {
       init_constants();
@@ -14472,6 +15065,183 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       wakeLockSentinel = null;
       wakeLockPending = false;
       firedAlarmKeys = /* @__PURE__ */ new Set();
+      foregroundTimerCancelHandler = null;
+    }
+  });
+
+  // src/platform/android-bridge.js
+  function forgetSyncedTimerAlarm(tKey) {
+    if (tKey) lastSyncedAlarmSpecs.delete(tKey);
+  }
+  function resolveAlarmTextForTimerKey(state, tKey, scheduleRef) {
+    const customRoutines = Array.isArray(state && state.customRoutines) ? state.customRoutines : [];
+    if (tKey.startsWith("primary_hifz_step_")) {
+      const stepIdx = Number(tKey.slice("primary_hifz_step_".length));
+      const hifz = scheduleRef && scheduleRef.hifz;
+      const step = hifz && Array.isArray(hifz.steps) ? hifz.steps[stepIdx] : null;
+      if (step) {
+        const title = `Timer Selesai \xB7 ${step.label || "Hafalan Subuh"}`;
+        const body = step.startText && step.finishText ? `${step.startText} \u2192 ${step.finishText}` : step.cue || "Waktu langkah hafalan telah berakhir.";
+        return { title, body };
+      }
+      return { title: "Timer Selesai \xB7 Hafalan Subuh", body: "Waktu langkah hafalan telah berakhir." };
+    }
+    const blocks = scheduleRef && Array.isArray(scheduleRef.blocks) ? scheduleRef.blocks : [];
+    const blk = blocks.find((b) => b && b.id === tKey);
+    if (blk) {
+      const title = `Timer Selesai \xB7 ${blk.title}`;
+      const body = blk.hifzTargetStart && blk.hifzTargetFinish ? `${blk.hifzTargetStart} \u2192 ${blk.hifzTargetFinish}` : blk.hifzTarget || blk.protocol || "Waktu aktivitas telah berakhir.";
+      return { title, body };
+    }
+    const customDef = customRoutines.find((r) => r && r.id === tKey);
+    if (customDef) {
+      return {
+        title: `Timer Selesai \xB7 ${customDef.title}`,
+        body: customDef.protocol || "Waktu aktivitas telah berakhir."
+      };
+    }
+    return { title: "Timer Selesai \xB7 Rutinitas", body: "Waktu aktivitas telah berakhir." };
+  }
+  function syncTimerAlarmsToAndroid(state, now = /* @__PURE__ */ new Date(), action = null) {
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    if (!bridge) return;
+    const alarmEnabled = !state || state.timerAlarmEnabled !== false;
+    const actionType = action && action.type ? action.type : "";
+    const hasEnabledApi = typeof bridge.setTimerAlarmEnabled === "function";
+    const hasScheduleApi = typeof bridge.scheduleTimerAlarm === "function";
+    const hasCancelApi = typeof bridge.cancelTimerAlarm === "function";
+    const hasCancelAllApi = typeof bridge.cancelAllTimerAlarms === "function";
+    const forceResyncMeta = actionType === "TOGGLE_TIMER_ALARM" || actionType === "IMPORT_STATE" || actionType === "RESET_ENGINE_STATE" || actionType === "RESTORE_IDB_STATE";
+    if (hasEnabledApi && (!hasInitializedAlarmSync || lastSyncedAlarmEnabled !== alarmEnabled || forceResyncMeta)) {
+      bridge.setTimerAlarmEnabled(alarmEnabled);
+    }
+    if (!alarmEnabled) {
+      if (hasCancelAllApi && (!hasInitializedAlarmSync || lastSyncedAlarmEnabled !== false || lastSyncedAlarmSpecs.size > 0 || actionType === "RESET_TODAY" || forceResyncMeta)) {
+        bridge.cancelAllTimerAlarms();
+      }
+      lastSyncedAlarmSpecs.clear();
+      lastSyncedAlarmEnabled = false;
+      hasInitializedAlarmSync = true;
+      return;
+    }
+    const nowMs = now instanceof Date && Number.isFinite(now.getTime()) ? now.getTime() : Date.now();
+    const entries = Object.entries(state && state.blockTimers || {});
+    const desired = /* @__PURE__ */ new Map();
+    let scheduleRef = null;
+    const getSched = () => {
+      if (!scheduleRef) scheduleRef = buildDailySchedule(state, now instanceof Date ? now : new Date(nowMs));
+      return scheduleRef;
+    };
+    for (const [tKey, rec] of entries) {
+      if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+      const instanceId = `${tKey}_${rec.startedAtMs}`;
+      if (firedAlarmKeys.has(instanceId)) continue;
+      const durSecs = Number(rec.durSecs) || 0;
+      const triggerAtMs = Number(rec.startedAtMs) + durSecs * 1e3;
+      if (!(durSecs > 0 && triggerAtMs > nowMs)) continue;
+      const { title, body } = resolveAlarmTextForTimerKey(state, tKey, getSched());
+      const sig = `${triggerAtMs}|${rec.startedAtMs}|${title}|${body}`;
+      desired.set(tKey, { triggerAtMs, startedAtMs: Number(rec.startedAtMs), title, body, sig });
+    }
+    if (actionType === "RESET_TODAY" || !hasInitializedAlarmSync && desired.size === 0) {
+      if (hasCancelAllApi) bridge.cancelAllTimerAlarms();
+      lastSyncedAlarmSpecs.clear();
+    } else {
+      for (const prevKey of Array.from(lastSyncedAlarmSpecs.keys())) {
+        if (!desired.has(prevKey)) {
+          const recNow = state && state.blockTimers && state.blockTimers[prevKey];
+          const alreadyFiredNow = Boolean(recNow && (recNow.alarmFired || firedAlarmKeys.has(`${prevKey}_${recNow.startedAtMs}`)));
+          if (!alreadyFiredNow && hasCancelApi) {
+            bridge.cancelTimerAlarm(prevKey);
+          }
+          lastSyncedAlarmSpecs.delete(prevKey);
+        }
+      }
+    }
+    if (hasScheduleApi) {
+      for (const [tKey, spec] of desired.entries()) {
+        if (lastSyncedAlarmSpecs.get(tKey) !== spec.sig) {
+          bridge.scheduleTimerAlarm(tKey, spec.triggerAtMs, spec.startedAtMs, spec.title, spec.body);
+          lastSyncedAlarmSpecs.set(tKey, spec.sig);
+        }
+      }
+    }
+    lastSyncedAlarmEnabled = true;
+    hasInitializedAlarmSync = true;
+  }
+  function syncAndroidSurfacePreferences() {
+    const bridge = window.RutinitasAndroid;
+    try {
+      if (bridge && typeof bridge.isLockScreenSurfaceEnabled === "function") {
+        uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
+      } else {
+        const storedLock = localStorage.getItem("rutinitas_lockscreen_surface");
+        uiStore.patch({ lockScreenSurfaceEnabled: storedLock === "true" });
+      }
+      if (bridge && typeof bridge.isNotificationSurfaceEnabled === "function") {
+        uiStore.patch({ notificationSurfaceEnabled: Boolean(bridge.isNotificationSurfaceEnabled()) });
+      } else {
+        const stored = localStorage.getItem("rutinitas_notification_surface");
+        uiStore.patch({ notificationSurfaceEnabled: stored === null ? true : stored === "true" });
+      }
+    } catch (_) {
+    }
+    if (dom.toggleLockScreenSurfaceBtn) {
+      dom.toggleLockScreenSurfaceBtn.classList.toggle("selected", uiState.lockScreenSurfaceEnabled);
+      dom.toggleLockScreenSurfaceBtn.textContent = uiState.lockScreenSurfaceEnabled ? "TAMPIL DI LAYAR KUNCI \xB7 AKTIF" : "TAMPIL DI LAYAR KUNCI \xB7 NONAKTIF";
+    }
+    if (dom.lockScreenActivationHint) {
+      dom.lockScreenActivationHint.textContent = uiState.lockScreenSurfaceEnabled ? "Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android." : "Nonaktif: tetap di balik kunci layar Android.";
+    }
+    if (dom.toggleNotificationSurfaceBtn) {
+      dom.toggleNotificationSurfaceBtn.classList.toggle("selected", uiState.notificationSurfaceEnabled);
+      dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled ? "NOTIFIKASI RUTINITAS \xB7 AKTIF" : "NOTIFIKASI RUTINITAS \xB7 NONAKTIF";
+    }
+    const showExactAlarmPrompt = Boolean(
+      bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()
+    );
+    if (dom.exactAlarmPermissionHint) {
+      dom.exactAlarmPermissionHint.classList.toggle("hidden", !showExactAlarmPrompt);
+    }
+    if (dom.openExactAlarmSettingsBtn) {
+      dom.openExactAlarmSettingsBtn.classList.toggle("hidden", !showExactAlarmPrompt);
+    }
+  }
+  function applyThemePreference() {
+    const state = store.getState();
+    const preference = state && ["system", "light", "dark"].includes(state.themePreference) ? state.themePreference : "system";
+    let systemDark = false;
+    const androidBridge = window.RutinitasAndroid;
+    if (androidBridge && typeof androidBridge.isSystemDarkMode === "function") {
+      systemDark = Boolean(androidBridge.isSystemDarkMode());
+    } else if (typeof window.matchMedia === "function") {
+      systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    }
+    const isDark = preference === "dark" || preference === "system" && systemDark;
+    const effectiveTheme = isDark ? "dark" : "light";
+    if (document.documentElement) document.documentElement.setAttribute("data-theme", effectiveTheme);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#0F1612" : "#F5F7F3");
+    if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
+      dom.themePreferenceSelect.value = preference;
+    }
+    if (androidBridge && typeof androidBridge.setSystemTheme === "function") {
+      androidBridge.setSystemTheme(isDark);
+    }
+    return effectiveTheme;
+  }
+  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs;
+  var init_android_bridge = __esm({
+    "src/platform/android-bridge.js"() {
+      init_constants();
+      init_store();
+      init_schedule_engine();
+      init_alarm_wakelock();
+      init_dom_refs();
+      /*! === src/platform/android-bridge.js === */
+      hasInitializedAlarmSync = false;
+      lastSyncedAlarmEnabled = null;
+      lastSyncedAlarmSpecs = /* @__PURE__ */ new Map();
     }
   });
 
@@ -16253,12 +17023,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.stepperBars.classList.add("is-continuous");
       dom.stepBars.forEach((bar) => bar.classList.remove("active"));
       if (isSleepLock || !isActive) {
+        const bounds = getDayBounds(state);
         let totalWaitSecs = 60;
         if (isSleepLock) {
           const wakeM = typeof block.endMins === "number" ? block.endMins : toMinutes(block.end);
-          totalWaitSecs = Math.max(60, (1440 - 1320 + wakeM) * 60);
+          totalWaitSecs = Math.max(60, (1440 - bounds.sleepStartMins + wakeM) * 60);
         } else if (isTomorrow) {
-          const dayCeil = isHifzActive ? 1275 : 1320;
+          const dayCeil = bounds.dayCeilingMins;
           const nextStart = typeof block.startMins === "number" ? block.startMins : toMinutes(block.start);
           totalWaitSecs = Math.max(60, (1440 - dayCeil + nextStart) * 60);
         } else {
@@ -16291,19 +17062,20 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.timersGrid) dom.timersGrid.classList.toggle("is-single", !showDualSubtimer);
     if (showDualSubtimer) {
       const winStatus = getPrimaryHifzWindowStatus(state, now);
+      const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(state);
       dom.windowSubtimerBox.classList.remove("hidden");
       dom.windowSubtimerBox.classList.toggle("is-overrun", winStatus.running && winStatus.overrunSecs > 0);
       if (winStatus.running) {
         if (winStatus.overrunSecs > 0) {
-          dom.windowSubtimerKicker.textContent = "RENTANG 90 MENIT \xB7 LEWAT";
+          dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT \xB7 LEWAT`;
           dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
         } else {
-          dom.windowSubtimerKicker.textContent = "SISA RENTANG 90 MENIT";
+          dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
           dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
         }
       } else {
-        dom.windowSubtimerKicker.textContent = "RENTANG 90 MENIT";
-        dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
+        dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       }
     } else {
       dom.windowSubtimerBox.classList.add("hidden");
@@ -16650,17 +17422,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.timerModeLabel.textContent = "";
     }
     if (context.block.isPrimaryHifz && !context.isTomorrow) {
-      const winStatus = getPrimaryHifzWindowStatus(store.getState(), now);
+      const stNow = store.getState();
+      const winStatus = getPrimaryHifzWindowStatus(stNow, now);
+      const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
       dom.windowSubtimerBox.classList.toggle("is-overrun", winStatus.running && winStatus.overrunSecs > 0);
       if (winStatus.running && winStatus.overrunSecs > 0) {
-        dom.windowSubtimerKicker.textContent = "RENTANG 90 MENIT \xB7 LEWAT";
+        dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT \xB7 LEWAT`;
         dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
       } else if (winStatus.running) {
-        dom.windowSubtimerKicker.textContent = "SISA RENTANG 90 MENIT";
+        dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
         dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       } else {
-        dom.windowSubtimerKicker.textContent = "RENTANG 90 MENIT";
-        dom.windowSubtimerVal.textContent = formatHMS(PRIMARY_HIFZ_WINDOW_SECS);
+        dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       }
     }
   }
@@ -17120,14 +17894,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       return mObj;
     });
     const isHifzActive = Boolean(state && state.hifzEnabled);
-    const ceilingMins = isHifzActive ? 1275 : 1320;
+    const bounds = getDayBounds(state);
+    const ceilingMins = bounds.dayCeilingMins;
     const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
     const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === "presleep_gate") : null;
+    const sleepBlk = schedule.blocks.find((b) => b.id === "sleep_block");
     const trackEl = document.getElementById("dayBlockTrack");
     const vizLabelEl = document.getElementById("vizDayLabel");
     const vizBadgeEl = document.getElementById("vizLoadBadge");
     const vizBreakEl = document.getElementById("vizLoadBreakdown");
-    if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? " (HARI INI)" : ""} \xB7 04:30\u201322:00`;
+    if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? " (HARI INI)" : ""} \xB7 00:00\u201323:59`;
     const isHifzLoadBlock = (b) => b.layer === "hifz" || Boolean(b.includeHifzTarget);
     const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
     const totalHifz = activePreGateBlocks.filter(isHifzLoadBlock).reduce((s, b) => s + (b.effectiveDurationMins || 0), 0);
@@ -17152,7 +17928,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const metricParts = [
         `${isHifzActive ? "HAFALAN" : "BACAAN"} ${Math.round(totalHifz)} MENIT`,
         `AKTIVITAS ${Math.round(totalCustom)} MENIT`,
-        `${isHifzActive ? "JEDA 21:15" : "JEDA TIDUR 22:00"}: ${schedule.slackBeforeGateMins} MENIT`
+        `${isHifzActive ? `JEDA ${bounds.evalStartTime}` : `JEDA TIDUR ${bounds.sleepStartTime}`}: ${schedule.slackBeforeGateMins} MENIT`
       ];
       metricParts.forEach((txt, idx) => {
         if (idx > 0) vizBreakEl.appendChild(document.createTextNode(" \xB7 "));
@@ -17164,27 +17940,154 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (trackEl) {
       trackEl.innerHTML = "";
-      const spanStart = 270;
-      const spanEnd = 1320;
+      const spanStart = 0;
+      const spanEnd = 1440;
       const spanTotal = spanEnd - spanStart;
-      const addSeg = (startM, endM, cls, label) => {
+      const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes("04:30");
+      const addSleepZone = (startM, endM) => {
         const s = Math.max(spanStart, Math.min(spanEnd, startM));
+        const e = Math.max(s, Math.min(spanEnd, endM));
+        if (e <= s) return;
+        const leftPct = (s - spanStart) / spanTotal * 100;
+        const widthPct = (e - s) / spanTotal * 100;
+        const zone = document.createElement("div");
+        zone.className = "day-block-sleep-zone";
+        zone.style.left = `${leftPct.toFixed(2)}%`;
+        zone.style.width = `${widthPct.toFixed(2)}%`;
+        zone.setAttribute("aria-label", "Waktu Tidur");
+        trackEl.appendChild(zone);
+      };
+      addSleepZone(0, wakeMins);
+      addSleepZone(bounds.sleepStartMins, 1440);
+      const scrollToTimelineCard = (blockId) => {
+        const timelineListEl = document.getElementById("unifiedTimelineList");
+        if (!timelineListEl || !blockId) return;
+        const cards = Array.from(timelineListEl.children || []);
+        const targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        if (!targetRow) return;
+        cards.forEach((c) => c.classList && c.classList.remove("is-flash-highlight"));
+        if (timelineFlashTimeout) {
+          clearTimeout(timelineFlashTimeout);
+          timelineFlashTimeout = null;
+        }
+        if (typeof targetRow.scrollIntoView === "function") {
+          targetRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        targetRow.classList.add("is-flash-highlight");
+        timelineFlashTimeout = setTimeout(() => {
+          targetRow.classList.remove("is-flash-highlight");
+          timelineFlashTimeout = null;
+        }, 1400);
+      };
+      const addSeg = (startM, endM, cls, blockId = null, titleHint = "", styleOverrides = null, extraAttrs = null) => {
+        const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
         const e = Math.max(s + 4, Math.min(spanEnd, endM));
         const leftPct = (s - spanStart) / spanTotal * 100;
         const widthPct = (e - s) / spanTotal * 100;
-        const seg = document.createElement("div");
+        const seg = document.createElement("button");
+        seg.type = "button";
         seg.className = `day-block-seg ${cls}`;
         seg.style.left = `${leftPct.toFixed(2)}%`;
         seg.style.width = `${widthPct.toFixed(2)}%`;
-        if (widthPct >= 11) seg.textContent = label;
+        if (styleOverrides) {
+          if (styleOverrides.top !== void 0) seg.style.top = styleOverrides.top;
+          if (styleOverrides.height !== void 0) seg.style.height = styleOverrides.height;
+        }
+        if (blockId) seg.dataset.blockId = String(blockId);
+        if (extraAttrs) {
+          Object.entries(extraAttrs).forEach(([k, v]) => {
+            seg.dataset[k] = String(v);
+          });
+        }
+        if (titleHint) seg.setAttribute("aria-label", titleHint);
+        if (blockId) seg.addEventListener("click", () => scrollToTimelineCard(String(blockId)));
         trackEl.appendChild(seg);
+        return seg;
       };
-      activePreGateBlocks.forEach((b) => {
-        const segCls = b.layer === "hifz" ? "is-hifz" : b.includeHifzTarget ? "is-custom is-custom-hifz" : "is-custom";
-        addSeg(b.startMins, b.endMins, segCls, "");
+      const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
+        const prepared = items.map((b) => {
+          const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
+          const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
+          return { block: b, rawS, rawE, laneIdx: 0 };
+        }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
+        const clusters = [];
+        prepared.forEach((item) => {
+          const lastCluster = clusters[clusters.length - 1];
+          if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
+            clusters.push({ items: [item], maxEnd: item.rawE });
+          } else {
+            lastCluster.items.push(item);
+            lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
+          }
+        });
+        clusters.forEach((cluster) => {
+          const laneEnds = [];
+          cluster.items.forEach((item) => {
+            let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
+            if (assigned < 0) {
+              assigned = laneEnds.length;
+              laneEnds.push(item.rawE);
+            } else {
+              laneEnds[assigned] = item.rawE;
+            }
+            item.laneIdx = assigned;
+          });
+          const totalLanes = laneEnds.length;
+          cluster.items.forEach((item) => {
+            const b = item.block;
+            const clsList = [...buildItemClasses(b), laneCls];
+            if (totalLanes > 1) clsList.push("split-lane");
+            let styleOv = null;
+            let extraAttrs = null;
+            if (totalLanes > 1) {
+              const gap = 1;
+              const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
+              const topPx = laneTopPx + item.laneIdx * (subH + gap);
+              styleOv = { top: `${topPx}px`, height: `${subH}px` };
+              extraAttrs = { sublane: item.laneIdx, sublanes: totalLanes };
+            }
+            addSeg(b.startMins, b.endMins, clsList.join(" "), b.id, b.title, styleOv, extraAttrs);
+          });
+        });
+      };
+      const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
+      const topLaneItems = [
+        ...allDayAndDeferred.filter((b) => isHifzLoadBlock(b)),
+        ...mutedDisabledCustom.filter((m) => Boolean(m.includeHifzTarget))
+      ];
+      if (isHifzActive) {
+        topLaneItems.push({
+          id: "presleep_gate",
+          title: "Evaluasi Sebelum Tidur",
+          startMins: bounds.evalStartMins,
+          endMins: bounds.sleepStartMins,
+          isGate: true,
+          isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
+        });
+      }
+      layoutLaneSegments(topLaneItems, 3, 19, "is-lane-top", (b) => {
+        if (b.isGate) {
+          return ["is-gate", ...b.isCompleted ? ["is-completed"] : []];
+        }
+        const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
+        const cls = b.layer === "hifz" ? ["is-hifz"] : ["is-custom", "is-custom-hifz"];
+        if (b.isMutedDisabled) cls.push("is-disabled");
+        if (isOverflow) cls.push("is-deferred");
+        if (b.isCompleted) cls.push("is-completed");
+        return cls;
       });
-      mutedDisabledCustom.filter((m) => m.startMins < ceilingMins).forEach((m) => addSeg(m.startMins, m.endMins, "is-custom is-disabled", "NONAKTIF"));
-      if (isHifzActive) addSeg(1275, 1320, "is-gate", "EVALUASI");
+      const bottomLaneItems = [
+        ...allDayAndDeferred.filter((b) => b.layer === "custom" && !b.includeHifzTarget),
+        ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
+      ];
+      layoutLaneSegments(bottomLaneItems, 25, 20, "is-lane-bottom", (b) => {
+        const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
+        const cls = ["is-custom"];
+        if (b.isMutedDisabled) cls.push("is-disabled");
+        if (isOverflow) cls.push("is-deferred");
+        if (b.isCompleted) cls.push("is-completed");
+        return cls;
+      });
       if (isToday) {
         const now = /* @__PURE__ */ new Date();
         const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -17221,19 +18124,19 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (isHifzActive) {
       combinedItems.push({
         kind: "gate",
-        start: 1275,
+        start: bounds.evalStartMins,
         data: {
           ...gateBlock || {},
           id: "presleep_gate",
           layer: "hifz",
           title: "Evaluasi Sebelum Tidur & Kunci Tidur",
-          origStart: "21:15",
-          origEnd: "22:00",
-          start: "21:15",
-          end: "22:00",
-          windowMins: 45,
-          origWindowMins: 45,
-          effectiveDurationMins: 45,
+          origStart: bounds.evalStartTime,
+          origEnd: bounds.sleepStartTime,
+          start: bounds.evalStartTime,
+          end: bounds.sleepStartTime,
+          windowMins: bounds.gateWindowMins,
+          origWindowMins: bounds.gateWindowMins,
+          effectiveDurationMins: bounds.gateWindowMins,
           shiftMins: 0,
           compressedFromMins: null,
           isDeferred: false,
@@ -17251,6 +18154,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const isGate = item.kind === "gate";
       const isDef = Boolean(b.isDeferred);
       row.className = `routine-item timeline-row${isMuted ? " is-muted-disabled" : ""}${isDef ? " is-deferred" : ""}${isSkip ? " is-skipped" : ""}${b.isCompleted ? " is-completed" : ""}`;
+      if (b.id) row.dataset.blockId = String(b.id);
       const rawRoutine = b.layer === "custom" ? (state.customRoutines || []).find((r) => r.id === b.id) : null;
       const normRaw = rawRoutine ? normalizeCustomRoutine(rawRoutine) : null;
       const clsInfo = getRoutineScheduleClassification(state, b, normRaw, schedule.prayerTimes);
@@ -17456,7 +18360,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     uiState.dirtySettingsPanels.schedule = false;
     lastSyncedScheduleKey = `${getRenderMinuteKey(/* @__PURE__ */ new Date())}|${dow}`;
   }
-  var lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
+  var timelineFlashTimeout, lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
   var init_schedule_editor = __esm({
     "src/ui/schedule-editor.js"() {
       init_time();
@@ -17467,6 +18371,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       init_custom_select();
       init_home_renderer();
       /*! === src/ui/schedule-editor.js === */
+      timelineFlashTimeout = null;
       lastSyncedScheduleKey = "";
       unifiedEditingBlockId = null;
       unifiedEditorAnchorType = "fixed";
@@ -17525,8 +18430,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function setSettingsCategory(cat, resetScroll = true, opts = {}) {
     const valid = ["schedule", "hifz", "prayer", "system"];
     const prevCategory = uiState.activeSettingsCategory;
-    uiStore.patch({ activeSettingsCategory: valid.includes(cat) ? cat : "schedule" });
-    const categoryChanged = prevCategory !== uiState.activeSettingsCategory;
+    const nextCategory = valid.includes(cat) ? cat : "schedule";
+    const categoryChanged = prevCategory !== nextCategory;
+    if (categoryChanged && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
+      commitPendingSettingsInputs();
+    }
+    uiStore.patch({ activeSettingsCategory: nextCategory });
     if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
     if (dom.settingsModalTitle) {
       dom.settingsModalTitle.textContent = SETTINGS_TAB_TITLES[uiState.activeSettingsCategory] || SETTINGS_TAB_TITLES.schedule;
@@ -17957,7 +18866,77 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       syncAndroidSurfacePreferences();
       const alarmOn = state.timerAlarmEnabled !== false;
       dom.toggleTimerAlarmBtn.classList.toggle("selected", alarmOn);
+      dom.toggleTimerAlarmBtn.setAttribute("aria-pressed", alarmOn ? "true" : "false");
       dom.toggleTimerAlarmBtn.textContent = alarmOn ? "ALARM: AKTIF" : "ALARM: NONAKTIF";
+      const bounds = getDayBounds(state);
+      const hifzPreviewState = { ...state, hifzEnabled: true };
+      const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
+      const hvcNow = phaseNow === 4 ? getHVContext(hifzPreviewState) : null;
+      const hasMagNow = Boolean(
+        phaseNow === 4 && hvHasMaghribManzil(hifzPreviewState) && hvcNow && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
+      );
+      const stepDursNow = getDawnHifzStepDurations(hifzPreviewState, phaseNow, hasMagNow, false);
+      const autoSubstepsOn = state.autoSubstepDurations !== false;
+      const hifzWinAutoOn = state.hifzWindowAuto !== false;
+      const effHifzWinMins = getPrimaryHifzWindowMins(hifzPreviewState);
+      const effReadMins = getReadingDurationMins(state);
+      if (dom.advancedSettingsSummary) {
+        dom.advancedSettingsSummary.textContent = isHifzActive ? `${bounds.evalStartTime}\u2013${bounds.sleepStartTime} \xB7 ${effHifzWinMins}m Subuh` : `Tidur ${bounds.sleepStartTime} \xB7 Bacaan ${effReadMins}m`;
+      }
+      if (dom.inpAdvEvalStart && document.activeElement !== dom.inpAdvEvalStart) {
+        dom.inpAdvEvalStart.value = bounds.evalStartTime;
+      }
+      if (dom.inpAdvSleepStart && document.activeElement !== dom.inpAdvSleepStart) {
+        dom.inpAdvSleepStart.value = bounds.sleepStartTime;
+      }
+      if (dom.toggleAdvAutoSubstepsBtn) {
+        dom.toggleAdvAutoSubstepsBtn.classList.toggle("selected", autoSubstepsOn);
+        dom.toggleAdvAutoSubstepsBtn.setAttribute("aria-pressed", autoSubstepsOn ? "true" : "false");
+        dom.toggleAdvAutoSubstepsBtn.textContent = autoSubstepsOn ? "DURASI LANGKAH FAJAR: OTOMATIS" : "DURASI LANGKAH FAJAR: MANUAL";
+      }
+      if (dom.inpAdvManzilMins) {
+        dom.inpAdvManzilMins.disabled = autoSubstepsOn;
+        if (document.activeElement !== dom.inpAdvManzilMins) {
+          dom.inpAdvManzilMins.value = String(autoSubstepsOn ? stepDursNow.manzilMins : state.manzilMins);
+        }
+      }
+      if (dom.inpAdvSabqiMins) {
+        dom.inpAdvSabqiMins.disabled = autoSubstepsOn;
+        if (document.activeElement !== dom.inpAdvSabqiMins) {
+          dom.inpAdvSabqiMins.value = String(autoSubstepsOn ? stepDursNow.sabqiMins : state.sabqiMins);
+        }
+      }
+      if (dom.inpAdvSabaqMins) {
+        dom.inpAdvSabaqMins.disabled = autoSubstepsOn;
+        if (document.activeElement !== dom.inpAdvSabaqMins) {
+          dom.inpAdvSabaqMins.value = String(autoSubstepsOn ? stepDursNow.sabaqMins : state.sabaqMins);
+        }
+      }
+      if (dom.toggleAdvHifzWindowAutoBtn) {
+        dom.toggleAdvHifzWindowAutoBtn.classList.toggle("selected", hifzWinAutoOn);
+        dom.toggleAdvHifzWindowAutoBtn.setAttribute("aria-pressed", hifzWinAutoOn ? "true" : "false");
+        dom.toggleAdvHifzWindowAutoBtn.textContent = hifzWinAutoOn ? "RENTANG TOTAL HAFALAN: OTOMATIS" : "RENTANG TOTAL HAFALAN: MANUAL";
+      }
+      if (dom.inpAdvHifzWindowMins) {
+        dom.inpAdvHifzWindowMins.disabled = hifzWinAutoOn;
+        if (document.activeElement !== dom.inpAdvHifzWindowMins) {
+          dom.inpAdvHifzWindowMins.value = String(hifzWinAutoOn ? effHifzWinMins : state.hifzWindowMins);
+        }
+      }
+      if (dom.inpAdvReadingDurMins && document.activeElement !== dom.inpAdvReadingDurMins) {
+        dom.inpAdvReadingDurMins.value = String(effReadMins);
+      }
+      [
+        dom.inpAdvEvalStart,
+        dom.inpAdvSleepStart,
+        dom.inpAdvManzilMins,
+        dom.inpAdvSabqiMins,
+        dom.inpAdvSabaqMins,
+        dom.inpAdvHifzWindowMins,
+        dom.inpAdvReadingDurMins
+      ].forEach((el) => {
+        if (el && el.dataset && document.activeElement !== el) el.dataset.lastSyncedVal = String(el.value);
+      });
       if (dom.storageEngineStatus) {
         const isContentUri = typeof window !== "undefined" && window.location && window.location.protocol === "content:";
         if (isContentUri || uiState.storageWarning) {
@@ -17986,6 +18965,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       showDrawerToast("TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK");
       return;
     }
+    ["primary_hifz_step_0", "primary_hifz_step_1"].forEach((k) => {
+      const r = prevSt.blockTimers && prevSt.blockTimers[k];
+      if (r && r.startedAtMs) firedAlarmKeys.delete(`${k}_${r.startedAtMs}`);
+    });
     const nextSt = store.dispatch({ type: "TOGGLE_FREEZE", targetState, now: nowFreeze });
     if (nextSt === prevSt) return;
     ["primary_hifz_step_0", "primary_hifz_step_1"].forEach((k) => {
@@ -18007,7 +18990,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.inpSabaqStartAyah,
       dom.inpSabaqEndAyah,
       dom.inpSabaqAyahsPerDay,
-      dom.inpSabaqApproxPage
+      dom.inpSabaqApproxPage,
+      dom.inpAdvEvalStart,
+      dom.inpAdvSleepStart,
+      dom.inpAdvManzilMins,
+      dom.inpAdvSabqiMins,
+      dom.inpAdvSabaqMins,
+      dom.inpAdvHifzWindowMins,
+      dom.inpAdvReadingDurMins
     ];
     const pending = [];
     candidates.forEach((el) => {
@@ -18090,6 +19080,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.manzilDropdownToggleBtn) {
         dom.manzilDropdownToggleBtn.classList.toggle("is-open", manzilAccordionOpen);
         dom.manzilDropdownToggleBtn.setAttribute("aria-expanded", manzilAccordionOpen ? "true" : "false");
+      }
+    } else if (which === "advanced") {
+      advancedSettingsAccordionOpen = Boolean(open);
+      if (dom.advancedSettingsBody) dom.advancedSettingsBody.classList.toggle("hidden", !advancedSettingsAccordionOpen);
+      if (dom.advancedSettingsToggleBtn) {
+        dom.advancedSettingsToggleBtn.classList.toggle("is-open", advancedSettingsAccordionOpen);
+        dom.advancedSettingsToggleBtn.setAttribute("aria-expanded", advancedSettingsAccordionOpen ? "true" : "false");
       }
     }
   }
@@ -18226,7 +19223,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(scopeEl || document);
   }
-  var SETTINGS_TAB_TITLES, toastTimeout, settingsDrawerUiCallbacks, pendingJuzSwitch, sabaqAccordionOpen, manzilAccordionOpen, priorJuzCheckboxEls;
+  var SETTINGS_TAB_TITLES, toastTimeout, settingsDrawerUiCallbacks, pendingJuzSwitch, sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls;
   var init_settings_drawer = __esm({
     "src/ui/settings-drawer.js"() {
       init_time();
@@ -18261,6 +19258,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       pendingJuzSwitch = null;
       sabaqAccordionOpen = false;
       manzilAccordionOpen = false;
+      advancedSettingsAccordionOpen = false;
       priorJuzCheckboxEls = [];
     }
   });
@@ -19341,6 +20339,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       /*! === src/main.js === */
       store.init(loadState());
       store.setPersistHandler((nextState) => saveState(nextState));
+      setForegroundTimerCancelHandler((tKey) => forgetSyncedTimerAlarm(tKey));
       setPriorJuzPopoverCloser(closePriorJuzPopover);
       setGpsToastHandler(showDrawerToast);
       setScheduleEditorUiCallbacks({
@@ -19365,11 +20364,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const nextState = store.dispatch({ type: "BOOT_ROLLOVER", now, meta: { skipNotify: true } });
         const rolledOver = nextState !== prevState;
         evaluateStartGatedAlarms(now);
+        if (rolledOver) {
+          syncTimerAlarmsToAndroid(store.getState(), now, { type: "BOOT_ROLLOVER" });
+        }
         const drawerOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden");
         if (rolledOver || drawerOpen) {
           syncSettingsDrawerUI({ activeOnly: !rolledOver, skipCategorySync: true });
         }
-        return nextState;
+        return store.getState();
       }
       function tickHeartbeat() {
         if (document.visibilityState !== "visible") return;
@@ -19392,7 +20394,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
         const now = /* @__PURE__ */ new Date();
+        if (type === "UNDO") {
+          suppressExpiredTimersSilently(now);
+        }
         evaluateStartGatedAlarms(now);
+        syncTimerAlarmsToAndroid(store.getState(), now, action);
         renderHome(now);
       });
       if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener("click", handleDawnStepPass);
@@ -19921,9 +20927,27 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.themePreferenceSelect.addEventListener("change", () => {
         store.dispatch({ type: "SET_THEME", themePreference: dom.themePreferenceSelect.value });
       });
+      if (dom.openExactAlarmSettingsBtn) {
+        dom.openExactAlarmSettingsBtn.addEventListener("click", () => {
+          const bridge = window.RutinitasAndroid;
+          if (bridge && typeof bridge.openExactAlarmSettings === "function") {
+            bridge.openExactAlarmSettings();
+          } else {
+            showDrawerToast("BUKA SETELAN ANDROID \xB7 IZINKAN ALARM TEPAT WAKTU");
+          }
+        });
+      }
       dom.testTimerAlarmBtn.addEventListener("click", () => {
         playTimerClockChime(true);
-        showDrawerToast("ALARM DIBUNYIKAN");
+        const bridge = window.RutinitasAndroid;
+        if (bridge && typeof bridge.testTimerAlarmNotification === "function") {
+          bridge.testTimerAlarmNotification();
+        }
+        if (bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()) {
+          showDrawerToast("ALARM DIBUNYIKAN \xB7 IZINKAN ALARM TEPAT WAKTU");
+        } else {
+          showDrawerToast("ALARM DIBUNYIKAN");
+        }
       });
       dom.resetTodayBtn.addEventListener("click", () => {
         firedAlarmKeys.clear();
@@ -19931,15 +20955,191 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         store.dispatch({ type: "RESET_TODAY" });
         showDrawerToast("PROGRES & TIMER HARI INI DIRESET");
       });
+      function clearPrimaryAlarmDedupe(stateObj, forceRunning = false) {
+        const timers = stateObj && stateObj.blockTimers;
+        if (!timers) return;
+        ["primary_hifz", "primary_hifz_step_0", "primary_hifz_step_1", "primary_hifz_step_2"].forEach((k) => {
+          const r = timers[k];
+          if (r && r.startedAtMs && (forceRunning || r.alarmFired === false)) {
+            firedAlarmKeys.delete(`${k}_${r.startedAtMs}`);
+          }
+        });
+      }
+      function formatStepOverflowRejectionToast(stateObj, patch) {
+        const autoSub = patch.autoSubstepDurations !== void 0 ? Boolean(patch.autoSubstepDurations) : stateObj.autoSubstepDurations !== false;
+        const winAuto = patch.hifzWindowAuto !== void 0 ? Boolean(patch.hifzWindowAuto) : stateObj.hifzWindowAuto !== false;
+        const m = patch.manzilMins !== void 0 ? Math.max(1, Math.min(240, Math.round(Number(patch.manzilMins) || 30))) : stateObj.manzilMins;
+        const s = patch.sabqiMins !== void 0 ? Math.max(1, Math.min(240, Math.round(Number(patch.sabqiMins) || 30))) : stateObj.sabqiMins;
+        const b = patch.sabaqMins !== void 0 ? Math.max(1, Math.min(240, Math.round(Number(patch.sabaqMins) || 30))) : stateObj.sabaqMins;
+        const subSum = autoSub ? 90 : m + s + b;
+        const totalHifz = winAuto ? 480 : patch.hifzWindowMins !== void 0 ? Math.max(5, Math.min(480, Math.round(Number(patch.hifzWindowMins) || 90))) : stateObj.hifzWindowMins;
+        if (patch.hifzWindowMins !== void 0 && !winAuto && subSum > totalHifz) {
+          return `DITOLAK: RENTANG HAFALAN (${totalHifz}M) KURANG DARI MANZIL+SABQI+SABAQ (${subSum}M)`;
+        }
+        return `DITOLAK: MANZIL+SABQI+SABAQ (${subSum}M) MELEBIHI RENTANG HAFALAN (${totalHifz}M)`;
+      }
+      function applyAdvancedPatchAndSyncInput(patch, el, stateKey, toastMsg) {
+        const prevState = store.getState();
+        clearPrimaryAlarmDedupe(prevState, true);
+        const nextState = store.dispatch({ type: "UPDATE_ADVANCED_SETTINGS", patch, now: /* @__PURE__ */ new Date() });
+        clearPrimaryAlarmDedupe(nextState, false);
+        if (el && stateKey && nextState[stateKey] !== void 0) {
+          el.value = String(nextState[stateKey]);
+          if (el.dataset) el.dataset.lastSyncedVal = String(nextState[stateKey]);
+        }
+        const rejected = nextState === prevState && stateKey && patch[stateKey] !== void 0 && Number(patch[stateKey]) !== Number(prevState[stateKey]);
+        if (rejected) {
+          showDrawerToast(formatStepOverflowRejectionToast(prevState, patch));
+          return nextState;
+        }
+        if (toastMsg) showDrawerToast(toastMsg);
+        return nextState;
+      }
+      if (dom.advancedSettingsToggleBtn) {
+        dom.advancedSettingsToggleBtn.addEventListener("click", () => {
+          setHifzAccordion("advanced", !advancedSettingsAccordionOpen);
+        });
+      }
+      if (dom.inpAdvEvalStart) {
+        dom.inpAdvEvalStart.addEventListener("change", () => {
+          const rawVal = String(dom.inpAdvEvalStart.value || "").trim();
+          if (!rawVal) {
+            syncSettingsDrawerUI({ activeOnly: true });
+            return;
+          }
+          const nextState = applyAdvancedPatchAndSyncInput({ evalStartTime: rawVal }, dom.inpAdvEvalStart, "evalStartTime", null);
+          showDrawerToast(
+            nextState.evalStartTime !== rawVal ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)` : `MULAI EVALUASI: ${nextState.evalStartTime}`
+          );
+        });
+      }
+      if (dom.inpAdvSleepStart) {
+        dom.inpAdvSleepStart.addEventListener("change", () => {
+          const rawVal = String(dom.inpAdvSleepStart.value || "").trim();
+          if (!rawVal) {
+            syncSettingsDrawerUI({ activeOnly: true });
+            return;
+          }
+          const nextState = applyAdvancedPatchAndSyncInput({ sleepStartTime: rawVal }, dom.inpAdvSleepStart, "sleepStartTime", null);
+          showDrawerToast(`MULAI TIDUR: ${nextState.sleepStartTime}`);
+        });
+      }
+      if (dom.toggleAdvAutoSubstepsBtn) {
+        dom.toggleAdvAutoSubstepsBtn.addEventListener("click", () => {
+          const nextAuto = !(store.getState().autoSubstepDurations !== false);
+          const nextState = applyAdvancedPatchAndSyncInput({ autoSubstepDurations: nextAuto }, null, null, null);
+          showDrawerToast(nextState.autoSubstepDurations ? "DURASI LANGKAH FAJAR: OTOMATIS" : "DURASI LANGKAH FAJAR: MANUAL");
+        });
+      }
+      if (dom.inpAdvManzilMins) {
+        dom.inpAdvManzilMins.addEventListener("change", () => {
+          const prevState = store.getState();
+          const rawVal = Number(dom.inpAdvManzilMins.value);
+          const nextState = applyAdvancedPatchAndSyncInput(
+            { manzilMins: rawVal },
+            dom.inpAdvManzilMins,
+            "manzilMins",
+            null
+          );
+          if (nextState !== prevState || rawVal === prevState.manzilMins) {
+            showDrawerToast(`DURASI MANZIL SUBUH: ${nextState.manzilMins} MENIT`);
+          }
+        });
+      }
+      if (dom.inpAdvSabqiMins) {
+        dom.inpAdvSabqiMins.addEventListener("change", () => {
+          const prevState = store.getState();
+          const rawVal = Number(dom.inpAdvSabqiMins.value);
+          const nextState = applyAdvancedPatchAndSyncInput(
+            { sabqiMins: rawVal },
+            dom.inpAdvSabqiMins,
+            "sabqiMins",
+            null
+          );
+          if (nextState !== prevState || rawVal === prevState.sabqiMins) {
+            showDrawerToast(`DURASI SABQI SUBUH: ${nextState.sabqiMins} MENIT`);
+          }
+        });
+      }
+      if (dom.inpAdvSabaqMins) {
+        dom.inpAdvSabaqMins.addEventListener("change", () => {
+          const prevState = store.getState();
+          const rawVal = Number(dom.inpAdvSabaqMins.value);
+          const nextState = applyAdvancedPatchAndSyncInput(
+            { sabaqMins: rawVal },
+            dom.inpAdvSabaqMins,
+            "sabaqMins",
+            null
+          );
+          if (nextState !== prevState || rawVal === prevState.sabaqMins) {
+            showDrawerToast(`DURASI SABAQ SUBUH: ${nextState.sabaqMins} MENIT`);
+          }
+        });
+      }
+      if (dom.toggleAdvHifzWindowAutoBtn) {
+        dom.toggleAdvHifzWindowAutoBtn.addEventListener("click", () => {
+          const nextWinAuto = !(store.getState().hifzWindowAuto !== false);
+          const nextState = applyAdvancedPatchAndSyncInput({ hifzWindowAuto: nextWinAuto }, null, null, null);
+          showDrawerToast(nextState.hifzWindowAuto ? "RENTANG TOTAL HAFALAN: OTOMATIS" : "RENTANG TOTAL HAFALAN: MANUAL");
+        });
+      }
+      if (dom.inpAdvHifzWindowMins) {
+        dom.inpAdvHifzWindowMins.addEventListener("change", () => {
+          const prevState = store.getState();
+          const rawVal = Number(dom.inpAdvHifzWindowMins.value);
+          const nextState = applyAdvancedPatchAndSyncInput(
+            { hifzWindowMins: rawVal },
+            dom.inpAdvHifzWindowMins,
+            "hifzWindowMins",
+            null
+          );
+          if (nextState !== prevState || rawVal === prevState.hifzWindowMins) {
+            showDrawerToast(`RENTANG HAFALAN SUBUH: ${nextState.hifzWindowMins} MENIT`);
+          }
+        });
+      }
+      if (dom.inpAdvReadingDurMins) {
+        dom.inpAdvReadingDurMins.addEventListener("change", () => {
+          const nextState = applyAdvancedPatchAndSyncInput(
+            { readingDurationMins: Number(dom.inpAdvReadingDurMins.value) },
+            dom.inpAdvReadingDurMins,
+            "readingDurationMins",
+            null
+          );
+          showDrawerToast(`DURASI BACAAN SUBUH: ${nextState.readingDurationMins} MENIT`);
+        });
+      }
+      if (dom.resetAdvancedSettingsBtn) {
+        dom.resetAdvancedSettingsBtn.addEventListener("click", () => {
+          clearPrimaryAlarmDedupe(store.getState(), true);
+          const nextState = store.dispatch({ type: "RESET_ADVANCED_SETTINGS", now: /* @__PURE__ */ new Date() });
+          clearPrimaryAlarmDedupe(nextState, false);
+          showDrawerToast("PENGATURAN LANJUTAN DIKEMBALIKAN KE BAWAAN");
+        });
+      }
       if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
         window.addEventListener("pagehide", commitPendingSettingsInputs);
         window.addEventListener("beforeunload", commitPendingSettingsInputs);
+      }
+      if (typeof window !== "undefined") {
+        window.__onAndroidAppResume = () => {
+          const now = /* @__PURE__ */ new Date();
+          uiStore.markSettingsPanelsDirty();
+          consumeAndroidFiredAlarms();
+          syncTime(now);
+          syncTimerAlarmsToAndroid(store.getState(), now);
+          syncAndroidSurfacePreferences();
+          renderHome(now);
+        };
       }
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           const now = /* @__PURE__ */ new Date();
           uiStore.markSettingsPanelsDirty();
+          consumeAndroidFiredAlarms();
           syncTime(now);
+          syncTimerAlarmsToAndroid(store.getState(), now);
+          syncAndroidSurfacePreferences();
           renderHome(now);
         } else {
           commitPendingSettingsInputs();
@@ -19961,12 +21161,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       restoreFromIndexedDBIfNeeded(() => {
         applyThemePreference();
         const now = /* @__PURE__ */ new Date();
+        consumeAndroidFiredAlarms();
         syncTime(now);
+        syncTimerAlarmsToAndroid(store.getState(), now, { type: "RESTORE_IDB_STATE" });
+        syncAndroidSurfacePreferences();
         renderHome(now);
         maybeRefreshGpsOnBoot();
       });
       var bootNow = /* @__PURE__ */ new Date();
+      consumeAndroidFiredAlarms();
       syncTime(bootNow);
+      syncTimerAlarmsToAndroid(store.getState(), bootNow);
+      syncAndroidSurfacePreferences();
       renderHome(bootNow);
       if (typeof window.matchMedia === "function") {
         const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -20114,6 +21320,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getHighVolumePrevCursor,
           getSabaqPaceWarning,
           getHifzPrescription,
+          getPrimaryHifzWindowMins,
+          getDawnHifzStepDurations,
+          getReadingDurationMins,
+          getDayBounds,
           getDailySabqiStatus,
           getActiveQuranHifzTarget,
           fitQuranMushafLines

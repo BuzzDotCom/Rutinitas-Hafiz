@@ -223,11 +223,11 @@
             </div>
             <div id="dayBlockTrack" class="day-block-track"></div>
             <div class="day-block-axis">
-              <span>04:30</span>
-              <span>09:00</span>
-              <span>13:30</span>
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
               <span>18:00</span>
-              <span>22:00</span>
+              <span>23:59</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
               BEBAN AKTIF 0 MENIT · JEDA 21:15: 0 MENIT
@@ -566,12 +566,15 @@
               <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
 
-            <div>
-              <label class="field-label">Alarm Selesai Timer</label>
+            <div class="surface-setting-card">
+              <div class="surface-setting-title">Alarm Selesai Timer</div>
               <div class="grid-2">
                 <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
                 <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
+              <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
+              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
             </div>
 
             <div class="settings-section-block">
@@ -588,6 +591,62 @@
               <button id="resetTodayBtn" type="button" class="btn-reset">
                 Reset Aktivitas Hari Ini
               </button>
+            </div>
+
+            <div id="advancedSettingsAccordionSection" class="settings-section-block hifz-accordion">
+              <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
+                <span class="hifz-accordion-head">
+                  <span class="hifz-accordion-title">Pengaturan Lanjutan</span>
+                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">21:15–22:00 · 90m Subuh</span>
+                </span>
+                <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+
+              <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
+                <div class="sub-card">
+                  <div class="input-row">
+                    <label for="inpAdvEvalStart" class="input-row-label">Mulai Evaluasi (Mode Hafalan)</label>
+                    <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSleepStart" class="input-row-label">Mulai Waktu Tidur</label>
+                    <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
+                  </div>
+                  <p class="field-hint field-hint-tight">
+                    Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
+                  </p>
+                </div>
+
+                <div class="sub-card">
+                  <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
+                  <div class="input-row">
+                    <label for="inpAdvManzilMins" class="input-row-label">Manzil Subuh (Menit)</label>
+                    <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSabqiMins" class="input-row-label">Sabqi Subuh (Menit)</label>
+                    <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvSabaqMins" class="input-row-label">Sabaq Subuh (Menit)</label>
+                    <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
+                  </div>
+                </div>
+
+                <div class="sub-card">
+                  <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
+                  <div class="input-row">
+                    <label for="inpAdvHifzWindowMins" class="input-row-label">Rentang Hafalan Subuh (Menit)</label>
+                    <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
+                  </div>
+                  <div class="input-row">
+                    <label for="inpAdvReadingDurMins" class="input-row-label">Durasi Bacaan Subuh (Menit)</label>
+                    <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
+                  </div>
+                </div>
+
+                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width">Kembalikan ke Bawaan</button>
+              </div>
             </div>
 
             <p id="storageEngineStatus" class="field-hint">

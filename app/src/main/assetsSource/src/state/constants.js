@@ -50,6 +50,20 @@ export const DEFAULT_MANUAL_PRAYER_TIMES = {
   isya: '19:08'
 };
 
+// [ADVANCED-SETTINGS] Konfigurasi bawaan dan rentang aman Pengaturan Lanjutan.
+export const DEFAULT_EVAL_START_TIME = '21:15';
+export const DEFAULT_SLEEP_START_TIME = '22:00';
+export const MIN_EVAL_START_MINS = 18 * 60;       // 18:00 (1080)
+export const MAX_EVAL_START_MINS = 23 * 60 + 40;  // 23:40 (1420)
+export const MIN_SLEEP_START_MINS = 19 * 60;      // 19:00 (1140)
+export const MAX_SLEEP_START_MINS = 23 * 60 + 59; // 23:59 (1439)
+export const MIN_EVAL_SLEEP_GAP_MINS = 15;
+export const DEFAULT_MANZIL_MINS = 30;
+export const DEFAULT_SABQI_MINS = 30;
+export const DEFAULT_SABAQ_MINS = 30;
+export const DEFAULT_HIFZ_WINDOW_MINS = 90;
+export const DEFAULT_READING_DURATION_MINS = 30;
+
 export const PRAYER_METHODS = {
   kemenag: { label: 'Kemenag RI', fajr: 20, isha: 18, ishaMin: 0, ihtiyat: 2 },
   mwl:     { label: 'MWL',        fajr: 18, isha: 17, ishaMin: 0, ihtiyat: 0 },

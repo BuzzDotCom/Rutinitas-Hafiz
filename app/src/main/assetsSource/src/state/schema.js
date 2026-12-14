@@ -1,4 +1,4 @@
-import { getLocalDateString } from '../lib/time.js';
+import { getLocalDateString, toMinutes, minutesToHHMM } from '../lib/time.js';
 import {
   SCHEMA_VERSION,
   MAX_UNDO_STACK,
@@ -7,7 +7,19 @@ import {
   ROUTINE_PROFILE_IDS,
   DEFAULT_CUSTOM_ROUTINES,
   DEFAULT_MANUAL_PRAYER_TIMES,
-  PRAYER_METHODS
+  PRAYER_METHODS,
+  DEFAULT_EVAL_START_TIME,
+  DEFAULT_SLEEP_START_TIME,
+  MIN_EVAL_START_MINS,
+  MAX_EVAL_START_MINS,
+  MIN_SLEEP_START_MINS,
+  MAX_SLEEP_START_MINS,
+  MIN_EVAL_SLEEP_GAP_MINS,
+  DEFAULT_MANZIL_MINS,
+  DEFAULT_SABQI_MINS,
+  DEFAULT_SABAQ_MINS,
+  DEFAULT_HIFZ_WINDOW_MINS,
+  DEFAULT_READING_DURATION_MINS
 } from './constants.js';
 import {
   getSurahByNumber,
@@ -40,6 +52,15 @@ export function isCanonicalSchemaObject(obj) {
     return false;
   }
   return true;
+}
+
+// [ADVANCED-SETTINGS] Clamping waktu HH:MM ke rentang aman agar tidak membalik urutan evaluasi/tidur.
+function normalizeClockClamped(raw, fallbackTime, minMins, maxMins) {
+  if (typeof raw !== 'string') return fallbackTime;
+  const trimmed = raw.trim();
+  if (!SCHEMA_HHMM_RE.test(trimmed)) return fallbackTime;
+  const mins = Math.max(minMins, Math.min(maxMins, toMinutes(trimmed)));
+  return minutesToHHMM(mins);
 }
 
 function resolveSchemaProp(specVal, ctx) {
@@ -1050,6 +1071,35 @@ export const STATE_FIELDS = {
     values: ['system', 'light', 'dark'],
     default: 'system'
   },
+  evalStartTime: {
+    type: 'string',
+    pattern: SCHEMA_HHMM_RE,
+    patternMsg: 'format jam harus HH:MM.',
+    default: DEFAULT_EVAL_START_TIME,
+    customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_EVAL_START_TIME, MIN_EVAL_START_MINS, MAX_EVAL_START_MINS)
+  },
+  sleepStartTime: {
+    type: 'string',
+    pattern: SCHEMA_HHMM_RE,
+    patternMsg: 'format jam harus HH:MM.',
+    default: DEFAULT_SLEEP_START_TIME,
+    customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_SLEEP_START_TIME, MIN_SLEEP_START_MINS, MAX_SLEEP_START_MINS)
+  },
+  autoSubstepDurations: {
+    type: 'boolean',
+    strictBooleanFallback: true,
+    default: true
+  },
+  manzilMins: { type: 'int', min: 1, max: 240, default: DEFAULT_MANZIL_MINS },
+  sabqiMins: { type: 'int', min: 1, max: 240, default: DEFAULT_SABQI_MINS },
+  sabaqMins: { type: 'int', min: 1, max: 240, default: DEFAULT_SABAQ_MINS },
+  hifzWindowAuto: {
+    type: 'boolean',
+    strictBooleanFallback: true,
+    default: true
+  },
+  hifzWindowMins: { type: 'int', min: 5, max: 480, default: DEFAULT_HIFZ_WINDOW_MINS },
+  readingDurationMins: { type: 'int', min: 5, max: 480, default: DEFAULT_READING_DURATION_MINS },
   updatedAt: {
     type: 'float',
     min: 0,
@@ -1103,6 +1153,15 @@ const ORDERED_STATE_KEYS = [
   'undoStack',
   'timerAlarmEnabled',
   'themePreference',
+  'evalStartTime',
+  'sleepStartTime',
+  'autoSubstepDurations',
+  'manzilMins',
+  'sabqiMins',
+  'sabaqMins',
+  'hifzWindowAuto',
+  'hifzWindowMins',
+  'readingDurationMins',
   'updatedAt'
 ];
 
@@ -1122,11 +1181,44 @@ export const STATE_SCHEMA = {
       next.sabaqMode = src.mode;
     }
 
+    // [ADVANCED-SETTINGS] Jaga invarian lintas-kolom: evalStartTime selalu <= sleepStartTime - 15 menit,
+    // dan total manzil + sabqi + sabaq <= total rentang Hafalan (maks 480 menit).
+    const sleepMins = Math.max(MIN_SLEEP_START_MINS, Math.min(MAX_SLEEP_START_MINS, toMinutes(next.sleepStartTime)));
+    let evalMins = Math.max(MIN_EVAL_START_MINS, Math.min(MAX_EVAL_START_MINS, toMinutes(next.evalStartTime)));
+    if (evalMins > sleepMins - MIN_EVAL_SLEEP_GAP_MINS) {
+      evalMins = sleepMins - MIN_EVAL_SLEEP_GAP_MINS;
+    }
+    next.sleepStartTime = minutesToHHMM(sleepMins);
+    next.evalStartTime = minutesToHHMM(evalMins);
+
+    if (next.autoSubstepDurations === false) {
+      const cap = next.hifzWindowAuto === false ? next.hifzWindowMins : 480;
+      let subSum = next.manzilMins + next.sabqiMins + next.sabaqMins;
+      if (subSum > cap) {
+        if (next.hifzWindowAuto === false && cap < 480) {
+          next.hifzWindowMins = Math.min(480, subSum);
+        }
+        const hardCap = next.hifzWindowAuto === false ? next.hifzWindowMins : 480;
+        subSum = next.manzilMins + next.sabqiMins + next.sabaqMins;
+        if (subSum > hardCap) {
+          const ratio = hardCap / subSum;
+          next.manzilMins = Math.max(1, Math.floor(next.manzilMins * ratio));
+          next.sabqiMins = Math.max(1, Math.floor(next.sabqiMins * ratio));
+          next.sabaqMins = Math.max(1, hardCap - next.manzilMins - next.sabqiMins);
+        }
+      }
+    } else if (next.hifzWindowAuto === false && next.hifzWindowMins < DEFAULT_HIFZ_WINDOW_MINS) {
+      next.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+    }
+
     const activeStepTimer = next.blockTimers[`primary_hifz_step_${next.primarySubStep}`];
     if (activeStepTimer && !next.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
+      const winMins = next.hifzWindowAuto === false
+        ? next.hifzWindowMins
+        : (next.autoSubstepDurations === false ? (next.manzilMins + next.sabqiMins + next.sabaqMins) : DEFAULT_HIFZ_WINDOW_MINS);
       next.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] = {
         startedAtMs: Number(activeStepTimer.startedAtMs),
-        durSecs: PRIMARY_HIFZ_WINDOW_SECS
+        durSecs: (Number.isFinite(winMins) ? winMins * 60 : PRIMARY_HIFZ_WINDOW_SECS)
       };
     }
 
@@ -1220,11 +1312,65 @@ export const BUNDLE_SCHEMA = {
         gpsMethod: STATE_FIELDS.gpsMethod,
         subuhOffsetMins: STATE_FIELDS.subuhOffsetMins
       }
+    },
+    advancedSettings: {
+      type: 'object',
+      nonEmpty: true,
+      unknownKeys: 'reject',
+      fields: {
+        evalStartTime: STATE_FIELDS.evalStartTime,
+        sleepStartTime: STATE_FIELDS.sleepStartTime,
+        autoSubstepDurations: STATE_FIELDS.autoSubstepDurations,
+        manzilMins: STATE_FIELDS.manzilMins,
+        sabqiMins: STATE_FIELDS.sabqiMins,
+        sabaqMins: STATE_FIELDS.sabaqMins,
+        hifzWindowAuto: STATE_FIELDS.hifzWindowAuto,
+        hifzWindowMins: STATE_FIELDS.hifzWindowMins,
+        readingDurationMins: STATE_FIELDS.readingDurationMins
+      },
+      validate: (val, path, errors) => {
+        if (typeof val.evalStartTime === 'string' && SCHEMA_HHMM_RE.test(val.evalStartTime)) {
+          const eM = toMinutes(val.evalStartTime);
+          if (eM < MIN_EVAL_START_MINS || eM > MAX_EVAL_START_MINS) {
+            errors.push(`${path}.evalStartTime: harus berada pada rentang 18:00..23:40.`);
+          }
+        }
+        if (typeof val.sleepStartTime === 'string' && SCHEMA_HHMM_RE.test(val.sleepStartTime)) {
+          const sM = toMinutes(val.sleepStartTime);
+          if (sM < MIN_SLEEP_START_MINS || sM > MAX_SLEEP_START_MINS) {
+            errors.push(`${path}.sleepStartTime: harus berada pada rentang 19:00..23:59.`);
+          }
+        }
+        const effEval = val.evalStartTime !== undefined ? val.evalStartTime : DEFAULT_EVAL_START_TIME;
+        const effSleep = val.sleepStartTime !== undefined ? val.sleepStartTime : DEFAULT_SLEEP_START_TIME;
+        if (typeof effEval === 'string' && SCHEMA_HHMM_RE.test(effEval)
+            && typeof effSleep === 'string' && SCHEMA_HHMM_RE.test(effSleep)) {
+          const eM = toMinutes(effEval);
+          const sM = toMinutes(effSleep);
+          if (eM > sM - MIN_EVAL_SLEEP_GAP_MINS) {
+            errors.push(`${path}: evalStartTime harus minimal 15 menit sebelum sleepStartTime.`);
+          }
+        }
+
+        const effAutoSub = typeof val.autoSubstepDurations === 'boolean' ? val.autoSubstepDurations : true;
+        const effWinAuto = typeof val.hifzWindowAuto === 'boolean' ? val.hifzWindowAuto : true;
+        const effM = Number.isInteger(val.manzilMins) ? val.manzilMins : DEFAULT_MANZIL_MINS;
+        const effS = Number.isInteger(val.sabqiMins) ? val.sabqiMins : DEFAULT_SABQI_MINS;
+        const effB = Number.isInteger(val.sabaqMins) ? val.sabaqMins : DEFAULT_SABAQ_MINS;
+        const effWin = Number.isInteger(val.hifzWindowMins) ? val.hifzWindowMins : DEFAULT_HIFZ_WINDOW_MINS;
+        const subSum = effAutoSub ? DEFAULT_HIFZ_WINDOW_MINS : (effM + effS + effB);
+        if (!effWinAuto && subSum > effWin) {
+          errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi rentang total Hafalan (${effWin}m).`);
+        } else if (effWinAuto && subSum > 480) {
+          errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi batas maksimum 480 menit.`);
+        }
+      }
     }
   },
   validate: (val, _path, errors) => {
     if (val.customRoutines === undefined && val.routineProfiles === undefined
-        && val.hifzProgress === undefined && val.prayerSettings === undefined) {
+        && val.hifzProgress === undefined && val.prayerSettings === undefined
+        && val.advancedSettings === undefined) {
       errors.push('File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.');
     }
     if (val.activeRoutineProfileId !== undefined && isPlainObject(val.routineProfiles)
@@ -1254,7 +1400,8 @@ export function buildExportBundle(state, activeLvPace) {
     routineProfiles: s.routineProfiles,
     customRoutines: s.customRoutines,
     hifzProgress: {},
-    prayerSettings: {}
+    prayerSettings: {},
+    advancedSettings: {}
   };
   Object.keys(BUNDLE_SCHEMA.fields.appearanceSettings.fields).forEach((k) => {
     bundle.appearanceSettings[k] = s[k];
@@ -1270,6 +1417,9 @@ export function buildExportBundle(state, activeLvPace) {
   });
   Object.keys(BUNDLE_SCHEMA.fields.prayerSettings.fields).forEach((k) => {
     bundle.prayerSettings[k] = s[k];
+  });
+  Object.keys(BUNDLE_SCHEMA.fields.advancedSettings.fields).forEach((k) => {
+    bundle.advancedSettings[k] = s[k];
   });
   return bundle;
 }
@@ -1333,6 +1483,14 @@ export function validateAndParseBundle(bundle) {
           ? normalizeFromSchema(STATE_FIELDS.prayerSource, ps[k])
           : ps[k];
       }
+    });
+  }
+  if (bundle.advancedSettings !== undefined) {
+    const adv = bundle.advancedSettings;
+    Object.keys(BUNDLE_SCHEMA.fields.advancedSettings.fields).forEach((k) => {
+      statePatch[k] = adv[k] !== undefined
+        ? normalizeFromSchema(STATE_FIELDS[k], adv[k])
+        : createDefaultFromSchema(STATE_FIELDS[k]);
     });
   }
 

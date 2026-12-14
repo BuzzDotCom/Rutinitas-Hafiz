@@ -1,5 +1,132 @@
+import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
+import { buildDailySchedule } from '../domain/schedule-engine.js';
+import { firedAlarmKeys } from './alarm-wakelock.js';
 import { dom } from '../ui/dom-refs.js';
+
+let hasInitializedAlarmSync = false;
+let lastSyncedAlarmEnabled = null;
+const lastSyncedAlarmSpecs = new Map();
+
+export function forgetSyncedTimerAlarm(tKey) {
+  if (tKey) lastSyncedAlarmSpecs.delete(tKey);
+}
+
+function resolveAlarmTextForTimerKey(state, tKey, scheduleRef) {
+  const customRoutines = Array.isArray(state && state.customRoutines) ? state.customRoutines : [];
+  if (tKey.startsWith('primary_hifz_step_')) {
+    const stepIdx = Number(tKey.slice('primary_hifz_step_'.length));
+    const hifz = scheduleRef && scheduleRef.hifz;
+    const step = hifz && Array.isArray(hifz.steps) ? hifz.steps[stepIdx] : null;
+    if (step) {
+      const title = `Timer Selesai · ${step.label || 'Hafalan Subuh'}`;
+      const body = (step.startText && step.finishText)
+        ? `${step.startText} → ${step.finishText}`
+        : (step.cue || 'Waktu langkah hafalan telah berakhir.');
+      return { title, body };
+    }
+    return { title: 'Timer Selesai · Hafalan Subuh', body: 'Waktu langkah hafalan telah berakhir.' };
+  }
+  const blocks = scheduleRef && Array.isArray(scheduleRef.blocks) ? scheduleRef.blocks : [];
+  const blk = blocks.find((b) => b && b.id === tKey);
+  if (blk) {
+    const title = `Timer Selesai · ${blk.title}`;
+    const body = (blk.hifzTargetStart && blk.hifzTargetFinish)
+      ? `${blk.hifzTargetStart} → ${blk.hifzTargetFinish}`
+      : (blk.hifzTarget || blk.protocol || 'Waktu aktivitas telah berakhir.');
+    return { title, body };
+  }
+  const customDef = customRoutines.find((r) => r && r.id === tKey);
+  if (customDef) {
+    return {
+      title: `Timer Selesai · ${customDef.title}`,
+      body: customDef.protocol || 'Waktu aktivitas telah berakhir.'
+    };
+  }
+  return { title: 'Timer Selesai · Rutinitas', body: 'Waktu aktivitas telah berakhir.' };
+}
+
+export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null) {
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  if (!bridge) return;
+
+  const alarmEnabled = !state || state.timerAlarmEnabled !== false;
+  const actionType = action && action.type ? action.type : '';
+  const hasEnabledApi = typeof bridge.setTimerAlarmEnabled === 'function';
+  const hasScheduleApi = typeof bridge.scheduleTimerAlarm === 'function';
+  const hasCancelApi = typeof bridge.cancelTimerAlarm === 'function';
+  const hasCancelAllApi = typeof bridge.cancelAllTimerAlarms === 'function';
+
+  const forceResyncMeta = actionType === 'TOGGLE_TIMER_ALARM'
+    || actionType === 'IMPORT_STATE'
+    || actionType === 'RESET_ENGINE_STATE'
+    || actionType === 'RESTORE_IDB_STATE';
+
+  if (hasEnabledApi && (!hasInitializedAlarmSync || lastSyncedAlarmEnabled !== alarmEnabled || forceResyncMeta)) {
+    bridge.setTimerAlarmEnabled(alarmEnabled);
+  }
+
+  if (!alarmEnabled) {
+    if (hasCancelAllApi && (!hasInitializedAlarmSync || lastSyncedAlarmEnabled !== false || lastSyncedAlarmSpecs.size > 0 || actionType === 'RESET_TODAY' || forceResyncMeta)) {
+      bridge.cancelAllTimerAlarms();
+    }
+    lastSyncedAlarmSpecs.clear();
+    lastSyncedAlarmEnabled = false;
+    hasInitializedAlarmSync = true;
+    return;
+  }
+
+  const nowMs = now instanceof Date && Number.isFinite(now.getTime()) ? now.getTime() : Date.now();
+  const entries = Object.entries((state && state.blockTimers) || {});
+  const desired = new Map();
+
+  let scheduleRef = null;
+  const getSched = () => {
+    if (!scheduleRef) scheduleRef = buildDailySchedule(state, now instanceof Date ? now : new Date(nowMs));
+    return scheduleRef;
+  };
+
+  for (const [tKey, rec] of entries) {
+    if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
+    const instanceId = `${tKey}_${rec.startedAtMs}`;
+    if (firedAlarmKeys.has(instanceId)) continue;
+    const durSecs = Number(rec.durSecs) || 0;
+    const triggerAtMs = Number(rec.startedAtMs) + durSecs * 1000;
+    if (!(durSecs > 0 && triggerAtMs > nowMs)) continue;
+
+    const { title, body } = resolveAlarmTextForTimerKey(state, tKey, getSched());
+    const sig = `${triggerAtMs}|${rec.startedAtMs}|${title}|${body}`;
+    desired.set(tKey, { triggerAtMs, startedAtMs: Number(rec.startedAtMs), title, body, sig });
+  }
+
+  if (actionType === 'RESET_TODAY' || (!hasInitializedAlarmSync && desired.size === 0)) {
+    if (hasCancelAllApi) bridge.cancelAllTimerAlarms();
+    lastSyncedAlarmSpecs.clear();
+  } else {
+    for (const prevKey of Array.from(lastSyncedAlarmSpecs.keys())) {
+      if (!desired.has(prevKey)) {
+        const recNow = state && state.blockTimers && state.blockTimers[prevKey];
+        const alreadyFiredNow = Boolean(recNow && (recNow.alarmFired || firedAlarmKeys.has(`${prevKey}_${recNow.startedAtMs}`)));
+        if (!alreadyFiredNow && hasCancelApi) {
+          bridge.cancelTimerAlarm(prevKey);
+        }
+        lastSyncedAlarmSpecs.delete(prevKey);
+      }
+    }
+  }
+
+  if (hasScheduleApi) {
+    for (const [tKey, spec] of desired.entries()) {
+      if (lastSyncedAlarmSpecs.get(tKey) !== spec.sig) {
+        bridge.scheduleTimerAlarm(tKey, spec.triggerAtMs, spec.startedAtMs, spec.title, spec.body);
+        lastSyncedAlarmSpecs.set(tKey, spec.sig);
+      }
+    }
+  }
+
+  lastSyncedAlarmEnabled = true;
+  hasInitializedAlarmSync = true;
+}
 
 export function syncAndroidSurfacePreferences() {
   const bridge = window.RutinitasAndroid;
@@ -34,6 +161,15 @@ export function syncAndroidSurfacePreferences() {
     dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled
       ? 'NOTIFIKASI RUTINITAS · AKTIF'
       : 'NOTIFIKASI RUTINITAS · NONAKTIF';
+  }
+  const showExactAlarmPrompt = Boolean(
+    bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()
+  );
+  if (dom.exactAlarmPermissionHint) {
+    dom.exactAlarmPermissionHint.classList.toggle('hidden', !showExactAlarmPrompt);
+  }
+  if (dom.openExactAlarmSettingsBtn) {
+    dom.openExactAlarmSettingsBtn.classList.toggle('hidden', !showExactAlarmPrompt);
   }
 }
 
