@@ -182,8 +182,11 @@ export const dom = {
 
   toggleTimerAlarmBtn: document.getElementById('toggleTimerAlarmBtn'),
   testTimerAlarmBtn: document.getElementById('testTimerAlarmBtn'),
+  timerNotifPermissionHint: document.getElementById('timerNotifPermissionHint'),
+  openTimerNotifPermissionBtn: document.getElementById('openTimerNotifPermissionBtn'),
   exactAlarmPermissionHint: document.getElementById('exactAlarmPermissionHint'),
   openExactAlarmSettingsBtn: document.getElementById('openExactAlarmSettingsBtn'),
+  alarmVolumeZeroHint: document.getElementById('alarmVolumeZeroHint'),
   toggleLockScreenSurfaceBtn: document.getElementById('toggleLockScreenSurfaceBtn'),
   lockScreenActivationHint: document.getElementById('lockScreenActivationHint'),
   openOverlaySettingsBtn: document.getElementById('openOverlaySettingsBtn'),

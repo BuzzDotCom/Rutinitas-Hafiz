@@ -368,7 +368,7 @@
       color: var(--text-muted);
     }
 
-    /* Visualisasi Pita Aktivitas Harian (04:30 - 22:00) */
+    /* Visualisasi Linimasa Aktivitas Harian */
     .day-block-viz {
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);

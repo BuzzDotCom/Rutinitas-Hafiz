@@ -32,6 +32,7 @@
             android:name="com.rutinitas.hafiz.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="sensorPortrait"
             android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

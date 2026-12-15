@@ -892,7 +892,7 @@ export const UNDO_ITEM_SCHEMA = {
 export const STATE_FIELDS = {
   schemaVersion: { type: 'literal', value: SCHEMA_VERSION, default: SCHEMA_VERSION },
   hifzEnabled: { type: 'boolean', default: false },
-  hifzPhase: { type: 'enum', values: [3, 4], default: 3 },
+  hifzPhase: { type: 'enum', values: ['low', 'high'], default: 'low' },
   phaseDay: { type: 'int', min: 1, max: 9999, default: 1 },
   sabaqMode: TARGET_CONFIG_SCHEMA.fields.sabaqMode,
   targetRange: TARGET_RANGE_SCHEMA,

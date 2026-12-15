@@ -67,8 +67,8 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Mode Bacaan:'], ' sesi pagi berjudul ', ['b', 'Bacaan Al-Quran Subuh'], ' berdurasi ', ['b', '30 menit'], ' dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur (21:15). Jadwal malam berlangsung hingga ', ['b', 'Waktu Tidur 22:00'], ', hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai.'],
-              [['b', 'Mode Hafalan:'], ' sesi pagi berjudul ', ['b', 'Hafalan Al-Quran Subuh'], ' berdurasi ', ['b', '90 menit'], ' dengan alur 3 langkah (Manzil → Sabqi → Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada pukul ', ['b', '21:15'], ', serta aturan hari Minggu.']
+              [['b', 'Mode Bacaan:'], ' sesi pagi berjudul ', ['b', 'Bacaan Al-Quran Subuh'], ' berdurasi ', ['b', '30 menit'], ' dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur. Jadwal malam berlangsung hingga ', ['b', 'Waktu Tidur'], ', hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai.'],
+              [['b', 'Mode Hafalan:'], ' sesi pagi berjudul ', ['b', 'Hafalan Al-Quran Subuh'], ' berdurasi ', ['b', '90 menit'], ' dengan alur 3 langkah (Manzil → Sabqi → Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada serta aturan hari Minggu.']
             ]
           },
           {
@@ -106,7 +106,7 @@ export const HELP_BOOKS = [
             items: [
               [['b', 'Rentang 90 menit & hitungan lewat waktu:'], ' kotak timer di sebelah kanan mulai menghitung mundur dari ', ['b', '01:30:00'], ' saat Anda mengetuk ', ['b', 'MULAI LANGKAH 1'], '. Jika melebihi 90 menit, label berubah menjadi ', ['b', 'RENTANG 90 MENIT · LEWAT'], ' (seperti ', ['b', '+00:01'], ') dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan.'],
               [['b', 'Target lebih dari satu bagian:'], ' bila target Manzil atau Sabqi terpecah di beberapa lokasi terpisah, tombol ', ['b', '<'], ' dan ', ['b', '>'], ' muncul setelah timer berjalan untuk meninjau setiap bagian sampai bagian terakhir. Mengetuk kotak ', ['b', 'MULAI'], ' akan langsung membuka halaman tersebut di Al-Qur\'an.'],
-              [['b', 'Mengintip target besok (Pratinjau):'], ' sebelum waktu Subuh atau setelah waktu tidur pukul 22:00, ketuk kartu langkah atau tombol ', ['b', '<'], ' / ', ['b', '>'], ' / ', ['b', 'SABQI'], ' / ', ['b', 'SABAQ'], ' untuk meninjau target hari berikutnya.']
+              [['b', 'Mengintip target besok (Pratinjau):'], ' sebelum waktu Subuh atau setelah waktu tidur, ketuk kartu langkah atau tombol ', ['b', '<'], ' / ', ['b', '>'], ' / ', ['b', 'SABQI'], ' / ', ['b', 'SABAQ'], ' untuk meninjau target hari berikutnya.']
             ]
           }
         ]
@@ -215,16 +215,16 @@ export const HELP_BOOKS = [
       },
       {
         id: 'hafalan_evaluasi',
-        title: 'Evaluasi Sebelum Tidur (21:15), Batalkan Aksi, Reset Hari Ini, & Ganti Hari',
+        title: 'Evaluasi Sebelum Tidur, Batalkan Aksi, Reset Hari Ini, & Ganti Hari',
         subtitle: 'Menutup hari dengan benar, membatalkan aksi, dan pergantian tanggal',
         blocks: [
           {
             type: 'ul',
             items: [
-              [['b', 'Evaluasi Sebelum Tidur (21:15–22:00):'], ' bila Manzil dan Sabqi hari ini lancar serta Sabaq berjalan, ketuk ', ['b', 'SABAQ SELESAI'], ' (Sabaq hari ini masuk Sabqi, Sabqi menua, dan giliran Manzil maju) atau ', ['b', 'ULANGI SABAQ BESOK'], ' (Sabaq diulang besok dengan pengingat di pagi hari, sementara Sabqi dan Manzil yang sudah lancar tetap maju). Jika hari ini Sabaq berhenti, sedang Audit Minggu, atau target sudah tamat, ketuk ', ['b', 'TANDAI SELESAI'], ' (atau ', ['b', 'SELESAIKAN AUDIT MINGGU'], ') untuk menutup hari.'],
+              [['b', 'Evaluasi Sebelum Tidur:'], ' bila Manzil dan Sabqi hari ini lancar serta Sabaq berjalan, ketuk ', ['b', 'SABAQ SELESAI'], ' (Sabaq hari ini masuk Sabqi, Sabqi menua, dan giliran Manzil maju) atau ', ['b', 'ULANGI SABAQ BESOK'], ' (Sabaq diulang besok dengan pengingat di pagi hari, sementara Sabqi dan Manzil yang sudah lancar tetap maju). Jika hari ini Sabaq berhenti, sedang Audit Minggu, atau target sudah tamat, ketuk ', ['b', 'TANDAI SELESAI'], ' (atau ', ['b', 'SELESAIKAN AUDIT MINGGU'], ') untuk menutup hari.'],
               [['b', 'Batalkan Aksi Terakhir:'], ' tombol pembatalan di bagian bawah Beranda menyimpan hingga ', ['b', '30 aksi terakhir'], ' pada hari yang sama sehingga Anda bisa membatalkan langkah yang keliru secara berurutan.'],
               [['b', 'Reset Aktivitas Hari Ini (di menu Sistem):'], ' menghapus status blok selesai hari ini, timer yang berjalan, tanda gagal harian, serta mengembalikan kemajuan Sabaq/Sabqi/Manzil yang sempat dicatat hari ini (tahan manual dari Pengaturan tetap dipertahankan).'],
-              [['b', 'Ganti hari di tengah malam:'], ' jika kemarin sesi Subuh sudah selesai dengan kondisi Sabaq dihentikan (karena gagal Manzil/Sabqi atau ditahan manual) lalu Anda lupa membuka Evaluasi 21:15, aplikasi otomatis merapikan progres kemarin saat tanggal berganti. Sebaliknya, bila kemarin Anda sudah mulai beraktivitas tanpa penghentian tetapi lupa mencatat Evaluasi 21:15 (atau belum mencatat sesi Maghrib), pagi ini muncul spanduk ', ['b', 'KEMARIN BELUM DICATAT · TAHAN HARI · ISI EVALUASI!'], '.']
+              [['b', 'Ganti hari di tengah malam:'], ' jika kemarin sesi Subuh sudah selesai dengan kondisi Sabaq dihentikan (karena gagal Manzil/Sabqi atau ditahan manual) lalu Anda lupa membuka Evaluasi, aplikasi otomatis merapikan progres kemarin saat tanggal berganti. Sebaliknya, bila kemarin Anda sudah mulai beraktivitas tanpa penghentian tetapi lupa mencatat Evaluasi (atau belum mencatat sesi Maghrib), pagi ini muncul spanduk ', ['b', 'KEMARIN BELUM DICATAT · TAHAN HARI · ISI EVALUASI!'], '.']
             ]
           }
         ]
@@ -237,16 +237,16 @@ export const HELP_BOOKS = [
     title: 'Panduan Jadwal',
     chapters: [
       {
-        id: 'jadwal_pita',
-        title: 'Cara Kerja Jadwal Harian & Pita Waktu (04:30–22:00)',
-        subtitle: 'Membaca pita visual, peninjauan hari, dan spanduk peringatan',
+        id: 'jadwal_Linimasa',
+        title: 'Cara Kerja Jadwal Harian & Visualisasi Linimasa',
+        subtitle: 'Membaca visual linimasa, peninjauan hari, dan spanduk peringatan',
         blocks: [
           {
             type: 'p',
             parts: [
-              'Menu Jadwal menyusun seluruh agenda harian dari pukul ',
-              ['b', '04:30 hingga 22:00'],
-              ' (atau mulai lebih awal bila Anda mempunyai aktivitas sebelum 04:30). Anda dapat memilih hari ',
+              'Menu Jadwal menyusun seluruh agenda harian dari ',
+              ['b', 'bangun hingga tidur'],
+              ' Anda dapat memilih hari ',
               ['b', 'Minggu–Sabtu'],
               ' di bagian atas untuk melihat susunan jadwal hari ini maupun hari lainnya.'
             ]
@@ -254,7 +254,7 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Pita waktu harian:'], ' balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi 21:15 (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini.'],
+              [['b', 'Linimasa waktu harian:'], ' balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini.'],
               [['b', 'Peringatan jadwal di Beranda:'], ' bila muncul spanduk seperti ', ['b', 'BENTROK'], ', ', ['b', 'DIPANGKAS'], ', atau ', ['b', 'MELEBIHI WAKTU TIDUR'], ', ketuk spanduk tersebut untuk langsung melompat ke tab Jadwal. Di daftar kartu jadwal, aktivitas yang bergeser atau berubah durasinya akan membandingkan kotak ', ['b', 'JADWAL RENCANA'], ' dengan kotak ', ['b', 'WAKTU BERGESER / DIPANGKAS'], ' atau ', ['b', 'STATUS'], '.']
             ]
           }
@@ -338,13 +338,13 @@ export const HELP_BOOKS = [
       },
       {
         id: 'jadwal_batas',
-        title: 'Batas Akhir Hari (21:15 / 22:00) & Profil Jadwal 1–3',
+        title: 'Batas Akhir Hari & Profil Jadwal 1–3',
         subtitle: 'Jam selesai aktivitas harian dan tiga pilihan daftar aktivitas',
         blocks: [
           {
             type: 'ul',
             items: [
-              [['b', 'Batas Akhir Hari:'], ' pada ', ['b', 'Mode Hafalan'], ', seluruh aktivitas harian dibatasi hingga pukul ', ['b', '21:15'], ' agar rentang ', ['b', '21:15–22:00'], ' tersedia khusus untuk ', ['b', 'Evaluasi Sebelum Tidur'], ', lalu beristirahat pada blok ', ['b', 'Pemulihan & Tidur Terjaga'], ' pukul ', ['b', '22:00'], ' sampai waktu bangun pagi. Pada ', ['b', 'Mode Bacaan'], ', batas akhir aktivitas adalah pukul ', ['b', '22:00'], '.'],
+              [['b', 'Batas Akhir Hari:'], ' pada ', ['b', 'Mode Hafalan'], ', seluruh aktivitas harian dibatasi hingga ', ['b', 'Waktu Evaluasi'], ' agar ', ['b', 'Waktu Sebelum Tidur'], ' khusus untuk ', ['b', 'Evaluasi'], ', lalu beristirahat pada blok ', ['b', 'Pemulihan & Tidur Terjaga'], ' sampai waktu bangun pagi. Pada ', ['b', 'Mode Bacaan'], ', batas akhir aktivitas adalah sampai ', ['b', 'Waktu Tidur'], '.'],
               [['b', 'Profil Jadwal Aktivitas (Profil 1–3):'], ' Anda dapat menyimpan hingga 3 susunan daftar aktivitas berbeda — misalnya Profil 1 untuk hari kerja, Profil 2 untuk akhir pekan, dan Profil 3 untuk agenda khusus. Mengganti profil hanya menukar daftar aktivitas saja; progres hafalan/bacaan dan pengaturan waktu shalat tetap sama.']
             ]
           }

@@ -162,6 +162,19 @@ export function syncAndroidSurfacePreferences() {
       ? 'NOTIFIKASI RUTINITAS · AKTIF'
       : 'NOTIFIKASI RUTINITAS · NONAKTIF';
   }
+  const showNotifPrompt = Boolean(
+    bridge && (
+      (typeof bridge.canPostNotifications === 'function' && !bridge.canPostNotifications())
+      || (typeof bridge.isTimerAlarmChannelBlocked === 'function' && bridge.isTimerAlarmChannelBlocked())
+    )
+  );
+  if (dom.timerNotifPermissionHint) {
+    dom.timerNotifPermissionHint.classList.toggle('hidden', !showNotifPrompt);
+  }
+  if (dom.openTimerNotifPermissionBtn) {
+    dom.openTimerNotifPermissionBtn.classList.toggle('hidden', !showNotifPrompt);
+  }
+
   const showExactAlarmPrompt = Boolean(
     bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()
   );
@@ -170,6 +183,16 @@ export function syncAndroidSurfacePreferences() {
   }
   if (dom.openExactAlarmSettingsBtn) {
     dom.openExactAlarmSettingsBtn.classList.toggle('hidden', !showExactAlarmPrompt);
+  }
+
+  const audioWarning = (bridge && typeof bridge.getAlarmAudioWarning === 'function')
+    ? String(bridge.getAlarmAudioWarning() || '').trim()
+    : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
+      ? 'Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.'
+      : '');
+  if (dom.alarmVolumeZeroHint) {
+    if (audioWarning) dom.alarmVolumeZeroHint.textContent = audioWarning;
+    dom.alarmVolumeZeroHint.classList.toggle('hidden', !audioWarning);
   }
 }
 

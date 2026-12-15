@@ -230,7 +230,7 @@ export function renderHifzCorpusList(schedule) {
 
   // [FIX-MANZIL-CARD-SPANS] Bangun kartu Manzil memakai buildLineGroupSpans(...) agar halaman penuh + parsial
   // yang bersambung otomatis tergabung dan tiap segmen terpisah dirender pada sub-barisnya sendiri tanpa panah "→" lintas celah.
-  if (p === 3) {
+  if (p === 'low') {
     const lvCtx = getLVManzilContext(state);
     const pace = getActiveLVPace(state);
     if (lvCtx.pool.length === 0) {
@@ -350,7 +350,7 @@ export function syncSettingsDrawerUI(opts = {}) {
 
   if (needHifz) {
     const p = schedule.hifz.phase;
-    const catShort = p === 4 ? '> 7 JUZ' : '< 7 JUZ';
+    const catShort = p === 'high' ? '> 7 JUZ' : '< 7 JUZ';
     const s = deriveActiveFrontier(state);
     const tr = s.targetRange;
 
@@ -375,8 +375,8 @@ export function syncSettingsDrawerUI(opts = {}) {
     const memorizedPageCount = getMemorizedPageSet(tr, lvCtx.gradFullPages, lvCtx.priorList).size;
     const progPages = Math.min(141, memorizedPageCount);
 
-    if (dom.autoPhaseBadge) dom.autoPhaseBadge.textContent = p === 4 ? 'OTOMATIS · HAFALAN > 7 JUZ' : 'OTOMATIS · HAFALAN < 7 JUZ';
-    if (dom.autoPhaseProgressText) dom.autoPhaseProgressText.textContent = p === 4 ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`;
+    if (dom.autoPhaseBadge) dom.autoPhaseBadge.textContent = p === 'high' ? 'OTOMATIS · HAFALAN > 7 JUZ' : 'OTOMATIS · HAFALAN < 7 JUZ';
+    if (dom.autoPhaseProgressText) dom.autoPhaseProgressText.textContent = p === 'high' ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`;
     if (typeof syncPriorJuzCheckboxesUI === 'function') syncPriorJuzCheckboxesUI();
 
     if (dom.sabaqDropdownSummary) {
@@ -395,13 +395,13 @@ export function syncSettingsDrawerUI(opts = {}) {
       dom.sabaqDropdownSummary.textContent = `${scopeLabel}${modeLabels[s.mode] || 'Sabaq'} · ${posLabel}${frozenTag}`;
     }
     if (dom.manzilDropdownSummary) {
-      const paceLabel = p === 4 ? `${hvPace(state)} Juz/Hari` : `${getActiveLVPace(state)} Hal/Hari`;
+      const paceLabel = p === 'high' ? `${hvPace(state)} Juz/Hari` : `${getActiveLVPace(state)} Hal/Hari`;
       dom.manzilDropdownSummary.textContent = isHifzActive
         ? `${catShort} · Hari ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} · ${paceLabel}`
         : 'Nonaktif · Mode Bacaan';
     }
 
-    dom.phaseDescHint.textContent = p === 4
+    dom.phaseDescHint.textContent = p === 'high'
       ? 'Hafalan > 7 Juz: muraja\'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).'
       : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace(state)} halaman/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
 
@@ -418,7 +418,7 @@ export function syncSettingsDrawerUI(opts = {}) {
       if (dom.hifzCorpusHint) dom.hifzCorpusHint.textContent = 'Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.';
     }
 
-    if (p === 4) {
+    if (p === 'high') {
       const hvc = getHVContext(state);
       const r = getHighVolumeDailyRange(state.phaseDay, state.HighVolumeJuzPerDay, hvc.fullPages, getManzilJuzCursor(state), hvc.partial, 0, hvc.priorList, hvc.targetRange);
       if (document.activeElement !== dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.value = String(r.cycleDay);
@@ -509,8 +509,8 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.lvMaghribToggle) dom.lvMaghribToggle.disabled = !isHifzActive;
     if (dom.hvMaghribToggle) dom.hvMaghribToggle.disabled = !isHifzActive;
 
-    dom.LowVolumeControlsSection.classList.toggle('hidden', p !== 3);
-    if (p === 3) {
+    dom.LowVolumeControlsSection.classList.toggle('hidden', p !== 'low');
+    if (p === 'low') {
       const lvMagOn = Boolean(state.lvMaghribEnabled);
       const lvPace = getActiveLVPace(state);
       dom.lvMaghribToggle.classList.toggle('selected', lvMagOn);
@@ -525,8 +525,8 @@ export function syncSettingsDrawerUI(opts = {}) {
       });
     }
 
-    dom.HighVolumeControlsSection.classList.toggle('hidden', p !== 4);
-    if (p === 4) {
+    dom.HighVolumeControlsSection.classList.toggle('hidden', p !== 'high');
+    if (p === 'high') {
       const pace = hvPace(state);
       const maghribOn = hvHasMaghribManzil(state);
       dom.hvMaghribToggle.classList.toggle('selected', maghribOn);
@@ -604,9 +604,9 @@ export function syncSettingsDrawerUI(opts = {}) {
     const bounds = getDayBounds(state);
     const hifzPreviewState = { ...state, hifzEnabled: true };
     const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
-    const hvcNow = phaseNow === 4 ? getHVContext(hifzPreviewState) : null;
+    const hvcNow = phaseNow === 'high' ? getHVContext(hifzPreviewState) : null;
     const hasMagNow = Boolean(
-      phaseNow === 4 && hvHasMaghribManzil(hifzPreviewState) && hvcNow
+      phaseNow === 'high' && hvHasMaghribManzil(hifzPreviewState) && hvcNow
       && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
     );
     const stepDursNow = getDawnHifzStepDurations(hifzPreviewState, phaseNow, hasMagNow, false);
@@ -944,7 +944,7 @@ export function openPriorJuzPopover() {
 export function setManzilDayDirect(rawVal) {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'direct_day', day: rawVal });
   const p = resolveAutoHifzPhase(nextState);
-  if (p === 3) {
+  if (p === 'low') {
     const lvCtx = getLVManzilContext(nextState);
     if (lvCtx.pool.length === 0) {
       showDrawerToast('SIKLUS MANZIL 1 HARI (BELUM ADA HALAMAN LULUS SABQI)');

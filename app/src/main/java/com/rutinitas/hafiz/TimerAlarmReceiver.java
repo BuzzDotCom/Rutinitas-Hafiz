@@ -57,7 +57,6 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
 
     private static final int MIN_NOTIF_ID = 3100;
     private static final int MAX_FIRED_HISTORY = 32;
-    private static final long MAX_TIME_JUMP_FIRE_WINDOW_MS = 24L * 3600L * 1000L;
 
     private static final Object LOCK = new Object();
     private static final Object AUDIO_LOCK = new Object();
@@ -208,7 +207,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 triggerAtMs,
                 title,
                 body,
-                PendingIntent.FLAG_UPDATE_CURRENT
+                PendingIntent.FLAG_CANCEL_CURRENT
         );
         if (pi == null || am == null) {
             return;
@@ -464,8 +463,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                         kept.put(key, item);
                     } catch (JSONException ignored) {
                     }
-                } else if (fireExpiredOnTimeJump && startedAtMs > 0L && triggerAtMs <= nowMs
-                        && (nowMs - triggerAtMs) < MAX_TIME_JUMP_FIRE_WINDOW_MS) {
+                } else if (fireExpiredOnTimeJump && startedAtMs > 0L && triggerAtMs <= nowMs) {
                     cancelPendingIntentInternal(appContext, am, key, id);
                     if (!MainActivity.isAppInForeground) {
                         try {

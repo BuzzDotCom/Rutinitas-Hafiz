@@ -5,9 +5,12 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -58,6 +61,7 @@ public final class MainActivity extends Activity {
     public String lastNotificationSignature = "";
     public boolean isDarkTheme;
     private TimerAlarmReceiver timeChangeReceiver;
+    private BroadcastReceiver surfaceChangeReceiver;
 
     public static String truncateText(String str, String str2, int i) {
         String strReplaceAll = str == null ? "" : str.trim().replaceAll("\\s+", " ");
@@ -317,6 +321,23 @@ public final class MainActivity extends Activity {
         } else {
             registerReceiver(this.timeChangeReceiver, timeFilter);
         }
+        this.surfaceChangeReceiver = new BroadcastReceiver() {
+            @Override // android.content.BroadcastReceiver
+            public void onReceive(Context context, Intent intent) {
+                if (MainActivity.this.webView != null && MainActivity.isAppInForeground) {
+                    MainActivity.this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+                }
+            }
+        };
+        IntentFilter surfaceFilter = new IntentFilter();
+        surfaceFilter.addAction("android.media.VOLUME_CHANGED_ACTION");
+        surfaceFilter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+        surfaceFilter.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
+        if (i >= 33) {
+            registerReceiver(this.surfaceChangeReceiver, surfaceFilter, 2);
+        } else {
+            registerReceiver(this.surfaceChangeReceiver, surfaceFilter);
+        }
     }
 
     @Override // android.app.Activity
@@ -328,6 +349,13 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) {
             }
             this.timeChangeReceiver = null;
+        }
+        if (this.surfaceChangeReceiver != null) {
+            try {
+                unregisterReceiver(this.surfaceChangeReceiver);
+            } catch (Exception ignored) {
+            }
+            this.surfaceChangeReceiver = null;
         }
         if (Build.VERSION.SDK_INT >= 33 && this.backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(this.backCallback);
@@ -359,7 +387,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             if (i == 4105) {
-                if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0 && this.webView != null) {
+                if (this.webView != null) {
                     this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
                 }
                 return;
@@ -373,6 +401,14 @@ public final class MainActivity extends Activity {
         }
         this.geoCallback = null;
         this.geoOrigin = null;
+    }
+
+    @Override // android.app.Activity
+    public final void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && this.webView != null) {
+            this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+        }
     }
 
     @Override // android.app.Activity

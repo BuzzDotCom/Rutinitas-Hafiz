@@ -61,8 +61,8 @@ function clearPrimaryHifzTimersFrom(blockTimers) {
 }
 
 function computeNextDayManzilCursor(next, prevPhase, hadLVPoolBefore, hadHVRosterBefore, autoGraduatedJuz) {
-  if (next.hifzPhase === 4) {
-    if (prevPhase === 3 || !hadHVRosterBefore) {
+  if (next.hifzPhase === 'high') {
+    if (prevPhase === 'low' || !hadHVRosterBefore) {
       return normalizeManzilCursor({ ...next, manzilCursor: null });
     }
     return advanceHighVolumeManzilCursor(next);
@@ -342,9 +342,9 @@ function reduceGateDecision(state, action) {
     effectiveDecision = 'stopped_done';
   }
 
-  const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
-  const prevHV = prevPhase === 4 ? getHVContext(next) : null;
-  const hadHVRosterBefore = prevPhase === 4
+  const hadLVPoolBefore = prevPhase === 'low' && getLVManzilContext(next).pool.length > 0;
+  const prevHV = prevPhase === 'high' ? getHVContext(next) : null;
+  const hadHVRosterBefore = prevPhase === 'high'
     && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
   const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
 
@@ -656,7 +656,7 @@ function reduceUpdateSabaq(state, action) {
     memorizedUnits: nextMemorizedUnits
   });
 
-  if (next.hifzPhase === 3) {
+  if (next.hifzPhase === 'low') {
     const lvCtx = getLVManzilContext(next);
     const pace = getActiveLVPace(next);
     const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), pace);
@@ -671,7 +671,7 @@ function reduceSetManzilCursor(state, action) {
   const p = resolveAutoHifzPhase(state);
   if (action.mode === 'shift') {
     const delta = Number(action.delta) || 0;
-    if (p === 3) {
+    if (p === 'low') {
       const nextCursor = shiftLowVolumeManzilCursor(state, delta);
       const nextWithCursor = { ...state, manzilCursor: nextCursor };
       const lvCtx = getLVManzilContext(nextWithCursor);
@@ -703,7 +703,7 @@ function reduceSetManzilCursor(state, action) {
   if (action.mode === 'direct_day') {
     let val = Math.round(Number(action.day));
     if (!Number.isFinite(val) || val < 1) val = 1;
-    if (p === 3) {
+    if (p === 'low') {
       const lvCtx = getLVManzilContext(state);
       if (lvCtx.pool.length === 0) {
         return { ...state, phaseDay: 1, manzilCursor: null };
@@ -1130,7 +1130,7 @@ export function reduce(state, action) {
         return baseState;
       }
       let next = syncManzilAndCursorState({ ...baseState, priorJuzList: nextPrior });
-      if (next.hifzPhase === 3) {
+      if (next.hifzPhase === 'low') {
         const lvCtx = getLVManzilContext(next);
         const effPace = getActiveLVPace(next);
         const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), effPace);

@@ -215,7 +215,7 @@
             </div>
           </div>
 
-          <!-- Visualisasi Pita Aktivitas 04:30 - 22:00 -->
+          <!-- Visualisasi Linimasa Aktivitas -->
           <div class="day-block-viz">
             <div class="section-header-inline">
               <span id="vizDayLabel" class="input-row-label">AKTIVITAS HARI TERPILIH</span>
@@ -573,8 +573,11 @@
                 <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
               <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="timerNotifPermissionHint" class="surface-setting-status hidden">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN NOTIFIKASI ALARM</button>
               <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
               <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
+              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
             </div>
 
             <div class="settings-section-block">

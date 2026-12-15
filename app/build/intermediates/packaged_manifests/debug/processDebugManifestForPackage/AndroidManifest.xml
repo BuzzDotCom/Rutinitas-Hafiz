@@ -47,6 +47,7 @@
             android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="sensorPortrait"
             android:windowSoftInputMode="adjustResize" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

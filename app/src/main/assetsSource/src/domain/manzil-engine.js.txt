@@ -42,8 +42,8 @@ export function resolveAutoHifzPhase(state) {
     refState.priorJuzList || []
   );
   const fullMushafTarget = tr.startPage === 1 && tr.endPage === 604;
-  if (moreThanSevenJuz || (fullMushafTarget && Number(sabaqDesc.approxPage) > 141)) return 4;
-  return 3;
+  if (moreThanSevenJuz || (fullMushafTarget && Number(sabaqDesc.approxPage) > 141)) return 'high';
+  return 'low';
 }
 
 export function getActiveLVPace(state) {
@@ -312,21 +312,21 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
       const isFullJuz = firstPg === startPg && lastPg >= endPg && !hasGap && jPartials.length === 0;
       const hasEarlierPartial = jPartials.some((ps) => ps.page < firstPg);
       const hasLaterPartial = jPartials.some((ps) => ps.page > lastPg);
-      let startLabel = formatPhase4PageEdgeAyah(firstPg, 'start', jObj);
+      let startLabel = formatHighVolumePageEdgeAyah(firstPg, 'start', jObj);
       if (hasEarlierPartial) {
         const firstPs = jPartials[0];
         const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
         startLabel = (firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine)
           ? jObj.start
-          : formatPhase4AyahRef(firstRef.s, firstRef.a);
+          : formatHighVolumeAyahRef(firstRef.s, firstRef.a);
       }
-      let endLabel = formatPhase4PageEdgeAyah(lastPg, 'end', jObj);
+      let endLabel = formatHighVolumePageEdgeAyah(lastPg, 'end', jObj);
       if (hasLaterPartial) {
         const lastPs = jPartials[jPartials.length - 1];
         const lastRef = lastPs.to || getBoundaryRefForPageLine(lastPs.page, getPartialEndLine(lastPs), false);
         endLabel = (lastPs.page === endPg && getPartialEndLine(lastPs) >= getPageLineBounds(endPg).totalLines)
           ? jObj.end
-          : formatPhase4AyahRef(lastRef.s, lastRef.a);
+          : formatHighVolumeAyahRef(lastRef.s, lastRef.a);
       }
       roster.push({
         juz: jObj.juz,
@@ -345,7 +345,7 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
       const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
       const startLabel = (firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine)
         ? jObj.start
-        : formatPhase4AyahRef(firstRef.s, firstRef.a);
+        : formatHighVolumeAyahRef(firstRef.s, firstRef.a);
       roster.push({
         juz: jObj.juz,
         pages: Array.from(new Set(jPartials.map((ps) => ps.page))).join(' & '),
@@ -364,23 +364,23 @@ export function getHighVolumeMemorizedJuzList(graduatedPagesOrEnd, partialSpan =
   return roster.sort((a, b) => a.juz - b.juz);
 }
 
-function formatPhase4AyahRef(surahNum, ayahNum) {
+function formatHighVolumeAyahRef(surahNum, ayahNum) {
   return `${getSurahByNumber(surahNum).name} ${surahNum}:${ayahNum}`;
 }
 
-function formatPhase4PageEdgeAyah(pg, edge, juzObj) {
+function formatHighVolumePageEdgeAyah(pg, edge, juzObj) {
   if (juzObj) {
     const [jStartPg, jEndPg] = String(juzObj.pages || '').split('–').map(Number);
     if (edge === 'start' && pg === jStartPg && juzObj.start) return juzObj.start;
     if (edge === 'end' && pg === jEndPg && juzObj.end) return juzObj.end;
   }
   const ref = getPageEdgeAyah(pg, edge);
-  return formatPhase4AyahRef(ref.s, ref.a);
+  return formatHighVolumeAyahRef(ref.s, ref.a);
 }
 
-// [FIX-PHASE4-CROSS-GAP] Format setiap segmen halaman penuh berurutan dan halaman parsial
+// [FIX-HIGH-VOLUME-CROSS-GAP] Format setiap segmen halaman penuh berurutan dan halaman parsial
 // menurut urutan halaman agar celah di dalam Juz parsial tidak pernah menghasilkan "→" lintas celah.
-function formatPhase4PagesAndPartialsAyahRange(pages, partials, juzObj) {
+function formatHighVolumePagesAndPartialsAyahRange(pages, partials, juzObj) {
   const sortedPages = Array.from(new Set((pages || []).map(Number).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b);
   const runs = [];
   sortedPages.forEach((pg) => {
@@ -396,8 +396,8 @@ function formatPhase4PagesAndPartialsAyahRange(pages, partials, juzObj) {
 
   const entries = [];
   runs.forEach(([rStart, rEnd]) => {
-    const startTxt = formatPhase4PageEdgeAyah(rStart, 'start', juzObj);
-    const endTxt = formatPhase4PageEdgeAyah(rEnd, 'end', juzObj);
+    const startTxt = formatHighVolumePageEdgeAyah(rStart, 'start', juzObj);
+    const endTxt = formatHighVolumePageEdgeAyah(rEnd, 'end', juzObj);
     entries.push({
       page: rStart,
       line: 1,
@@ -479,7 +479,7 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
   };
   const ayahText = (j) => {
     const jObj = QURAN_30_JUZ[j.juz - 1] || j;
-    return formatPhase4PagesAndPartialsAyahRange(
+    return formatHighVolumePagesAndPartialsAyahRange(
       isOnlyPartialPages(j) ? [] : getFullPagesOf(j),
       getPartialsOf(j),
       jObj
@@ -547,8 +547,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
         const dawnSpans = buildLineGroupSpans([], lead);
         const magSpans = buildLineGroupSpans([p], []);
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
         };
       }
       if (trail.length && !lead.length) {
@@ -556,8 +556,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
         const dawnSpans = buildLineGroupSpans([p], []);
         const magSpans = buildLineGroupSpans([], trail);
         return {
-          dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-          maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+          dawnPart: { label: `Juz ${j.juz} · halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+          maghribPart: { label: `Juz ${j.juz} · halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
         };
       }
       const leadList = lead.map((x) => x.page).join(' & ');
@@ -565,8 +565,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
       const dawnSpans = buildLineGroupSpans([p], lead);
       const magSpans = buildLineGroupSpans([], trail);
       return {
-        dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-        maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+        dawnPart: { label: `Juz ${j.juz} · halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+        maghribPart: { label: `Juz ${j.juz} · halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
       };
     }
     const splitAt = Math.ceil(fullPages.length / 2);
@@ -589,8 +589,8 @@ export function getHighVolumeDailyRange(dayNumber, juzPerDay, graduatedPagesOrEn
     const dawnSpans = buildLineGroupSpans(dawnPages, dawnPs);
     const magSpans = buildLineGroupSpans(magPages, magPs);
     const jObjSplit = QURAN_30_JUZ[j.juz - 1] || j;
-    const dawnAyah = formatPhase4PagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
-    const magAyah = formatPhase4PagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
+    const dawnAyah = formatHighVolumePagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
+    const magAyah = formatHighVolumePagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
     return {
       dawnPart: { label: `Juz ${j.juz} · halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: '', startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
       maghribPart: { label: `Juz ${j.juz} · halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: '', startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
@@ -687,7 +687,7 @@ export function advanceHighVolumeManzilCursor(state) {
 export function normalizeManzilCursor(state) {
   if (!state) return null;
   const phase = resolveAutoHifzPhase(state);
-  if (phase === 4) {
+  if (phase === 'high') {
     const ctx = getHVContext(state);
     const roster = getHighVolumeMemorizedJuzList(ctx.fullPages, ctx.partial, ctx.priorList, ctx.targetRange);
     if (!roster.length) return null;
@@ -720,7 +720,7 @@ export function normalizeManzilCursor(state) {
 export function hvPace(state) { return Number(state && state.HighVolumeJuzPerDay) === 2 ? 2 : 1; }
 
 export function hvHasMaghribManzil(state) {
-  return resolveAutoHifzPhase(state) === 4 && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
+  return resolveAutoHifzPhase(state) === 'high' && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
 }
 
 // [ADVANCED-SETTINGS] Helper murni durasi Bacaan Subuh (5..480 menit).
@@ -748,7 +748,7 @@ export function getPrimaryHifzWindowMins(state) {
 }
 
 // [ADVANCED-SETTINGS] Durasi sub-langkah Fajar (otomatis/manual + redistribusi proporsional saat Sabaq berhenti).
-export function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, skipSabaq = false) {
+export function getDawnHifzStepDurations(state, phase = 'low', hasMaghrib = false, skipSabaq = false) {
   const ref = state || {};
   if (!ref.hifzEnabled) {
     const readMins = getReadingDurationMins(ref);
@@ -761,7 +761,7 @@ export function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, s
   let s;
   let b;
   if (autoSubsteps) {
-    if (phase === 4) {
+    if (phase === 'high') {
       m = hasMaghrib ? 40 : 45;
       s = 20;
       b = hasMaghrib ? 30 : 25;
@@ -786,7 +786,7 @@ export function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, s
 
   // Pertahankan rasio baku 45/45 & 55/35 saat pengaturan otomatis bawaan aktif.
   if (autoSubsteps && autoWindow) {
-    if (phase === 4 && !hasMaghrib) {
+    if (phase === 'high' && !hasMaghrib) {
       return { manzilMins: 55, sabqiMins: 35, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
     }
     return { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
@@ -866,7 +866,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     const sabaqHl = getSabaqHighlight(frontier);
     const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(' ');
     return {
-      phase: 3,
+      phase: 'low',
       isReadingOnly: true,
       windowStart: dawnWin.windowStart,
       windowEnd: dawnWin.windowEnd,
@@ -909,7 +909,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
   const sabqiSpans = sabqiInfo.spans || [];
   const sunAuditOnly = isSunday && !frontier.sundayNewSabaq;
 
-  if (p === 3) {
+  if (p === 'low') {
     const lvCtx = getLVManzilContext(refState);
     const lvMagOn = Boolean(refState.lvMaghribEnabled);
     const lvPace = getActiveLVPace(refState);
@@ -1023,9 +1023,9 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     let stelvFinish = sabaqDesc.finishText;
     let stelvFinishSub = sabaqDesc.finishSub;
     let stelvSpans = sabaqSingleSpan;
-    const previewDur3 = getDawnHifzStepDurations(refState, 3, false, isFrozen);
-    const paceWarn3 = getSabaqPaceWarning(frontier, previewDur3.baseSabaqMins).trim();
-    let stelvCue = [sabaqDesc.cue, paceWarn3].filter(Boolean).join(' ');
+    const previewDurLow = getDawnHifzStepDurations(refState, 'low', false, isFrozen);
+    const paceWarnLow = getSabaqPaceWarning(frontier, previewDurLow.baseSabaqMins).trim();
+    let stelvCue = [sabaqDesc.cue, paceWarnLow].filter(Boolean).join(' ');
     let stelvCumRanges = sabaqCumRanges;
     let stelvLineRanges = sabaqHl.lineRanges;
     let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -1070,10 +1070,10 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
     const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
     const totalSteps = skipStelv ? 2 : 3;
-    const dur3 = getDawnHifzStepDurations(refState, 3, false, skipStelv);
-    const mDur = dur3.manzilMins;
-    const sDur = dur3.sabqiMins;
-    const bDur = dur3.sabaqMins;
+    const durLow = getDawnHifzStepDurations(refState, 'low', false, skipStelv);
+    const mDur = durLow.manzilMins;
+    const sDur = durLow.sabqiMins;
+    const bDur = durLow.sabaqMins;
     const manzilStepLabel = slice.poolSize === 0
       ? (unlistedPartials.length > 0 ? `1. MANZIL (${unlistedPartials.length} HALAMAN PARSIAL)` : '1. MANZIL (BELUM ADA)')
       : (maghribPart
@@ -1131,7 +1131,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
       });
     }
 
-    return { phase: 3, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
+    return { phase: 'low', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
   }
 
   const pace = hvPace(refState);
@@ -1150,9 +1150,9 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
   let stelvFinish = sabaqDesc.finishText;
   let stelvFinishSub = sabaqDesc.finishSub;
   let stelvSpans = sabaqSingleSpan;
-  const dur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, isFrozen);
-  const paceWarn4 = getSabaqPaceWarning(frontier, dur4.baseSabaqMins).trim();
-  let stelvCue = [sabaqDesc.cue, paceWarn4].filter(Boolean).join(' ');
+  const durHigh = getDawnHifzStepDurations(refState, 'high', hasMaghrib, isFrozen);
+  const paceWarnHigh = getSabaqPaceWarning(frontier, durHigh.baseSabaqMins).trim();
+  let stelvCue = [sabaqDesc.cue, paceWarnHigh].filter(Boolean).join(' ');
   let stelvCumRanges = sabaqCumRanges;
   let stelvLineRanges = sabaqHl.lineRanges;
   let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -1196,10 +1196,10 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     targetShort = hv.count > 0 ? `${sabaqDesc.unitShort} + Manzil ${hv.juzLabel}` : sabaqDesc.unitShort;
   }
 
-  const stepDur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, skipStelv);
-  const m1Dur = stepDur4.manzilMins;
-  const sDur = stepDur4.sabqiMins;
-  const sabaqDur = stepDur4.sabaqMins;
+  const stepDurHigh = getDawnHifzStepDurations(refState, 'high', hasMaghrib, skipStelv);
+  const m1Dur = stepDurHigh.manzilMins;
+  const sDur = stepDurHigh.sabqiMins;
+  const sabaqDur = stepDurHigh.sabaqMins;
 
   const manzilStepTarget = hasMaghrib
     ? formatManzilReadingTarget(hv.dawnPart.label, hv.dawnPart.pages, hv.dawnPart.ayahRange)
@@ -1274,7 +1274,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     });
   }
 
-  return { phase: 4, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
+  return { phase: 'high', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
 }
 
 export function formatManzilTargetHeader(label, pages) {

@@ -4641,8 +4641,11 @@
                 <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
               <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="timerNotifPermissionHint" class="surface-setting-status hidden">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN NOTIFIKASI ALARM</button>
               <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
               <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
+              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
             </div>
 
             <div class="settings-section-block">
@@ -14801,8 +14804,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         prayerTimingHint: document.getElementById("prayerTimingHint"),
         toggleTimerAlarmBtn: document.getElementById("toggleTimerAlarmBtn"),
         testTimerAlarmBtn: document.getElementById("testTimerAlarmBtn"),
+        timerNotifPermissionHint: document.getElementById("timerNotifPermissionHint"),
+        openTimerNotifPermissionBtn: document.getElementById("openTimerNotifPermissionBtn"),
         exactAlarmPermissionHint: document.getElementById("exactAlarmPermissionHint"),
         openExactAlarmSettingsBtn: document.getElementById("openExactAlarmSettingsBtn"),
+        alarmVolumeZeroHint: document.getElementById("alarmVolumeZeroHint"),
         toggleLockScreenSurfaceBtn: document.getElementById("toggleLockScreenSurfaceBtn"),
         lockScreenActivationHint: document.getElementById("lockScreenActivationHint"),
         openOverlaySettingsBtn: document.getElementById("openOverlaySettingsBtn"),
@@ -15197,6 +15203,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.toggleNotificationSurfaceBtn.classList.toggle("selected", uiState.notificationSurfaceEnabled);
       dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled ? "NOTIFIKASI RUTINITAS \xB7 AKTIF" : "NOTIFIKASI RUTINITAS \xB7 NONAKTIF";
     }
+    const showNotifPrompt = Boolean(
+      bridge && (typeof bridge.canPostNotifications === "function" && !bridge.canPostNotifications() || typeof bridge.isTimerAlarmChannelBlocked === "function" && bridge.isTimerAlarmChannelBlocked())
+    );
+    if (dom.timerNotifPermissionHint) {
+      dom.timerNotifPermissionHint.classList.toggle("hidden", !showNotifPrompt);
+    }
+    if (dom.openTimerNotifPermissionBtn) {
+      dom.openTimerNotifPermissionBtn.classList.toggle("hidden", !showNotifPrompt);
+    }
     const showExactAlarmPrompt = Boolean(
       bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()
     );
@@ -15205,6 +15220,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (dom.openExactAlarmSettingsBtn) {
       dom.openExactAlarmSettingsBtn.classList.toggle("hidden", !showExactAlarmPrompt);
+    }
+    const audioWarning = bridge && typeof bridge.getAlarmAudioWarning === "function" ? String(bridge.getAlarmAudioWarning() || "").trim() : bridge && typeof bridge.isAlarmVolumeZero === "function" && bridge.isAlarmVolumeZero() ? "Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati." : "";
+    if (dom.alarmVolumeZeroHint) {
+      if (audioWarning) dom.alarmVolumeZeroHint.textContent = audioWarning;
+      dom.alarmVolumeZeroHint.classList.toggle("hidden", !audioWarning);
     }
   }
   function applyThemePreference() {
@@ -20386,6 +20406,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncTime(tickNow);
           renderHome(tickNow);
         });
+        if (typeof window !== "undefined" && window.RutinitasAndroid && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "system") {
+          syncAndroidSurfacePreferences();
+        }
       }
       store.subscribe((_nextState, _prevState, action) => {
         const type = action && action.type;
@@ -20927,6 +20950,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.themePreferenceSelect.addEventListener("change", () => {
         store.dispatch({ type: "SET_THEME", themePreference: dom.themePreferenceSelect.value });
       });
+      if (dom.openTimerNotifPermissionBtn) {
+        dom.openTimerNotifPermissionBtn.addEventListener("click", () => {
+          const bridge = window.RutinitasAndroid;
+          if (bridge && typeof bridge.requestNotificationPermission === "function") {
+            bridge.requestNotificationPermission();
+          } else if (bridge && typeof bridge.openNotificationSettings === "function") {
+            bridge.openNotificationSettings();
+          } else {
+            showDrawerToast("BUKA SETELAN ANDROID \xB7 IZINKAN NOTIFIKASI");
+          }
+        });
+      }
       if (dom.openExactAlarmSettingsBtn) {
         dom.openExactAlarmSettingsBtn.addEventListener("click", () => {
           const bridge = window.RutinitasAndroid;
@@ -20943,7 +20978,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (bridge && typeof bridge.testTimerAlarmNotification === "function") {
           bridge.testTimerAlarmNotification();
         }
-        if (bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()) {
+        syncAndroidSurfacePreferences();
+        const audioWarning = bridge && typeof bridge.getAlarmAudioWarning === "function" ? String(bridge.getAlarmAudioWarning() || "").trim() : bridge && typeof bridge.isAlarmVolumeZero === "function" && bridge.isAlarmVolumeZero() ? "Volume Alarm Android masih 0." : "";
+        if (audioWarning) {
+          showDrawerToast(`ALARM DIBUNYIKAN \xB7 ${audioWarning.toUpperCase()}`);
+        } else if (bridge && typeof bridge.canPostNotifications === "function" && !bridge.canPostNotifications()) {
+          showDrawerToast("ALARM DIBUNYIKAN \xB7 IZINKAN NOTIFIKASI UNTUK LAYAR MATI");
+        } else if (bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()) {
           showDrawerToast("ALARM DIBUNYIKAN \xB7 IZINKAN ALARM TEPAT WAKTU");
         } else {
           showDrawerToast("ALARM DIBUNYIKAN");
@@ -21122,6 +21163,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         window.addEventListener("beforeunload", commitPendingSettingsInputs);
       }
       if (typeof window !== "undefined") {
+        window.__onAndroidSurfaceCheck = () => {
+          if (window.RutinitasAndroid) syncAndroidSurfacePreferences();
+        };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
           uiStore.markSettingsPanelsDirty();

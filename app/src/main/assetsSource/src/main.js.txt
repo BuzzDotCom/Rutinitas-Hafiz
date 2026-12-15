@@ -102,6 +102,11 @@ function tickHeartbeat() {
     syncTime(tickNow);
     renderHome(tickNow);
   });
+  if (typeof window !== 'undefined' && window.RutinitasAndroid
+      && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
+      && uiState.activeSettingsCategory === 'system') {
+    syncAndroidSurfacePreferences();
+  }
 }
 
 store.subscribe((_nextState, _prevState, action) => {
@@ -343,7 +348,7 @@ if (dom.manzilDropdownToggleBtn) {
 dom.decDayBtn.addEventListener('click', () => {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: -1 });
   const p = resolveAutoHifzPhase(nextState);
-  if (p === 3) {
+  if (p === 'low') {
     const lvCtx = getLVManzilContext(nextState);
     const curPg = getManzilPageCursor(nextState);
     const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
@@ -357,7 +362,7 @@ dom.decDayBtn.addEventListener('click', () => {
 dom.incDayBtn.addEventListener('click', () => {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: 1 });
   const p = resolveAutoHifzPhase(nextState);
-  if (p === 3) {
+  if (p === 'low') {
     const lvCtx = getLVManzilContext(nextState);
     const curPg = getManzilPageCursor(nextState);
     const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
@@ -701,6 +706,19 @@ dom.themePreferenceSelect.addEventListener('change', () => {
   store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
 });
 
+if (dom.openTimerNotifPermissionBtn) {
+  dom.openTimerNotifPermissionBtn.addEventListener('click', () => {
+    const bridge = window.RutinitasAndroid;
+    if (bridge && typeof bridge.requestNotificationPermission === 'function') {
+      bridge.requestNotificationPermission();
+    } else if (bridge && typeof bridge.openNotificationSettings === 'function') {
+      bridge.openNotificationSettings();
+    } else {
+      showDrawerToast('BUKA SETELAN ANDROID · IZINKAN NOTIFIKASI');
+    }
+  });
+}
+
 if (dom.openExactAlarmSettingsBtn) {
   dom.openExactAlarmSettingsBtn.addEventListener('click', () => {
     const bridge = window.RutinitasAndroid;
@@ -718,7 +736,17 @@ dom.testTimerAlarmBtn.addEventListener('click', () => {
   if (bridge && typeof bridge.testTimerAlarmNotification === 'function') {
     bridge.testTimerAlarmNotification();
   }
-  if (bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()) {
+  syncAndroidSurfacePreferences();
+  const audioWarning = (bridge && typeof bridge.getAlarmAudioWarning === 'function')
+    ? String(bridge.getAlarmAudioWarning() || '').trim()
+    : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
+      ? 'Volume Alarm Android masih 0.'
+      : '');
+  if (audioWarning) {
+    showDrawerToast(`ALARM DIBUNYIKAN · ${audioWarning.toUpperCase()}`);
+  } else if (bridge && typeof bridge.canPostNotifications === 'function' && !bridge.canPostNotifications()) {
+    showDrawerToast('ALARM DIBUNYIKAN · IZINKAN NOTIFIKASI UNTUK LAYAR MATI');
+  } else if (bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()) {
     showDrawerToast('ALARM DIBUNYIKAN · IZINKAN ALARM TEPAT WAKTU');
   } else {
     showDrawerToast('ALARM DIBUNYIKAN');
@@ -914,6 +942,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 if (typeof window !== 'undefined') {
+  window.__onAndroidSurfaceCheck = () => {
+    if (window.RutinitasAndroid) syncAndroidSurfacePreferences();
+  };
   window.__onAndroidAppResume = () => {
     const now = new Date();
     uiStore.markSettingsPanelsDirty();

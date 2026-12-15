@@ -3,8 +3,10 @@ package com.rutinitas.hafiz.bridge;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -79,10 +81,12 @@ public final class RutinitasJsBridge {
         MainActivity mainActivity = this.a;
         mainActivity.runOnUiThread(() -> {
             try {
-                mainActivity.startActivity(new Intent("android.settings.DATE_SETTINGS"));
+                mainActivity.startActivity(new Intent("android.settings.DATE_SETTINGS")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (ActivityNotFoundException unused) {
                 try {
-                    mainActivity.startActivity(new Intent("android.settings.SETTINGS"));
+                    mainActivity.startActivity(new Intent("android.settings.SETTINGS")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (ActivityNotFoundException unused2) {
                     Toast.makeText(mainActivity, "Setelan tanggal dan waktu tidak tersedia.", Toast.LENGTH_LONG).show();
                 }
@@ -110,17 +114,9 @@ public final class RutinitasJsBridge {
     @JavascriptInterface
     public void setTimerAlarmEnabled(boolean z) {
         MainActivity mainActivity = this.a;
-        boolean wasEnabled = TimerAlarmReceiver.isTimerAlarmEnabled(mainActivity);
         TimerAlarmReceiver.setTimerAlarmEnabled(mainActivity, z);
         if (!z) {
             TimerAlarmReceiver.cancelAllTimerAlarms(mainActivity);
-            return;
-        }
-        if (!wasEnabled && Build.VERSION.SDK_INT >= 33
-                && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
-                && !mainActivity.hasRequestedTimerAlarmPerm) {
-            mainActivity.hasRequestedTimerAlarmPerm = true;
-            mainActivity.runOnUiThread(() -> mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4105));
         }
     }
 
@@ -161,6 +157,98 @@ public final class RutinitasJsBridge {
     }
 
     @JavascriptInterface
+    public boolean canPostNotifications() {
+        MainActivity mainActivity = this.a;
+        if (Build.VERSION.SDK_INT >= 33
+                && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
+        return nm != null && nm.areNotificationsEnabled();
+    }
+
+    @JavascriptInterface
+    public boolean isTimerAlarmChannelBlocked() {
+        MainActivity mainActivity = this.a;
+        if (Build.VERSION.SDK_INT < 26) {
+            return false;
+        }
+        NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
+        if (nm == null) {
+            return true;
+        }
+        NotificationChannel ch = nm.getNotificationChannel(TimerAlarmReceiver.CHANNEL_ID);
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
+    @JavascriptInterface
+    public void requestNotificationPermission() {
+        MainActivity mainActivity = this.a;
+        mainActivity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 33
+                    && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                    && !mainActivity.hasRequestedTimerAlarmPerm
+                    && !mainActivity.getSurfacePrefs().getBoolean("asked_notification_perm", false)) {
+                mainActivity.hasRequestedTimerAlarmPerm = true;
+                mainActivity.getSurfacePrefs().edit().putBoolean("asked_notification_perm", true).apply();
+                mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4105);
+                return;
+            }
+            openNotificationSettings();
+        });
+    }
+
+    @JavascriptInterface
+    public String getAlarmAudioWarning() {
+        AudioManager am = (AudioManager) this.a.getSystemService(Context.AUDIO_SERVICE);
+        NotificationManager nm = (NotificationManager) this.a.getSystemService(NotificationManager.class);
+        boolean alarmMuted = false;
+        boolean mediaMuted = false;
+        int ringerMode = AudioManager.RINGER_MODE_NORMAL;
+        if (am != null) {
+            int alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+            int musicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            boolean alarmMinHit = Build.VERSION.SDK_INT >= 28
+                    && am.getStreamMinVolume(AudioManager.STREAM_ALARM) > 0
+                    && alarmVol <= am.getStreamMinVolume(AudioManager.STREAM_ALARM)
+                    && musicVol == 0;
+            alarmMuted = alarmVol == 0 || am.isStreamMute(AudioManager.STREAM_ALARM) || alarmMinHit;
+            mediaMuted = musicVol == 0 || am.isStreamMute(AudioManager.STREAM_MUSIC);
+            ringerMode = am.getRingerMode();
+        }
+        boolean dndActive = false;
+        if (nm != null) {
+            int filter = nm.getCurrentInterruptionFilter();
+            dndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL
+                    && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+        }
+        boolean silentMode = ringerMode == AudioManager.RINGER_MODE_SILENT
+                || ringerMode == AudioManager.RINGER_MODE_VIBRATE;
+
+        if (alarmMuted && mediaMuted) {
+            return "Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.";
+        }
+        if (alarmMuted) {
+            return "Volume Alarm Android 0/bisu. Naikkan volume alarm untuk layar mati.";
+        }
+        if (mediaMuted) {
+            return "Volume Media Android 0/bisu. Naikkan volume media untuk bunyi di aplikasi.";
+        }
+        if (dndActive) {
+            return "Mode Jangan Ganggu (DND) aktif. Alarm bisa dibisukan oleh sistem.";
+        }
+        if (silentMode) {
+            return "Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.";
+        }
+        return "";
+    }
+
+    @JavascriptInterface
+    public boolean isAlarmVolumeZero() {
+        return !getAlarmAudioWarning().isEmpty();
+    }
+
+    @JavascriptInterface
     public void openExactAlarmSettings() {
         MainActivity mainActivity = this.a;
         mainActivity.runOnUiThread(() -> {
@@ -181,30 +269,7 @@ public final class RutinitasJsBridge {
     @JavascriptInterface
     public void testTimerAlarmNotification() {
         MainActivity mainActivity = this.a;
-        mainActivity.runOnUiThread(() -> {
-            TimerAlarmReceiver.ensureTimerAlarmChannel(mainActivity);
-            if (Build.VERSION.SDK_INT >= 33
-                    && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                if (!mainActivity.hasRequestedTimerAlarmPerm) {
-                    mainActivity.hasRequestedTimerAlarmPerm = true;
-                    mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4105);
-                } else {
-                    Toast.makeText(mainActivity, "Izinkan notifikasi Android agar alarm berbunyi saat layar mati.", Toast.LENGTH_LONG).show();
-                }
-                return;
-            }
-            NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
-            if (nm == null || !nm.areNotificationsEnabled()) {
-                Toast.makeText(mainActivity, "Notifikasi Android sedang diblokir untuk aplikasi ini.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            if (Build.VERSION.SDK_INT >= 26) {
-                NotificationChannel ch = nm.getNotificationChannel(TimerAlarmReceiver.CHANNEL_ID);
-                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
-                    Toast.makeText(mainActivity, "Saluran notifikasi Alarm Selesai Timer sedang dimatikan.", Toast.LENGTH_LONG).show();
-                }
-            }
-        });
+        mainActivity.runOnUiThread(() -> TimerAlarmReceiver.ensureTimerAlarmChannel(mainActivity));
     }
 
 
@@ -248,8 +313,10 @@ public final class RutinitasJsBridge {
             } else if (mainActivity.isLockScreenActive && mainActivity.lockScreenTitle != null) {
                 if (Build.VERSION.SDK_INT < 33 || mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) {
                     mainActivity.updateOngoingNotification();
-                } else if (!mainActivity.hasRequestedNotificationPerm) {
+                } else if (!mainActivity.hasRequestedNotificationPerm
+                        && !mainActivity.getSurfacePrefs().getBoolean("asked_notification_perm", false)) {
                     mainActivity.hasRequestedNotificationPerm = true;
+                    mainActivity.getSurfacePrefs().edit().putBoolean("asked_notification_perm", true).apply();
                     mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4102);
                 }
             }
@@ -313,15 +380,8 @@ public final class RutinitasJsBridge {
                     if (mainActivity.getSurfacePrefs().getBoolean("notification_enabled", true)) {
                         if (Build.VERSION.SDK_INT < 33 || mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) {
                             mainActivity.updateOngoingNotification();
-                            return;
-                        } else {
-                            if (mainActivity.hasRequestedNotificationPerm) {
-                                return;
-                            }
-                            mainActivity.hasRequestedNotificationPerm = true;
-                            mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4102);
-                            return;
                         }
+                        return;
                     }
                 }
                 NotificationManager notificationManager = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);

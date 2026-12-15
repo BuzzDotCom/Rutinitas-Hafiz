@@ -195,8 +195,8 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
   const deferredBlocks = [];
 
   let maghribBlock = null;
-  if (isHifzActive && (activePhase === 3 || activePhase === 4) && hifz.maghribPart) {
-    const magBlockId = activePhase === 4 ? 'hv_maghrib_manzil' : 'lv_maghrib_manzil';
+  if (isHifzActive && hifz.maghribPart) {
+    const magBlockId = activePhase === 'high' ? 'hv_maghrib_manzil' : 'lv_maghrib_manzil';
     const magStartMins = magWin.startMins;
     const magDur = magWin.durationMins;
     maghribBlock = {

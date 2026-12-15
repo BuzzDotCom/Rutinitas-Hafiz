@@ -52,9 +52,9 @@ export function applyStoppedDayProgression(state, dateObj) {
     priorJuzList: Array.isArray(state.priorJuzList) ? [...state.priorJuzList] : []
   };
   const prevPhase = resolveAutoHifzPhase(next);
-  const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
-  const prevHV = prevPhase === 4 ? getHVContext(next) : null;
-  const hadHVRosterBefore = prevPhase === 4
+  const hadLVPoolBefore = prevPhase === 'low' && getLVManzilContext(next).pool.length > 0;
+  const prevHV = prevPhase === 'high' ? getHVContext(next) : null;
+  const hadHVRosterBefore = prevPhase === 'high'
     && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
   const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
   const mStatus = getDailyManzilStatus(next, dateObj);
@@ -70,8 +70,8 @@ export function applyStoppedDayProgression(state, dateObj) {
   next.hifzPhase = resolveAutoHifzPhase(next);
   if (!mStatus.manzilNotPassed) {
     next.phaseDay += 1;
-    if (next.hifzPhase === 4) {
-      if (prevPhase === 3 || !hadHVRosterBefore) {
+    if (next.hifzPhase === 'high') {
+      if (prevPhase === 'low' || !hadHVRosterBefore) {
         next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
       } else {
         next.manzilCursor = advanceHighVolumeManzilCursor(next);
@@ -88,9 +88,9 @@ export function applyStoppedDayProgression(state, dateObj) {
       }
       next.manzilCursor = advanceLowVolumeManzilCursor(next);
     }
-  } else if (next.hifzPhase === 4 && (prevPhase === 3 || !hadHVRosterBefore)) {
+  } else if (next.hifzPhase === 'high' && (prevPhase === 'low' || !hadHVRosterBefore)) {
     next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
-  } else if (next.hifzPhase === 3 && !hadLVPoolBefore) {
+  } else if (next.hifzPhase === 'low' && !hadLVPoolBefore) {
     const lvCtx = getLVManzilContext(next);
     const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
     next.manzilCursor = aligned ? { kind: 'page', value: aligned } : null;
