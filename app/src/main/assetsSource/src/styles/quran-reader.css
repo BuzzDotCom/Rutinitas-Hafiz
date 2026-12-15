@@ -623,11 +623,12 @@
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
+    @media (hover: hover) and (pointer: fine) {
     .hifz-accordion-trigger:hover {
-      border-color: var(--border-strong);
-      background-color: var(--bg-subtle);
+          border-color: var(--border-strong);
+          background-color: var(--bg-subtle);
+        }
     }
-
     .hifz-accordion-trigger.is-open {
       border-color: var(--accent-border);
       background-color: var(--accent-soft);
@@ -713,11 +714,12 @@
       transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
-    .prior-juz-check-item:hover {
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+        .prior-juz-check-item:hover {
+          background-color: var(--bg-subtle);
+          border-color: var(--border-mid);
+        }
     }
-
     .prior-juz-check-item.is-checked {
       background-color: var(--accent-soft);
       border-color: var(--accent-border);

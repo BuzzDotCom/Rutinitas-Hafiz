@@ -244,9 +244,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    .freeze-banner.is-schedule-warn:hover {
-      background-color: var(--bg-subtle);
-      border-color: var(--accent);
+    @media (hover: hover) and (pointer: fine) {
+      .freeze-banner.is-schedule-warn:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--accent);
+      }
     }
 
     .freeze-banner.is-schedule-warn .freeze-day-text {
@@ -479,8 +481,10 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
 
-    .sf-pill.is-jumpable:hover {
-      border-color: var(--accent);
+    @media (hover: hover) and (pointer: fine) {
+      .sf-pill.is-jumpable:hover {
+        border-color: var(--accent);
+      }
     }
 
     .sf-pill.is-jumpable:active {
@@ -514,9 +518,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .sabqi-freeze-inline-btn:hover {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
+    @media (hover: hover) and (pointer: fine) {
+      .sabqi-freeze-inline-btn:hover {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+      }
     }
 
     .sabqi-freeze-inline-btn:active {
@@ -654,10 +660,12 @@
       flex-shrink: 0;
     }
 
-    .btn-reset-timer:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-reset-timer:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+        border-color: var(--border-mid);
+      }
     }
 
     .btn-reset-timer:active {
@@ -751,9 +759,11 @@
       transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .btn-primary:hover:not(:disabled) {
-      background-color: var(--accent-hover);
-      box-shadow: 0 3px 10px var(--accent-shadow-strong);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        box-shadow: 0 3px 10px var(--accent-shadow-strong);
+      }
     }
 
     .btn-primary:active:not(:disabled) {
@@ -767,8 +777,10 @@
       box-shadow: var(--shadow-xs);
     }
 
-    .btn-primary.is-preview-inspect:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary.is-preview-inspect:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+      }
     }
 
     .btn-primary:disabled {
@@ -805,7 +817,9 @@
       transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
-   .btn-gate-pass:hover { background-color: var(--accent-hover); }
+   @media (hover: hover) and (pointer: fine) {
+      .btn-gate-pass:hover { background-color: var(--accent-hover); }
+    }
     .btn-gate-pass:active { transform: scale(0.99); }
 
     /* [MULTI-SPAN-NAV] Baris navigasi rentang < / > menggantikan tombol SELESAI saat >1 span (serta pratinjau tanpa SELESAI). */
@@ -854,9 +868,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
     }
 
-    .btn-span-nav:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
-      border-color: var(--border-strong);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-span-nav:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+      }
     }
 
     .btn-span-nav:active:not(:disabled) {
@@ -894,7 +910,9 @@
       transition: background-color 0.15s ease;
     }
 
-    .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+    }
     .btn-gate-freeze:active { background-color: var(--bg-press); }
 
     .btn-gate-fail {
@@ -915,9 +933,11 @@
       transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .btn-gate-fail:hover {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-gate-fail:hover {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+      }
     }
 
     .btn-undo {
@@ -944,9 +964,11 @@
       pointer-events: none;
     }
 
-    .btn-undo:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-undo:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+      }
     }
 
     

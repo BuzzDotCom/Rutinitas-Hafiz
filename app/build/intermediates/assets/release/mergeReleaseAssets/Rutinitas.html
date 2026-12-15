@@ -500,9 +500,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    .freeze-banner.is-schedule-warn:hover {
-      background-color: var(--bg-subtle);
-      border-color: var(--accent);
+    @media (hover: hover) and (pointer: fine) {
+      .freeze-banner.is-schedule-warn:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--accent);
+      }
     }
 
     .freeze-banner.is-schedule-warn .freeze-day-text {
@@ -735,8 +737,10 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
 
-    .sf-pill.is-jumpable:hover {
-      border-color: var(--accent);
+    @media (hover: hover) and (pointer: fine) {
+      .sf-pill.is-jumpable:hover {
+        border-color: var(--accent);
+      }
     }
 
     .sf-pill.is-jumpable:active {
@@ -770,9 +774,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .sabqi-freeze-inline-btn:hover {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
+    @media (hover: hover) and (pointer: fine) {
+      .sabqi-freeze-inline-btn:hover {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+      }
     }
 
     .sabqi-freeze-inline-btn:active {
@@ -910,10 +916,12 @@
       flex-shrink: 0;
     }
 
-    .btn-reset-timer:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-reset-timer:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+        border-color: var(--border-mid);
+      }
     }
 
     .btn-reset-timer:active {
@@ -1007,9 +1015,11 @@
       transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .btn-primary:hover:not(:disabled) {
-      background-color: var(--accent-hover);
-      box-shadow: 0 3px 10px var(--accent-shadow-strong);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        box-shadow: 0 3px 10px var(--accent-shadow-strong);
+      }
     }
 
     .btn-primary:active:not(:disabled) {
@@ -1023,8 +1033,10 @@
       box-shadow: var(--shadow-xs);
     }
 
-    .btn-primary.is-preview-inspect:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary.is-preview-inspect:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+      }
     }
 
     .btn-primary:disabled {
@@ -1061,7 +1073,9 @@
       transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
-   .btn-gate-pass:hover { background-color: var(--accent-hover); }
+   @media (hover: hover) and (pointer: fine) {
+      .btn-gate-pass:hover { background-color: var(--accent-hover); }
+    }
     .btn-gate-pass:active { transform: scale(0.99); }
 
     /* [MULTI-SPAN-NAV] Baris navigasi rentang < / > menggantikan tombol SELESAI saat >1 span (serta pratinjau tanpa SELESAI). */
@@ -1110,9 +1124,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
     }
 
-    .btn-span-nav:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
-      border-color: var(--border-strong);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-span-nav:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+      }
     }
 
     .btn-span-nav:active:not(:disabled) {
@@ -1150,7 +1166,9 @@
       transition: background-color 0.15s ease;
     }
 
-    .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+    }
     .btn-gate-freeze:active { background-color: var(--bg-press); }
 
     .btn-gate-fail {
@@ -1171,9 +1189,11 @@
       transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .btn-gate-fail:hover {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-gate-fail:hover {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+      }
     }
 
     .btn-undo {
@@ -1200,9 +1220,11 @@
       pointer-events: none;
     }
 
-    .btn-undo:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-undo:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+      }
     }
 
 /*! === src/styles/settings.css === */
@@ -1286,10 +1308,12 @@
       transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    .close-btn:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .close-btn:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+        border-color: var(--border-mid);
+      }
     }
 
     .drawer-scroll {
@@ -1400,10 +1424,12 @@
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
-    .opt-btn:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .opt-btn:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+        border-color: var(--border-mid);
+      }
     }
 
     .opt-btn:active { background-color: var(--bg-press); }
@@ -1444,10 +1470,12 @@
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
-    .opt-btn-sm:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .opt-btn-sm:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+        border-color: var(--border-mid);
+      }
     }
 
     .opt-btn-sm.selected {
@@ -1824,9 +1852,11 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .routine-item:hover {
-      border-color: var(--border-mid);
-      box-shadow: var(--shadow-sm);
+    @media (hover: hover) and (pointer: fine) {
+      .routine-item:hover {
+        border-color: var(--border-mid);
+        box-shadow: var(--shadow-sm);
+      }
     }
 
     html.low-end-device .timeline-row:not(.is-flash-highlight),
@@ -2219,10 +2249,12 @@
       margin-inline-start: 0.1rem;
     }
 
-    .mini-chip-btn:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+      .mini-chip-btn:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-subtle);
+        border-color: var(--border-mid);
+      }
     }
 
     .mini-chip-btn.is-on {
@@ -2238,8 +2270,10 @@
       box-shadow: 0 2px 6px var(--accent-shadow);
     }
 
-    #openUnifiedBlockEditorBtn.is-on:hover {
-      background-color: var(--accent-hover);
+    @media (hover: hover) and (pointer: fine) {
+      #openUnifiedBlockEditorBtn.is-on:hover {
+        background-color: var(--accent-hover);
+      }
     }
 
     .timeline-badge {
@@ -2385,7 +2419,9 @@
       transition: background-color 0.15s ease;
     }
 
-    .stepper-btn:hover { background-color: var(--bg-hover); }
+    @media (hover: hover) and (pointer: fine) {
+      .stepper-btn:hover { background-color: var(--bg-hover); }
+    }
     .stepper-btn:active { background-color: var(--bg-press); }
 
     .stepper-center {
@@ -2568,9 +2604,11 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    .btn-reset:hover {
-      background-color: var(--bg-subtle);
-      border-color: var(--border-strong);
+    @media (hover: hover) and (pointer: fine) {
+      .btn-reset:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+      }
     }
 
     .btn-reset:active { background-color: var(--bg-press); }
@@ -2623,9 +2661,11 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
     }
 
-    .cselect-trigger:hover:not(:disabled) {
-      border-color: var(--border-strong);
-      background-color: var(--bg-pure);
+    @media (hover: hover) and (pointer: fine) {
+        .cselect-trigger:hover:not(:disabled) {
+          border-color: var(--border-strong);
+          background-color: var(--bg-pure);
+        }
     }
 
     .cselect-trigger.is-open {
@@ -2716,7 +2756,14 @@
       transition: background-color 0.12s ease, color 0.12s ease;
     }
 
-    .cselect-option:hover,
+
+    @media (hover: hover) and (pointer: fine) {
+      .cselect-option:hover {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+      }
+    }
+
     .cselect-option.is-focused {
       background-color: var(--bg-subtle);
       color: var(--text-primary);
@@ -2961,8 +3008,10 @@
       inset: -0.45rem;
     }
 
-    .help-circle-btn:hover {
-      background-color: var(--accent-hover);
+    @media (hover: hover) and (pointer: fine) {
+        .help-circle-btn:hover {
+          background-color: var(--accent-hover);
+        }
     }
 
     .help-circle-btn:active {
@@ -3027,9 +3076,11 @@
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
-    .help-book-tab:hover:not(.is-active) {
-      background-color: var(--bg-hover);
-      color: var(--text-primary);
+    @media (hover: hover) and (pointer: fine) {
+        .help-book-tab:hover:not(.is-active) {
+          background-color: var(--bg-hover);
+          color: var(--text-primary);
+        }
     }
 
     .help-book-tab.is-active {
@@ -3086,8 +3137,10 @@
       transition: background-color 0.14s ease;
     }
 
-    .help-chapter-trigger:hover {
-      background-color: var(--bg-subtle);
+    @media (hover: hover) and (pointer: fine) {
+        .help-chapter-trigger:hover {
+          background-color: var(--bg-subtle);
+        }
     }
 
     .help-chapter-trigger.is-open .cselect-chevron {
@@ -4011,11 +4064,12 @@
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
+    @media (hover: hover) and (pointer: fine) {
     .hifz-accordion-trigger:hover {
-      border-color: var(--border-strong);
-      background-color: var(--bg-subtle);
+          border-color: var(--border-strong);
+          background-color: var(--bg-subtle);
+        }
     }
-
     .hifz-accordion-trigger.is-open {
       border-color: var(--accent-border);
       background-color: var(--accent-soft);
@@ -4101,11 +4155,12 @@
       transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
-    .prior-juz-check-item:hover {
-      background-color: var(--bg-subtle);
-      border-color: var(--border-mid);
+    @media (hover: hover) and (pointer: fine) {
+        .prior-juz-check-item:hover {
+          background-color: var(--bg-subtle);
+          border-color: var(--border-mid);
+        }
     }
-
     .prior-juz-check-item.is-checked {
       background-color: var(--accent-soft);
       border-color: var(--accent-border);
