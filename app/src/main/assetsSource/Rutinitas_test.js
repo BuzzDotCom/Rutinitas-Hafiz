@@ -1127,8 +1127,10 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'priorJuzDropdownWrap', 'priorJuzDropdownBtn', 'priorJuzDropdownText',
     'priorJuzPopover', 'priorJuzSelectAllBtn', 'priorJuzClearAllBtn', 'priorJuzCheckboxList',
     'quranReader', 'quranNextPageBtn', 'quranHeaderSearchBtn', 'quranHeaderPrimary', 'quranLocationStatus',
-    'quranPrevPageBtn', 'quranSearchOverlay', 'quranSearchModal', 'quranSearchHeading', 'quranSearchCloseBtn',
-    'quranTargetPicker', 'quranPagePicker', 'quranSurahPicker', 'quranJumpInput', 'quranJumpBtn',
+    'quranPrevPageBtn', 'quranSwipePeek', 'quranSearchOverlay', 'quranSearchModal', 'quranSearchHeading', 'quranSearchCloseBtn',
+    'quranTargetPicker', 'quranPagePicker', 'quranSurahPicker',
+    'quranPageJumpForm', 'quranPageJumpInput', 'quranPageJumpBtn',
+    'quranJumpForm', 'quranJumpInput', 'quranJumpBtn',
     'quranSearchFeedback', 'quranCloseBtn', 'quranSourceAttribution',
     'timerNotifPermissionHint', 'openTimerNotifPermissionBtn',
     'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn',
@@ -4180,13 +4182,18 @@ test('36. [REGRESI BUG-11] Offline Quran Reader 15-Baris: BOM, Basmala, Layout J
   assert.strictEqual(hErr.el('quranAyahList').querySelectorAll('.quran-mushaf-line').length, 15);
   assert.strictEqual(hErr.el('quranAyahList').querySelectorAll('.quran-basmala').length, 0);
 
-  // Invalid jump stays inside search modal with visible feedback; valid jump 2,147 closes modal & renders Page 23
+  // Invalid page jump & invalid ayah syntax stay inside search modal with visible feedback; valid jump 2,147 closes modal & renders Page 23
   hErr.click('quranHeaderSearchBtn');
-  hErr.el('quranJumpInput').value = 'h999';
-  hErr.click('quranJumpBtn');
+  hErr.el('quranPageJumpInput').value = '999';
+  hErr.click('quranPageJumpBtn');
   assert.strictEqual(hErr.el('quranSearchOverlay').classList.contains('hidden'), false);
   assert.strictEqual(hErr.el('quranSearchFeedback').classList.contains('hidden'), false);
   assert.match(hErr.el('quranSearchFeedback').textContent, /1 sampai 604/);
+
+  hErr.el('quranJumpInput').value = 'h999';
+  hErr.click('quranJumpBtn');
+  assert.strictEqual(hErr.el('quranSearchOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(hErr.el('quranSearchFeedback').textContent, 'Isi nomor ayat atau surah dan ayat (contoh: 15 atau 19,1).');
 
   hErr.el('quranJumpInput').value = '2,147';
   hErr.click('quranJumpBtn');
@@ -5666,16 +5673,25 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   assert.ok(sysIdx >= 0 && storageIdx > sysIdx && qulIdx > storageIdx && qulIdx < sysEndIdx);
   assert.strictEqual(htmlSource.indexOf('Sumber: QUL · KFGQPC V2', htmlSource.indexOf('id="quranReader"')), -1);
   assert.ok(htmlSource.includes('id="quranTargetPicker"'));
+  assert.ok(htmlSource.includes('id="quranPageJumpInput"'));
+  assert.ok(htmlSource.includes('id="quranPageJumpBtn"'));
+  assert.ok(htmlSource.includes('id="quranSwipePeek"'));
+  assert.strictEqual(htmlSource.includes('Lompat ke ayat atau halaman'), false);
+  assert.ok(htmlSource.indexOf('id="quranPageJumpInput"') < htmlSource.indexOf('id="quranJumpInput"'));
   assert.strictEqual(htmlSource.includes('id="quranActiveTargetBtn"'), false);
-  assert.strictEqual(htmlSource.includes('A−'), false);
-  assert.strictEqual(htmlSource.includes('A+'), false);
 
-  // 2. Buka reader & verifikasi header menampilkan halaman, Surah:Ayah, sisi Kanan/Kiri, dan Aktif: Manzil
+  // 2. Buka reader & verifikasi header menampilkan halaman, Surah:Ayah, sisi Kanan/Kiri, dan Aktif: Manzil, serta peek idle tersembunyi
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.match(h.el('quranHeaderPrimary').textContent, /^Hal\. \d+ · .+ \d+:\d+$/);
   assert.strictEqual(h.el('quranLocationStatus').textContent, 'Juz 1 · Kanan · Aktif: Manzil');
   assert.strictEqual(h.el('quranReaderScroll').classList.contains('is-zoomed'), false);
+  assert.strictEqual(h.el('quranSwipePeek').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranSwipePeek').getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(h.el('quranPageJumpInput').getAttribute('type'), 'number');
+  assert.strictEqual(h.el('quranPageJumpInput').getAttribute('min'), '1');
+  assert.strictEqual(h.el('quranPageJumpInput').getAttribute('max'), '604');
+  assert.strictEqual(h.el('quranJumpInput').getAttribute('placeholder'), 'Ayat / Surah,ayat');
 
   // 3. Simulasikan viewport sempit (scrollWidth > clientWidth) dan pastikan fitQuranMushafLines mengecilkan --quran-mushaf-fit tanpa is-zoomed
   assert.ok(htmlSource.includes('.quran-reader-shell {\n      width: 100%;\n      max-width: 100%;'));
@@ -6193,8 +6209,8 @@ test('51. [PAGE-SIDE] Header Pembaca Al-Qur\'an Menampilkan Kanan (Ganjil) & Kir
   assert.ok(h.el('quranLocationStatus').textContent.includes(' · Kiri · '));
 
   h.click('quranHeaderSearchBtn');
-  h.el('quranJumpInput').value = 'h23';
-  h.click('quranJumpBtn');
+  h.el('quranPageJumpInput').value = '23';
+  h.click('quranPageJumpBtn');
   assert.ok(h.el('quranLocationStatus').textContent.includes(' · Kanan · '));
 
   h.click('quranHeaderSearchBtn');
@@ -11819,6 +11835,240 @@ test('80. [ANDROID BACKGROUND TIMER ALARMS & EXACT ALARM UI] Sinkronisasi Jadwal
   assert.strictEqual(hVis.getOscillatorCount(), 0);
   assert.strictEqual(hVis.getChimeCount(), contextsBeforeHide);
   assert.strictEqual(hVis.getState().blockTimers.daily_dzuhur_hifz.alarmFired, true);
+});
+
+test('81. [READER SPLIT SEARCH] Lompat ke Halaman (1..604 tanpa prefiks h, Enter & Validasi) + Lompat ke Ayat (15, 19,1, 2:255 & Tolak h23)', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createAppHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+
+  // 1. Validasi Lompat ke halaman (0, 605, non-angka, kosong) tetap menahan modal dengan pesan jelas
+  h.click('quranHeaderSearchBtn');
+  for (const [badPg, expectedRe] of [
+    ['0', /1 sampai 604/],
+    ['605', /1 sampai 604/],
+    ['abc', /1 sampai 604/],
+    ['', /1 sampai 604/]
+  ]) {
+    h.el('quranPageJumpInput').value = badPg;
+    h.click('quranPageJumpBtn');
+    assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), false);
+    assert.strictEqual(h.el('quranSearchFeedback').classList.contains('hidden'), false);
+    assert.match(h.el('quranSearchFeedback').textContent, expectedRe);
+  }
+
+  // 2. Valid Lompat ke halaman via tombol & Enter (tanpa prefiks h)
+  h.el('quranPageJumpInput').value = '23';
+  h.click('quranPageJumpBtn');
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPageJumpInput').value, '');
+  assert.strictEqual(h.el('quranPagePicker').value, '23');
+  assert.match(h.el('quranHeaderPrimary').textContent, /^Hal\. 23 · Al-Baqarah 2:146$/);
+
+  h.click('quranHeaderSearchBtn');
+  h.el('quranPageJumpInput').value = '19';
+  h.el('quranPageJumpInput').dispatchEvent({ type: 'keydown', key: 'Enter' });
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPagePicker').value, '19');
+
+  h.click('quranHeaderSearchBtn');
+  h.el('quranPageJumpInput').value = '20';
+  const pageSubmitNotPrevented = h.el('quranPageJumpForm').dispatchEvent({ type: 'submit' });
+  assert.strictEqual(pageSubmitNotPrevented, false);
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPagePicker').value, '20');
+
+  // 3. Lompat ke Ayat menolak sintaks halaman h23/p19 secara eksplisit
+  h.click('quranHeaderSearchBtn');
+  for (const legacyRef of ['h23', 'p19', 'hal 5', 'abc']) {
+    h.el('quranJumpInput').value = legacyRef;
+    h.click('quranJumpBtn');
+    assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), false);
+    assert.strictEqual(h.el('quranSearchFeedback').textContent, 'Isi nomor ayat atau surah dan ayat (contoh: 15 atau 19,1).');
+  }
+
+  // 4. Lompat ke Ayat: nomor ayat di surah aktif (150 di Al-Baqarah), Surah,ayat (19,1), Surah:ayat (2:255), & batas invalid
+  h.el('quranJumpInput').value = '150';
+  h.el('quranJumpInput').dispatchEvent({ type: 'keydown', key: 'Enter' });
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranJumpInput').value, '');
+  assert.strictEqual(h.el('quranPagePicker').value, '23');
+  assert.match(h.el('quranHeaderPrimary').textContent, /^Hal\. 23 · Al-Baqarah 2:150$/);
+
+  h.click('quranHeaderSearchBtn');
+  h.el('quranJumpInput').value = '19,1';
+  h.click('quranJumpBtn');
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPagePicker').value, '305');
+  assert.match(h.el('quranHeaderPrimary').textContent, /^Hal\. 305 · Maryam 19:1$/);
+
+  h.click('quranHeaderSearchBtn');
+  h.el('quranJumpInput').value = '2:255';
+  h.click('quranJumpBtn');
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPagePicker').value, '42');
+  assert.match(h.el('quranHeaderPrimary').textContent, /^Hal\. 42 · Al-Baqarah 2:255$/);
+
+  h.click('quranHeaderSearchBtn');
+  h.el('quranJumpInput').value = '18,1';
+  const ayahSubmitNotPrevented = h.el('quranJumpForm').dispatchEvent({ type: 'submit' });
+  assert.strictEqual(ayahSubmitNotPrevented, false);
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranPagePicker').value, '293');
+
+  h.click('quranHeaderSearchBtn');
+  for (const outRef of ['115,1', '2,287']) {
+    h.el('quranJumpInput').value = outRef;
+    h.click('quranJumpBtn');
+    assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), false);
+    assert.strictEqual(h.el('quranSearchFeedback').textContent, 'Nomor surah atau ayat tidak tersedia.');
+  }
+});
+
+test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Prev, Peek Sekali per Drag, Flick, Batal, Batas Hal 1/604 & Scroll Vertikal)', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createAppHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+
+  const scrollEl = h.el('quranReaderScroll');
+  const listEl = h.el('quranAyahList');
+  const peekEl = h.el('quranSwipePeek');
+  scrollEl.clientWidth = 360;
+
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+
+  // 1. Batas Hal. 1: geser kanan->kiri (dx < 0) memakai rubber-band tanpa menampilkan peek dan tetap di Hal. 1
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 260, clientY: 200 }], timeStamp: 100 });
+  const boundaryPrevented = !scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 140, clientY: 202 }], timeStamp: 150 });
+  assert.strictEqual(boundaryPrevented, true);
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.style.transform, 'translate3d(-34px, 0, 0)');
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 140, clientY: 202 }], timeStamp: 180 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(listEl.style.transform, '');
+
+  // 2. Scroll vertikal (dy > dx) tidak memicu swipe maupun preventDefault dan tidak mengubah halaman
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 200, clientY: 320 }], timeStamp: 300 });
+  const vert1Allowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 205, clientY: 230 }], timeStamp: 330 });
+  const vert2Allowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 310, clientY: 160 }], timeStamp: 360 });
+  assert.strictEqual(vert1Allowed, true);
+  assert.strictEqual(vert2Allowed, true);
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.style.transform, '');
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 310, clientY: 160 }], timeStamp: 390 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+
+  // 3. RTL Hal. 1 -> Hal. 2: seret kiri->kanan (dx > 0) merender peek 1x per drag dan menggeser transform live
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 60, clientY: 250 }], timeStamp: 1000 });
+  const move1Allowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 140, clientY: 252 }], timeStamp: 1030 });
+  assert.strictEqual(move1Allowed, false);
+  assert.strictEqual(peekEl.classList.contains('hidden'), false);
+  assert.strictEqual(peekEl.querySelectorAll('.quran-mushaf-line').length, 8);
+  assert.strictEqual(peekEl.querySelectorAll('.quran-basmala').length, 1);
+  assert.strictEqual(listEl.style.transform, 'translate3d(80px, 0, 0)');
+  assert.strictEqual(peekEl.style.transform, 'translate3d(-296px, 0, 0)');
+
+  const peekFirstChildRef = peekEl.firstChild;
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 200, clientY: 253 }], timeStamp: 1060 });
+  assert.strictEqual(peekEl.firstChild, peekFirstChildRef);
+  assert.strictEqual(listEl.style.transform, 'translate3d(140px, 0, 0)');
+  assert.strictEqual(peekEl.style.transform, 'translate3d(-236px, 0, 0)');
+
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 200, clientY: 253 }], timeStamp: 1090 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '2');
+  assert.strictEqual(listEl.style.transform, '');
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  assert.strictEqual(peekEl.children.length, 0);
+
+  // 4. RTL Hal. 2 -> Hal. 1: seret kanan->kiri (dx < 0) kembali ke halaman sebelumnya
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 300, clientY: 250 }], timeStamp: 2000 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 190, clientY: 251 }], timeStamp: 2040 });
+  assert.strictEqual(peekEl.classList.contains('hidden'), false);
+  assert.strictEqual(peekEl.querySelectorAll('.quran-basmala').length, 0);
+  assert.strictEqual(listEl.style.transform, 'translate3d(-110px, 0, 0)');
+  assert.strictEqual(peekEl.style.transform, 'translate3d(266px, 0, 0)');
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 190, clientY: 251 }], timeStamp: 2080 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+
+  // 5. Tarikan pendek lambat (<56px dan vel <0.35) memantul balik ke Hal. 1; flick cepat (>=24px & vel >=0.35) pindah ke Hal. 2
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 100, clientY: 250 }], timeStamp: 3000 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 135, clientY: 250 }], timeStamp: 3250 });
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 135, clientY: 250 }], timeStamp: 3260 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(listEl.style.transform, '');
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 100, clientY: 250 }], timeStamp: 4000 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 132, clientY: 250 }], timeStamp: 4040 });
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 132, clientY: 250 }], timeStamp: 4050 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '2');
+
+  // 6. Batas Hal. 604: geser kiri->kanan (dx > 0) rubber-band tanpa melewati 604
+  h.click('quranHeaderSearchBtn');
+  h.el('quranPageJumpInput').value = '604';
+  h.click('quranPageJumpBtn');
+  assert.strictEqual(h.el('quranPagePicker').value, '604');
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 60, clientY: 250 }], timeStamp: 5000 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 180, clientY: 250 }], timeStamp: 5050 });
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.style.transform, 'translate3d(34px, 0, 0)');
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 180, clientY: 250 }], timeStamp: 5090 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '604');
+
+  // 7. Penjagaan multi-touch, teks terpilih, search overlay terbuka & touchcancel
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 80, clientY: 200 }, { clientX: 120, clientY: 200 }], timeStamp: 6000 });
+  const multiAllowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 200, clientY: 200 }], timeStamp: 6020 });
+  assert.strictEqual(multiAllowed, true);
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+
+  h.window.getSelection = () => ({ toString: () => 'بِسْمِ' });
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 80, clientY: 200 }], timeStamp: 6100 });
+  const selAllowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 200, clientY: 200 }], timeStamp: 6120 });
+  assert.strictEqual(selAllowed, true);
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  delete h.window.getSelection;
+
+  h.click('quranHeaderSearchBtn');
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 280, clientY: 200 }], timeStamp: 6200 });
+  const modalAllowed = scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 140, clientY: 200 }], timeStamp: 6220 });
+  assert.strictEqual(modalAllowed, true);
+  h.click('quranSearchCloseBtn');
+
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 280, clientY: 200 }], timeStamp: 6300 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 160, clientY: 200 }], timeStamp: 6330 });
+  assert.strictEqual(peekEl.classList.contains('hidden'), false);
+  scrollEl.dispatchEvent({ type: 'touchcancel', timeStamp: 6340 });
+  h.flushTimeouts(250);
+  assert.strictEqual(h.el('quranPagePicker').value, '604');
+  assert.strictEqual(peekEl.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.style.transform, '');
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

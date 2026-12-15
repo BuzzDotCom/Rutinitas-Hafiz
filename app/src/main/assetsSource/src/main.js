@@ -43,7 +43,7 @@ import { bindHelpManualEvents, openHelpManual, closeHelpManual, setHelpManualUiC
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
@@ -1229,9 +1229,51 @@ if (quranReaderDom.surahPicker) {
       closeQuranSearchOverlay();
     });
   }
-  quranReaderDom.jump.addEventListener('click', jumpToQuranReference);
+  const isEnterSubmitKey = (event) => Boolean(
+    event && (
+      event.key === 'Enter'
+      || event.key === 'Go'
+      || event.key === 'Search'
+      || event.code === 'Enter'
+      || event.code === 'NumpadEnter'
+      || event.keyCode === 13
+    )
+  );
+  if (quranReaderDom.pageJumpForm) {
+    quranReaderDom.pageJumpForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      jumpToQuranPage();
+    });
+  }
+  if (quranReaderDom.pageJump) {
+    quranReaderDom.pageJump.addEventListener('click', (event) => {
+      event.preventDefault();
+      jumpToQuranPage();
+    });
+  }
+  if (quranReaderDom.pageJumpInput) {
+    quranReaderDom.pageJumpInput.addEventListener('keydown', (event) => {
+      if (isEnterSubmitKey(event)) {
+        event.preventDefault();
+        jumpToQuranPage();
+      }
+    });
+  }
+  if (quranReaderDom.jumpForm) {
+    quranReaderDom.jumpForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      jumpToQuranReference();
+    });
+  }
+  quranReaderDom.jump.addEventListener('click', (event) => {
+    event.preventDefault();
+    jumpToQuranReference();
+  });
   quranReaderDom.jumpInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') jumpToQuranReference();
+    if (isEnterSubmitKey(event)) {
+      event.preventDefault();
+      jumpToQuranReference();
+    }
   });
   quranReaderDom.close.addEventListener('click', closeQuranReader);
   quranReaderDom.root.addEventListener('keydown', (event) => {
@@ -1251,6 +1293,7 @@ if (quranReaderDom.surahPicker) {
     }).catch(() => {});
   }
   quranReaderDom.scroll.addEventListener('scroll', scheduleQuranScrollSync, { passive: true });
+  bindQuranSwipeEvents();
 }
 
 (function initPillNavAndSelects() {

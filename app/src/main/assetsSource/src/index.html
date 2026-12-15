@@ -855,6 +855,7 @@
       <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an">
         <div id="quranLoadMessage" class="quran-load-message" role="status">Memuat mushaf offline…</div>
         <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman"></article>
+        <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
       </div>
     </div>
   </section>
@@ -879,11 +880,18 @@
         <select id="quranSurahPicker" class="dark-select quran-surah-select" aria-label="Pilih surah"></select>
       </div>
       <div class="quran-search-field">
-        <label for="quranJumpInput" class="input-row-label">Lompat ke ayat atau halaman</label>
-        <div class="quran-tools-row">
-          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" autocomplete="off" aria-label="Lompat ke ayat, surah dan ayat, atau halaman" placeholder="Ayat / Surah,ayat / h23">
-          <button id="quranJumpBtn" type="button" class="quran-reader-small-btn" aria-label="Buka lokasi">Buka</button>
-        </div>
+        <label for="quranPageJumpInput" class="input-row-label">Lompat ke halaman</label>
+        <form id="quranPageJumpForm" class="quran-tools-row" novalidate>
+          <input id="quranPageJumpInput" class="quran-jump-input" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="604" placeholder="1–604" aria-label="Lompat ke halaman">
+          <button id="quranPageJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka halaman">Buka</button>
+        </form>
+      </div>
+      <div class="quran-search-field">
+        <label for="quranJumpInput" class="input-row-label">Lompat ke Ayat</label>
+        <form id="quranJumpForm" class="quran-tools-row" novalidate>
+          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" enterkeyhint="go" autocomplete="off" aria-label="Lompat ke ayat atau surah dan ayat" placeholder="Ayat / Surah,ayat">
+          <button id="quranJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka ayat">Buka</button>
+        </form>
       </div>
       <p id="quranSearchFeedback" class="field-hint quran-search-feedback hidden" role="alert"></p>
       <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda">Kembali ke Beranda</button>
