@@ -20,7 +20,8 @@ export function getMushafAyahLineNums(lines) {
     .sort((a, b) => a - b);
 }
 
-export function parseQuranMushafAsset(rawText) {
+export function parseQuranMushafAsset(rawText, options) {
+  const strict = !options || options.strict !== false;
   if (typeof rawText !== 'string' || !rawText) throw new Error('Data mushaf offline kosong.');
   const cleanText = rawText.charCodeAt(0) === 0xFEFF ? rawText.slice(1) : rawText;
   let parsed;
@@ -32,38 +33,40 @@ export function parseQuranMushafAsset(rawText) {
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.pages) || parsed.pages.length !== 604) {
     throw new Error('Jumlah halaman mushaf tidak sesuai metadata (harus 604).');
   }
-  for (let p = 0; p < 604; p += 1) {
-    const lines = parsed.pages[p];
-    if (!Array.isArray(lines) || !lines.length) {
-      throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
-    }
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
-        throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
+  if (strict) {
+    for (let p = 0; p < 604; p += 1) {
+      const lines = parsed.pages[p];
+      if (!Array.isArray(lines) || !lines.length) {
+        throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
       }
-      if (line.t === 'surah_name') {
-        const s = Number(line.s);
-        if (!Number.isInteger(s) || s < 1 || s > 114) {
-          throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
+          throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
         }
-      } else if (line.t === 'basmallah') {
-        // valid header line
-      } else if (line.t === 'ayah') {
-        if (!Array.isArray(line.w) || !line.w.length) {
-          throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
-        }
-        for (let k = 0; k < line.w.length; k += 1) {
-          const word = line.w[k];
-          const s = Array.isArray(word) ? Number(word[0]) : 0;
-          const a = Array.isArray(word) ? Number(word[1]) : 0;
-          const txt = Array.isArray(word) ? word[2] : '';
-          if (!Number.isInteger(s) || s < 1 || s > 114|| !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs|| typeof txt !== 'string' || !txt) {
-            throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+        if (line.t === 'surah_name') {
+          const s = Number(line.s);
+          if (!Number.isInteger(s) || s < 1 || s > 114) {
+            throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
           }
+        } else if (line.t === 'basmallah') {
+          // valid header line
+        } else if (line.t === 'ayah') {
+          if (!Array.isArray(line.w) || !line.w.length) {
+            throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
+          }
+          for (let k = 0; k < line.w.length; k += 1) {
+            const word = line.w[k];
+            const s = Array.isArray(word) ? Number(word[0]) : 0;
+            const a = Array.isArray(word) ? Number(word[1]) : 0;
+            const txt = Array.isArray(word) ? word[2] : '';
+            if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== 'string' || !txt) {
+              throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+            }
+          }
+        } else {
+          throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
         }
-      } else {
-        throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
       }
     }
   }
@@ -87,7 +90,8 @@ export async function ensureQuranAssetsLoaded() {
         return response.text();
       })
       .then((rawText) => {
-        quranMushafData = parseQuranMushafAsset(rawText);
+        const isDev = typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
+        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev });
         return quranMushafData;
       })
       .catch((error) => {

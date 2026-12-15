@@ -429,13 +429,14 @@
       letter-spacing: 0.06em;
       color: var(--text-muted);
       background-color: var(--bg-hover);
-      background-image: repeating-linear-gradient(
-        -45deg,
-        transparent,
-        transparent 4px,
-        var(--border-hairline) 4px,
-        var(--border-hairline) 6px
-      );
+    }
+
+    .day-block-sleep-zone.is-sleep-morning {
+      border-right: 1px solid var(--border-mid);
+    }
+
+    .day-block-sleep-zone.is-sleep-night {
+      border-left: 1px solid var(--border-mid);
     }
 
     .day-block-seg {
@@ -618,6 +619,15 @@
     .routine-item:hover {
       border-color: var(--border-mid);
       box-shadow: var(--shadow-sm);
+    }
+
+    html.low-end-device .timeline-row:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight):hover,
+    html.android-webview .timeline-row:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight):hover {
+      box-shadow: none;
     }
 
     .timeline-row.is-flash-highlight {
@@ -849,8 +859,12 @@
     /* Sub-Blok Perbandingan Waktu Rencana vs Waktu Bergeser/Aktual (Gaya .sf-grid) */
     .routine-time-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
+    }
+
+    .routine-time-grid.is-single {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .rt-pill {

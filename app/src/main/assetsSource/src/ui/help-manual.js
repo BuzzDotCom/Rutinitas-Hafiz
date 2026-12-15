@@ -375,8 +375,8 @@ export const HELP_BOOKS = [
             items: [
               [['b', 'Tombol pindah halaman:'], ' ketuk ', ['b', '‹'], ' di sisi kiri bilah atas untuk maju ke halaman berikutnya (arah buka mushaf Arab), atau ketuk ', ['b', '›'], ' di sisi kanan untuk mundur ke halaman sebelumnya.'],
               [['b', 'Sisi Kanan / Kiri & Info Lokasi:'], ' baris atas menampilkan halaman, surah, dan ayat yang sedang dilihat; baris bawahnya menampilkan nomor Juz, sisi halaman pada mushaf cetak (', ['b', 'Kanan'], ' untuk halaman ganjil, ', ['b', 'Kiri'], ' untuk halaman genap), serta nama target yang sedang disorot.'],
-              [['b', 'Pencarian Cepat:'], ' ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1–604), memilih surah (1–114), atau mengetik pada kotak lompat cepat:'],
-              [['b', 'Contoh penulisan cepat:'], ' ketik ', ['b', '15'], ' (lompat ke ayat 15 pada surah saat ini), ', ['b', '19,1'], ' atau ', ['b', '2:255'], ' (lompat ke Surah dan Ayat tertentu), atau awali huruf ', ['b', 'h'], ' seperti ', ['b', 'h23'], ' (langsung membuka Halaman 23).']
+              [['b', 'Pencarian Cepat:'], ' ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1–604), memilih surah (1–114), ataupun mengetikkan Halaman / ayat yang ingin dituju.'],
+              [['b', 'Contoh penulisan:'], ' ketik ', ['b', '15'], ' (lompat ke ayat 15 pada surah saat ini), ', ['b', '19,1'], ' atau ', ['b', '2:255'], ' (lompat ke Surah dan Ayat tertentu).']
             ]
           }
         ]

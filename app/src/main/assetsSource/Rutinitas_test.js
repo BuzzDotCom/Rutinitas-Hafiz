@@ -12071,6 +12071,321 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   assert.strictEqual(listEl.style.transform, '');
 });
 
+test('83. [LOADING BAR, O(1) EDGE AYAH, LAZY PICKERS & FIT CACHE] On-Demand Fetch, Progress Bar, Fast Parse, Parity 604 Hal, Lazy Pop & Cache Invalidasi', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+
+  // 1. Option L1: quran-mushaf.json tidak di-fetch saat boot / idle / navigasi Home-Settings;
+  //    hanya di-fetch on-demand saat membuka Qur'an atau menekan tombol MULAI (subStepStartPill).
+  let fetchCalls = 0;
+  let resolvePendingFetch = null;
+  let rejectPendingFetch = null;
+  const hPending = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    fetchBehavior: (url) => {
+      if (String(url).includes('quran-mushaf.json')) {
+        fetchCalls += 1;
+        return new Promise((res, rej) => {
+          resolvePendingFetch = res;
+          rejectPendingFetch = rej;
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, async text() { return ''; } });
+    }
+  });
+
+  // Boot & flush timer idle > 1500ms + buka tab Settings -> 0 fetch & 0 opsi picker di boot
+  hPending.flushTimeouts(3000);
+  hPending.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  hPending.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(fetchCalls, 0);
+  assert.strictEqual(hPending.el('quranPagePicker').options.length, 0);
+  assert.strictEqual(hPending.el('quranSurahPicker').options.length, 0);
+  assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), true);
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
+
+  // Buka pembaca Al-Qur'an: fetch #1 dimulai, #quranLoadProgress tampil, #quranLoadMessage tetap tersembunyi,
+  // dan lazy picker terisi 604 halaman + 114 surah.
+  hPending.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  assert.strictEqual(fetchCalls, 1);
+  assert.strictEqual(hPending.el('quranReader').classList.contains('hidden'), false);
+  assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), false);
+  assert.strictEqual(hPending.el('quranLoadProgress').getAttribute('aria-hidden'), 'false');
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
+  assert.strictEqual(hPending.el('quranPagePicker').options.length, 604);
+  assert.strictEqual(hPending.el('quranSurahPicker').options.length, 114);
+
+  // Gagal fetch #1 -> #quranLoadProgress bersembunyi, #quranLoadMessage.is-error + tombol 'Coba lagi' tampil
+  rejectPendingFetch(new Error('Koneksi terputus'));
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), true);
+  assert.strictEqual(hPending.el('quranLoadProgress').getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), false);
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('is-error'), true);
+  const retryBtn = hPending.document.querySelector('.quran-retry-btn');
+  assert.ok(retryBtn && retryBtn.textContent === 'Coba lagi');
+
+  // Tekan 'Coba lagi': fetch #2 dimulai, #quranLoadProgress tampil kembali, #quranLoadMessage tersembunyi
+  retryBtn.click();
+  assert.strictEqual(fetchCalls, 2);
+  assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), false);
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
+
+  // Selesaikan fetch #2 -> #quranLoadProgress bersembunyi, #quranLoadMessage tetap tersembunyi, halaman ter-render
+  resolvePendingFetch({ ok: true, status: 200, async text() { return mushafJson; } });
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), true);
+  assert.strictEqual(hPending.el('quranLoadProgress').getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
+  assert.strictEqual(hPending.el('quranAyahList').querySelectorAll('.quran-ayah').length, 7);
+
+  // 1b. Ketuk kotak MULAI (subStepStartPill) pada harness segar memuat mushaf secara on-demand & menampilkan progress bar
+  let jumpFetchCalls = 0;
+  let resolveJumpFetch = null;
+  const hJump = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        priorJuzList: [2],
+        manzilCursor: { kind: 'page', value: 22 }
+      }
+    },
+    fetchBehavior: (url) => {
+      if (String(url).includes('quran-mushaf.json')) {
+        jumpFetchCalls += 1;
+        return new Promise((res) => { resolveJumpFetch = res; });
+      }
+      return Promise.resolve({ ok: false, status: 404, async text() { return ''; } });
+    }
+  });
+  hJump.flushTimeouts(3000);
+  assert.strictEqual(jumpFetchCalls, 0);
+  hJump.click('subStepStartPill');
+  assert.strictEqual(jumpFetchCalls, 1);
+  assert.strictEqual(hJump.el('quranLoadProgress').classList.contains('hidden'), false);
+  assert.strictEqual(hJump.el('quranLoadMessage').classList.contains('hidden'), true);
+  resolveJumpFetch({ ok: true, status: 200, async text() { return mushafJson; } });
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(hJump.el('quranLoadProgress').classList.contains('hidden'), true);
+  assert.strictEqual(hJump.el('quranPagePicker').value, '22');
+
+  // 2. Uji opsi parseQuranMushafAsset: strict default (true) vs fast bundled parse (strict: false)
+  const badWordPages = JSON.parse(mushafJson);
+  badWordPages.pages[0] = [{ n: 1, t: 'ayah', c: 0, w: [[999, 1, 'bad']] }];
+  const badWordJson = JSON.stringify(badWordPages);
+  assert.throws(() => hPending.ctx.parseQuranMushafAsset(badWordJson));
+  const fastParsed = hPending.ctx.parseQuranMushafAsset(badWordJson, { strict: false });
+  assert.strictEqual(fastParsed.pages.length, 604);
+  assert.throws(() => hPending.ctx.parseQuranMushafAsset(JSON.stringify({ pages: [] }), { strict: false }));
+  assert.throws(() => hPending.ctx.parseQuranMushafAsset('', { strict: false }));
+
+  // 3. Paritas O(1) getPageEdgeAyah vs getAyahsOnPage di seluruh 604 halaman (1..604) + clamping batas
+  for (let pg = 1; pg <= 604; pg += 1) {
+    const ayahs = hPending.ctx.getAyahsOnPage(pg);
+    assert.deepStrictEqual(hPending.ctx.getPageEdgeAyah(pg, 'start'), ayahs[0], `Mismatch start edge hal ${pg}`);
+    assert.deepStrictEqual(hPending.ctx.getPageEdgeAyah(pg, 'end'), ayahs[ayahs.length - 1], `Mismatch end edge hal ${pg}`);
+  }
+  assert.deepStrictEqual(hPending.ctx.getPageEdgeAyah(0, 'start'), { s: 1, a: 1 });
+  assert.deepStrictEqual(hPending.ctx.getPageEdgeAyah(999, 'end'), { s: 114, a: 6 });
+
+  // 4. Lazy picker population lewat openQuranSearchOverlay() & idempotensi
+  const hLazy = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  assert.strictEqual(hLazy.el('quranPagePicker').options.length, 0);
+  assert.strictEqual(hLazy.el('quranSurahPicker').options.length, 0);
+  hLazy.click('quranHeaderSearchBtn');
+  assert.strictEqual(hLazy.el('quranSearchOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(hLazy.el('quranPagePicker').options.length, 604);
+  assert.strictEqual(hLazy.el('quranSurahPicker').options.length, 114);
+  assert.strictEqual(hLazy.el('quranPagePicker').options[0].textContent, 'Hal. 1 · Al-Fatihah 1:1');
+  assert.strictEqual(hLazy.el('quranSurahPicker').options[113].textContent, '114. An-Nas');
+  hLazy.ctx.ensureQuranPickersPopulated();
+  assert.strictEqual(hLazy.el('quranPagePicker').options.length, 604);
+  assert.strictEqual(hLazy.el('quranSurahPicker').options.length, 114);
+
+  // 5. Cache fitQuranMushafLines(): konsistensi revisits, reuse #quranSwipePeek (0 reflow), & invalidasi saat resize
+  const hCache = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        priorJuzList: [1],
+        manzilCursor: { kind: 'page', value: 1 },
+        sabaqMode: 'one_page'
+      }
+    },
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  hCache.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+  hCache.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+
+  // Pindah ke Hal. 19 (full-page 15 baris) sebelum menyetel lebar scroll agar pengukuran awal Hal. 19 bisa diuji
+  hCache.click('quranHeaderSearchBtn');
+  hCache.pickCustomSelect('quranPagePicker', '19');
+  const scrollEl = hCache.el('quranReaderScroll');
+  scrollEl.clientWidth = 360;
+  scrollEl.clientHeight = 700;
+
+  let scrollWidthReads = 0;
+  const lineWidths = new Array(15).fill(360);
+  lineWidths[0] = 440;
+  const attachWidthSpy = () => {
+    const lines = hCache.el('quranAyahList').querySelectorAll('.quran-mushaf-line.is-ayah-line');
+    lines.forEach((lineEl, idx) => {
+      lineEl.clientWidth = 360;
+      Object.defineProperty(lineEl, 'scrollWidth', {
+        configurable: true,
+        get() {
+          scrollWidthReads += 1;
+          return lineWidths[idx] ?? 360;
+        }
+      });
+    });
+  };
+  attachWidthSpy();
+
+  hCache.ctx.fitQuranMushafLines();
+  assert.ok(scrollWidthReads > 0);
+  const firstBase = hCache.el('quranAyahList').style['--quran-mushaf-base'];
+  const firstFit = hCache.el('quranAyahList').style['--quran-mushaf-fit'];
+  assert.ok(Number(firstFit) < 0.64);
+
+  // Revisit & reuse pada #quranSwipePeek -> cache hit (0 pembacaan scrollWidth) & nilai CSS identik
+  scrollWidthReads = 0;
+  hCache.ctx.fitQuranMushafLines();
+  hCache.ctx.fitQuranMushafLines(hCache.el('quranSwipePeek'), 19);
+  assert.strictEqual(scrollWidthReads, 0);
+  assert.strictEqual(hCache.el('quranSwipePeek').style['--quran-mushaf-base'], firstBase);
+  assert.strictEqual(hCache.el('quranSwipePeek').style['--quran-mushaf-fit'], firstFit);
+
+  // Resize membatalkan cache & mengukur ulang
+  lineWidths[0] = 360;
+  scrollWidthReads = 0;
+  hCache.window.dispatchEvent({ type: 'resize' });
+  assert.ok(scrollWidthReads > 0);
+  assert.strictEqual(hCache.el('quranAyahList').style['--quran-mushaf-fit'], '0.64');
+
+  // Invalidasi saat quranReader sedang tertutup juga membersihkan cache
+  lineWidths[0] = 440;
+  hCache.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  hCache.window.dispatchEvent({ type: 'resize' });
+  scrollWidthReads = 0;
+  hCache.ctx.fitQuranMushafLines();
+  assert.ok(scrollWidthReads > 0);
+  assert.ok(Number(hCache.el('quranAyahList').style['--quran-mushaf-fit']) < 0.64);
+
+  // 6. syncQuranTargetPicker tidak membongkar <option> saat berpindah halaman dengan target sama,
+  //    dan #quranPagePicker trigger disinkronkan saat #quranSearchOverlay dibuka.
+  hCache.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  hCache.click('quranHeaderSearchBtn');
+  hCache.pickCustomSelect('quranPagePicker', '9'); // Di dalam slice Manzil Juz 1 (Hal. 1–10)
+  const firstTargetOptRef = hCache.el('quranTargetPicker').options[0];
+  hCache.click('quranNextPageBtn'); // Hal. 10 (masih dalam slice Manzil 1–10)
+  assert.strictEqual(hCache.el('quranTargetPicker').options[0], firstTargetOptRef);
+  assert.strictEqual(hCache.el('quranTargetPicker')._cselectTrigger.classList.contains('is-selected'), true);
+  hCache.click('quranNextPageBtn'); // Hal. 11 (di luar slice Manzil 1–10)
+  assert.strictEqual(hCache.el('quranTargetPicker').options[0], firstTargetOptRef);
+  assert.strictEqual(hCache.el('quranTargetPicker')._cselectTrigger.classList.contains('is-selected'), false);
+  hCache.click('quranHeaderSearchBtn');
+  assert.ok(hCache.el('quranPagePicker')._cselectTrigger.querySelector('.cselect-trigger-text').textContent.startsWith('Hal. 11 '));
+});
+
+test('84. [JADWAL PERF: IDLE PRE-WARM, FLAT SLEEP ZONE, TIME-GRID .is-single & FRAGMENT BATCH] Pre-Warm, CSS Optimizations & Render Tab Jadwal', () => {
+  // 1. Verifikasi aturan CSS anti-stall pada Rutinitas.html terkompilasi
+  const sleepZoneCss = htmlSource.match(/(?:^|\n)\s*\.day-block-sleep-zone\s*\{[\s\S]*?\}/);
+  assert.ok(sleepZoneCss, '.day-block-sleep-zone CSS harus ada');
+  assert.strictEqual(sleepZoneCss[0].includes('repeating-linear-gradient'), false);
+  assert.ok(/background-color:\s*var\(--bg-hover\)/i.test(sleepZoneCss[0]));
+  assert.ok(/\.day-block-sleep-zone\.is-sleep-morning\s*\{[^}]*border-right:/i.test(htmlSource));
+  assert.ok(/\.day-block-sleep-zone\.is-sleep-night\s*\{[^}]*border-left:/i.test(htmlSource));
+
+  const timeGridCss = htmlSource.match(/(?:^|\n)\s*\.routine-time-grid\s*\{[\s\S]*?\}/);
+  assert.ok(timeGridCss && /repeat\(2,\s*minmax\(0,\s*1fr\)\)/i.test(timeGridCss[0]));
+  assert.strictEqual(timeGridCss[0].includes('auto-fit'), false);
+  assert.ok(/\.routine-time-grid\.is-single\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/i.test(htmlSource));
+  assert.ok(/html\.low-end-device[\s\S]*?\.timeline-row[\s\S]*?html\.android-webview[\s\S]*?box-shadow:\s*none/i.test(htmlSource));
+
+  // 2. Idle pre-warm membangun #dayBlockTrack & #unifiedTimelineList setelah boot saat visible
+  const hPre = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  assert.strictEqual(hPre.el('dayBlockTrack').children.length, 0);
+  assert.strictEqual(hPre.el('unifiedTimelineList').children.length, 0);
+  hPre.flushTimeouts(500);
+  assert.ok(hPre.el('dayBlockTrack').children.length > 0);
+  assert.ok(hPre.el('unifiedTimelineList').children.length > 0);
+
+  // Guard: jika tab tidak visible, idle pre-warm no-op
+  const hHidden = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  hHidden.document.visibilityState = 'hidden';
+  hHidden.flushTimeouts(500);
+  assert.strictEqual(hHidden.el('dayBlockTrack').children.length, 0);
+  assert.strictEqual(hHidden.el('unifiedTimelineList').children.length, 0);
+
+  // Guard: jika pengguna sudah membuka tab Jadwal sebelum timer idle jalan, idle pre-warm no-op (tidak rebuild ulang DOM)
+  const hEarly = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  hEarly.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  const firstRowBeforeIdle = hEarly.el('unifiedTimelineList').children[0];
+  assert.ok(firstRowBeforeIdle);
+  hEarly.flushTimeouts(500);
+  assert.strictEqual(hEarly.el('unifiedTimelineList').children[0], firstRowBeforeIdle);
+
+  // 3. .routine-time-grid.is-single pada baris 1-pil & dihilangkan pada baris 2-pil (shifted/skipped/muted),
+  //    serta renderUnifiedScheduleTab() mereset/mengisi ulang #dayBlockTrack & #unifiedTimelineList secara bersih.
+  const hGrid = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        customRoutines: [
+          { id: 'on_time_blk', title: 'Tepat Waktu', anchor: { type: 'fixed', time: '09:00' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'strict_wall', title: 'Kuliah Ketat', anchor: { type: 'fixed', time: '14:00' }, windowMins: 60, durationMins: 60, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+          { id: 'shifted_blk', title: 'Bergeser Flex', anchor: { type: 'fixed', time: '14:15' }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+          { id: 'skipped_blk', title: 'Dilewati Sibuk', anchor: { type: 'fixed', time: '14:20' }, windowMins: 20, durationMins: 20, isFlexible: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [1], enabled: true },
+          { id: 'muted_blk', title: 'Nonaktif Uji', anchor: { type: 'fixed', time: '16:00' }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: false }
+        ]
+      }
+    }
+  });
+  hGrid.ctx.renderUnifiedScheduleTab();
+  const trackCount1 = hGrid.el('dayBlockTrack').children.length;
+  const listCount1 = hGrid.el('unifiedTimelineList').children.length;
+  assert.ok(trackCount1 > 0 && listCount1 >= 6);
+
+  // Panggil kedua kalinya untuk memastikan reset + repopulasi bersih tanpa duplikasi node
+  hGrid.ctx.renderUnifiedScheduleTab();
+  assert.strictEqual(hGrid.el('dayBlockTrack').children.length, trackCount1);
+  assert.strictEqual(hGrid.el('unifiedTimelineList').children.length, listCount1);
+
+  const sleepZones = hGrid.el('dayBlockTrack').children.filter((el) => el.classList.contains('day-block-sleep-zone'));
+  assert.strictEqual(sleepZones.length, 2);
+  assert.strictEqual(sleepZones[0].classList.contains('is-sleep-morning'), true);
+  assert.strictEqual(sleepZones[1].classList.contains('is-sleep-night'), true);
+
+  const rowById = (id) => hGrid.el('unifiedTimelineList').children.find((r) => r.dataset && r.dataset.blockId === id);
+
+  const onTimeGrid = rowById('on_time_blk').querySelector('.routine-time-grid');
+  assert.strictEqual(onTimeGrid.classList.contains('is-single'), true);
+  assert.strictEqual(onTimeGrid.querySelectorAll('.rt-pill').length, 1);
+
+  const gateGrid = rowById('presleep_gate').querySelector('.routine-time-grid');
+  assert.strictEqual(gateGrid.classList.contains('is-single'), true);
+  assert.strictEqual(gateGrid.querySelectorAll('.rt-pill').length, 1);
+
+  for (const twoPillId of ['shifted_blk', 'skipped_blk', 'muted_blk']) {
+    const grid = rowById(twoPillId).querySelector('.routine-time-grid');
+    assert.strictEqual(grid.classList.contains('is-single'), false, `${twoPillId} seharusnya tidak memakai .is-single`);
+    assert.strictEqual(grid.querySelectorAll('.rt-pill').length, 2, `${twoPillId} harus memiliki 2 .rt-pill`);
+  }
+});
+
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
   let seed = 0x5EED2026;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };

@@ -852,8 +852,12 @@
         <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
+      <div id="quranLoadProgress" class="quran-load-progress hidden" aria-hidden="true">
+        <div id="quranLoadProgressBar" class="quran-load-progress-bar"></div>
+      </div>
+
       <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an">
-        <div id="quranLoadMessage" class="quran-load-message" role="status">Memuat mushaf offline…</div>
+        <div id="quranLoadMessage" class="quran-load-message hidden" role="status"></div>
         <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman"></article>
         <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
       </div>

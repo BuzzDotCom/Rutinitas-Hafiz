@@ -9,7 +9,7 @@ import { getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom, quranReaderDom } from './dom-refs.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
-import { closeSettingsDrawer, closePriorJuzPopover, syncCompactSelects } from './settings-drawer.js';
+import { closeSettingsDrawer, closePriorJuzPopover } from './settings-drawer.js';
 
 
 export let quranCurrentPage = 1;
@@ -25,6 +25,57 @@ let quranSuppressScrollSyncUntilMs = 0;
 export let quranLastRenderKey = '';
 
 export let quranLastFitWidth = 0;
+
+let quranPickersPopulated = false;
+
+let lastTargetPickerKey = '';
+
+const quranFitCache = new Map();
+
+export function invalidateQuranFitCache() {
+  quranFitCache.clear();
+}
+
+export function ensureQuranPickersPopulated() {
+  if (quranPickersPopulated) return;
+  const pagePicker = quranReaderDom.pagePicker;
+  const surahPicker = quranReaderDom.surahPicker;
+  if (pagePicker && pagePicker.options.length === 0) {
+    const frag = document.createDocumentFragment();
+    for (let pg = 1; pg <= 604; pg += 1) {
+      const edge = getPageEdgeAyah(pg, 'start');
+      const option = document.createElement('option');
+      option.value = String(pg);
+      option.textContent = `Hal. ${pg} · ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
+      frag.appendChild(option);
+    }
+    pagePicker.appendChild(frag);
+  }
+  if (surahPicker && surahPicker.options.length === 0) {
+    const frag = document.createDocumentFragment();
+    SURAHS_114.forEach((surah) => {
+      const option = document.createElement('option');
+      option.value = String(surah.n);
+      option.textContent = `${surah.n}. ${surah.name}`;
+      frag.appendChild(option);
+    });
+    surahPicker.appendChild(frag);
+  }
+  quranPickersPopulated = Boolean(
+    (!pagePicker || pagePicker.options.length > 0)
+    && (!surahPicker || surahPicker.options.length > 0)
+  );
+  if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')
+      && typeof syncCustomSelectTriggers === 'function') {
+    syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+  }
+}
+
+function setQuranLoadProgressVisible(visible) {
+  if (!quranReaderDom.loadProgress) return;
+  quranReaderDom.loadProgress.classList.toggle('hidden', !visible);
+  quranReaderDom.loadProgress.setAttribute('aria-hidden', visible ? 'false' : 'true');
+}
 
 // [FIX-NAVBAR-SPAN-RELOAD] Simpan span terakhir yang dibuka dari Beranda hanya di memori sesi (bukan localStorage).
 // Kursor span di Beranda selalu reset ke 0 saat reload/cold boot; jika disimpan di localStorage,
@@ -495,49 +546,62 @@ export function syncQuranTargetPicker(isHighlighted = false) {
   const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
   const badge = (quranActiveHighlight && quranActiveHighlight.badge) ? quranActiveHighlight.badge : 'Target';
   const hasAnyOption = spans.length > 0 || otherSpans.length > 0;
-  sel.innerHTML = '';
-  const placeholder = document.createElement('option');
-  placeholder.value = '';
-  if (placeholder.dataset) placeholder.dataset.placeholder = '1';
-  else placeholder.setAttribute('data-placeholder', '1');
-  if (!hasAnyOption) {
-    placeholder.textContent = 'Belum ada rentang target aktif';
-    sel.appendChild(placeholder);
-    sel.value = '';
-    sel.disabled = true;
-  } else {
-    if (spans.length > 0) {
-      placeholder.textContent = spans.length > 1
-        ? `Loncat kepada target · ${badge} (${spans.length} bagian)`
-        : `Loncat kepada target · ${badge}`;
+  const spansKey = spans.map((sp) => sp.label).join('\x00');
+  const otherKey = otherSpans.map((sp) => `${sp.badge}\x01${sp.label}`).join('\x00');
+  const nextPickerKey = `${badge}\x02${spansKey}\x02${otherKey}`;
+
+  if (nextPickerKey !== lastTargetPickerKey || sel.options.length === 0) {
+    lastTargetPickerKey = nextPickerKey;
+    sel.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    if (placeholder.dataset) placeholder.dataset.placeholder = '1';
+    else placeholder.setAttribute('data-placeholder', '1');
+    if (!hasAnyOption) {
+      placeholder.textContent = 'Belum ada rentang target aktif';
+      sel.appendChild(placeholder);
+      sel.value = '';
+      sel.disabled = true;
     } else {
-      placeholder.textContent = 'Loncat kepada target hari ini';
+      if (spans.length > 0) {
+        placeholder.textContent = spans.length > 1
+          ? `Loncat kepada target · ${badge} (${spans.length} bagian)`
+          : `Loncat kepada target · ${badge}`;
+      } else {
+        placeholder.textContent = 'Loncat kepada target hari ini';
+      }
+      sel.appendChild(placeholder);
+      spans.forEach((sp, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        if (opt.dataset) opt.dataset.targetKind = 'active';
+        else opt.setAttribute('data-target-kind', 'active');
+        opt.textContent = otherSpans.length > 0
+          ? `${badge} (Disorot) · ${sp.label}`
+          : sp.label;
+        sel.appendChild(opt);
+      });
+      otherSpans.forEach((sp, idx) => {
+        const opt = document.createElement('option');
+        opt.value = `other_${idx}`;
+        if (opt.dataset) opt.dataset.targetKind = 'other';
+        else opt.setAttribute('data-target-kind', 'other');
+        opt.textContent = `${sp.badge} (Tidak disorot) · ${sp.label}`;
+        sel.appendChild(opt);
+      });
+      sel.value = '';
+      sel.disabled = false;
     }
-    sel.appendChild(placeholder);
-    spans.forEach((sp, idx) => {
-      const opt = document.createElement('option');
-      opt.value = String(idx);
-      if (opt.dataset) opt.dataset.targetKind = 'active';
-      else opt.setAttribute('data-target-kind', 'active');
-      opt.textContent = otherSpans.length > 0
-        ? `${badge} (Disorot) · ${sp.label}`
-        : sp.label;
-      sel.appendChild(opt);
-    });
-    otherSpans.forEach((sp, idx) => {
-      const opt = document.createElement('option');
-      opt.value = `other_${idx}`;
-      if (opt.dataset) opt.dataset.targetKind = 'other';
-      else opt.setAttribute('data-target-kind', 'other');
-      opt.textContent = `${sp.badge} (Tidak disorot) · ${sp.label}`;
-      sel.appendChild(opt);
-    });
+  } else if (sel.value !== '') {
     sel.value = '';
-    sel.disabled = false;
   }
+
   sel.classList.toggle('is-selected', Boolean(isHighlighted));
   if (sel._cselectTrigger) sel._cselectTrigger.classList.toggle('is-selected', Boolean(isHighlighted));
-  if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+  if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')
+      && typeof syncCustomSelectTriggers === 'function') {
+    syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+  }
 }
 
 export function setQuranCurrentRef(ref, persist = true) {
@@ -690,9 +754,18 @@ export function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = 
     return;
   }
 
+  const cacheKey = `${targetPage}|${availW}|${availH}|${isOpeningPage ? 1 : 0}`;
+  const cachedFit = quranFitCache.get(cacheKey);
+  if (cachedFit) {
+    list.style.setProperty('--quran-mushaf-base', cachedFit.base);
+    list.style.setProperty('--quran-mushaf-fit', cachedFit.fit);
+    return;
+  }
+
   const innerW = Math.max(0, availW - 6);
   const innerH = Math.max(0, availH - 6);
   const allLines = list.querySelectorAll('.quran-mushaf-line');
+  if (allLines.length === 0) return;
   const lineCount = allLines.length || 15;
   const surahCount = list.querySelectorAll('.quran-mushaf-line.is-surah-line').length;
   const textCount = Math.max(1, lineCount - surahCount);
@@ -707,7 +780,8 @@ export function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = 
     }
 
     const basePx = Number((targetPx / baseFit).toFixed(2));
-    list.style.setProperty('--quran-mushaf-base', `${basePx}px`);
+    const baseVal = `${basePx}px`;
+    list.style.setProperty('--quran-mushaf-base', baseVal);
     list.style.setProperty('--quran-mushaf-fit', String(baseFit));
 
     const measureLines = list.querySelectorAll('.quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line');
@@ -718,10 +792,12 @@ export function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = 
         minRatio = Math.min(minRatio, lineEl.clientWidth / lineEl.scrollWidth);
       }
     }
+    let fitVal = String(baseFit);
     if (minRatio < 0.995) {
-      const adjusted = Math.max(0.26, Number((baseFit * minRatio * 0.98).toFixed(3)));
-      list.style.setProperty('--quran-mushaf-fit', String(adjusted));
+      fitVal = String(Math.max(0.26, Number((baseFit * minRatio * 0.98).toFixed(3))));
+      list.style.setProperty('--quran-mushaf-fit', fitVal);
     }
+    quranFitCache.set(cacheKey, { base: baseVal, fit: fitVal });
     return;
   }
 
@@ -734,7 +810,8 @@ export function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = 
   }
 
   const basePx = Number((targetPx / baseFit).toFixed(2));
-  list.style.setProperty('--quran-mushaf-base', `${basePx}px`);
+  const baseVal = `${basePx}px`;
+  list.style.setProperty('--quran-mushaf-base', baseVal);
   list.style.setProperty('--quran-mushaf-fit', String(baseFit));
 
   const measureLines = list.querySelectorAll('.quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line');
@@ -769,10 +846,12 @@ export function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = 
     }
   }
 
+  let fitVal = String(baseFit);
   if (minRatio < 1) {
-    const adjusted = Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3)));
-    list.style.setProperty('--quran-mushaf-fit', String(adjusted));
+    fitVal = String(Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3))));
+    list.style.setProperty('--quran-mushaf-fit', fitVal);
   }
+  quranFitCache.set(cacheKey, { base: baseVal, fit: fitVal });
 }
 
 export function showQuranSearchFeedback(msg) {
@@ -785,11 +864,14 @@ export function showQuranSearchFeedback(msg) {
 export function openQuranSearchOverlay() {
   if (!quranReaderDom.searchOverlay) return;
   if (quranSwipeState.mode !== 'idle') resetQuranSwipeState();
+  ensureQuranPickersPopulated();
   showQuranSearchFeedback('');
   const hasHL = Boolean(quranReaderDom.targetPicker && quranReaderDom.targetPicker.classList.contains('is-selected'));
   syncQuranTargetPicker(hasHL);
-  syncCompactSelects();
   quranReaderDom.searchOverlay.classList.remove('hidden');
+  if (typeof syncCustomSelectTriggers === 'function') {
+    syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+  }
   if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.setAttribute('aria-expanded', 'true');
 }
 
@@ -907,6 +989,8 @@ function renderMushafLinesInto(containerEl, pg, lines, interactive = true) {
 export function renderQuranPage(page, focusRef = null) {
   if (!quranMushafData) return;
   resetQuranSwipeState();
+  ensureQuranPickersPopulated();
+  setQuranLoadProgressVisible(false);
   const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
   const lines = getMushafPageLines(pg);
   const pageAyahs = getAyahsOnPage(pg);
@@ -915,7 +999,10 @@ export function renderQuranPage(page, focusRef = null) {
 
   if (quranReaderDom.pagePicker) quranReaderDom.pagePicker.value = String(pg);
   if (quranReaderDom.surahPicker) quranReaderDom.surahPicker.value = String(pageAyahs[0].s);
-  if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers();
+  if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')
+      && typeof syncCustomSelectTriggers === 'function') {
+    syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+  }
 
   if (quranReaderDom.prevPage) quranReaderDom.prevPage.disabled = pg <= 1;
   if (quranReaderDom.nextPage) quranReaderDom.nextPage.disabled = pg >= 604;
@@ -981,6 +1068,7 @@ export async function openQuranReader(opts = {}) {
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
   closeQuranSearchOverlay();
   resetQuranSwipeState();
+  ensureQuranPickersPopulated();
   quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
   const prevTargetKey = quranPrefs.lastTargetKey || '';
   const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
@@ -1061,8 +1149,10 @@ export async function openQuranReader(opts = {}) {
   syncBottomNavPill();
 
   if (quranMushafData) {
+    setQuranLoadProgressVisible(false);
     if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function' && (typeof document.fonts.check !== 'function' || !document.fonts.check('30px "UthmanicHafs"'))) {
       document.fonts.load('30px "UthmanicHafs"').then(() => {
+        invalidateQuranFitCache();
         if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
       }).catch(() => {});
     }
@@ -1087,23 +1177,29 @@ export async function openQuranReader(opts = {}) {
   }
 
   quranLastRenderKey = '';
-  quranReaderDom.message.className = 'quran-load-message';
-  quranReaderDom.message.textContent = 'Memuat mushaf offline…';
+  setQuranLoadProgressVisible(true);
+  quranReaderDom.message.className = 'quran-load-message hidden';
+  quranReaderDom.message.textContent = '';
   while (quranReaderDom.ayahList.firstChild) quranReaderDom.ayahList.removeChild(quranReaderDom.ayahList.firstChild);
   try {
     if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
       document.fonts.load('30px "UthmanicHafs"').then(() => {
+        invalidateQuranFitCache();
         if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
       }).catch(() => {});
     }
     await ensureQuranAssetsLoaded();
+    setQuranLoadProgressVisible(false);
     quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
     const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
     const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
     if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
     else if (prevTargetKey !== loadedTargetKey) quranLastOpenedHomeSpanKey = '';
-    renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+    if (!quranReaderDom.root.classList.contains('hidden')) {
+      renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+    }
   } catch (error) {
+    setQuranLoadProgressVisible(false);
     quranLastRenderKey = '';
     quranReaderDom.message.className = 'quran-load-message is-error';
     quranReaderDom.message.textContent = error && error.message
@@ -1404,6 +1500,7 @@ export function bindQuranSwipeEvents() {
 
 export function closeQuranReader(opts = {}) {
   resetQuranSwipeState();
+  setQuranLoadProgressVisible(false);
   closeQuranSearchOverlay();
   quranReaderDom.root.classList.add('hidden');
   quranReaderDom.root.setAttribute('aria-hidden', 'true');

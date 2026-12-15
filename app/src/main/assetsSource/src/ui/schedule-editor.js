@@ -580,6 +580,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   if (trackEl) {
     trackEl.innerHTML = '';
+    const trackFrag = document.createDocumentFragment();
     // [TIMELINE-24H-2LANE] Sumbu penuh 24 jam (00:00..23:59) tanpa teks di dalam segmen agar tidak terpotong:
     // Jalur atas memuat seluruh aktivitas Hifz/Bacaan (termasuk kustom bertarget hafalan) & Evaluasi;
     // Jalur bawah memuat aktivitas kustom non-Hafalan dengan split-lane otomatis saat bentrok.
@@ -588,21 +589,21 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     const spanTotal = spanEnd - spanStart;
     const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes('04:30');
 
-    const addSleepZone = (startM, endM) => {
+    const addSleepZone = (startM, endM, edgeCls = '') => {
       const s = Math.max(spanStart, Math.min(spanEnd, startM));
       const e = Math.max(s, Math.min(spanEnd, endM));
       if (e <= s) return;
       const leftPct = ((s - spanStart) / spanTotal) * 100;
       const widthPct = ((e - s) / spanTotal) * 100;
       const zone = document.createElement('div');
-      zone.className = 'day-block-sleep-zone';
+      zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ''}`;
       zone.style.left = `${leftPct.toFixed(2)}%`;
       zone.style.width = `${widthPct.toFixed(2)}%`;
       zone.setAttribute('aria-label', 'Waktu Tidur');
-      trackEl.appendChild(zone);
+      trackFrag.appendChild(zone);
     };
-    addSleepZone(0, wakeMins);
-    addSleepZone(bounds.sleepStartMins, 1440);
+    addSleepZone(0, wakeMins, 'is-sleep-morning');
+    addSleepZone(bounds.sleepStartMins, 1440, 'is-sleep-night');
 
     const scrollToTimelineCard = (blockId) => {
       const timelineListEl = document.getElementById('unifiedTimelineList');
@@ -645,7 +646,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       }
       if (titleHint) seg.setAttribute('aria-label', titleHint);
       if (blockId) seg.addEventListener('click', () => scrollToTimelineCard(String(blockId)));
-      trackEl.appendChild(seg);
+      trackFrag.appendChild(seg);
       return seg;
     };
 
@@ -749,9 +750,10 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         const pin = document.createElement('div');
         pin.className = 'day-block-now-pin';
         pin.style.left = `${(((nowMins - spanStart) / spanTotal) * 100).toFixed(2)}%`;
-        trackEl.appendChild(pin);
+        trackFrag.appendChild(pin);
       }
     }
+    trackEl.appendChild(trackFrag);
   }
 
   const conflictBox = document.getElementById('unifiedConflictBox');
@@ -772,6 +774,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const listEl = document.getElementById('unifiedTimelineList');
   if (!listEl) return;
   listEl.innerHTML = '';
+  const listFrag = document.createDocumentFragment();
 
   const combinedItems = [
     ...dayActiveBlocks.map((b) => ({ kind: 'active', start: b.startMins, data: b })),
@@ -949,8 +952,8 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     row.appendChild(catRow);
 
     const timeGrid = document.createElement('div');
-    timeGrid.className = 'routine-time-grid';
     const showRightCompare = isTimeChanged || isSkip || isMuted;
+    timeGrid.className = `routine-time-grid${showRightCompare ? '' : ' is-single'}`;
 
     const leftClasses = ['rt-pill', 'is-intended'];
     if (showRightCompare) leftClasses.push('is-overridden');
@@ -1043,8 +1046,9 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       if (actions.children.length > 0) row.appendChild(actions);
     }
 
-    listEl.appendChild(row);
+    listFrag.appendChild(row);
   });
+  listEl.appendChild(listFrag);
 
   const selProf = document.getElementById('selRoutineProfile');
   const hintProf = document.getElementById('routineProfileHint');

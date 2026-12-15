@@ -30,6 +30,33 @@
       border-bottom: 1px solid var(--border-hairline);
     }
 
+    .quran-load-progress {
+      flex: 0 0 auto;
+      width: 100%;
+      height: 4px;
+      margin: 0.35rem 0 0.15rem;
+      border-radius: 9999px;
+      background-color: var(--border-hairline);
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .quran-load-progress-bar {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0.24);
+      will-change: transform;
+      animation: quranLoadSweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+    }
+
+    @keyframes quranLoadSweep {
+      0% { transform: scaleX(0.24); }
+      100% { transform: scaleX(0.96); }
+    }
+
     .quran-header-arrow-btn {
       width: 42px;
       height: 42px;
@@ -479,6 +506,11 @@
       box-shadow: none;
     }
 
+    html.low-end-device .quran-load-progress-bar {
+      will-change: auto;
+      animation-duration: 1.45s;
+    }
+
     @media (min-width: 900px) and (min-height: 600px) {
       .quran-ayah-list {
         max-width: min(100%, 820px);
@@ -503,6 +535,12 @@
     @media (prefers-reduced-motion: reduce) {
       .quran-reader *, .quran-reader *::before, .quran-reader *::after { scroll-behavior: auto !important; }
       .quran-ayah-list.is-swipe-animating { transition: none !important; }
+      .quran-load-progress-bar {
+        animation: none !important;
+        width: 100%;
+        transform: scaleX(0.65);
+        will-change: auto;
+      }
     }
 
     /* Aturan dasar Custom Select dipindahkan ke atas (sebelum .editor-cat-box) agar kaskade modifier berjalan benar. */

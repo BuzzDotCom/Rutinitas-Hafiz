@@ -333,9 +333,13 @@ export function getAyahsOnPage(page) {
 }
 
 export function getPageEdgeAyah(page, edge) {
-  const items = getAyahsOnPage(page);
-  if (items.length) return edge === 'end' ? items[items.length - 1] : items[0];
-  const nearest = SURAHS_114.reduce((best, surah) => surah.page <= page ? surah : best, SURAHS_114[0]);
+  const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+  const startCum = MUSHAF_PAGE_START_CUM[pg];
+  const endCum = MUSHAF_PAGE_START_CUM[pg + 1];
+  if (endCum > startCum) {
+    return getSurahAyahFromCumIndex(edge === 'end' ? endCum - 1 : startCum);
+  }
+  const nearest = SURAHS_114.reduce((best, surah) => surah.page <= pg ? surah : best, SURAHS_114[0]);
   return { s: nearest.n, a: edge === 'end' ? nearest.ayahs : 1 };
 }
 

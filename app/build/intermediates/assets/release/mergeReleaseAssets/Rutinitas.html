@@ -1576,7 +1576,7 @@
       color: var(--text-muted);
     }
 
-    /* Visualisasi Pita Aktivitas Harian (04:30 - 22:00) */
+    /* Visualisasi Linimasa Aktivitas Harian */
     .day-block-viz {
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
@@ -1637,13 +1637,14 @@
       letter-spacing: 0.06em;
       color: var(--text-muted);
       background-color: var(--bg-hover);
-      background-image: repeating-linear-gradient(
-        -45deg,
-        transparent,
-        transparent 4px,
-        var(--border-hairline) 4px,
-        var(--border-hairline) 6px
-      );
+    }
+
+    .day-block-sleep-zone.is-sleep-morning {
+      border-right: 1px solid var(--border-mid);
+    }
+
+    .day-block-sleep-zone.is-sleep-night {
+      border-left: 1px solid var(--border-mid);
     }
 
     .day-block-seg {
@@ -1826,6 +1827,15 @@
     .routine-item:hover {
       border-color: var(--border-mid);
       box-shadow: var(--shadow-sm);
+    }
+
+    html.low-end-device .timeline-row:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight):hover,
+    html.android-webview .timeline-row:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight):hover {
+      box-shadow: none;
     }
 
     .timeline-row.is-flash-highlight {
@@ -2057,8 +2067,12 @@
     /* Sub-Blok Perbandingan Waktu Rencana vs Waktu Bergeser/Aktual (Gaya .sf-grid) */
     .routine-time-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
+    }
+
+    .routine-time-grid.is-single {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .rt-pill {
@@ -3404,6 +3418,33 @@
       border-bottom: 1px solid var(--border-hairline);
     }
 
+    .quran-load-progress {
+      flex: 0 0 auto;
+      width: 100%;
+      height: 4px;
+      margin: 0.35rem 0 0.15rem;
+      border-radius: 9999px;
+      background-color: var(--border-hairline);
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .quran-load-progress-bar {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0.24);
+      will-change: transform;
+      animation: quranLoadSweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+    }
+
+    @keyframes quranLoadSweep {
+      0% { transform: scaleX(0.24); }
+      100% { transform: scaleX(0.96); }
+    }
+
     .quran-header-arrow-btn {
       width: 42px;
       height: 42px;
@@ -3616,6 +3657,7 @@
     }
 
     .quran-reader-scroll {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       overflow-x: hidden;
@@ -3625,6 +3667,20 @@
       padding: 0.15rem 0.1rem 0.2rem;
       scrollbar-width: thin;
       scrollbar-color: var(--border-mid) transparent;
+    }
+
+    .quran-swipe-peek {
+      position: absolute;
+      top: 0.15rem;
+      left: 0.1rem;
+      right: 0.1rem;
+      width: auto;
+      min-height: calc(100% - 0.35rem);
+      pointer-events: none;
+    }
+
+    .quran-ayah-list.is-swipe-animating {
+      transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .quran-reader .cselect-wrap { flex: 1 1 auto; width: 100%; }
@@ -3838,10 +3894,19 @@
       box-shadow: none;
     }
 
+    html.low-end-device .quran-load-progress-bar {
+      will-change: auto;
+      animation-duration: 1.45s;
+    }
+
     @media (min-width: 900px) and (min-height: 600px) {
       .quran-ayah-list {
         max-width: min(100%, 820px);
         margin: 0 auto;
+      }
+
+      .quran-swipe-peek {
+        max-width: min(calc(100% - 0.2rem), 820px);
       }
     }
 
@@ -3852,10 +3917,18 @@
       .settings-modal { padding-left: 0.9rem; padding-right: 0.9rem; }
       .drawer-scroll { padding-left: 0.4rem; padding-right: 0.4rem; }
       .quran-reader-scroll { padding-left: 0.05rem; padding-right: 0.05rem; }
+      .quran-swipe-peek { left: 0.05rem; right: 0.05rem; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .quran-reader *, .quran-reader *::before, .quran-reader *::after { scroll-behavior: auto !important; }
+      .quran-ayah-list.is-swipe-animating { transition: none !important; }
+      .quran-load-progress-bar {
+        animation: none !important;
+        width: 100%;
+        transform: scaleX(0.65);
+        will-change: auto;
+      }
     }
 
     /* Aturan dasar Custom Select dipindahkan ke atas (sebelum .editor-cat-box) agar kaskade modifier berjalan benar. */
@@ -4283,7 +4356,7 @@
             </div>
           </div>
 
-          <!-- Visualisasi Pita Aktivitas 04:30 - 22:00 -->
+          <!-- Visualisasi Linimasa Aktivitas -->
           <div class="day-block-viz">
             <div class="section-header-inline">
               <span id="vizDayLabel" class="input-row-label">AKTIVITAS HARI TERPILIH</span>
@@ -4641,8 +4714,11 @@
                 <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
               </div>
               <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="timerNotifPermissionHint" class="surface-setting-status hidden">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN NOTIFIKASI ALARM</button>
               <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
               <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
+              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
             </div>
 
             <div class="settings-section-block">
@@ -4917,9 +4993,14 @@
         <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
+      <div id="quranLoadProgress" class="quran-load-progress hidden" aria-hidden="true">
+        <div id="quranLoadProgressBar" class="quran-load-progress-bar"></div>
+      </div>
+
       <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an">
-        <div id="quranLoadMessage" class="quran-load-message" role="status">Memuat mushaf offline…</div>
+        <div id="quranLoadMessage" class="quran-load-message hidden" role="status"></div>
         <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman"></article>
+        <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
       </div>
     </div>
   </section>
@@ -4944,11 +5025,18 @@
         <select id="quranSurahPicker" class="dark-select quran-surah-select" aria-label="Pilih surah"></select>
       </div>
       <div class="quran-search-field">
-        <label for="quranJumpInput" class="input-row-label">Lompat ke ayat atau halaman</label>
-        <div class="quran-tools-row">
-          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" autocomplete="off" aria-label="Lompat ke ayat, surah dan ayat, atau halaman" placeholder="Ayat / Surah,ayat / h23">
-          <button id="quranJumpBtn" type="button" class="quran-reader-small-btn" aria-label="Buka lokasi">Buka</button>
-        </div>
+        <label for="quranPageJumpInput" class="input-row-label">Lompat ke halaman</label>
+        <form id="quranPageJumpForm" class="quran-tools-row" novalidate>
+          <input id="quranPageJumpInput" class="quran-jump-input" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="604" placeholder="1–604" aria-label="Lompat ke halaman">
+          <button id="quranPageJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka halaman">Buka</button>
+        </form>
+      </div>
+      <div class="quran-search-field">
+        <label for="quranJumpInput" class="input-row-label">Lompat ke Ayat</label>
+        <form id="quranJumpForm" class="quran-tools-row" novalidate>
+          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" enterkeyhint="go" autocomplete="off" aria-label="Lompat ke ayat atau surah dan ayat" placeholder="Ayat / Surah,ayat">
+          <button id="quranJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka ayat">Buka</button>
+        </form>
       </div>
       <p id="quranSearchFeedback" class="field-hint quran-search-feedback hidden" role="alert"></p>
       <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda">Kembali ke Beranda</button>
@@ -5220,9 +5308,13 @@
     return list;
   }
   function getPageEdgeAyah(page, edge) {
-    const items = getAyahsOnPage(page);
-    if (items.length) return edge === "end" ? items[items.length - 1] : items[0];
-    const nearest = SURAHS_114.reduce((best, surah) => surah.page <= page ? surah : best, SURAHS_114[0]);
+    const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+    const startCum = MUSHAF_PAGE_START_CUM[pg];
+    const endCum = MUSHAF_PAGE_START_CUM[pg + 1];
+    if (endCum > startCum) {
+      return getSurahAyahFromCumIndex(edge === "end" ? endCum - 1 : startCum);
+    }
+    const nearest = SURAHS_114.reduce((best, surah) => surah.page <= pg ? surah : best, SURAHS_114[0]);
     return { s: nearest.n, a: edge === "end" ? nearest.ayahs : 1 };
   }
   function getJuzNumberForPage(pg) {
@@ -6028,7 +6120,8 @@
     const lines = quranMushafData.pages[pg - 1];
     return Array.isArray(lines) && lines.length ? lines : null;
   }
-  function parseQuranMushafAsset(rawText) {
+  function parseQuranMushafAsset(rawText, options) {
+    const strict = !options || options.strict !== false;
     if (typeof rawText !== "string" || !rawText) throw new Error("Data mushaf offline kosong.");
     const cleanText = rawText.charCodeAt(0) === 65279 ? rawText.slice(1) : rawText;
     let parsed;
@@ -6040,37 +6133,39 @@
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.pages) || parsed.pages.length !== 604) {
       throw new Error("Jumlah halaman mushaf tidak sesuai metadata (harus 604).");
     }
-    for (let p = 0; p < 604; p += 1) {
-      const lines = parsed.pages[p];
-      if (!Array.isArray(lines) || !lines.length) {
-        throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
-      }
-      for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i];
-        if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
-          throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
+    if (strict) {
+      for (let p = 0; p < 604; p += 1) {
+        const lines = parsed.pages[p];
+        if (!Array.isArray(lines) || !lines.length) {
+          throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
         }
-        if (line.t === "surah_name") {
-          const s = Number(line.s);
-          if (!Number.isInteger(s) || s < 1 || s > 114) {
-            throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i];
+          if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
+            throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
           }
-        } else if (line.t === "basmallah") {
-        } else if (line.t === "ayah") {
-          if (!Array.isArray(line.w) || !line.w.length) {
-            throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
-          }
-          for (let k = 0; k < line.w.length; k += 1) {
-            const word = line.w[k];
-            const s = Array.isArray(word) ? Number(word[0]) : 0;
-            const a = Array.isArray(word) ? Number(word[1]) : 0;
-            const txt = Array.isArray(word) ? word[2] : "";
-            if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== "string" || !txt) {
-              throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+          if (line.t === "surah_name") {
+            const s = Number(line.s);
+            if (!Number.isInteger(s) || s < 1 || s > 114) {
+              throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
             }
+          } else if (line.t === "basmallah") {
+          } else if (line.t === "ayah") {
+            if (!Array.isArray(line.w) || !line.w.length) {
+              throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
+            }
+            for (let k = 0; k < line.w.length; k += 1) {
+              const word = line.w[k];
+              const s = Array.isArray(word) ? Number(word[0]) : 0;
+              const a = Array.isArray(word) ? Number(word[1]) : 0;
+              const txt = Array.isArray(word) ? word[2] : "";
+              if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== "string" || !txt) {
+                throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+              }
+            }
+          } else {
+            throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
           }
-        } else {
-          throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
         }
       }
     }
@@ -6091,7 +6186,8 @@
         if (!response.ok) throw new Error(`Mushaf offline gagal dibuka (${response.status}).`);
         return response.text();
       }).then((rawText) => {
-        quranMushafData = parseQuranMushafAsset(rawText);
+        const isDev = Boolean(true);
+        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev });
         return quranMushafData;
       }).catch((error) => {
         quranLoadPromise = null;
@@ -7611,7 +7707,7 @@
       STATE_FIELDS = {
         schemaVersion: { type: "literal", value: SCHEMA_VERSION, default: SCHEMA_VERSION },
         hifzEnabled: { type: "boolean", default: false },
-        hifzPhase: { type: "enum", values: [3, 4], default: 3 },
+        hifzPhase: { type: "enum", values: ["low", "high"], default: "low" },
         phaseDay: { type: "int", min: 1, max: 9999, default: 1 },
         sabaqMode: TARGET_CONFIG_SCHEMA.fields.sabaqMode,
         targetRange: TARGET_RANGE_SCHEMA,
@@ -10766,8 +10862,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       refState.priorJuzList || []
     );
     const fullMushafTarget = tr.startPage === 1 && tr.endPage === 604;
-    if (moreThanSevenJuz || fullMushafTarget && Number(sabaqDesc.approxPage) > 141) return 4;
-    return 3;
+    if (moreThanSevenJuz || fullMushafTarget && Number(sabaqDesc.approxPage) > 141) return "high";
+    return "low";
   }
   function getActiveLVPace(state) {
     return state && state.lvMaghribEnabled && Number(state.lvPace) === 20 ? 20 : 10;
@@ -11019,17 +11115,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const isFullJuz = firstPg === startPg && lastPg >= endPg && !hasGap && jPartials.length === 0;
         const hasEarlierPartial = jPartials.some((ps) => ps.page < firstPg);
         const hasLaterPartial = jPartials.some((ps) => ps.page > lastPg);
-        let startLabel = formatPhase4PageEdgeAyah(firstPg, "start", jObj);
+        let startLabel = formatHighVolumePageEdgeAyah(firstPg, "start", jObj);
         if (hasEarlierPartial) {
           const firstPs = jPartials[0];
           const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
-          startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatPhase4AyahRef(firstRef.s, firstRef.a);
+          startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatHighVolumeAyahRef(firstRef.s, firstRef.a);
         }
-        let endLabel = formatPhase4PageEdgeAyah(lastPg, "end", jObj);
+        let endLabel = formatHighVolumePageEdgeAyah(lastPg, "end", jObj);
         if (hasLaterPartial) {
           const lastPs = jPartials[jPartials.length - 1];
           const lastRef = lastPs.to || getBoundaryRefForPageLine(lastPs.page, getPartialEndLine(lastPs), false);
-          endLabel = lastPs.page === endPg && getPartialEndLine(lastPs) >= getPageLineBounds(endPg).totalLines ? jObj.end : formatPhase4AyahRef(lastRef.s, lastRef.a);
+          endLabel = lastPs.page === endPg && getPartialEndLine(lastPs) >= getPageLineBounds(endPg).totalLines ? jObj.end : formatHighVolumeAyahRef(lastRef.s, lastRef.a);
         }
         roster.push({
           juz: jObj.juz,
@@ -11046,7 +11142,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const firstPs = jPartials[0];
         const lastPs = jPartials[jPartials.length - 1];
         const firstRef = firstPs.from || getBoundaryRefForPageLine(firstPs.page, getPartialStartLine(firstPs), true);
-        const startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatPhase4AyahRef(firstRef.s, firstRef.a);
+        const startLabel = firstPs.page === startPg && getPartialStartLine(firstPs) <= getPageLineBounds(startPg).firstAyahLine ? jObj.start : formatHighVolumeAyahRef(firstRef.s, firstRef.a);
         roster.push({
           juz: jObj.juz,
           pages: Array.from(new Set(jPartials.map((ps) => ps.page))).join(" & "),
@@ -11063,19 +11159,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return roster.sort((a, b) => a.juz - b.juz);
   }
-  function formatPhase4AyahRef(surahNum, ayahNum) {
+  function formatHighVolumeAyahRef(surahNum, ayahNum) {
     return `${getSurahByNumber(surahNum).name} ${surahNum}:${ayahNum}`;
   }
-  function formatPhase4PageEdgeAyah(pg, edge, juzObj) {
+  function formatHighVolumePageEdgeAyah(pg, edge, juzObj) {
     if (juzObj) {
       const [jStartPg, jEndPg] = String(juzObj.pages || "").split("\u2013").map(Number);
       if (edge === "start" && pg === jStartPg && juzObj.start) return juzObj.start;
       if (edge === "end" && pg === jEndPg && juzObj.end) return juzObj.end;
     }
     const ref = getPageEdgeAyah(pg, edge);
-    return formatPhase4AyahRef(ref.s, ref.a);
+    return formatHighVolumeAyahRef(ref.s, ref.a);
   }
-  function formatPhase4PagesAndPartialsAyahRange(pages, partials, juzObj) {
+  function formatHighVolumePagesAndPartialsAyahRange(pages, partials, juzObj) {
     const sortedPages = Array.from(new Set((pages || []).map(Number).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b);
     const runs = [];
     sortedPages.forEach((pg) => {
@@ -11089,8 +11185,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     const entries = [];
     runs.forEach(([rStart, rEnd]) => {
-      const startTxt = formatPhase4PageEdgeAyah(rStart, "start", juzObj);
-      const endTxt = formatPhase4PageEdgeAyah(rEnd, "end", juzObj);
+      const startTxt = formatHighVolumePageEdgeAyah(rStart, "start", juzObj);
+      const endTxt = formatHighVolumePageEdgeAyah(rEnd, "end", juzObj);
       entries.push({
         page: rStart,
         line: 1,
@@ -11172,7 +11268,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     };
     const ayahText = (j2) => {
       const jObj = QURAN_30_JUZ[j2.juz - 1] || j2;
-      return formatPhase4PagesAndPartialsAyahRange(
+      return formatHighVolumePagesAndPartialsAyahRange(
         isOnlyPartialPages(j2) ? [] : getFullPagesOf(j2),
         getPartialsOf(j2),
         jObj
@@ -11240,8 +11336,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const dawnSpans3 = buildLineGroupSpans([], lead);
           const magSpans3 = buildLineGroupSpans([p], []);
           return {
-            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
-            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
+            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dList}`, pages: `Halaman ${dList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], lead, jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([], lead), ...getPagesAndPartialsHighlight([], lead) },
+            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) }
           };
         }
         if (trail.length && !lead.length) {
@@ -11249,8 +11345,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const dawnSpans3 = buildLineGroupSpans([p], []);
           const magSpans3 = buildLineGroupSpans([], trail);
           return {
-            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
-            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+            dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${p}`, pages: `Halaman ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], [], jObjSingle), partialCue: "", startText: dawnSpans3[0].startText, startSub: dawnSpans3[0].startSub, finishText: dawnSpans3[0].finishText, finishSub: dawnSpans3[0].finishSub, spans: dawnSpans3, cumRanges: getPagesAndPartialsCumRanges([p], []), ...getPagesAndPartialsHighlight([p], []) },
+            maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${mList}`, pages: `Halaman ${mList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans3[0].startText, startSub: magSpans3[0].startSub, finishText: magSpans3[0].finishText, finishSub: magSpans3[0].finishSub, spans: magSpans3, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
           };
         }
         const leadList = lead.map((x) => x.page).join(" & ");
@@ -11258,8 +11354,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const dawnSpans2 = buildLineGroupSpans([p], lead);
         const magSpans2 = buildLineGroupSpans([], trail);
         return {
-          dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: "", startText: dawnSpans2[0].startText, startSub: dawnSpans2[0].startSub, finishText: dawnSpans2[0].finishText, finishSub: dawnSpans2[0].finishSub, spans: dawnSpans2, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
-          maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatPhase4PagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans2[0].startText, startSub: magSpans2[0].startSub, finishText: magSpans2[0].finishText, finishSub: magSpans2[0].finishSub, spans: magSpans2, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
+          dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${leadList} + ${p}`, pages: `Halaman ${leadList} + ${p}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([p], lead, jObjSingle), partialCue: "", startText: dawnSpans2[0].startText, startSub: dawnSpans2[0].startSub, finishText: dawnSpans2[0].finishText, finishSub: dawnSpans2[0].finishSub, spans: dawnSpans2, cumRanges: getPagesAndPartialsCumRanges([p], lead), ...getPagesAndPartialsHighlight([p], lead) },
+          maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${trailList}`, pages: `Halaman ${trailList}`, ayahRange: formatHighVolumePagesAndPartialsAyahRange([], trail, jObjSingle), partialCue: "", startText: magSpans2[0].startText, startSub: magSpans2[0].startSub, finishText: magSpans2[0].finishText, finishSub: magSpans2[0].finishSub, spans: magSpans2, cumRanges: getPagesAndPartialsCumRanges([], trail), ...getPagesAndPartialsHighlight([], trail) }
         };
       }
       const splitAt = Math.ceil(fullPages.length / 2);
@@ -11282,8 +11378,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const dawnSpans = buildLineGroupSpans(dawnPages, dawnPs);
       const magSpans = buildLineGroupSpans(magPages, magPs);
       const jObjSplit = QURAN_30_JUZ[j2.juz - 1] || j2;
-      const dawnAyah = formatPhase4PagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
-      const magAyah = formatPhase4PagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
+      const dawnAyah = formatHighVolumePagesAndPartialsAyahRange(dawnPages, dawnPs, jObjSplit);
+      const magAyah = formatHighVolumePagesAndPartialsAyahRange(magPages, magPs, jObjSplit);
       return {
         dawnPart: { label: `Juz ${j2.juz} \xB7 halaman ${dawnRun}${dawnTail}`, pages: `Halaman ${dawnRun}${dawnTail}`, ayahRange: dawnAyah, partialCue: "", startText: dawnSpans[0].startText, startSub: dawnSpans[0].startSub, finishText: dawnSpans[0].finishText, finishSub: dawnSpans[0].finishSub, spans: dawnSpans, cumRanges: getPagesAndPartialsCumRanges(dawnPages, dawnPs), ...getPagesAndPartialsHighlight(dawnPages, dawnPs) },
         maghribPart: { label: `Juz ${j2.juz} \xB7 halaman ${magRun}${magTail}`, pages: `Halaman ${magRun}${magTail}`, ayahRange: magAyah, partialCue: "", startText: magSpans[0].startText, startSub: magSpans[0].startSub, finishText: magSpans[0].finishText, finishSub: magSpans[0].finishSub, spans: magSpans, cumRanges: getPagesAndPartialsCumRanges(magPages, magPs), ...getPagesAndPartialsHighlight(magPages, magPs) }
@@ -11396,7 +11492,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function normalizeManzilCursor(state) {
     if (!state) return null;
     const phase = resolveAutoHifzPhase(state);
-    if (phase === 4) {
+    if (phase === "high") {
       const ctx = getHVContext(state);
       const roster = getHighVolumeMemorizedJuzList(ctx.fullPages, ctx.partial, ctx.priorList, ctx.targetRange);
       if (!roster.length) return null;
@@ -11428,7 +11524,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     return Number(state && state.HighVolumeJuzPerDay) === 2 ? 2 : 1;
   }
   function hvHasMaghribManzil(state) {
-    return resolveAutoHifzPhase(state) === 4 && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
+    return resolveAutoHifzPhase(state) === "high" && (hvPace(state) === 2 || Boolean(state && state.HighVolumeMaghribOn));
   }
   function getReadingDurationMins(state) {
     const raw = Number(state && state.readingDurationMins);
@@ -11450,7 +11546,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return DEFAULT_HIFZ_WINDOW_MINS;
   }
-  function getDawnHifzStepDurations(state, phase = 3, hasMaghrib = false, skipSabaq = false) {
+  function getDawnHifzStepDurations(state, phase = "low", hasMaghrib = false, skipSabaq = false) {
     const ref = state || {};
     if (!ref.hifzEnabled) {
       const readMins = getReadingDurationMins(ref);
@@ -11462,7 +11558,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     let s;
     let b;
     if (autoSubsteps) {
-      if (phase === 4) {
+      if (phase === "high") {
         m = hasMaghrib ? 40 : 45;
         s = 20;
         b = hasMaghrib ? 30 : 25;
@@ -11481,7 +11577,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       return { manzilMins: m, sabqiMins: s, sabaqMins: b, windowMins: totalWindow, baseSabaqMins: b };
     }
     if (autoSubsteps && autoWindow) {
-      if (phase === 4 && !hasMaghrib) {
+      if (phase === "high" && !hasMaghrib) {
         return { manzilMins: 55, sabqiMins: 35, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
       }
       return { manzilMins: 45, sabqiMins: 45, sabaqMins: 0, windowMins: 90, baseSabaqMins: b };
@@ -11552,7 +11648,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const sabaqHl2 = getSabaqHighlight(frontier);
       const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(" ");
       return {
-        phase: 3,
+        phase: "low",
         isReadingOnly: true,
         windowStart: dawnWin.windowStart,
         windowEnd: dawnWin.windowEnd,
@@ -11592,7 +11688,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const sabqiInfo = getSabqiRangeSummary(refState, frontier.targetRange, frontier);
     const sabqiSpans = sabqiInfo.spans || [];
     const sunAuditOnly = isSunday && !frontier.sundayNewSabaq;
-    if (p === 3) {
+    if (p === "low") {
       const lvCtx = getLVManzilContext(refState);
       const lvMagOn = Boolean(refState.lvMaghribEnabled);
       const lvPace = getActiveLVPace(refState);
@@ -11688,9 +11784,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       let stelvFinish2 = sabaqDesc.finishText;
       let stelvFinishSub2 = sabaqDesc.finishSub;
       let stelvSpans2 = sabaqSingleSpan;
-      const previewDur3 = getDawnHifzStepDurations(refState, 3, false, isFrozen);
-      const paceWarn3 = getSabaqPaceWarning(frontier, previewDur3.baseSabaqMins).trim();
-      let stelvCue2 = [sabaqDesc.cue, paceWarn3].filter(Boolean).join(" ");
+      const previewDurLow = getDawnHifzStepDurations(refState, "low", false, isFrozen);
+      const paceWarnLow = getSabaqPaceWarning(frontier, previewDurLow.baseSabaqMins).trim();
+      let stelvCue2 = [sabaqDesc.cue, paceWarnLow].filter(Boolean).join(" ");
       let stelvCumRanges2 = sabaqCumRanges2;
       let stelvLineRanges2 = sabaqHl2.lineRanges;
       let stelvAyahCumRanges2 = sabaqHl2.ayahCumRanges;
@@ -11731,10 +11827,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
       const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
       const totalSteps = skipStelv2 ? 2 : 3;
-      const dur3 = getDawnHifzStepDurations(refState, 3, false, skipStelv2);
-      const mDur = dur3.manzilMins;
-      const sDur2 = dur3.sabqiMins;
-      const bDur = dur3.sabaqMins;
+      const durLow = getDawnHifzStepDurations(refState, "low", false, skipStelv2);
+      const mDur = durLow.manzilMins;
+      const sDur2 = durLow.sabqiMins;
+      const bDur = durLow.sabaqMins;
       const manzilStepLabel = slice.poolSize === 0 ? unlistedPartials.length > 0 ? `1. MANZIL (${unlistedPartials.length} HALAMAN PARSIAL)` : "1. MANZIL (BELUM ADA)" : maghribPart ? `1. MANZIL (${dawnPageCount} HALAMAN \xB7 SUBUH)` : slice.count < lvPace ? `1. MANZIL (${slice.count} HALAMAN)` : `1. MANZIL (${lvPace} HALAMAN/HARI)`;
       const steps2 = [
         {
@@ -11787,7 +11883,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           ayahCumRanges: stelvAyahCumRanges2
         });
       }
-      return { phase: 3, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort: targetShort2, targetStart: rxTargetStart2, targetStartSub: rxTargetStartSub2, targetFinish: rxTargetFinish2, targetFinishSub: rxTargetFinishSub2, targetSpans: rxTargetSpans2, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps: steps2 };
+      return { phase: "low", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort: targetShort2, targetStart: rxTargetStart2, targetStartSub: rxTargetStartSub2, targetFinish: rxTargetFinish2, targetFinishSub: rxTargetFinishSub2, targetSpans: rxTargetSpans2, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps: steps2 };
     }
     const pace = hvPace(refState);
     const hvc = getHVContext(refState);
@@ -11804,9 +11900,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     let stelvFinish = sabaqDesc.finishText;
     let stelvFinishSub = sabaqDesc.finishSub;
     let stelvSpans = sabaqSingleSpan;
-    const dur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, isFrozen);
-    const paceWarn4 = getSabaqPaceWarning(frontier, dur4.baseSabaqMins).trim();
-    let stelvCue = [sabaqDesc.cue, paceWarn4].filter(Boolean).join(" ");
+    const durHigh = getDawnHifzStepDurations(refState, "high", hasMaghrib, isFrozen);
+    const paceWarnHigh = getSabaqPaceWarning(frontier, durHigh.baseSabaqMins).trim();
+    let stelvCue = [sabaqDesc.cue, paceWarnHigh].filter(Boolean).join(" ");
     let stelvCumRanges = sabaqCumRanges;
     let stelvLineRanges = sabaqHl.lineRanges;
     let stelvAyahCumRanges = sabaqHl.ayahCumRanges;
@@ -11846,10 +11942,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     } else {
       targetShort = hv.count > 0 ? `${sabaqDesc.unitShort} + Manzil ${hv.juzLabel}` : sabaqDesc.unitShort;
     }
-    const stepDur4 = getDawnHifzStepDurations(refState, 4, hasMaghrib, skipStelv);
-    const m1Dur = stepDur4.manzilMins;
-    const sDur = stepDur4.sabqiMins;
-    const sabaqDur = stepDur4.sabaqMins;
+    const stepDurHigh = getDawnHifzStepDurations(refState, "high", hasMaghrib, skipStelv);
+    const m1Dur = stepDurHigh.manzilMins;
+    const sDur = stepDurHigh.sabqiMins;
+    const sabaqDur = stepDurHigh.sabaqMins;
     const manzilStepTarget = hasMaghrib ? formatManzilReadingTarget(hv.dawnPart.label, hv.dawnPart.pages, hv.dawnPart.ayahRange) : formatManzilReadingTarget(hv.juzLabel, hv.pagesLabel, hv.ayahRange);
     const manzilSpans = hv.count === 0 ? [] : hasMaghrib ? hv.dawnPart.spans || [] : hv.spans || [];
     const manzilStepStart = manzilSpans.length ? manzilSpans[0].startText : null;
@@ -11913,7 +12009,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         ayahCumRanges: stelvAyahCumRanges
       });
     }
-    return { phase: 4, windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
+    return { phase: "high", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
   }
   function formatManzilTargetHeader(label, pages) {
     const rawLabel = String(label || "").trim().replace(/\s+/gu, " ");
@@ -12155,8 +12251,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const skippedBlocks = [];
     const deferredBlocks = [];
     let maghribBlock = null;
-    if (isHifzActive && (activePhase === 3 || activePhase === 4) && hifz.maghribPart) {
-      const magBlockId = activePhase === 4 ? "hv_maghrib_manzil" : "lv_maghrib_manzil";
+    if (isHifzActive && hifz.maghribPart) {
+      const magBlockId = activePhase === "high" ? "hv_maghrib_manzil" : "lv_maghrib_manzil";
       const magStartMins = magWin.startMins;
       const magDur = magWin.durationMins;
       maghribBlock = {
@@ -12964,9 +13060,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       priorJuzList: Array.isArray(state.priorJuzList) ? [...state.priorJuzList] : []
     };
     const prevPhase = resolveAutoHifzPhase(next);
-    const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
-    const prevHV = prevPhase === 4 ? getHVContext(next) : null;
-    const hadHVRosterBefore = prevPhase === 4 && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
+    const hadLVPoolBefore = prevPhase === "low" && getLVManzilContext(next).pool.length > 0;
+    const prevHV = prevPhase === "high" ? getHVContext(next) : null;
+    const hadHVRosterBefore = prevPhase === "high" && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
     const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
     const mStatus = getDailyManzilStatus(next, dateObj);
     const dawnCompleted = Array.isArray(next.completedBlocksToday) && next.completedBlocksToday.includes("primary_hifz");
@@ -12981,8 +13077,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     next.hifzPhase = resolveAutoHifzPhase(next);
     if (!mStatus.manzilNotPassed) {
       next.phaseDay += 1;
-      if (next.hifzPhase === 4) {
-        if (prevPhase === 3 || !hadHVRosterBefore) {
+      if (next.hifzPhase === "high") {
+        if (prevPhase === "low" || !hadHVRosterBefore) {
           next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
         } else {
           next.manzilCursor = advanceHighVolumeManzilCursor(next);
@@ -12999,9 +13095,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
         next.manzilCursor = advanceLowVolumeManzilCursor(next);
       }
-    } else if (next.hifzPhase === 4 && (prevPhase === 3 || !hadHVRosterBefore)) {
+    } else if (next.hifzPhase === "high" && (prevPhase === "low" || !hadHVRosterBefore)) {
       next.manzilCursor = normalizeManzilCursor({ ...next, manzilCursor: null });
-    } else if (next.hifzPhase === 3 && !hadLVPoolBefore) {
+    } else if (next.hifzPhase === "low" && !hadLVPoolBefore) {
       const lvCtx = getLVManzilContext(next);
       const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), getActiveLVPace(next));
       next.manzilCursor = aligned ? { kind: "page", value: aligned } : null;
@@ -13107,8 +13203,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     return nextTimers;
   }
   function computeNextDayManzilCursor(next, prevPhase, hadLVPoolBefore, hadHVRosterBefore, autoGraduatedJuz) {
-    if (next.hifzPhase === 4) {
-      if (prevPhase === 3 || !hadHVRosterBefore) {
+    if (next.hifzPhase === "high") {
+      if (prevPhase === "low" || !hadHVRosterBefore) {
         return normalizeManzilCursor({ ...next, manzilCursor: null });
       }
       return advanceHighVolumeManzilCursor(next);
@@ -13365,9 +13461,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if ((effectiveDecision === "passed" || effectiveDecision === "sabaq_repeat") && (mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || next.sabaqFrozen)) {
       effectiveDecision = "stopped_done";
     }
-    const hadLVPoolBefore = prevPhase === 3 && getLVManzilContext(next).pool.length > 0;
-    const prevHV = prevPhase === 4 ? getHVContext(next) : null;
-    const hadHVRosterBefore = prevPhase === 4 && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
+    const hadLVPoolBefore = prevPhase === "low" && getLVManzilContext(next).pool.length > 0;
+    const prevHV = prevPhase === "high" ? getHVContext(next) : null;
+    const hadHVRosterBefore = prevPhase === "high" && getHighVolumeMemorizedJuzList(prevHV.fullPages, prevHV.partial, prevHV.priorList, prevHV.targetRange).length > 0;
     const prevSabqiCount = getSabqiUnits(next, next.targetRange).length;
     if (effectiveDecision === "passed") {
       next.gateResultToday = "passed";
@@ -13653,7 +13749,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       readingCursor: nextReadingCursor,
       memorizedUnits: nextMemorizedUnits
     });
-    if (next.hifzPhase === 3) {
+    if (next.hifzPhase === "low") {
       const lvCtx = getLVManzilContext(next);
       const pace = getActiveLVPace(next);
       const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), pace);
@@ -13667,7 +13763,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const p = resolveAutoHifzPhase(state);
     if (action.mode === "shift") {
       const delta = Number(action.delta) || 0;
-      if (p === 3) {
+      if (p === "low") {
         const nextCursor2 = shiftLowVolumeManzilCursor(state, delta);
         const nextWithCursor = { ...state, manzilCursor: nextCursor2 };
         const lvCtx = getLVManzilContext(nextWithCursor);
@@ -13698,7 +13794,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (action.mode === "direct_day") {
       let val = Math.round(Number(action.day));
       if (!Number.isFinite(val) || val < 1) val = 1;
-      if (p === 3) {
+      if (p === "low") {
         const lvCtx = getLVManzilContext(state);
         if (lvCtx.pool.length === 0) {
           return { ...state, phaseDay: 1, manzilCursor: null };
@@ -14087,7 +14183,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           return baseState;
         }
         let next = syncManzilAndCursorState({ ...baseState, priorJuzList: nextPrior });
-        if (next.hifzPhase === 3) {
+        if (next.hifzPhase === "low") {
           const lvCtx = getLVManzilContext(next);
           const effPace = getActiveLVPace(next);
           const aligned = alignLVManzilCursor(lvCtx, getManzilPageCursor(next), effPace);
@@ -14801,8 +14897,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         prayerTimingHint: document.getElementById("prayerTimingHint"),
         toggleTimerAlarmBtn: document.getElementById("toggleTimerAlarmBtn"),
         testTimerAlarmBtn: document.getElementById("testTimerAlarmBtn"),
+        timerNotifPermissionHint: document.getElementById("timerNotifPermissionHint"),
+        openTimerNotifPermissionBtn: document.getElementById("openTimerNotifPermissionBtn"),
         exactAlarmPermissionHint: document.getElementById("exactAlarmPermissionHint"),
         openExactAlarmSettingsBtn: document.getElementById("openExactAlarmSettingsBtn"),
+        alarmVolumeZeroHint: document.getElementById("alarmVolumeZeroHint"),
         toggleLockScreenSurfaceBtn: document.getElementById("toggleLockScreenSurfaceBtn"),
         lockScreenActivationHint: document.getElementById("lockScreenActivationHint"),
         openOverlaySettingsBtn: document.getElementById("openOverlaySettingsBtn"),
@@ -14839,11 +14938,18 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         pagePicker: document.getElementById("quranPagePicker"),
         surahPicker: document.getElementById("quranSurahPicker"),
         targetPicker: document.getElementById("quranTargetPicker"),
+        pageJumpForm: document.getElementById("quranPageJumpForm"),
+        pageJumpInput: document.getElementById("quranPageJumpInput"),
+        pageJump: document.getElementById("quranPageJumpBtn"),
+        jumpForm: document.getElementById("quranJumpForm"),
         jumpInput: document.getElementById("quranJumpInput"),
         jump: document.getElementById("quranJumpBtn"),
         scroll: document.getElementById("quranReaderScroll"),
+        loadProgress: document.getElementById("quranLoadProgress"),
+        loadProgressBar: document.getElementById("quranLoadProgressBar"),
         message: document.getElementById("quranLoadMessage"),
-        ayahList: document.getElementById("quranAyahList")
+        ayahList: document.getElementById("quranAyahList"),
+        swipePeek: document.getElementById("quranSwipePeek")
       };
     }
   });
@@ -15197,6 +15303,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.toggleNotificationSurfaceBtn.classList.toggle("selected", uiState.notificationSurfaceEnabled);
       dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled ? "NOTIFIKASI RUTINITAS \xB7 AKTIF" : "NOTIFIKASI RUTINITAS \xB7 NONAKTIF";
     }
+    const showNotifPrompt = Boolean(
+      bridge && (typeof bridge.canPostNotifications === "function" && !bridge.canPostNotifications() || typeof bridge.isTimerAlarmChannelBlocked === "function" && bridge.isTimerAlarmChannelBlocked())
+    );
+    if (dom.timerNotifPermissionHint) {
+      dom.timerNotifPermissionHint.classList.toggle("hidden", !showNotifPrompt);
+    }
+    if (dom.openTimerNotifPermissionBtn) {
+      dom.openTimerNotifPermissionBtn.classList.toggle("hidden", !showNotifPrompt);
+    }
     const showExactAlarmPrompt = Boolean(
       bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()
     );
@@ -15205,6 +15320,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (dom.openExactAlarmSettingsBtn) {
       dom.openExactAlarmSettingsBtn.classList.toggle("hidden", !showExactAlarmPrompt);
+    }
+    const audioWarning = bridge && typeof bridge.getAlarmAudioWarning === "function" ? String(bridge.getAlarmAudioWarning() || "").trim() : bridge && typeof bridge.isAlarmVolumeZero === "function" && bridge.isAlarmVolumeZero() ? "Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati." : "";
+    if (dom.alarmVolumeZeroHint) {
+      if (audioWarning) dom.alarmVolumeZeroHint.textContent = audioWarning;
+      dom.alarmVolumeZeroHint.classList.toggle("hidden", !audioWarning);
     }
   }
   function applyThemePreference() {
@@ -15991,8 +16111,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Mode Bacaan:"], " sesi pagi berjudul ", ["b", "Bacaan Al-Quran Subuh"], " berdurasi ", ["b", "30 menit"], " dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur (21:15). Jadwal malam berlangsung hingga ", ["b", "Waktu Tidur 22:00"], ", hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai."],
-                    [["b", "Mode Hafalan:"], " sesi pagi berjudul ", ["b", "Hafalan Al-Quran Subuh"], " berdurasi ", ["b", "90 menit"], " dengan alur 3 langkah (Manzil \u2192 Sabqi \u2192 Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada pukul ", ["b", "21:15"], ", serta aturan hari Minggu."]
+                    [["b", "Mode Bacaan:"], " sesi pagi berjudul ", ["b", "Bacaan Al-Quran Subuh"], " berdurasi ", ["b", "30 menit"], " dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur. Jadwal malam berlangsung hingga ", ["b", "Waktu Tidur"], ", hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai."],
+                    [["b", "Mode Hafalan:"], " sesi pagi berjudul ", ["b", "Hafalan Al-Quran Subuh"], " berdurasi ", ["b", "90 menit"], " dengan alur 3 langkah (Manzil \u2192 Sabqi \u2192 Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada serta aturan hari Minggu."]
                   ]
                 },
                 {
@@ -16030,7 +16150,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Rentang 90 menit & hitungan lewat waktu:"], " kotak timer di sebelah kanan mulai menghitung mundur dari ", ["b", "01:30:00"], " saat Anda mengetuk ", ["b", "MULAI LANGKAH 1"], ". Jika melebihi 90 menit, label berubah menjadi ", ["b", "RENTANG 90 MENIT \xB7 LEWAT"], " (seperti ", ["b", "+00:01"], ") dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan."],
                     [["b", "Target lebih dari satu bagian:"], " bila target Manzil atau Sabqi terpecah di beberapa lokasi terpisah, tombol ", ["b", "<"], " dan ", ["b", ">"], " muncul setelah timer berjalan untuk meninjau setiap bagian sampai bagian terakhir. Mengetuk kotak ", ["b", "MULAI"], " akan langsung membuka halaman tersebut di Al-Qur'an."],
-                    [["b", "Mengintip target besok (Pratinjau):"], " sebelum waktu Subuh atau setelah waktu tidur pukul 22:00, ketuk kartu langkah atau tombol ", ["b", "<"], " / ", ["b", ">"], " / ", ["b", "SABQI"], " / ", ["b", "SABAQ"], " untuk meninjau target hari berikutnya."]
+                    [["b", "Mengintip target besok (Pratinjau):"], " sebelum waktu Subuh atau setelah waktu tidur, ketuk kartu langkah atau tombol ", ["b", "<"], " / ", ["b", ">"], " / ", ["b", "SABQI"], " / ", ["b", "SABAQ"], " untuk meninjau target hari berikutnya."]
                   ]
                 }
               ]
@@ -16139,16 +16259,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             },
             {
               id: "hafalan_evaluasi",
-              title: "Evaluasi Sebelum Tidur (21:15), Batalkan Aksi, Reset Hari Ini, & Ganti Hari",
+              title: "Evaluasi Sebelum Tidur, Batalkan Aksi, Reset Hari Ini, & Ganti Hari",
               subtitle: "Menutup hari dengan benar, membatalkan aksi, dan pergantian tanggal",
               blocks: [
                 {
                   type: "ul",
                   items: [
-                    [["b", "Evaluasi Sebelum Tidur (21:15\u201322:00):"], " bila Manzil dan Sabqi hari ini lancar serta Sabaq berjalan, ketuk ", ["b", "SABAQ SELESAI"], " (Sabaq hari ini masuk Sabqi, Sabqi menua, dan giliran Manzil maju) atau ", ["b", "ULANGI SABAQ BESOK"], " (Sabaq diulang besok dengan pengingat di pagi hari, sementara Sabqi dan Manzil yang sudah lancar tetap maju). Jika hari ini Sabaq berhenti, sedang Audit Minggu, atau target sudah tamat, ketuk ", ["b", "TANDAI SELESAI"], " (atau ", ["b", "SELESAIKAN AUDIT MINGGU"], ") untuk menutup hari."],
+                    [["b", "Evaluasi Sebelum Tidur:"], " bila Manzil dan Sabqi hari ini lancar serta Sabaq berjalan, ketuk ", ["b", "SABAQ SELESAI"], " (Sabaq hari ini masuk Sabqi, Sabqi menua, dan giliran Manzil maju) atau ", ["b", "ULANGI SABAQ BESOK"], " (Sabaq diulang besok dengan pengingat di pagi hari, sementara Sabqi dan Manzil yang sudah lancar tetap maju). Jika hari ini Sabaq berhenti, sedang Audit Minggu, atau target sudah tamat, ketuk ", ["b", "TANDAI SELESAI"], " (atau ", ["b", "SELESAIKAN AUDIT MINGGU"], ") untuk menutup hari."],
                     [["b", "Batalkan Aksi Terakhir:"], " tombol pembatalan di bagian bawah Beranda menyimpan hingga ", ["b", "30 aksi terakhir"], " pada hari yang sama sehingga Anda bisa membatalkan langkah yang keliru secara berurutan."],
                     [["b", "Reset Aktivitas Hari Ini (di menu Sistem):"], " menghapus status blok selesai hari ini, timer yang berjalan, tanda gagal harian, serta mengembalikan kemajuan Sabaq/Sabqi/Manzil yang sempat dicatat hari ini (tahan manual dari Pengaturan tetap dipertahankan)."],
-                    [["b", "Ganti hari di tengah malam:"], " jika kemarin sesi Subuh sudah selesai dengan kondisi Sabaq dihentikan (karena gagal Manzil/Sabqi atau ditahan manual) lalu Anda lupa membuka Evaluasi 21:15, aplikasi otomatis merapikan progres kemarin saat tanggal berganti. Sebaliknya, bila kemarin Anda sudah mulai beraktivitas tanpa penghentian tetapi lupa mencatat Evaluasi 21:15 (atau belum mencatat sesi Maghrib), pagi ini muncul spanduk ", ["b", "KEMARIN BELUM DICATAT \xB7 TAHAN HARI \xB7 ISI EVALUASI!"], "."]
+                    [["b", "Ganti hari di tengah malam:"], " jika kemarin sesi Subuh sudah selesai dengan kondisi Sabaq dihentikan (karena gagal Manzil/Sabqi atau ditahan manual) lalu Anda lupa membuka Evaluasi, aplikasi otomatis merapikan progres kemarin saat tanggal berganti. Sebaliknya, bila kemarin Anda sudah mulai beraktivitas tanpa penghentian tetapi lupa mencatat Evaluasi (atau belum mencatat sesi Maghrib), pagi ini muncul spanduk ", ["b", "KEMARIN BELUM DICATAT \xB7 TAHAN HARI \xB7 ISI EVALUASI!"], "."]
                   ]
                 }
               ]
@@ -16161,16 +16281,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           title: "Panduan Jadwal",
           chapters: [
             {
-              id: "jadwal_pita",
-              title: "Cara Kerja Jadwal Harian & Pita Waktu (04:30\u201322:00)",
-              subtitle: "Membaca pita visual, peninjauan hari, dan spanduk peringatan",
+              id: "jadwal_Linimasa",
+              title: "Cara Kerja Jadwal Harian & Visualisasi Linimasa",
+              subtitle: "Membaca visual linimasa, peninjauan hari, dan spanduk peringatan",
               blocks: [
                 {
                   type: "p",
                   parts: [
-                    "Menu Jadwal menyusun seluruh agenda harian dari pukul ",
-                    ["b", "04:30 hingga 22:00"],
-                    " (atau mulai lebih awal bila Anda mempunyai aktivitas sebelum 04:30). Anda dapat memilih hari ",
+                    "Menu Jadwal menyusun seluruh agenda harian dari ",
+                    ["b", "bangun hingga tidur"],
+                    " Anda dapat memilih hari ",
                     ["b", "Minggu\u2013Sabtu"],
                     " di bagian atas untuk melihat susunan jadwal hari ini maupun hari lainnya."
                   ]
@@ -16178,7 +16298,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Pita waktu harian:"], " balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi 21:15 (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini."],
+                    [["b", "Linimasa waktu harian:"], " balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini."],
                     [["b", "Peringatan jadwal di Beranda:"], " bila muncul spanduk seperti ", ["b", "BENTROK"], ", ", ["b", "DIPANGKAS"], ", atau ", ["b", "MELEBIHI WAKTU TIDUR"], ", ketuk spanduk tersebut untuk langsung melompat ke tab Jadwal. Di daftar kartu jadwal, aktivitas yang bergeser atau berubah durasinya akan membandingkan kotak ", ["b", "JADWAL RENCANA"], " dengan kotak ", ["b", "WAKTU BERGESER / DIPANGKAS"], " atau ", ["b", "STATUS"], "."]
                   ]
                 }
@@ -16262,13 +16382,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             },
             {
               id: "jadwal_batas",
-              title: "Batas Akhir Hari (21:15 / 22:00) & Profil Jadwal 1\u20133",
+              title: "Batas Akhir Hari & Profil Jadwal 1\u20133",
               subtitle: "Jam selesai aktivitas harian dan tiga pilihan daftar aktivitas",
               blocks: [
                 {
                   type: "ul",
                   items: [
-                    [["b", "Batas Akhir Hari:"], " pada ", ["b", "Mode Hafalan"], ", seluruh aktivitas harian dibatasi hingga pukul ", ["b", "21:15"], " agar rentang ", ["b", "21:15\u201322:00"], " tersedia khusus untuk ", ["b", "Evaluasi Sebelum Tidur"], ", lalu beristirahat pada blok ", ["b", "Pemulihan & Tidur Terjaga"], " pukul ", ["b", "22:00"], " sampai waktu bangun pagi. Pada ", ["b", "Mode Bacaan"], ", batas akhir aktivitas adalah pukul ", ["b", "22:00"], "."],
+                    [["b", "Batas Akhir Hari:"], " pada ", ["b", "Mode Hafalan"], ", seluruh aktivitas harian dibatasi hingga ", ["b", "Waktu Evaluasi"], " agar ", ["b", "Waktu Sebelum Tidur"], " khusus untuk ", ["b", "Evaluasi"], ", lalu beristirahat pada blok ", ["b", "Pemulihan & Tidur Terjaga"], " sampai waktu bangun pagi. Pada ", ["b", "Mode Bacaan"], ", batas akhir aktivitas adalah sampai ", ["b", "Waktu Tidur"], "."],
                     [["b", "Profil Jadwal Aktivitas (Profil 1\u20133):"], " Anda dapat menyimpan hingga 3 susunan daftar aktivitas berbeda \u2014 misalnya Profil 1 untuk hari kerja, Profil 2 untuk akhir pekan, dan Profil 3 untuk agenda khusus. Mengganti profil hanya menukar daftar aktivitas saja; progres hafalan/bacaan dan pengaturan waktu shalat tetap sama."]
                   ]
                 }
@@ -16299,8 +16419,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Tombol pindah halaman:"], " ketuk ", ["b", "\u2039"], " di sisi kiri bilah atas untuk maju ke halaman berikutnya (arah buka mushaf Arab), atau ketuk ", ["b", "\u203A"], " di sisi kanan untuk mundur ke halaman sebelumnya."],
                     [["b", "Sisi Kanan / Kiri & Info Lokasi:"], " baris atas menampilkan halaman, surah, dan ayat yang sedang dilihat; baris bawahnya menampilkan nomor Juz, sisi halaman pada mushaf cetak (", ["b", "Kanan"], " untuk halaman ganjil, ", ["b", "Kiri"], " untuk halaman genap), serta nama target yang sedang disorot."],
-                    [["b", "Pencarian Cepat:"], " ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1\u2013604), memilih surah (1\u2013114), atau mengetik pada kotak lompat cepat:"],
-                    [["b", "Contoh penulisan cepat:"], " ketik ", ["b", "15"], " (lompat ke ayat 15 pada surah saat ini), ", ["b", "19,1"], " atau ", ["b", "2:255"], " (lompat ke Surah dan Ayat tertentu), atau awali huruf ", ["b", "h"], " seperti ", ["b", "h23"], " (langsung membuka Halaman 23)."]
+                    [["b", "Pencarian Cepat:"], " ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1\u2013604), memilih surah (1\u2013114), ataupun mengetikkan Halaman / ayat yang ingin dituju."],
+                    [["b", "Contoh penulisan:"], " ketik ", ["b", "15"], " (lompat ke ayat 15 pada surah saat ini), ", ["b", "19,1"], " atau ", ["b", "2:255"], " (lompat ke Surah dan Ayat tertentu)."]
                   ]
                 }
               ]
@@ -17940,25 +18060,26 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (trackEl) {
       trackEl.innerHTML = "";
+      const trackFrag = document.createDocumentFragment();
       const spanStart = 0;
       const spanEnd = 1440;
       const spanTotal = spanEnd - spanStart;
       const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes("04:30");
-      const addSleepZone = (startM, endM) => {
+      const addSleepZone = (startM, endM, edgeCls = "") => {
         const s = Math.max(spanStart, Math.min(spanEnd, startM));
         const e = Math.max(s, Math.min(spanEnd, endM));
         if (e <= s) return;
         const leftPct = (s - spanStart) / spanTotal * 100;
         const widthPct = (e - s) / spanTotal * 100;
         const zone = document.createElement("div");
-        zone.className = "day-block-sleep-zone";
+        zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ""}`;
         zone.style.left = `${leftPct.toFixed(2)}%`;
         zone.style.width = `${widthPct.toFixed(2)}%`;
         zone.setAttribute("aria-label", "Waktu Tidur");
-        trackEl.appendChild(zone);
+        trackFrag.appendChild(zone);
       };
-      addSleepZone(0, wakeMins);
-      addSleepZone(bounds.sleepStartMins, 1440);
+      addSleepZone(0, wakeMins, "is-sleep-morning");
+      addSleepZone(bounds.sleepStartMins, 1440, "is-sleep-night");
       const scrollToTimelineCard = (blockId) => {
         const timelineListEl = document.getElementById("unifiedTimelineList");
         if (!timelineListEl || !blockId) return;
@@ -18001,7 +18122,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
         if (titleHint) seg.setAttribute("aria-label", titleHint);
         if (blockId) seg.addEventListener("click", () => scrollToTimelineCard(String(blockId)));
-        trackEl.appendChild(seg);
+        trackFrag.appendChild(seg);
         return seg;
       };
       const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
@@ -18095,9 +18216,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const pin = document.createElement("div");
           pin.className = "day-block-now-pin";
           pin.style.left = `${((nowMins - spanStart) / spanTotal * 100).toFixed(2)}%`;
-          trackEl.appendChild(pin);
+          trackFrag.appendChild(pin);
         }
       }
+      trackEl.appendChild(trackFrag);
     }
     const conflictBox = document.getElementById("unifiedConflictBox");
     if (conflictBox) {
@@ -18115,6 +18237,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const listEl = document.getElementById("unifiedTimelineList");
     if (!listEl) return;
     listEl.innerHTML = "";
+    const listFrag = document.createDocumentFragment();
     const combinedItems = [
       ...dayActiveBlocks.map((b) => ({ kind: "active", start: b.startMins, data: b })),
       ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), data: { ...d, isDeferred: true } })),
@@ -18265,8 +18388,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       row.appendChild(catRow);
       const timeGrid = document.createElement("div");
-      timeGrid.className = "routine-time-grid";
       const showRightCompare = isTimeChanged || isSkip || isMuted;
+      timeGrid.className = `routine-time-grid${showRightCompare ? "" : " is-single"}`;
       const leftClasses = ["rt-pill", "is-intended"];
       if (showRightCompare) leftClasses.push("is-overridden");
       else leftClasses.push("is-ontime");
@@ -18344,8 +18467,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         if (actions.children.length > 0) row.appendChild(actions);
       }
-      listEl.appendChild(row);
+      listFrag.appendChild(row);
     });
+    listEl.appendChild(listFrag);
     const selProf = document.getElementById("selRoutineProfile");
     const hintProf = document.getElementById("routineProfileHint");
     if (selProf) {
@@ -18552,7 +18676,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       return;
     }
-    if (p === 3) {
+    if (p === "low") {
       const lvCtx = getLVManzilContext(state);
       const pace2 = getActiveLVPace(state);
       if (lvCtx.pool.length === 0) {
@@ -18665,7 +18789,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const isHifzActive = Boolean(state && state.hifzEnabled);
     if (needHifz) {
       const p = schedule.hifz.phase;
-      const catShort = p === 4 ? "> 7 JUZ" : "< 7 JUZ";
+      const catShort = p === "high" ? "> 7 JUZ" : "< 7 JUZ";
       const s = deriveActiveFrontier(state);
       const tr = s.targetRange;
       const hifzModeBtn = document.getElementById("hifzModeToggleBtn");
@@ -18686,8 +18810,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const lvCtx = getLVManzilContext(state);
       const memorizedPageCount = getMemorizedPageSet(tr, lvCtx.gradFullPages, lvCtx.priorList).size;
       const progPages = Math.min(141, memorizedPageCount);
-      if (dom.autoPhaseBadge) dom.autoPhaseBadge.textContent = p === 4 ? "OTOMATIS \xB7 HAFALAN > 7 JUZ" : "OTOMATIS \xB7 HAFALAN < 7 JUZ";
-      if (dom.autoPhaseProgressText) dom.autoPhaseProgressText.textContent = p === 4 ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`;
+      if (dom.autoPhaseBadge) dom.autoPhaseBadge.textContent = p === "high" ? "OTOMATIS \xB7 HAFALAN > 7 JUZ" : "OTOMATIS \xB7 HAFALAN < 7 JUZ";
+      if (dom.autoPhaseProgressText) dom.autoPhaseProgressText.textContent = p === "high" ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`;
       if (typeof syncPriorJuzCheckboxesUI === "function") syncPriorJuzCheckboxesUI();
       if (dom.sabaqDropdownSummary) {
         const modeLabels = {
@@ -18703,10 +18827,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.sabaqDropdownSummary.textContent = `${scopeLabel}${modeLabels[s.mode] || "Sabaq"} \xB7 ${posLabel}${frozenTag}`;
       }
       if (dom.manzilDropdownSummary) {
-        const paceLabel = p === 4 ? `${hvPace(state)} Juz/Hari` : `${getActiveLVPace(state)} Hal/Hari`;
+        const paceLabel = p === "high" ? `${hvPace(state)} Juz/Hari` : `${getActiveLVPace(state)} Hal/Hari`;
         dom.manzilDropdownSummary.textContent = isHifzActive ? `${catShort} \xB7 Hari ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} \xB7 ${paceLabel}` : "Nonaktif \xB7 Mode Bacaan";
       }
-      dom.phaseDescHint.textContent = p === 4 ? "Hafalan > 7 Juz: muraja'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1\u20137 hari terakhir (Sabqi) + hafalan baru (Sabaq)." : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace(state)} halaman/hari + hafalan 1\u20137 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
+      dom.phaseDescHint.textContent = p === "high" ? "Hafalan > 7 Juz: muraja'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1\u20137 hari terakhir (Sabqi) + hafalan baru (Sabaq)." : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace(state)} halaman/hari + hafalan 1\u20137 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
       if (hifzCorpusSec) {
         hifzCorpusSec.classList.toggle("is-section-disabled", !isHifzActive);
         hifzCorpusSec.classList.toggle("hidden", !isHifzActive);
@@ -18719,7 +18843,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.hifzCorpusListBox.innerHTML = '<div class="field-hint" style="margin-top:0;">Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.</div>';
         if (dom.hifzCorpusHint) dom.hifzCorpusHint.textContent = "Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.";
       }
-      if (p === 4) {
+      if (p === "high") {
         const hvc = getHVContext(state);
         const r = getHighVolumeDailyRange(state.phaseDay, state.HighVolumeJuzPerDay, hvc.fullPages, getManzilJuzCursor(state), hvc.partial, 0, hvc.priorList, hvc.targetRange);
         if (document.activeElement !== dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.value = String(r.cycleDay);
@@ -18794,8 +18918,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.disabled = !isHifzActive;
       if (dom.lvMaghribToggle) dom.lvMaghribToggle.disabled = !isHifzActive;
       if (dom.hvMaghribToggle) dom.hvMaghribToggle.disabled = !isHifzActive;
-      dom.LowVolumeControlsSection.classList.toggle("hidden", p !== 3);
-      if (p === 3) {
+      dom.LowVolumeControlsSection.classList.toggle("hidden", p !== "low");
+      if (p === "low") {
         const lvMagOn = Boolean(state.lvMaghribEnabled);
         const lvPace = getActiveLVPace(state);
         dom.lvMaghribToggle.classList.toggle("selected", lvMagOn);
@@ -18807,8 +18931,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           btn.disabled = !isHifzActive || val === 20 && !lvMagOn;
         });
       }
-      dom.HighVolumeControlsSection.classList.toggle("hidden", p !== 4);
-      if (p === 4) {
+      dom.HighVolumeControlsSection.classList.toggle("hidden", p !== "high");
+      if (p === "high") {
         const pace = hvPace(state);
         const maghribOn = hvHasMaghribManzil(state);
         dom.hvMaghribToggle.classList.toggle("selected", maghribOn);
@@ -18871,9 +18995,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const bounds = getDayBounds(state);
       const hifzPreviewState = { ...state, hifzEnabled: true };
       const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
-      const hvcNow = phaseNow === 4 ? getHVContext(hifzPreviewState) : null;
+      const hvcNow = phaseNow === "high" ? getHVContext(hifzPreviewState) : null;
       const hasMagNow = Boolean(
-        phaseNow === 4 && hvHasMaghribManzil(hifzPreviewState) && hvcNow && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
+        phaseNow === "high" && hvHasMaghribManzil(hifzPreviewState) && hvcNow && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
       );
       const stepDursNow = getDawnHifzStepDurations(hifzPreviewState, phaseNow, hasMagNow, false);
       const autoSubstepsOn = state.autoSubstepDurations !== false;
@@ -19174,7 +19298,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function setManzilDayDirect(rawVal) {
     const nextState = store.dispatch({ type: "SET_MANZIL_CURSOR", mode: "direct_day", day: rawVal });
     const p = resolveAutoHifzPhase(nextState);
-    if (p === 3) {
+    if (p === "low") {
       const lvCtx = getLVManzilContext(nextState);
       if (lvCtx.pool.length === 0) {
         showDrawerToast("SIKLUS MANZIL 1 HARI (BELUM ADA HALAMAN LULUS SABQI)");
@@ -19264,6 +19388,46 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   });
 
   // src/ui/quran-reader.js
+  function invalidateQuranFitCache() {
+    quranFitCache.clear();
+  }
+  function ensureQuranPickersPopulated() {
+    if (quranPickersPopulated) return;
+    const pagePicker = quranReaderDom.pagePicker;
+    const surahPicker = quranReaderDom.surahPicker;
+    if (pagePicker && pagePicker.options.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let pg = 1; pg <= 604; pg += 1) {
+        const edge = getPageEdgeAyah(pg, "start");
+        const option = document.createElement("option");
+        option.value = String(pg);
+        option.textContent = `Hal. ${pg} \xB7 ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
+        frag.appendChild(option);
+      }
+      pagePicker.appendChild(frag);
+    }
+    if (surahPicker && surahPicker.options.length === 0) {
+      const frag = document.createDocumentFragment();
+      SURAHS_114.forEach((surah) => {
+        const option = document.createElement("option");
+        option.value = String(surah.n);
+        option.textContent = `${surah.n}. ${surah.name}`;
+        frag.appendChild(option);
+      });
+      surahPicker.appendChild(frag);
+    }
+    quranPickersPopulated = Boolean(
+      (!pagePicker || pagePicker.options.length > 0) && (!surahPicker || surahPicker.options.length > 0)
+    );
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
+  }
+  function setQuranLoadProgressVisible(visible) {
+    if (!quranReaderDom.loadProgress) return;
+    quranReaderDom.loadProgress.classList.toggle("hidden", !visible);
+    quranReaderDom.loadProgress.setAttribute("aria-hidden", visible ? "false" : "true");
+  }
   function saveQuranPrefs() {
     try {
       localStorage.setItem(QURAN_PREFS_KEY, JSON.stringify(quranPrefs));
@@ -19668,45 +19832,55 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const otherSpans = quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans) ? quranActiveHighlight.otherSpans : [];
     const badge = quranActiveHighlight && quranActiveHighlight.badge ? quranActiveHighlight.badge : "Target";
     const hasAnyOption = spans.length > 0 || otherSpans.length > 0;
-    sel.innerHTML = "";
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    if (placeholder.dataset) placeholder.dataset.placeholder = "1";
-    else placeholder.setAttribute("data-placeholder", "1");
-    if (!hasAnyOption) {
-      placeholder.textContent = "Belum ada rentang target aktif";
-      sel.appendChild(placeholder);
-      sel.value = "";
-      sel.disabled = true;
-    } else {
-      if (spans.length > 0) {
-        placeholder.textContent = spans.length > 1 ? `Loncat kepada target \xB7 ${badge} (${spans.length} bagian)` : `Loncat kepada target \xB7 ${badge}`;
+    const spansKey = spans.map((sp) => sp.label).join("\0");
+    const otherKey = otherSpans.map((sp) => `${sp.badge}${sp.label}`).join("\0");
+    const nextPickerKey = `${badge}${spansKey}${otherKey}`;
+    if (nextPickerKey !== lastTargetPickerKey || sel.options.length === 0) {
+      lastTargetPickerKey = nextPickerKey;
+      sel.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      if (placeholder.dataset) placeholder.dataset.placeholder = "1";
+      else placeholder.setAttribute("data-placeholder", "1");
+      if (!hasAnyOption) {
+        placeholder.textContent = "Belum ada rentang target aktif";
+        sel.appendChild(placeholder);
+        sel.value = "";
+        sel.disabled = true;
       } else {
-        placeholder.textContent = "Loncat kepada target hari ini";
+        if (spans.length > 0) {
+          placeholder.textContent = spans.length > 1 ? `Loncat kepada target \xB7 ${badge} (${spans.length} bagian)` : `Loncat kepada target \xB7 ${badge}`;
+        } else {
+          placeholder.textContent = "Loncat kepada target hari ini";
+        }
+        sel.appendChild(placeholder);
+        spans.forEach((sp, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          if (opt.dataset) opt.dataset.targetKind = "active";
+          else opt.setAttribute("data-target-kind", "active");
+          opt.textContent = otherSpans.length > 0 ? `${badge} (Disorot) \xB7 ${sp.label}` : sp.label;
+          sel.appendChild(opt);
+        });
+        otherSpans.forEach((sp, idx) => {
+          const opt = document.createElement("option");
+          opt.value = `other_${idx}`;
+          if (opt.dataset) opt.dataset.targetKind = "other";
+          else opt.setAttribute("data-target-kind", "other");
+          opt.textContent = `${sp.badge} (Tidak disorot) \xB7 ${sp.label}`;
+          sel.appendChild(opt);
+        });
+        sel.value = "";
+        sel.disabled = false;
       }
-      sel.appendChild(placeholder);
-      spans.forEach((sp, idx) => {
-        const opt = document.createElement("option");
-        opt.value = String(idx);
-        if (opt.dataset) opt.dataset.targetKind = "active";
-        else opt.setAttribute("data-target-kind", "active");
-        opt.textContent = otherSpans.length > 0 ? `${badge} (Disorot) \xB7 ${sp.label}` : sp.label;
-        sel.appendChild(opt);
-      });
-      otherSpans.forEach((sp, idx) => {
-        const opt = document.createElement("option");
-        opt.value = `other_${idx}`;
-        if (opt.dataset) opt.dataset.targetKind = "other";
-        else opt.setAttribute("data-target-kind", "other");
-        opt.textContent = `${sp.badge} (Tidak disorot) \xB7 ${sp.label}`;
-        sel.appendChild(opt);
-      });
+    } else if (sel.value !== "") {
       sel.value = "";
-      sel.disabled = false;
     }
     sel.classList.toggle("is-selected", Boolean(isHighlighted));
     if (sel._cselectTrigger) sel._cselectTrigger.classList.toggle("is-selected", Boolean(isHighlighted));
-    if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
   }
   function setQuranCurrentRef(ref, persist = true) {
     const surahNum = Math.max(1, Math.min(114, Number(ref.surah) || 1));
@@ -19737,11 +19911,80 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     quranReaderDom.location.textContent = activeBadge ? `Juz ${juz} \xB7 ${pageSide} \xB7 ${activeBadge}` : `Juz ${juz} \xB7 ${pageSide}`;
   }
-  function fitQuranMushafLines() {
-    const list = quranReaderDom.ayahList;
+  function prefersReducedMotion() {
+    try {
+      return typeof window !== "undefined" && typeof window.matchMedia === "function" && Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (_) {
+      return false;
+    }
+  }
+  function getSwipeContainerWidth() {
+    const scrollEl = quranReaderDom.scroll;
+    if (!scrollEl) return 360;
+    const cw = Number(scrollEl.clientWidth) || 0;
+    if (cw > 0) return cw;
+    if (typeof scrollEl.getBoundingClientRect === "function") {
+      const rw = Number(scrollEl.getBoundingClientRect().width) || 0;
+      if (rw > 0) return rw;
+    }
+    const ww = typeof window !== "undefined" && Number(window.innerWidth) || 0;
+    return ww > 0 ? ww : 360;
+  }
+  function getSwipeTouchPoint(ev, useChanged = false) {
+    if (!ev) return null;
+    if (useChanged && ev.changedTouches && ev.changedTouches.length > 0) return ev.changedTouches[0];
+    if (ev.touches && ev.touches.length > 0) return ev.touches[0];
+    if (ev.changedTouches && ev.changedTouches.length > 0) return ev.changedTouches[0];
+    return null;
+  }
+  function getSwipeEventTimestamp(ev) {
+    if (ev && Number.isFinite(ev.timeStamp) && ev.timeStamp > 0) return Number(ev.timeStamp);
+    return Date.now();
+  }
+  function clearSwipeAnimTimer() {
+    if (quranSwipeState.animTimer) {
+      clearTimeout(quranSwipeState.animTimer);
+      quranSwipeState.animTimer = null;
+    }
+    if (quranSwipeState.animEndCleanup) {
+      quranSwipeState.animEndCleanup();
+      quranSwipeState.animEndCleanup = null;
+    }
+    quranSwipeState.onAnimDone = null;
+  }
+  function resetQuranSwipeState() {
+    clearSwipeAnimTimer();
+    quranSwipeState.mode = "idle";
+    quranSwipeState.startX = 0;
+    quranSwipeState.startY = 0;
+    quranSwipeState.lastX = 0;
+    quranSwipeState.lastDx = 0;
+    quranSwipeState.dir = 0;
+    quranSwipeState.peekPage = 0;
+    const listEl = quranReaderDom.ayahList;
+    if (listEl) {
+      listEl.classList.remove("is-swipe-animating");
+      listEl.style.transition = "";
+      listEl.style.transform = "";
+      listEl.style.willChange = "";
+    }
+    const peekEl = quranReaderDom.swipePeek;
+    if (peekEl) {
+      peekEl.classList.remove("is-swipe-animating");
+      peekEl.classList.add("hidden");
+      peekEl.style.transition = "";
+      peekEl.style.transform = "";
+      peekEl.style.willChange = "";
+      peekEl.style.top = "";
+      while (peekEl.firstChild) peekEl.removeChild(peekEl.firstChild);
+    }
+  }
+  function fitQuranMushafLines(listEl = quranReaderDom.ayahList, pageNum = quranCurrentPage) {
+    const list = listEl || quranReaderDom.ayahList;
     const scrollEl = quranReaderDom.scroll;
     if (!list || !scrollEl) return;
-    const isOpeningPage = list.classList.contains("is-opening-page") || quranCurrentPage === 1 || quranCurrentPage === 2;
+    const targetPage = Number(pageNum) || quranCurrentPage;
+    const isOpeningPage = list.classList.contains("is-opening-page") || targetPage === 1 || targetPage === 2;
     const baseFit = 0.64;
     const availW = Number(scrollEl.clientWidth) || 0;
     const availH = Number(scrollEl.clientHeight) || 0;
@@ -19750,9 +19993,17 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       list.style.setProperty("--quran-mushaf-fit", String(baseFit));
       return;
     }
+    const cacheKey = `${targetPage}|${availW}|${availH}|${isOpeningPage ? 1 : 0}`;
+    const cachedFit = quranFitCache.get(cacheKey);
+    if (cachedFit) {
+      list.style.setProperty("--quran-mushaf-base", cachedFit.base);
+      list.style.setProperty("--quran-mushaf-fit", cachedFit.fit);
+      return;
+    }
     const innerW = Math.max(0, availW - 6);
     const innerH = Math.max(0, availH - 6);
     const allLines = list.querySelectorAll(".quran-mushaf-line");
+    if (allLines.length === 0) return;
     const lineCount = allLines.length || 15;
     const surahCount = list.querySelectorAll(".quran-mushaf-line.is-surah-line").length;
     const textCount = Math.max(1, lineCount - surahCount);
@@ -19765,7 +20016,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         targetPx2 = Math.min(maxWidthPx2, maxVertPx);
       }
       const basePx2 = Number((targetPx2 / baseFit).toFixed(2));
-      list.style.setProperty("--quran-mushaf-base", `${basePx2}px`);
+      const baseVal2 = `${basePx2}px`;
+      list.style.setProperty("--quran-mushaf-base", baseVal2);
       list.style.setProperty("--quran-mushaf-fit", String(baseFit));
       const measureLines2 = list.querySelectorAll(".quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line");
       let minRatio2 = 1;
@@ -19775,10 +20027,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           minRatio2 = Math.min(minRatio2, lineEl.clientWidth / lineEl.scrollWidth);
         }
       }
+      let fitVal2 = String(baseFit);
       if (minRatio2 < 0.995) {
-        const adjusted = Math.max(0.26, Number((baseFit * minRatio2 * 0.98).toFixed(3)));
-        list.style.setProperty("--quran-mushaf-fit", String(adjusted));
+        fitVal2 = String(Math.max(0.26, Number((baseFit * minRatio2 * 0.98).toFixed(3))));
+        list.style.setProperty("--quran-mushaf-fit", fitVal2);
       }
+      quranFitCache.set(cacheKey, { base: baseVal2, fit: fitVal2 });
       return;
     }
     const maxWidthPx = Math.max(18, Math.min(30, innerW / 12.2));
@@ -19789,7 +20043,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       targetPx = Math.min(maxWidthPx, maxVertPx);
     }
     const basePx = Number((targetPx / baseFit).toFixed(2));
-    list.style.setProperty("--quran-mushaf-base", `${basePx}px`);
+    const baseVal = `${basePx}px`;
+    list.style.setProperty("--quran-mushaf-base", baseVal);
     list.style.setProperty("--quran-mushaf-fit", String(baseFit));
     const measureLines = list.querySelectorAll(".quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line");
     let minRatio = 1;
@@ -19820,10 +20075,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         minRatio = Math.min(minRatio, usableW / contentW);
       }
     }
+    let fitVal = String(baseFit);
     if (minRatio < 1) {
-      const adjusted = Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3)));
-      list.style.setProperty("--quran-mushaf-fit", String(adjusted));
+      fitVal = String(Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3))));
+      list.style.setProperty("--quran-mushaf-fit", fitVal);
     }
+    quranFitCache.set(cacheKey, { base: baseVal, fit: fitVal });
   }
   function showQuranSearchFeedback(msg) {
     if (!quranReaderDom.searchFeedback) return;
@@ -19833,51 +20090,33 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   }
   function openQuranSearchOverlay() {
     if (!quranReaderDom.searchOverlay) return;
+    if (quranSwipeState.mode !== "idle") resetQuranSwipeState();
+    ensureQuranPickersPopulated();
     showQuranSearchFeedback("");
     const hasHL = Boolean(quranReaderDom.targetPicker && quranReaderDom.targetPicker.classList.contains("is-selected"));
     syncQuranTargetPicker(hasHL);
-    syncCompactSelects();
     quranReaderDom.searchOverlay.classList.remove("hidden");
+    if (typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
     if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.setAttribute("aria-expanded", "true");
   }
   function closeQuranSearchOverlay() {
     if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
+    if (quranReaderDom.pageJumpInput && document.activeElement === quranReaderDom.pageJumpInput) {
+      quranReaderDom.pageJumpInput.blur();
+    }
     if (quranReaderDom.jumpInput && document.activeElement === quranReaderDom.jumpInput) {
       quranReaderDom.jumpInput.blur();
     }
     if (quranReaderDom.searchOverlay) quranReaderDom.searchOverlay.classList.add("hidden");
     if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.setAttribute("aria-expanded", "false");
   }
-  function renderQuranPage(page, focusRef = null) {
-    if (!quranMushafData) return;
-    const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
-    const lines = getMushafPageLines(pg);
-    const pageAyahs = getAyahsOnPage(pg);
-    if (!lines || !lines.length || !pageAyahs.length) return;
-    quranCurrentPage = pg;
-    if (quranReaderDom.pagePicker) quranReaderDom.pagePicker.value = String(pg);
-    if (quranReaderDom.surahPicker) quranReaderDom.surahPicker.value = String(pageAyahs[0].s);
-    if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers();
-    if (quranReaderDom.prevPage) quranReaderDom.prevPage.disabled = pg <= 1;
-    if (quranReaderDom.nextPage) quranReaderDom.nextPage.disabled = pg >= 604;
-    const pageCumStart = MUSHAF_PAGE_START_CUM[pg];
-    const pageCumEnd = MUSHAF_PAGE_START_CUM[pg + 1];
-    const hasPageHighlight = Boolean(
-      quranActiveHighlight && (quranActiveHighlight.lineRanges && quranActiveHighlight.lineRanges.some((r) => Number(r.page) === pg) || quranActiveHighlight.ayahCumRanges && quranActiveHighlight.ayahCumRanges.some(
-        (r) => r.startCum < pageCumEnd && r.endCum >= pageCumStart
-      ))
-    );
-    const pageInTarget = Boolean(
-      hasPageHighlight || quranActiveHighlight && quranActiveHighlight.ranges && quranActiveHighlight.ranges.some(
-        (r) => r.startCum < pageCumEnd && r.endCum >= pageCumStart
-      )
-    );
-    syncQuranTargetPicker(pageInTarget);
-    quranReaderDom.message.classList.add("hidden");
-    while (quranReaderDom.ayahList.firstChild) quranReaderDom.ayahList.removeChild(quranReaderDom.ayahList.firstChild);
+  function renderMushafLinesInto(containerEl, pg, lines, interactive = true) {
+    while (containerEl.firstChild) containerEl.removeChild(containerEl.firstChild);
     const sortedLines = lines.slice().sort((a, b) => Number(a.n) - Number(b.n));
-    quranReaderDom.ayahList.classList.toggle("is-opening-page", sortedLines.length <= 10);
-    quranReaderDom.ayahList.classList.toggle("is-full-page", sortedLines.length > 10);
+    containerEl.classList.toggle("is-opening-page", sortedLines.length <= 10);
+    containerEl.classList.toggle("is-full-page", sortedLines.length > 10);
     const activeLineSet = getActiveLineSetForPage(pg, sortedLines, quranActiveHighlight && quranActiveHighlight.lineRanges);
     const ayahCumRanges = quranActiveHighlight && quranActiveHighlight.ayahCumRanges || [];
     const seenAyahStarts = /* @__PURE__ */ new Set();
@@ -19930,14 +20169,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (isWordHighlighted) highlightedWordCount += 1;
         const isMarker = /^[\u06dd\u0660-\u0669]+$/u.test(wordText.trim());
         if (isMarker) {
-          const marker = document.createElement("button");
-          marker.type = "button";
+          const marker = document.createElement(interactive ? "button" : "span");
+          if (interactive) marker.type = "button";
           marker.className = `quran-verse-marker${isWordHighlighted ? " is-current" : ""}`;
           marker.dataset.surah = String(surahNum);
           marker.dataset.ayah = String(ayahNum);
           marker.textContent = wordText;
-          marker.setAttribute("aria-label", `Tandai Surah ${surahNum} ayat ${ayahNum}`);
-          marker.addEventListener("click", () => setQuranCurrentRef({ surah: surahNum, ayah: ayahNum }));
+          if (interactive) {
+            marker.setAttribute("aria-label", `Tandai Surah ${surahNum} ayat ${ayahNum}`);
+            marker.addEventListener("click", () => setQuranCurrentRef({ surah: surahNum, ayah: ayahNum }));
+          }
           lineEl.appendChild(marker);
         } else {
           const ayahKey = `${surahNum}:${ayahNum}`;
@@ -19957,10 +20198,43 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       article.appendChild(lineEl);
     });
+    containerEl.appendChild(article);
+  }
+  function renderQuranPage(page, focusRef = null) {
+    if (!quranMushafData) return;
+    resetQuranSwipeState();
+    ensureQuranPickersPopulated();
+    setQuranLoadProgressVisible(false);
+    const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+    const lines = getMushafPageLines(pg);
+    const pageAyahs = getAyahsOnPage(pg);
+    if (!lines || !lines.length || !pageAyahs.length) return;
+    quranCurrentPage = pg;
+    if (quranReaderDom.pagePicker) quranReaderDom.pagePicker.value = String(pg);
+    if (quranReaderDom.surahPicker) quranReaderDom.surahPicker.value = String(pageAyahs[0].s);
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
+    if (quranReaderDom.prevPage) quranReaderDom.prevPage.disabled = pg <= 1;
+    if (quranReaderDom.nextPage) quranReaderDom.nextPage.disabled = pg >= 604;
+    const pageCumStart = MUSHAF_PAGE_START_CUM[pg];
+    const pageCumEnd = MUSHAF_PAGE_START_CUM[pg + 1];
+    const hasPageHighlight = Boolean(
+      quranActiveHighlight && (quranActiveHighlight.lineRanges && quranActiveHighlight.lineRanges.some((r) => Number(r.page) === pg) || quranActiveHighlight.ayahCumRanges && quranActiveHighlight.ayahCumRanges.some(
+        (r) => r.startCum < pageCumEnd && r.endCum >= pageCumStart
+      ))
+    );
+    const pageInTarget = Boolean(
+      hasPageHighlight || quranActiveHighlight && quranActiveHighlight.ranges && quranActiveHighlight.ranges.some(
+        (r) => r.startCum < pageCumEnd && r.endCum >= pageCumStart
+      )
+    );
+    syncQuranTargetPicker(pageInTarget);
+    quranReaderDom.message.classList.add("hidden");
+    renderMushafLinesInto(quranReaderDom.ayahList, pg, lines, true);
     const fKey = focusRef ? `${Number(focusRef.surah || focusRef.s) || 0}:${Number(focusRef.ayah || focusRef.a) || 0}` : "";
     const bKey = quranActiveHighlight && quranActiveHighlight.badge || "";
     quranLastRenderKey = `${pg}|${fKey}|${bKey}|${JSON.stringify(quranActiveHighlight && quranActiveHighlight.lineRanges || [])}|${JSON.stringify(quranActiveHighlight && quranActiveHighlight.ayahCumRanges || [])}`;
-    quranReaderDom.ayahList.appendChild(article);
     const scrollW = quranReaderDom.scroll ? Number(quranReaderDom.scroll.clientWidth) || 0 : 0;
     if (scrollW > 0) {
       fitQuranMushafLines();
@@ -19996,6 +20270,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   async function openQuranReader(opts = {}) {
     if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) closeSettingsDrawer({ skipNavSync: true });
     closeQuranSearchOverlay();
+    resetQuranSwipeState();
+    ensureQuranPickersPopulated();
     quranActiveHighlight = getActiveQuranHifzTarget(/* @__PURE__ */ new Date(), store.getState());
     const prevTargetKey = quranPrefs.lastTargetKey || "";
     const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
@@ -20048,8 +20324,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     quranReaderDom.root.setAttribute("aria-hidden", "false");
     syncBottomNavPill();
     if (quranMushafData) {
+      setQuranLoadProgressVisible(false);
       if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function" && (typeof document.fonts.check !== "function" || !document.fonts.check('30px "UthmanicHafs"'))) {
         document.fonts.load('30px "UthmanicHafs"').then(() => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         }).catch(() => {
         });
@@ -20072,24 +20350,30 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       return;
     }
     quranLastRenderKey = "";
-    quranReaderDom.message.className = "quran-load-message";
-    quranReaderDom.message.textContent = "Memuat mushaf offline\u2026";
+    setQuranLoadProgressVisible(true);
+    quranReaderDom.message.className = "quran-load-message hidden";
+    quranReaderDom.message.textContent = "";
     while (quranReaderDom.ayahList.firstChild) quranReaderDom.ayahList.removeChild(quranReaderDom.ayahList.firstChild);
     try {
       if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function") {
         document.fonts.load('30px "UthmanicHafs"').then(() => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         }).catch(() => {
         });
       }
       await ensureQuranAssetsLoaded();
+      setQuranLoadProgressVisible(false);
       quranActiveHighlight = getActiveQuranHifzTarget(/* @__PURE__ */ new Date(), store.getState());
       const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
       const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
       if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
       else if (prevTargetKey !== loadedTargetKey) quranLastOpenedHomeSpanKey = "";
-      renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+      if (!quranReaderDom.root.classList.contains("hidden")) {
+        renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+      }
     } catch (error) {
+      setQuranLoadProgressVisible(false);
       quranLastRenderKey = "";
       quranReaderDom.message.className = "quran-load-message is-error";
       quranReaderDom.message.textContent = error && error.message ? error.message : "Mushaf offline belum dapat dibuka.";
@@ -20102,17 +20386,287 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       quranReaderDom.message.appendChild(retry);
     }
   }
+  function canStartQuranSwipe(ev) {
+    if (!quranMushafData) return false;
+    if (!quranReaderDom.root || quranReaderDom.root.classList.contains("hidden")) return false;
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden")) return false;
+    const customPop = typeof document !== "undefined" ? document.getElementById("customSelectPopover") : null;
+    if (customPop && !customPop.classList.contains("hidden")) return false;
+    if (ev && ev.touches && ev.touches.length > 1) return false;
+    if (typeof window !== "undefined" && typeof window.getSelection === "function") {
+      const sel = window.getSelection();
+      if (sel && String(typeof sel.toString === "function" ? sel.toString() : sel).trim().length > 0) return false;
+    }
+    return true;
+  }
+  function prepareSwipePeekForDir(dir) {
+    const peekEl = quranReaderDom.swipePeek;
+    const scrollEl = quranReaderDom.scroll;
+    const targetPage = dir > 0 ? quranCurrentPage + 1 : quranCurrentPage - 1;
+    quranSwipeState.dir = dir;
+    if (!peekEl || targetPage < 1 || targetPage > 604) {
+      quranSwipeState.peekPage = 0;
+      if (peekEl) {
+        peekEl.classList.add("hidden");
+        peekEl.style.transform = "";
+      }
+      return;
+    }
+    if (quranSwipeState.peekPage === targetPage && !peekEl.classList.contains("hidden")) {
+      return;
+    }
+    const lines = getMushafPageLines(targetPage);
+    if (!lines || !lines.length) {
+      quranSwipeState.peekPage = 0;
+      peekEl.classList.add("hidden");
+      return;
+    }
+    quranSwipeState.peekPage = targetPage;
+    renderMushafLinesInto(peekEl, targetPage, lines, false);
+    const topOffset = scrollEl ? Math.max(0, Number(scrollEl.scrollTop) || 0) : 0;
+    peekEl.style.top = topOffset > 0 ? `calc(0.15rem + ${topOffset}px)` : "";
+    peekEl.classList.remove("is-swipe-animating");
+    peekEl.classList.remove("hidden");
+    peekEl.style.transition = "";
+    peekEl.style.willChange = "transform";
+    fitQuranMushafLines(peekEl, targetPage);
+  }
+  function applySwipeTransforms(dx) {
+    const listEl = quranReaderDom.ayahList;
+    const peekEl = quranReaderDom.swipePeek;
+    if (!listEl) return;
+    const width = quranSwipeState.width || 360;
+    const stride = width + QURAN_SWIPE_GUTTER_PX;
+    if (quranSwipeState.peekPage === 0) {
+      const maxPull = Math.min(84, width * 0.22);
+      const resisted = Math.sign(dx) * Math.min(maxPull, Math.abs(dx) * 0.28);
+      listEl.style.transform = `translate3d(${Math.round(resisted)}px, 0, 0)`;
+      return;
+    }
+    const clampedDx = quranSwipeState.dir > 0 ? Math.max(0, Math.min(stride, dx)) : Math.min(0, Math.max(-stride, dx));
+    const roundedDx = Math.round(clampedDx);
+    listEl.style.transform = `translate3d(${roundedDx}px, 0, 0)`;
+    if (peekEl) {
+      const peekX = quranSwipeState.dir > 0 ? roundedDx - stride : roundedDx + stride;
+      peekEl.style.transform = `translate3d(${Math.round(peekX)}px, 0, 0)`;
+    }
+  }
+  function finishSwipeAnimation(targetPage) {
+    clearSwipeAnimTimer();
+    const listEl = quranReaderDom.ayahList;
+    const peekEl = quranReaderDom.swipePeek;
+    if (listEl) {
+      listEl.classList.remove("is-swipe-animating");
+      listEl.style.transition = "";
+      listEl.style.transform = "";
+      listEl.style.willChange = "";
+    }
+    if (peekEl) {
+      peekEl.classList.remove("is-swipe-animating");
+      peekEl.classList.add("hidden");
+      peekEl.style.transition = "";
+      peekEl.style.transform = "";
+      peekEl.style.willChange = "";
+      peekEl.style.top = "";
+      while (peekEl.firstChild) peekEl.removeChild(peekEl.firstChild);
+    }
+    quranSwipeState.mode = "idle";
+    quranSwipeState.dir = 0;
+    quranSwipeState.peekPage = 0;
+    quranSwipeState.lastDx = 0;
+    if (targetPage >= 1 && targetPage <= 604) {
+      renderQuranPage(targetPage, null);
+    }
+  }
+  function startSwipeSettleAnimation(targetPage, exitDir) {
+    if (prefersReducedMotion()) {
+      finishSwipeAnimation(targetPage);
+      return;
+    }
+    const width = quranSwipeState.width || 360;
+    const stride = width + QURAN_SWIPE_GUTTER_PX;
+    const listEl = quranReaderDom.ayahList;
+    const peekEl = quranReaderDom.swipePeek;
+    quranSwipeState.mode = "animating";
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      finishSwipeAnimation(targetPage);
+    };
+    quranSwipeState.onAnimDone = settle;
+    if (listEl) {
+      listEl.classList.add("is-swipe-animating");
+      listEl.style.transition = QURAN_SWIPE_TRANSITION;
+    }
+    if (peekEl && quranSwipeState.peekPage > 0) {
+      peekEl.classList.add("is-swipe-animating");
+      peekEl.style.transition = QURAN_SWIPE_TRANSITION;
+    }
+    if (targetPage > 0) {
+      const exitX = exitDir > 0 ? stride : -stride;
+      if (listEl) listEl.style.transform = `translate3d(${Math.round(exitX)}px, 0, 0)`;
+      if (peekEl) peekEl.style.transform = "translate3d(0px, 0, 0)";
+    } else {
+      if (listEl) listEl.style.transform = "translate3d(0px, 0, 0)";
+      if (peekEl && quranSwipeState.peekPage > 0) {
+        const resetPeekX = quranSwipeState.dir > 0 ? -stride : stride;
+        peekEl.style.transform = `translate3d(${Math.round(resetPeekX)}px, 0, 0)`;
+      }
+    }
+    const onTransitionEnd = (tEv) => {
+      if (tEv && tEv.target && listEl && tEv.target !== listEl) return;
+      if (tEv && tEv.propertyName && tEv.propertyName !== "transform") return;
+      if (quranSwipeState.mode === "animating") settle();
+    };
+    if (listEl && typeof listEl.addEventListener === "function") {
+      listEl.addEventListener("transitionend", onTransitionEnd);
+      quranSwipeState.animEndCleanup = () => {
+        if (typeof listEl.removeEventListener === "function") {
+          listEl.removeEventListener("transitionend", onTransitionEnd);
+        }
+      };
+    }
+    quranSwipeState.animTimer = setTimeout(() => {
+      if (quranSwipeState.mode === "animating") settle();
+    }, QURAN_SWIPE_ANIM_MS + 20);
+  }
+  function onQuranTouchStart(ev) {
+    if (quranSwipeState.mode === "animating" && typeof quranSwipeState.onAnimDone === "function") {
+      const settle = quranSwipeState.onAnimDone;
+      clearSwipeAnimTimer();
+      settle();
+    }
+    if (!canStartQuranSwipe(ev)) {
+      quranSwipeState.mode = "idle";
+      return;
+    }
+    const pt = getSwipeTouchPoint(ev, false);
+    if (!pt) return;
+    const ts = getSwipeEventTimestamp(ev);
+    quranSwipeState.mode = "pending";
+    quranSwipeState.startX = Number(pt.clientX) || 0;
+    quranSwipeState.startY = Number(pt.clientY) || 0;
+    quranSwipeState.lastX = quranSwipeState.startX;
+    quranSwipeState.lastDx = 0;
+    quranSwipeState.lastMoveTime = ts;
+    quranSwipeState.velBaseTime = ts;
+    quranSwipeState.velBaseX = quranSwipeState.startX;
+    quranSwipeState.width = getSwipeContainerWidth();
+    quranSwipeState.dir = 0;
+    quranSwipeState.peekPage = 0;
+  }
+  function onQuranTouchMove(ev) {
+    if (quranSwipeState.mode === "idle" || quranSwipeState.mode === "scroll" || quranSwipeState.mode === "animating") return;
+    if (ev && ev.touches && ev.touches.length > 1) {
+      resetQuranSwipeState();
+      return;
+    }
+    const pt = getSwipeTouchPoint(ev, false);
+    if (!pt) return;
+    const x = Number(pt.clientX) || 0;
+    const y = Number(pt.clientY) || 0;
+    const dx = x - quranSwipeState.startX;
+    const dy = y - quranSwipeState.startY;
+    const ts = getSwipeEventTimestamp(ev);
+    if (quranSwipeState.mode === "pending") {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        quranSwipeState.mode = "scroll";
+        return;
+      }
+      if (Math.abs(dx) <= 10 || Math.abs(dx) <= Math.abs(dy) * 1.25) {
+        return;
+      }
+      quranSwipeState.mode = "swipe";
+      if (quranReaderDom.ayahList) {
+        quranReaderDom.ayahList.classList.remove("is-swipe-animating");
+        quranReaderDom.ayahList.style.transition = "";
+        quranReaderDom.ayahList.style.willChange = "transform";
+      }
+      prepareSwipePeekForDir(dx > 0 ? 1 : -1);
+    }
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    if (dx !== 0) {
+      const newDir = dx > 0 ? 1 : -1;
+      if (newDir !== quranSwipeState.dir) {
+        prepareSwipePeekForDir(newDir);
+      }
+    }
+    if (ts - quranSwipeState.velBaseTime > 90) {
+      quranSwipeState.velBaseTime = quranSwipeState.lastMoveTime;
+      quranSwipeState.velBaseX = quranSwipeState.lastX;
+    }
+    quranSwipeState.lastX = x;
+    quranSwipeState.lastDx = dx;
+    quranSwipeState.lastMoveTime = ts;
+    applySwipeTransforms(dx);
+  }
+  function onQuranTouchEnd(ev) {
+    if (quranSwipeState.mode !== "swipe") {
+      if (quranSwipeState.mode !== "animating") quranSwipeState.mode = "idle";
+      return;
+    }
+    const pt = getSwipeTouchPoint(ev, true);
+    const endX = pt ? Number(pt.clientX) || 0 : quranSwipeState.lastX;
+    const dx = pt ? endX - quranSwipeState.startX : quranSwipeState.lastDx;
+    const ts = getSwipeEventTimestamp(ev);
+    const dt = ts - quranSwipeState.velBaseTime;
+    const sinceLastMove = ts - quranSwipeState.lastMoveTime;
+    const vel = dt > 0 && sinceLastMove <= 120 && (endX - quranSwipeState.velBaseX) * dx > 0 ? Math.abs(endX - quranSwipeState.velBaseX) / dt : 0;
+    const width = quranSwipeState.width || 360;
+    const commitDist = Math.max(56, width * 0.22);
+    const shouldCommit = quranSwipeState.peekPage >= 1 && quranSwipeState.peekPage <= 604 && (Math.abs(dx) >= commitDist || Math.abs(dx) >= 24 && vel >= 0.35) && dx * quranSwipeState.dir > 0;
+    const targetPage = shouldCommit ? quranSwipeState.peekPage : 0;
+    startSwipeSettleAnimation(targetPage, quranSwipeState.dir);
+  }
+  function onQuranTouchCancel() {
+    if (quranSwipeState.mode !== "swipe") {
+      if (quranSwipeState.mode !== "animating") quranSwipeState.mode = "idle";
+      return;
+    }
+    startSwipeSettleAnimation(0, quranSwipeState.dir);
+  }
+  function bindQuranSwipeEvents() {
+    const scrollEl = quranReaderDom.scroll;
+    if (!scrollEl || scrollEl._quranSwipeBound) return;
+    scrollEl._quranSwipeBound = true;
+    scrollEl.addEventListener("touchstart", onQuranTouchStart, { passive: true });
+    scrollEl.addEventListener("touchmove", onQuranTouchMove, { passive: false });
+    scrollEl.addEventListener("touchend", onQuranTouchEnd, { passive: true });
+    scrollEl.addEventListener("touchcancel", onQuranTouchCancel, { passive: true });
+  }
   function closeQuranReader(opts = {}) {
+    resetQuranSwipeState();
+    setQuranLoadProgressVisible(false);
     closeQuranSearchOverlay();
     quranReaderDom.root.classList.add("hidden");
     quranReaderDom.root.setAttribute("aria-hidden", "true");
     if (typeof closePriorJuzPopover === "function") closePriorJuzPopover();
     if (!(opts && opts.skipNavSync) && typeof syncBottomNavPill === "function") syncBottomNavPill();
   }
+  function parseQuranPageJump(rawValue) {
+    const trimmed = String(rawValue || "").trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    return Number(trimmed);
+  }
+  function jumpToQuranPage() {
+    const raw = quranReaderDom.pageJumpInput ? quranReaderDom.pageJumpInput.value : "";
+    const pg = parseQuranPageJump(raw);
+    if (pg === null) {
+      showQuranSearchFeedback("Isi nomor halaman antara 1 sampai 604.");
+      return;
+    }
+    if (pg < 1 || pg > 604) {
+      showQuranSearchFeedback("Nomor halaman harus di antara 1 sampai 604.");
+      return;
+    }
+    renderQuranPage(pg, null);
+    if (quranReaderDom.pageJumpInput) quranReaderDom.pageJumpInput.value = "";
+    showQuranSearchFeedback("");
+    closeQuranSearchOverlay();
+  }
   function parseQuranJumpReference(rawValue, selectedSurah = quranCurrentRef.surah) {
     const trimmed = String(rawValue || "").trim();
-    const pageMatch = trimmed.match(/^(?:h(?:al(?:aman)?)?|p(?:age)?)\s*(\d{1,3})$/iu);
-    if (pageMatch) return { page: Number(pageMatch[1]) };
     const match = trimmed.match(/^(\d{1,3})(?:(?:\s*[:.,/\-]\s*|\s+)(\d{1,3}))?$/u);
     if (!match) return null;
     return match[2] === void 0 ? { surah: Number(selectedSurah), ayah: Number(match[1]) } : { surah: Number(match[1]), ayah: Number(match[2]) };
@@ -20120,19 +20674,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function jumpToQuranReference() {
     const reference = parseQuranJumpReference(quranReaderDom.jumpInput.value);
     if (!reference) {
-      showQuranSearchFeedback("Isi nomor ayat, surah dan ayat (19,1), atau halaman (h23).");
-      return;
-    }
-    if (reference.page !== void 0) {
-      const pg = Number(reference.page);
-      if (pg < 1 || pg > 604) {
-        showQuranSearchFeedback("Nomor halaman harus di antara 1 sampai 604.");
-        return;
-      }
-      renderQuranPage(pg, null);
-      quranReaderDom.jumpInput.value = "";
-      showQuranSearchFeedback("");
-      closeQuranSearchOverlay();
+      showQuranSearchFeedback("Isi nomor ayat atau surah dan ayat (contoh: 15 atau 19,1).");
       return;
     }
     const surahNum = reference.surah;
@@ -20157,6 +20699,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   }
   function scheduleQuranScrollSync() {
     if (!quranMushafData || quranReaderDom.root.classList.contains("hidden")) return;
+    if (quranSwipeState.mode === "swipe" || quranSwipeState.mode === "animating") return;
     if (Date.now() < quranSuppressScrollSyncUntilMs) return;
     if (quranScrollTimer) clearTimeout(quranScrollTimer);
     quranScrollTimer = setTimeout(() => {
@@ -20174,7 +20717,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (visible) setQuranCurrentRef({ surah: Number(visible.dataset.surah), ayah: Number(visible.dataset.ayah) });
     }, 180);
   }
-  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranLastOpenedHomeSpanKey, quranPrefs;
+  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranPickersPopulated, lastTargetPickerKey, quranFitCache, quranLastOpenedHomeSpanKey, quranPrefs, QURAN_SWIPE_GUTTER_PX, QURAN_SWIPE_ANIM_MS, QURAN_SWIPE_TRANSITION, quranSwipeState;
   var init_quran_reader = __esm({
     "src/ui/quran-reader.js"() {
       init_constants();
@@ -20197,6 +20740,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       quranSuppressScrollSyncUntilMs = 0;
       quranLastRenderKey = "";
       quranLastFitWidth = 0;
+      quranPickersPopulated = false;
+      lastTargetPickerKey = "";
+      quranFitCache = /* @__PURE__ */ new Map();
       quranLastOpenedHomeSpanKey = "";
       quranPrefs = (() => {
         try {
@@ -20215,6 +20761,25 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: "" };
         }
       })();
+      QURAN_SWIPE_GUTTER_PX = 16;
+      QURAN_SWIPE_ANIM_MS = 190;
+      QURAN_SWIPE_TRANSITION = `transform ${QURAN_SWIPE_ANIM_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      quranSwipeState = {
+        mode: "idle",
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastDx: 0,
+        lastMoveTime: 0,
+        velBaseTime: 0,
+        velBaseX: 0,
+        width: 0,
+        dir: 0,
+        peekPage: 0,
+        animTimer: null,
+        animEndCleanup: null,
+        onAnimDone: null
+      };
     }
   });
 
@@ -20386,6 +20951,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncTime(tickNow);
           renderHome(tickNow);
         });
+        if (typeof window !== "undefined" && window.RutinitasAndroid && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "system") {
+          syncAndroidSurfacePreferences();
+        }
       }
       store.subscribe((_nextState, _prevState, action) => {
         const type = action && action.type;
@@ -20616,7 +21184,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.decDayBtn.addEventListener("click", () => {
         const nextState = store.dispatch({ type: "SET_MANZIL_CURSOR", mode: "shift", delta: -1 });
         const p = resolveAutoHifzPhase(nextState);
-        if (p === 3) {
+        if (p === "low") {
           const lvCtx = getLVManzilContext(nextState);
           const curPg = getManzilPageCursor(nextState);
           const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
@@ -20629,7 +21197,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.incDayBtn.addEventListener("click", () => {
         const nextState = store.dispatch({ type: "SET_MANZIL_CURSOR", mode: "shift", delta: 1 });
         const p = resolveAutoHifzPhase(nextState);
-        if (p === 3) {
+        if (p === "low") {
           const lvCtx = getLVManzilContext(nextState);
           const curPg = getManzilPageCursor(nextState);
           const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
@@ -20927,6 +21495,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.themePreferenceSelect.addEventListener("change", () => {
         store.dispatch({ type: "SET_THEME", themePreference: dom.themePreferenceSelect.value });
       });
+      if (dom.openTimerNotifPermissionBtn) {
+        dom.openTimerNotifPermissionBtn.addEventListener("click", () => {
+          const bridge = window.RutinitasAndroid;
+          if (bridge && typeof bridge.requestNotificationPermission === "function") {
+            bridge.requestNotificationPermission();
+          } else if (bridge && typeof bridge.openNotificationSettings === "function") {
+            bridge.openNotificationSettings();
+          } else {
+            showDrawerToast("BUKA SETELAN ANDROID \xB7 IZINKAN NOTIFIKASI");
+          }
+        });
+      }
       if (dom.openExactAlarmSettingsBtn) {
         dom.openExactAlarmSettingsBtn.addEventListener("click", () => {
           const bridge = window.RutinitasAndroid;
@@ -20943,7 +21523,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (bridge && typeof bridge.testTimerAlarmNotification === "function") {
           bridge.testTimerAlarmNotification();
         }
-        if (bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()) {
+        syncAndroidSurfacePreferences();
+        const audioWarning = bridge && typeof bridge.getAlarmAudioWarning === "function" ? String(bridge.getAlarmAudioWarning() || "").trim() : bridge && typeof bridge.isAlarmVolumeZero === "function" && bridge.isAlarmVolumeZero() ? "Volume Alarm Android masih 0." : "";
+        if (audioWarning) {
+          showDrawerToast(`ALARM DIBUNYIKAN \xB7 ${audioWarning.toUpperCase()}`);
+        } else if (bridge && typeof bridge.canPostNotifications === "function" && !bridge.canPostNotifications()) {
+          showDrawerToast("ALARM DIBUNYIKAN \xB7 IZINKAN NOTIFIKASI UNTUK LAYAR MATI");
+        } else if (bridge && typeof bridge.canScheduleExactAlarms === "function" && !bridge.canScheduleExactAlarms()) {
           showDrawerToast("ALARM DIBUNYIKAN \xB7 IZINKAN ALARM TEPAT WAKTU");
         } else {
           showDrawerToast("ALARM DIBUNYIKAN");
@@ -21122,6 +21708,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         window.addEventListener("beforeunload", commitPendingSettingsInputs);
       }
       if (typeof window !== "undefined") {
+        window.__onAndroidSurfaceCheck = () => {
+          if (window.RutinitasAndroid) syncAndroidSurfacePreferences();
+        };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
           uiStore.markSettingsPanelsDirty();
@@ -21184,22 +21773,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       maybeRefreshGpsOnBoot();
       setInterval(tickHeartbeat, 1e3);
-      var scheduleBgQuranLoad = () => {
-        if (!quranMushafData && !quranLoadPromise) {
-          ensureQuranAssetsLoaded().then(() => {
-            if (!quranReaderDom.root || quranReaderDom.root.classList.contains("hidden")) {
-              if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) syncSettingsDrawerUI();
-              renderHome(/* @__PURE__ */ new Date());
-            }
-          }).catch(() => {
-          });
-        }
-      };
-      if (typeof requestIdleCallback === "function") {
-        requestIdleCallback(scheduleBgQuranLoad, { timeout: 1500 });
-      } else if (typeof setTimeout === "function") {
-        setTimeout(scheduleBgQuranLoad, 1500);
-      }
       globalThis.SURAHS_114 = SURAHS_114;
       globalThis.QURAN_30_JUZ = QURAN_30_JUZ;
       globalThis.MUSHAF_PAGE_AYAH_COUNTS = MUSHAF_PAGE_AYAH_COUNTS;
@@ -21326,17 +21899,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getDayBounds,
           getDailySabqiStatus,
           getActiveQuranHifzTarget,
-          fitQuranMushafLines
+          fitQuranMushafLines,
+          invalidateQuranFitCache,
+          ensureQuranPickersPopulated,
+          renderUnifiedScheduleTab
         };
       }
       if (quranReaderDom.pagePicker) {
-        for (let pg = 1; pg <= 604; pg += 1) {
-          const edge = getPageEdgeAyah(pg, "start");
-          const option = document.createElement("option");
-          option.value = String(pg);
-          option.textContent = `Hal. ${pg} \xB7 ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
-          quranReaderDom.pagePicker.appendChild(option);
-        }
         quranReaderDom.pagePicker.addEventListener("change", () => {
           const nextPage = Number(quranReaderDom.pagePicker.value);
           if (quranMushafData && nextPage >= 1 && nextPage <= 604) {
@@ -21346,12 +21915,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
       }
       if (quranReaderDom.surahPicker) {
-        SURAHS_114.forEach((surah) => {
-          const option = document.createElement("option");
-          option.value = String(surah.n);
-          option.textContent = `${surah.n}. ${surah.name}`;
-          quranReaderDom.surahPicker.appendChild(option);
-        });
         quranReaderDom.surahPicker.addEventListener("change", () => {
           const nextSurah = Number(quranReaderDom.surahPicker.value);
           if (quranMushafData && nextSurah >= 1 && nextSurah <= 114) {
@@ -21393,9 +21956,44 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             closeQuranSearchOverlay();
           });
         }
-        quranReaderDom.jump.addEventListener("click", jumpToQuranReference);
+        const isEnterSubmitKey = (event) => Boolean(
+          event && (event.key === "Enter" || event.key === "Go" || event.key === "Search" || event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13)
+        );
+        if (quranReaderDom.pageJumpForm) {
+          quranReaderDom.pageJumpForm.addEventListener("submit", (event) => {
+            event.preventDefault();
+            jumpToQuranPage();
+          });
+        }
+        if (quranReaderDom.pageJump) {
+          quranReaderDom.pageJump.addEventListener("click", (event) => {
+            event.preventDefault();
+            jumpToQuranPage();
+          });
+        }
+        if (quranReaderDom.pageJumpInput) {
+          quranReaderDom.pageJumpInput.addEventListener("keydown", (event) => {
+            if (isEnterSubmitKey(event)) {
+              event.preventDefault();
+              jumpToQuranPage();
+            }
+          });
+        }
+        if (quranReaderDom.jumpForm) {
+          quranReaderDom.jumpForm.addEventListener("submit", (event) => {
+            event.preventDefault();
+            jumpToQuranReference();
+          });
+        }
+        quranReaderDom.jump.addEventListener("click", (event) => {
+          event.preventDefault();
+          jumpToQuranReference();
+        });
         quranReaderDom.jumpInput.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") jumpToQuranReference();
+          if (isEnterSubmitKey(event)) {
+            event.preventDefault();
+            jumpToQuranReference();
+          }
         });
         quranReaderDom.close.addEventListener("click", closeQuranReader);
         quranReaderDom.root.addEventListener("keydown", (event) => {
@@ -21413,15 +22011,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           }
         });
         window.addEventListener("resize", () => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         });
         if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
           document.fonts.ready.then(() => {
+            invalidateQuranFitCache();
             if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
           }).catch(() => {
           });
         }
         quranReaderDom.scroll.addEventListener("scroll", scheduleQuranScrollSync, { passive: true });
+        bindQuranSwipeEvents();
       }
       (function initPillNavAndSelects() {
         document.querySelectorAll("#appBottomNav .nav-pill-btn").forEach((btn) => {
@@ -21508,7 +22109,23 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         syncBottomNavPill();
         syncCompactSelects();
       })();
+      ["quranPagePicker", "quranSurahPicker"].forEach((pickerId) => {
+        const lbl = document.querySelector(`label[for="${pickerId}"]`);
+        if (lbl) lbl.addEventListener("click", () => ensureQuranPickersPopulated());
+      });
       enhanceAllCustomSelects();
+      var prewarmScheduleTab = () => {
+        if (!uiState.dirtySettingsPanels || !uiState.dirtySettingsPanels.schedule) return;
+        if (document.visibilityState !== "visible") return;
+        if (unifiedEditingBlockId !== null) return;
+        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "schedule") return;
+        renderUnifiedScheduleTab();
+      };
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(prewarmScheduleTab, { timeout: 600 });
+      } else if (typeof setTimeout === "function") {
+        setTimeout(prewarmScheduleTab, 450);
+      }
     }
   });
   require_main();

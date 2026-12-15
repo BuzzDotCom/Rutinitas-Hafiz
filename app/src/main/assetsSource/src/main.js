@@ -1,7 +1,7 @@
 import { getLocalDateString, toMinutes, minutesToHHMM, escapeHtml } from './lib/time.js';
 import { ROUTINE_PROFILE_IDS } from './state/constants.js';
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, getSurahAyahFromCumIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
-import { quranMushafData, quranLoadPromise, parseQuranMushafAsset, ensureQuranAssetsLoaded } from './data/mushaf-loader.js';
+import { quranMushafData, parseQuranMushafAsset } from './data/mushaf-loader.js';
 import { toGlobalLineIndex, fromGlobalLineIndex, getRealPageAyahLineBounds, areLinesContiguousOnPage, setMushafLineMapFromPagesForTest } from './data/mushaf-line-map.js';
 import { store, uiState, uiStore } from './state/store.js';
 import { pushUndo } from './state/reducer.js';
@@ -41,9 +41,9 @@ import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGp
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
 import { bindHelpManualEvents, openHelpManual, closeHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
-import { pendingDeleteRoutineId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
+import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
@@ -1016,22 +1016,7 @@ maybeRefreshGpsOnBoot();
 
 setInterval(tickHeartbeat, 1000);
 
-const scheduleBgQuranLoad = () => {
-  if (!quranMushafData && !quranLoadPromise) {
-    ensureQuranAssetsLoaded().then(() => {
-      if (!quranReaderDom.root || quranReaderDom.root.classList.contains('hidden')) {
-        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) syncSettingsDrawerUI();
-        renderHome(new Date());
-      }
-    }).catch(() => {});
-  }
-};
 
-if (typeof requestIdleCallback === 'function') {
-  requestIdleCallback(scheduleBgQuranLoad, { timeout: 1500 });
-} else if (typeof setTimeout === 'function') {
-  setTimeout(scheduleBgQuranLoad, 1500);
-}
 
 globalThis.SURAHS_114 = SURAHS_114;
 
@@ -1164,18 +1149,14 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getDayBounds,
     getDailySabqiStatus,
     getActiveQuranHifzTarget,
-    fitQuranMushafLines
+    fitQuranMushafLines,
+    invalidateQuranFitCache,
+    ensureQuranPickersPopulated,
+    renderUnifiedScheduleTab
   };
 }
 
 if (quranReaderDom.pagePicker) {
-  for (let pg = 1; pg <= 604; pg += 1) {
-    const edge = getPageEdgeAyah(pg, 'start');
-    const option = document.createElement('option');
-    option.value = String(pg);
-    option.textContent = `Hal. ${pg} · ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
-    quranReaderDom.pagePicker.appendChild(option);
-  }
   quranReaderDom.pagePicker.addEventListener('change', () => {
     const nextPage = Number(quranReaderDom.pagePicker.value);
     if (quranMushafData && nextPage >= 1 && nextPage <= 604) {
@@ -1186,12 +1167,6 @@ if (quranReaderDom.pagePicker) {
 }
 
 if (quranReaderDom.surahPicker) {
-  SURAHS_114.forEach((surah) => {
-    const option = document.createElement('option');
-    option.value = String(surah.n);
-    option.textContent = `${surah.n}. ${surah.name}`;
-    quranReaderDom.surahPicker.appendChild(option);
-  });
   quranReaderDom.surahPicker.addEventListener('change', () => {
     const nextSurah = Number(quranReaderDom.surahPicker.value);
     if (quranMushafData && nextSurah >= 1 && nextSurah <= 114) {
@@ -1285,10 +1260,12 @@ if (quranReaderDom.surahPicker) {
     }
   });
   window.addEventListener('resize', () => {
+    invalidateQuranFitCache();
     if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
   });
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
+      invalidateQuranFitCache();
       if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
     }).catch(() => {});
   }
@@ -1390,4 +1367,24 @@ if (quranReaderDom.surahPicker) {
   syncCompactSelects();
 })();
 
+['quranPagePicker', 'quranSurahPicker'].forEach((pickerId) => {
+  const lbl = document.querySelector(`label[for="${pickerId}"]`);
+  if (lbl) lbl.addEventListener('click', () => ensureQuranPickersPopulated());
+});
+
 enhanceAllCustomSelects();
+
+const prewarmScheduleTab = () => {
+  if (!uiState.dirtySettingsPanels || !uiState.dirtySettingsPanels.schedule) return;
+  if (document.visibilityState !== 'visible') return;
+  if (unifiedEditingBlockId !== null) return;
+  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
+      && uiState.activeSettingsCategory === 'schedule') return;
+  renderUnifiedScheduleTab();
+};
+
+if (typeof requestIdleCallback === 'function') {
+  requestIdleCallback(prewarmScheduleTab, { timeout: 600 });
+} else if (typeof setTimeout === 'function') {
+  setTimeout(prewarmScheduleTab, 450);
+}

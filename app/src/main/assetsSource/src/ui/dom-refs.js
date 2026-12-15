@@ -233,6 +233,8 @@ export const quranReaderDom = {
   jumpInput: document.getElementById('quranJumpInput'),
   jump: document.getElementById('quranJumpBtn'),
   scroll: document.getElementById('quranReaderScroll'),
+  loadProgress: document.getElementById('quranLoadProgress'),
+  loadProgressBar: document.getElementById('quranLoadProgressBar'),
   message: document.getElementById('quranLoadMessage'),
   ayahList: document.getElementById('quranAyahList'),
   swipePeek: document.getElementById('quranSwipePeek')

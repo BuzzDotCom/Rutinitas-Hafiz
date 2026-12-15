@@ -1637,13 +1637,14 @@
       letter-spacing: 0.06em;
       color: var(--text-muted);
       background-color: var(--bg-hover);
-      background-image: repeating-linear-gradient(
-        -45deg,
-        transparent,
-        transparent 4px,
-        var(--border-hairline) 4px,
-        var(--border-hairline) 6px
-      );
+    }
+
+    .day-block-sleep-zone.is-sleep-morning {
+      border-right: 1px solid var(--border-mid);
+    }
+
+    .day-block-sleep-zone.is-sleep-night {
+      border-left: 1px solid var(--border-mid);
     }
 
     .day-block-seg {
@@ -1826,6 +1827,15 @@
     .routine-item:hover {
       border-color: var(--border-mid);
       box-shadow: var(--shadow-sm);
+    }
+
+    html.low-end-device .timeline-row:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight),
+    html.low-end-device .routine-item:not(.is-flash-highlight):hover,
+    html.android-webview .timeline-row:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight),
+    html.android-webview .routine-item:not(.is-flash-highlight):hover {
+      box-shadow: none;
     }
 
     .timeline-row.is-flash-highlight {
@@ -2057,8 +2067,12 @@
     /* Sub-Blok Perbandingan Waktu Rencana vs Waktu Bergeser/Aktual (Gaya .sf-grid) */
     .routine-time-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
+    }
+
+    .routine-time-grid.is-single {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .rt-pill {
@@ -3404,6 +3418,33 @@
       border-bottom: 1px solid var(--border-hairline);
     }
 
+    .quran-load-progress {
+      flex: 0 0 auto;
+      width: 100%;
+      height: 4px;
+      margin: 0.35rem 0 0.15rem;
+      border-radius: 9999px;
+      background-color: var(--border-hairline);
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .quran-load-progress-bar {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0.24);
+      will-change: transform;
+      animation: quranLoadSweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+    }
+
+    @keyframes quranLoadSweep {
+      0% { transform: scaleX(0.24); }
+      100% { transform: scaleX(0.96); }
+    }
+
     .quran-header-arrow-btn {
       width: 42px;
       height: 42px;
@@ -3853,6 +3894,11 @@
       box-shadow: none;
     }
 
+    html.low-end-device .quran-load-progress-bar {
+      will-change: auto;
+      animation-duration: 1.45s;
+    }
+
     @media (min-width: 900px) and (min-height: 600px) {
       .quran-ayah-list {
         max-width: min(100%, 820px);
@@ -3877,6 +3923,12 @@
     @media (prefers-reduced-motion: reduce) {
       .quran-reader *, .quran-reader *::before, .quran-reader *::after { scroll-behavior: auto !important; }
       .quran-ayah-list.is-swipe-animating { transition: none !important; }
+      .quran-load-progress-bar {
+        animation: none !important;
+        width: 100%;
+        transform: scaleX(0.65);
+        will-change: auto;
+      }
     }
 
     /* Aturan dasar Custom Select dipindahkan ke atas (sebelum .editor-cat-box) agar kaskade modifier berjalan benar. */
@@ -4941,8 +4993,12 @@
         <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
+      <div id="quranLoadProgress" class="quran-load-progress hidden" aria-hidden="true">
+        <div id="quranLoadProgressBar" class="quran-load-progress-bar"></div>
+      </div>
+
       <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an">
-        <div id="quranLoadMessage" class="quran-load-message" role="status">Memuat mushaf offline…</div>
+        <div id="quranLoadMessage" class="quran-load-message hidden" role="status"></div>
         <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman"></article>
         <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
       </div>
@@ -5252,9 +5308,13 @@
     return list;
   }
   function getPageEdgeAyah(page, edge) {
-    const items = getAyahsOnPage(page);
-    if (items.length) return edge === "end" ? items[items.length - 1] : items[0];
-    const nearest = SURAHS_114.reduce((best, surah) => surah.page <= page ? surah : best, SURAHS_114[0]);
+    const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
+    const startCum = MUSHAF_PAGE_START_CUM[pg];
+    const endCum = MUSHAF_PAGE_START_CUM[pg + 1];
+    if (endCum > startCum) {
+      return getSurahAyahFromCumIndex(edge === "end" ? endCum - 1 : startCum);
+    }
+    const nearest = SURAHS_114.reduce((best, surah) => surah.page <= pg ? surah : best, SURAHS_114[0]);
     return { s: nearest.n, a: edge === "end" ? nearest.ayahs : 1 };
   }
   function getJuzNumberForPage(pg) {
@@ -6060,7 +6120,8 @@
     const lines = quranMushafData.pages[pg - 1];
     return Array.isArray(lines) && lines.length ? lines : null;
   }
-  function parseQuranMushafAsset(rawText) {
+  function parseQuranMushafAsset(rawText, options) {
+    const strict = !options || options.strict !== false;
     if (typeof rawText !== "string" || !rawText) throw new Error("Data mushaf offline kosong.");
     const cleanText = rawText.charCodeAt(0) === 65279 ? rawText.slice(1) : rawText;
     let parsed;
@@ -6072,37 +6133,39 @@
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.pages) || parsed.pages.length !== 604) {
       throw new Error("Jumlah halaman mushaf tidak sesuai metadata (harus 604).");
     }
-    for (let p = 0; p < 604; p += 1) {
-      const lines = parsed.pages[p];
-      if (!Array.isArray(lines) || !lines.length) {
-        throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
-      }
-      for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i];
-        if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
-          throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
+    if (strict) {
+      for (let p = 0; p < 604; p += 1) {
+        const lines = parsed.pages[p];
+        if (!Array.isArray(lines) || !lines.length) {
+          throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
         }
-        if (line.t === "surah_name") {
-          const s = Number(line.s);
-          if (!Number.isInteger(s) || s < 1 || s > 114) {
-            throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i];
+          if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
+            throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
           }
-        } else if (line.t === "basmallah") {
-        } else if (line.t === "ayah") {
-          if (!Array.isArray(line.w) || !line.w.length) {
-            throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
-          }
-          for (let k = 0; k < line.w.length; k += 1) {
-            const word = line.w[k];
-            const s = Array.isArray(word) ? Number(word[0]) : 0;
-            const a = Array.isArray(word) ? Number(word[1]) : 0;
-            const txt = Array.isArray(word) ? word[2] : "";
-            if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== "string" || !txt) {
-              throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+          if (line.t === "surah_name") {
+            const s = Number(line.s);
+            if (!Number.isInteger(s) || s < 1 || s > 114) {
+              throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
             }
+          } else if (line.t === "basmallah") {
+          } else if (line.t === "ayah") {
+            if (!Array.isArray(line.w) || !line.w.length) {
+              throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
+            }
+            for (let k = 0; k < line.w.length; k += 1) {
+              const word = line.w[k];
+              const s = Array.isArray(word) ? Number(word[0]) : 0;
+              const a = Array.isArray(word) ? Number(word[1]) : 0;
+              const txt = Array.isArray(word) ? word[2] : "";
+              if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== "string" || !txt) {
+                throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+              }
+            }
+          } else {
+            throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
           }
-        } else {
-          throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
         }
       }
     }
@@ -6123,7 +6186,8 @@
         if (!response.ok) throw new Error(`Mushaf offline gagal dibuka (${response.status}).`);
         return response.text();
       }).then((rawText) => {
-        quranMushafData = parseQuranMushafAsset(rawText);
+        const isDev = Boolean(true);
+        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev });
         return quranMushafData;
       }).catch((error) => {
         quranLoadPromise = null;
@@ -14881,6 +14945,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         jumpInput: document.getElementById("quranJumpInput"),
         jump: document.getElementById("quranJumpBtn"),
         scroll: document.getElementById("quranReaderScroll"),
+        loadProgress: document.getElementById("quranLoadProgress"),
+        loadProgressBar: document.getElementById("quranLoadProgressBar"),
         message: document.getElementById("quranLoadMessage"),
         ayahList: document.getElementById("quranAyahList"),
         swipePeek: document.getElementById("quranSwipePeek")
@@ -16353,8 +16419,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Tombol pindah halaman:"], " ketuk ", ["b", "\u2039"], " di sisi kiri bilah atas untuk maju ke halaman berikutnya (arah buka mushaf Arab), atau ketuk ", ["b", "\u203A"], " di sisi kanan untuk mundur ke halaman sebelumnya."],
                     [["b", "Sisi Kanan / Kiri & Info Lokasi:"], " baris atas menampilkan halaman, surah, dan ayat yang sedang dilihat; baris bawahnya menampilkan nomor Juz, sisi halaman pada mushaf cetak (", ["b", "Kanan"], " untuk halaman ganjil, ", ["b", "Kiri"], " untuk halaman genap), serta nama target yang sedang disorot."],
-                    [["b", "Pencarian Cepat:"], " ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1\u2013604), memilih surah (1\u2013114), atau mengetik pada kotak lompat cepat:"],
-                    [["b", "Contoh penulisan cepat:"], " ketik ", ["b", "15"], " (lompat ke ayat 15 pada surah saat ini), ", ["b", "19,1"], " atau ", ["b", "2:255"], " (lompat ke Surah dan Ayat tertentu), atau awali huruf ", ["b", "h"], " seperti ", ["b", "h23"], " (langsung membuka Halaman 23)."]
+                    [["b", "Pencarian Cepat:"], " ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1\u2013604), memilih surah (1\u2013114), ataupun mengetikkan Halaman / ayat yang ingin dituju."],
+                    [["b", "Contoh penulisan:"], " ketik ", ["b", "15"], " (lompat ke ayat 15 pada surah saat ini), ", ["b", "19,1"], " atau ", ["b", "2:255"], " (lompat ke Surah dan Ayat tertentu)."]
                   ]
                 }
               ]
@@ -17994,25 +18060,26 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (trackEl) {
       trackEl.innerHTML = "";
+      const trackFrag = document.createDocumentFragment();
       const spanStart = 0;
       const spanEnd = 1440;
       const spanTotal = spanEnd - spanStart;
       const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes("04:30");
-      const addSleepZone = (startM, endM) => {
+      const addSleepZone = (startM, endM, edgeCls = "") => {
         const s = Math.max(spanStart, Math.min(spanEnd, startM));
         const e = Math.max(s, Math.min(spanEnd, endM));
         if (e <= s) return;
         const leftPct = (s - spanStart) / spanTotal * 100;
         const widthPct = (e - s) / spanTotal * 100;
         const zone = document.createElement("div");
-        zone.className = "day-block-sleep-zone";
+        zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ""}`;
         zone.style.left = `${leftPct.toFixed(2)}%`;
         zone.style.width = `${widthPct.toFixed(2)}%`;
         zone.setAttribute("aria-label", "Waktu Tidur");
-        trackEl.appendChild(zone);
+        trackFrag.appendChild(zone);
       };
-      addSleepZone(0, wakeMins);
-      addSleepZone(bounds.sleepStartMins, 1440);
+      addSleepZone(0, wakeMins, "is-sleep-morning");
+      addSleepZone(bounds.sleepStartMins, 1440, "is-sleep-night");
       const scrollToTimelineCard = (blockId) => {
         const timelineListEl = document.getElementById("unifiedTimelineList");
         if (!timelineListEl || !blockId) return;
@@ -18055,7 +18122,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
         if (titleHint) seg.setAttribute("aria-label", titleHint);
         if (blockId) seg.addEventListener("click", () => scrollToTimelineCard(String(blockId)));
-        trackEl.appendChild(seg);
+        trackFrag.appendChild(seg);
         return seg;
       };
       const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
@@ -18149,9 +18216,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const pin = document.createElement("div");
           pin.className = "day-block-now-pin";
           pin.style.left = `${((nowMins - spanStart) / spanTotal * 100).toFixed(2)}%`;
-          trackEl.appendChild(pin);
+          trackFrag.appendChild(pin);
         }
       }
+      trackEl.appendChild(trackFrag);
     }
     const conflictBox = document.getElementById("unifiedConflictBox");
     if (conflictBox) {
@@ -18169,6 +18237,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const listEl = document.getElementById("unifiedTimelineList");
     if (!listEl) return;
     listEl.innerHTML = "";
+    const listFrag = document.createDocumentFragment();
     const combinedItems = [
       ...dayActiveBlocks.map((b) => ({ kind: "active", start: b.startMins, data: b })),
       ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), data: { ...d, isDeferred: true } })),
@@ -18319,8 +18388,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       row.appendChild(catRow);
       const timeGrid = document.createElement("div");
-      timeGrid.className = "routine-time-grid";
       const showRightCompare = isTimeChanged || isSkip || isMuted;
+      timeGrid.className = `routine-time-grid${showRightCompare ? "" : " is-single"}`;
       const leftClasses = ["rt-pill", "is-intended"];
       if (showRightCompare) leftClasses.push("is-overridden");
       else leftClasses.push("is-ontime");
@@ -18398,8 +18467,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         if (actions.children.length > 0) row.appendChild(actions);
       }
-      listEl.appendChild(row);
+      listFrag.appendChild(row);
     });
+    listEl.appendChild(listFrag);
     const selProf = document.getElementById("selRoutineProfile");
     const hintProf = document.getElementById("routineProfileHint");
     if (selProf) {
@@ -19318,6 +19388,46 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   });
 
   // src/ui/quran-reader.js
+  function invalidateQuranFitCache() {
+    quranFitCache.clear();
+  }
+  function ensureQuranPickersPopulated() {
+    if (quranPickersPopulated) return;
+    const pagePicker = quranReaderDom.pagePicker;
+    const surahPicker = quranReaderDom.surahPicker;
+    if (pagePicker && pagePicker.options.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let pg = 1; pg <= 604; pg += 1) {
+        const edge = getPageEdgeAyah(pg, "start");
+        const option = document.createElement("option");
+        option.value = String(pg);
+        option.textContent = `Hal. ${pg} \xB7 ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
+        frag.appendChild(option);
+      }
+      pagePicker.appendChild(frag);
+    }
+    if (surahPicker && surahPicker.options.length === 0) {
+      const frag = document.createDocumentFragment();
+      SURAHS_114.forEach((surah) => {
+        const option = document.createElement("option");
+        option.value = String(surah.n);
+        option.textContent = `${surah.n}. ${surah.name}`;
+        frag.appendChild(option);
+      });
+      surahPicker.appendChild(frag);
+    }
+    quranPickersPopulated = Boolean(
+      (!pagePicker || pagePicker.options.length > 0) && (!surahPicker || surahPicker.options.length > 0)
+    );
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
+  }
+  function setQuranLoadProgressVisible(visible) {
+    if (!quranReaderDom.loadProgress) return;
+    quranReaderDom.loadProgress.classList.toggle("hidden", !visible);
+    quranReaderDom.loadProgress.setAttribute("aria-hidden", visible ? "false" : "true");
+  }
   function saveQuranPrefs() {
     try {
       localStorage.setItem(QURAN_PREFS_KEY, JSON.stringify(quranPrefs));
@@ -19722,45 +19832,55 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const otherSpans = quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans) ? quranActiveHighlight.otherSpans : [];
     const badge = quranActiveHighlight && quranActiveHighlight.badge ? quranActiveHighlight.badge : "Target";
     const hasAnyOption = spans.length > 0 || otherSpans.length > 0;
-    sel.innerHTML = "";
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    if (placeholder.dataset) placeholder.dataset.placeholder = "1";
-    else placeholder.setAttribute("data-placeholder", "1");
-    if (!hasAnyOption) {
-      placeholder.textContent = "Belum ada rentang target aktif";
-      sel.appendChild(placeholder);
-      sel.value = "";
-      sel.disabled = true;
-    } else {
-      if (spans.length > 0) {
-        placeholder.textContent = spans.length > 1 ? `Loncat kepada target \xB7 ${badge} (${spans.length} bagian)` : `Loncat kepada target \xB7 ${badge}`;
+    const spansKey = spans.map((sp) => sp.label).join("\0");
+    const otherKey = otherSpans.map((sp) => `${sp.badge}${sp.label}`).join("\0");
+    const nextPickerKey = `${badge}${spansKey}${otherKey}`;
+    if (nextPickerKey !== lastTargetPickerKey || sel.options.length === 0) {
+      lastTargetPickerKey = nextPickerKey;
+      sel.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      if (placeholder.dataset) placeholder.dataset.placeholder = "1";
+      else placeholder.setAttribute("data-placeholder", "1");
+      if (!hasAnyOption) {
+        placeholder.textContent = "Belum ada rentang target aktif";
+        sel.appendChild(placeholder);
+        sel.value = "";
+        sel.disabled = true;
       } else {
-        placeholder.textContent = "Loncat kepada target hari ini";
+        if (spans.length > 0) {
+          placeholder.textContent = spans.length > 1 ? `Loncat kepada target \xB7 ${badge} (${spans.length} bagian)` : `Loncat kepada target \xB7 ${badge}`;
+        } else {
+          placeholder.textContent = "Loncat kepada target hari ini";
+        }
+        sel.appendChild(placeholder);
+        spans.forEach((sp, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          if (opt.dataset) opt.dataset.targetKind = "active";
+          else opt.setAttribute("data-target-kind", "active");
+          opt.textContent = otherSpans.length > 0 ? `${badge} (Disorot) \xB7 ${sp.label}` : sp.label;
+          sel.appendChild(opt);
+        });
+        otherSpans.forEach((sp, idx) => {
+          const opt = document.createElement("option");
+          opt.value = `other_${idx}`;
+          if (opt.dataset) opt.dataset.targetKind = "other";
+          else opt.setAttribute("data-target-kind", "other");
+          opt.textContent = `${sp.badge} (Tidak disorot) \xB7 ${sp.label}`;
+          sel.appendChild(opt);
+        });
+        sel.value = "";
+        sel.disabled = false;
       }
-      sel.appendChild(placeholder);
-      spans.forEach((sp, idx) => {
-        const opt = document.createElement("option");
-        opt.value = String(idx);
-        if (opt.dataset) opt.dataset.targetKind = "active";
-        else opt.setAttribute("data-target-kind", "active");
-        opt.textContent = otherSpans.length > 0 ? `${badge} (Disorot) \xB7 ${sp.label}` : sp.label;
-        sel.appendChild(opt);
-      });
-      otherSpans.forEach((sp, idx) => {
-        const opt = document.createElement("option");
-        opt.value = `other_${idx}`;
-        if (opt.dataset) opt.dataset.targetKind = "other";
-        else opt.setAttribute("data-target-kind", "other");
-        opt.textContent = `${sp.badge} (Tidak disorot) \xB7 ${sp.label}`;
-        sel.appendChild(opt);
-      });
+    } else if (sel.value !== "") {
       sel.value = "";
-      sel.disabled = false;
     }
     sel.classList.toggle("is-selected", Boolean(isHighlighted));
     if (sel._cselectTrigger) sel._cselectTrigger.classList.toggle("is-selected", Boolean(isHighlighted));
-    if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
   }
   function setQuranCurrentRef(ref, persist = true) {
     const surahNum = Math.max(1, Math.min(114, Number(ref.surah) || 1));
@@ -19873,9 +19993,17 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       list.style.setProperty("--quran-mushaf-fit", String(baseFit));
       return;
     }
+    const cacheKey = `${targetPage}|${availW}|${availH}|${isOpeningPage ? 1 : 0}`;
+    const cachedFit = quranFitCache.get(cacheKey);
+    if (cachedFit) {
+      list.style.setProperty("--quran-mushaf-base", cachedFit.base);
+      list.style.setProperty("--quran-mushaf-fit", cachedFit.fit);
+      return;
+    }
     const innerW = Math.max(0, availW - 6);
     const innerH = Math.max(0, availH - 6);
     const allLines = list.querySelectorAll(".quran-mushaf-line");
+    if (allLines.length === 0) return;
     const lineCount = allLines.length || 15;
     const surahCount = list.querySelectorAll(".quran-mushaf-line.is-surah-line").length;
     const textCount = Math.max(1, lineCount - surahCount);
@@ -19888,7 +20016,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         targetPx2 = Math.min(maxWidthPx2, maxVertPx);
       }
       const basePx2 = Number((targetPx2 / baseFit).toFixed(2));
-      list.style.setProperty("--quran-mushaf-base", `${basePx2}px`);
+      const baseVal2 = `${basePx2}px`;
+      list.style.setProperty("--quran-mushaf-base", baseVal2);
       list.style.setProperty("--quran-mushaf-fit", String(baseFit));
       const measureLines2 = list.querySelectorAll(".quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line");
       let minRatio2 = 1;
@@ -19898,10 +20027,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           minRatio2 = Math.min(minRatio2, lineEl.clientWidth / lineEl.scrollWidth);
         }
       }
+      let fitVal2 = String(baseFit);
       if (minRatio2 < 0.995) {
-        const adjusted = Math.max(0.26, Number((baseFit * minRatio2 * 0.98).toFixed(3)));
-        list.style.setProperty("--quran-mushaf-fit", String(adjusted));
+        fitVal2 = String(Math.max(0.26, Number((baseFit * minRatio2 * 0.98).toFixed(3))));
+        list.style.setProperty("--quran-mushaf-fit", fitVal2);
       }
+      quranFitCache.set(cacheKey, { base: baseVal2, fit: fitVal2 });
       return;
     }
     const maxWidthPx = Math.max(18, Math.min(30, innerW / 12.2));
@@ -19912,7 +20043,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       targetPx = Math.min(maxWidthPx, maxVertPx);
     }
     const basePx = Number((targetPx / baseFit).toFixed(2));
-    list.style.setProperty("--quran-mushaf-base", `${basePx}px`);
+    const baseVal = `${basePx}px`;
+    list.style.setProperty("--quran-mushaf-base", baseVal);
     list.style.setProperty("--quran-mushaf-fit", String(baseFit));
     const measureLines = list.querySelectorAll(".quran-mushaf-line.is-ayah-line, .quran-mushaf-line.is-basmala-line");
     let minRatio = 1;
@@ -19943,10 +20075,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         minRatio = Math.min(minRatio, usableW / contentW);
       }
     }
+    let fitVal = String(baseFit);
     if (minRatio < 1) {
-      const adjusted = Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3)));
-      list.style.setProperty("--quran-mushaf-fit", String(adjusted));
+      fitVal = String(Math.max(0.26, Number((baseFit * minRatio * 0.94).toFixed(3))));
+      list.style.setProperty("--quran-mushaf-fit", fitVal);
     }
+    quranFitCache.set(cacheKey, { base: baseVal, fit: fitVal });
   }
   function showQuranSearchFeedback(msg) {
     if (!quranReaderDom.searchFeedback) return;
@@ -19957,11 +20091,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function openQuranSearchOverlay() {
     if (!quranReaderDom.searchOverlay) return;
     if (quranSwipeState.mode !== "idle") resetQuranSwipeState();
+    ensureQuranPickersPopulated();
     showQuranSearchFeedback("");
     const hasHL = Boolean(quranReaderDom.targetPicker && quranReaderDom.targetPicker.classList.contains("is-selected"));
     syncQuranTargetPicker(hasHL);
-    syncCompactSelects();
     quranReaderDom.searchOverlay.classList.remove("hidden");
+    if (typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
     if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.setAttribute("aria-expanded", "true");
   }
   function closeQuranSearchOverlay() {
@@ -20066,6 +20203,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function renderQuranPage(page, focusRef = null) {
     if (!quranMushafData) return;
     resetQuranSwipeState();
+    ensureQuranPickersPopulated();
+    setQuranLoadProgressVisible(false);
     const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
     const lines = getMushafPageLines(pg);
     const pageAyahs = getAyahsOnPage(pg);
@@ -20073,7 +20212,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     quranCurrentPage = pg;
     if (quranReaderDom.pagePicker) quranReaderDom.pagePicker.value = String(pg);
     if (quranReaderDom.surahPicker) quranReaderDom.surahPicker.value = String(pageAyahs[0].s);
-    if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers();
+    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+    }
     if (quranReaderDom.prevPage) quranReaderDom.prevPage.disabled = pg <= 1;
     if (quranReaderDom.nextPage) quranReaderDom.nextPage.disabled = pg >= 604;
     const pageCumStart = MUSHAF_PAGE_START_CUM[pg];
@@ -20130,6 +20271,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) closeSettingsDrawer({ skipNavSync: true });
     closeQuranSearchOverlay();
     resetQuranSwipeState();
+    ensureQuranPickersPopulated();
     quranActiveHighlight = getActiveQuranHifzTarget(/* @__PURE__ */ new Date(), store.getState());
     const prevTargetKey = quranPrefs.lastTargetKey || "";
     const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
@@ -20182,8 +20324,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     quranReaderDom.root.setAttribute("aria-hidden", "false");
     syncBottomNavPill();
     if (quranMushafData) {
+      setQuranLoadProgressVisible(false);
       if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function" && (typeof document.fonts.check !== "function" || !document.fonts.check('30px "UthmanicHafs"'))) {
         document.fonts.load('30px "UthmanicHafs"').then(() => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         }).catch(() => {
         });
@@ -20206,24 +20350,30 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       return;
     }
     quranLastRenderKey = "";
-    quranReaderDom.message.className = "quran-load-message";
-    quranReaderDom.message.textContent = "Memuat mushaf offline\u2026";
+    setQuranLoadProgressVisible(true);
+    quranReaderDom.message.className = "quran-load-message hidden";
+    quranReaderDom.message.textContent = "";
     while (quranReaderDom.ayahList.firstChild) quranReaderDom.ayahList.removeChild(quranReaderDom.ayahList.firstChild);
     try {
       if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function") {
         document.fonts.load('30px "UthmanicHafs"').then(() => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         }).catch(() => {
         });
       }
       await ensureQuranAssetsLoaded();
+      setQuranLoadProgressVisible(false);
       quranActiveHighlight = getActiveQuranHifzTarget(/* @__PURE__ */ new Date(), store.getState());
       const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
       const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
       if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
       else if (prevTargetKey !== loadedTargetKey) quranLastOpenedHomeSpanKey = "";
-      renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+      if (!quranReaderDom.root.classList.contains("hidden")) {
+        renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
+      }
     } catch (error) {
+      setQuranLoadProgressVisible(false);
       quranLastRenderKey = "";
       quranReaderDom.message.className = "quran-load-message is-error";
       quranReaderDom.message.textContent = error && error.message ? error.message : "Mushaf offline belum dapat dibuka.";
@@ -20487,6 +20637,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   }
   function closeQuranReader(opts = {}) {
     resetQuranSwipeState();
+    setQuranLoadProgressVisible(false);
     closeQuranSearchOverlay();
     quranReaderDom.root.classList.add("hidden");
     quranReaderDom.root.setAttribute("aria-hidden", "true");
@@ -20566,7 +20717,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (visible) setQuranCurrentRef({ surah: Number(visible.dataset.surah), ayah: Number(visible.dataset.ayah) });
     }, 180);
   }
-  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranLastOpenedHomeSpanKey, quranPrefs, QURAN_SWIPE_GUTTER_PX, QURAN_SWIPE_ANIM_MS, QURAN_SWIPE_TRANSITION, quranSwipeState;
+  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranPickersPopulated, lastTargetPickerKey, quranFitCache, quranLastOpenedHomeSpanKey, quranPrefs, QURAN_SWIPE_GUTTER_PX, QURAN_SWIPE_ANIM_MS, QURAN_SWIPE_TRANSITION, quranSwipeState;
   var init_quran_reader = __esm({
     "src/ui/quran-reader.js"() {
       init_constants();
@@ -20589,6 +20740,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       quranSuppressScrollSyncUntilMs = 0;
       quranLastRenderKey = "";
       quranLastFitWidth = 0;
+      quranPickersPopulated = false;
+      lastTargetPickerKey = "";
+      quranFitCache = /* @__PURE__ */ new Map();
       quranLastOpenedHomeSpanKey = "";
       quranPrefs = (() => {
         try {
@@ -21619,22 +21773,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       maybeRefreshGpsOnBoot();
       setInterval(tickHeartbeat, 1e3);
-      var scheduleBgQuranLoad = () => {
-        if (!quranMushafData && !quranLoadPromise) {
-          ensureQuranAssetsLoaded().then(() => {
-            if (!quranReaderDom.root || quranReaderDom.root.classList.contains("hidden")) {
-              if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) syncSettingsDrawerUI();
-              renderHome(/* @__PURE__ */ new Date());
-            }
-          }).catch(() => {
-          });
-        }
-      };
-      if (typeof requestIdleCallback === "function") {
-        requestIdleCallback(scheduleBgQuranLoad, { timeout: 1500 });
-      } else if (typeof setTimeout === "function") {
-        setTimeout(scheduleBgQuranLoad, 1500);
-      }
       globalThis.SURAHS_114 = SURAHS_114;
       globalThis.QURAN_30_JUZ = QURAN_30_JUZ;
       globalThis.MUSHAF_PAGE_AYAH_COUNTS = MUSHAF_PAGE_AYAH_COUNTS;
@@ -21761,17 +21899,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getDayBounds,
           getDailySabqiStatus,
           getActiveQuranHifzTarget,
-          fitQuranMushafLines
+          fitQuranMushafLines,
+          invalidateQuranFitCache,
+          ensureQuranPickersPopulated,
+          renderUnifiedScheduleTab
         };
       }
       if (quranReaderDom.pagePicker) {
-        for (let pg = 1; pg <= 604; pg += 1) {
-          const edge = getPageEdgeAyah(pg, "start");
-          const option = document.createElement("option");
-          option.value = String(pg);
-          option.textContent = `Hal. ${pg} \xB7 ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
-          quranReaderDom.pagePicker.appendChild(option);
-        }
         quranReaderDom.pagePicker.addEventListener("change", () => {
           const nextPage = Number(quranReaderDom.pagePicker.value);
           if (quranMushafData && nextPage >= 1 && nextPage <= 604) {
@@ -21781,12 +21915,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
       }
       if (quranReaderDom.surahPicker) {
-        SURAHS_114.forEach((surah) => {
-          const option = document.createElement("option");
-          option.value = String(surah.n);
-          option.textContent = `${surah.n}. ${surah.name}`;
-          quranReaderDom.surahPicker.appendChild(option);
-        });
         quranReaderDom.surahPicker.addEventListener("change", () => {
           const nextSurah = Number(quranReaderDom.surahPicker.value);
           if (quranMushafData && nextSurah >= 1 && nextSurah <= 114) {
@@ -21883,10 +22011,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           }
         });
         window.addEventListener("resize", () => {
+          invalidateQuranFitCache();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
         });
         if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
           document.fonts.ready.then(() => {
+            invalidateQuranFitCache();
             if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) fitQuranMushafLines();
           }).catch(() => {
           });
@@ -21979,7 +22109,23 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         syncBottomNavPill();
         syncCompactSelects();
       })();
+      ["quranPagePicker", "quranSurahPicker"].forEach((pickerId) => {
+        const lbl = document.querySelector(`label[for="${pickerId}"]`);
+        if (lbl) lbl.addEventListener("click", () => ensureQuranPickersPopulated());
+      });
       enhanceAllCustomSelects();
+      var prewarmScheduleTab = () => {
+        if (!uiState.dirtySettingsPanels || !uiState.dirtySettingsPanels.schedule) return;
+        if (document.visibilityState !== "visible") return;
+        if (unifiedEditingBlockId !== null) return;
+        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "schedule") return;
+        renderUnifiedScheduleTab();
+      };
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(prewarmScheduleTab, { timeout: 600 });
+      } else if (typeof setTimeout === "function") {
+        setTimeout(prewarmScheduleTab, 450);
+      }
     }
   });
   require_main();
