@@ -212,7 +212,7 @@ jobs:
             if (fs.existsSync(stringsXmlPath)) {
               const stringsXml = fs.readFileSync(stringsXmlPath, "utf8");
               const m = stringsXml.match(/name="app_name"[^>]*>\s*([^<]+?)\s*</);
-              if (m) appName = m[1].replace(/\\'/g, "'");
+              if (m) appName = m[1].replace(/\\\x27/g, "\x27");
             }
 
             const manifest = {
