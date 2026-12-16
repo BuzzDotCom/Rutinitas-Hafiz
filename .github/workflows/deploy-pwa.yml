@@ -44,8 +44,44 @@ jobs:
             const assetsDir = process.argv[1];
             const cacheName = "rutinitas-pwa-" + process.argv[2];
 
-            // 1. Render anti-aliased Crescent Moon PNG icons matching your APK & theme palette
-            function makeCrescentPng(size, filePath) {
+            function cubicAt(p0, p1, p2, p3, t) {
+              const mt = 1 - t;
+              return mt * mt * mt * p0 + 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t * p3;
+            }
+
+            const crescentCurves = [
+              [[61, 24], [43, 23], [28, 37], [28, 54]],
+              [[28, 54], [28, 72], [43, 85], [61, 83]],
+              [[61, 83], [49, 78], [42, 67], [42, 54]],
+              [[42, 54], [42, 41], [49, 29], [61, 24]]
+            ];
+            const crescentPoly = [];
+            for (const [p0, p1, p2, p3] of crescentCurves) {
+              const steps = 40;
+              for (let i = 0; i < steps; i++) {
+                const t = i / steps;
+                crescentPoly.push([
+                  cubicAt(p0[0], p1[0], p2[0], p3[0], t),
+                  cubicAt(p0[1], p1[1], p2[1], p3[1], t)
+                ]);
+              }
+            }
+
+            const starPoly = [[76, 31], [78, 36], [83, 38], [78, 40], [76, 45], [74, 40], [69, 38], [74, 36]];
+
+            function pointInPoly(x, y, poly) {
+              let inside = false;
+              for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i][0], yi = poly[i][1];
+                const xj = poly[j][0], yj = poly[j][1];
+                const intersect = ((yi > y) !== (yj > y)) &&
+                  (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-12) + xi);
+                if (intersect) inside = !inside;
+              }
+              return inside;
+            }
+
+            function makeExactApkIcon(size, filePath, isMaskable) {
               const crcTable = new Uint32Array(256);
               for (let n = 0; n < 256; n++) {
                 let c = n;
@@ -66,33 +102,27 @@ jobs:
                 return Buffer.concat([len, t, data, crc]);
               }
 
+              const bgR = 21, bgG = 116, bgB = 90;
+              const fgR = 255, fgG = 255, fgB = 255;
+
+              const viewMin = isMaskable ? 0 : 12;
+              const viewSpan = isMaskable ? 108 : 84;
+
               const rowSize = 1 + size * 3;
               const raw = Buffer.alloc(rowSize * size);
-
-              // Background: #0F1612 (15, 22, 18), Crescent: #63C69A (99, 198, 154)
-              const bgR = 15, bgG = 22, bgB = 18;
-              const fgR = 99, fgG = 198, fgB = 154;
-
-              const cx = size * 0.47;
-              const cy = size * 0.50;
-              const rOuter = size * 0.28;
-              const cutX = cx + size * 0.13;
-              const cutY = cy - size * 0.08;
-              const rInner = size * 0.235;
 
               for (let y = 0; y < size; y++) {
                 const rowOff = y * rowSize;
                 raw[rowOff] = 0;
                 for (let x = 0; x < size; x++) {
-                  // 2x2 supersampling for crisp anti-aliased edges
                   let cov = 0;
-                  for (let sy = 0.25; sy < 1; sy += 0.5) {
-                    for (let sx = 0.25; sx < 1; sx += 0.5) {
-                      const px = x + sx;
-                      const py = y + sy;
-                      const dOuter = Math.hypot(px - cx, py - cy);
-                      const dInner = Math.hypot(px - cutX, py - cutY);
-                      if (dOuter <= rOuter && dInner >= rInner) cov += 0.25;
+                  for (let sy = 0.125; sy < 1; sy += 0.25) {
+                    for (let sx = 0.125; sx < 1; sx += 0.25) {
+                      const vx = viewMin + ((x + sx) / size) * viewSpan;
+                      const vy = viewMin + ((y + sy) / size) * viewSpan;
+                      if (pointInPoly(vx, vy, crescentPoly) || pointInPoly(vx, vy, starPoly)) {
+                        cov += 0.0625;
+                      }
                     }
                   }
                   const idx = rowOff + 1 + x * 3;
@@ -118,11 +148,11 @@ jobs:
               fs.writeFileSync(filePath, png);
             }
 
-            makeCrescentPng(192, "_site/icon-192.png");
-            makeCrescentPng(512, "_site/icon-512.png");
-            makeCrescentPng(180, "_site/apple-touch-icon.png");
+            makeExactApkIcon(192, "_site/icon-192.png", false);
+            makeExactApkIcon(512, "_site/icon-512.png", false);
+            makeExactApkIcon(512, "_site/icon-maskable-512.png", true);
+            makeExactApkIcon(180, "_site/apple-touch-icon.png", false);
 
-            // 2. Generate manifest.json matching your CSS root background (#F5F7F3)
             const manifest = {
               name: "Rutinitas Hafiz",
               short_name: "Rutinitas",
@@ -145,13 +175,26 @@ jobs:
                   sizes: "512x512",
                   type: "image/png",
                   purpose: "any"
+                },
+                {
+                  src: "./icon-maskable-512.png",
+                  sizes: "512x512",
+                  type: "image/png",
+                  purpose: "maskable"
                 }
               ]
             };
             fs.writeFileSync("_site/manifest.json", JSON.stringify(manifest, null, 2), "utf8");
 
-            // 3. Inject manifest, iOS meta tags, dynamic theme-color sync (for Android bottom bar), & Service Worker
             let html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
+
+            if (/name=["'\'']viewport["'\'']/i.test(html)) {
+              html = html.replace(/(<meta[^>]*name=["'\'']viewport["'\''][^>]*content=["'\''])([^"'\'']*)(["'\''][^>]*>)/i, (m, p1, content, p3) => {
+                if (content.includes("viewport-fit")) return m;
+                return p1 + content + ", viewport-fit=cover" + p3;
+              });
+            }
+
             const headTags = [
               "<link rel=\"manifest\" href=\"./manifest.json\">",
               "<link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\">",
@@ -176,6 +219,7 @@ jobs:
                 var isDark = document.documentElement.getAttribute("data-theme") === "dark";
                 var bg = isDark ? "#0F1612" : "#F5F7F3";
                 document.documentElement.style.backgroundColor = bg;
+                document.body.style.backgroundColor = bg;
                 var meta = document.getElementById("pwaThemeColor");
                 if (meta) meta.setAttribute("content", bg);
               }
@@ -190,7 +234,6 @@ jobs:
             html = html.replace("</body>", () => pwaScripts);
             fs.writeFileSync("_site/index.html", html, "utf8");
 
-            // 4. Create sw.js with manifest and icons cached for offline support
             const swCode = `const CACHE_NAME = ${JSON.stringify(cacheName)};
             const STATIC_ASSETS = [
               "./",
@@ -198,6 +241,7 @@ jobs:
               "./manifest.json",
               "./icon-192.png",
               "./icon-512.png",
+              "./icon-maskable-512.png",
               "./apple-touch-icon.png",
               "./quran-mushaf.json",
               "./fonts/Inter-Regular.otf",
@@ -245,9 +289,10 @@ jobs:
           ' "$ASSETS_DIR" "${{ github.sha }}"
 
       - uses: actions/configure-pages@v5
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
       - id: deployment
         uses: actions/deploy-pages@v4
-
