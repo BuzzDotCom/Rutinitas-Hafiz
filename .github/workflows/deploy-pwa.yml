@@ -38,32 +38,77 @@ jobs:
           cp "$ASSETS_DIR/quran-mushaf.json" _site/
           cp -r "$ASSETS_DIR/fonts" _site/
 
-          # Find highest-resolution Android launcher icon (.png or .webp) or generate a fallback
-          ICON_SRC=$(find app/src/main/res -type f \( -name "ic_launcher.png" -o -name "ic_launcher.webp" \) | sort -r | head -n 1)
-          if [ -n "$ICON_SRC" ]; then
-            echo "Using launcher icon: $ICON_SRC"
-            convert "$ICON_SRC" -resize 512x512 _site/icon-512.png
-            convert "$ICON_SRC" -resize 192x192 _site/icon-192.png
-            convert "$ICON_SRC" -background "#0f172a" -alpha remove -alpha off -resize 180x180 _site/apple-touch-icon.png
-          else
-            echo "No raster ic_launcher found, generating fallback icon"
-            cat << 'EOF' > /tmp/icon.svg
-          <svg xmlns="http://w3.org" width="512" height="512" viewBox="0 0 512 512">
-            <rect width="512" height="512" rx="112" fill="#0f172a"/>
-            <text x="256" y="305" font-family="sans-serif" font-size="220" font-weight="bold" fill="#38bdf8" text-anchor="middle">RH</text>
-          </svg>
-          EOF
-            convert /tmp/icon.svg -resize 512x512 _site/icon-512.png
-            convert /tmp/icon.svg -resize 192x192 _site/icon-192.png
-            convert /tmp/icon.svg -background "#0f172a" -alpha remove -alpha off -resize 180x180 _site/apple-touch-icon.png
-          fi
-
           node -e '
             const fs = require("fs");
+            const zlib = require("zlib");
             const assetsDir = process.argv[1];
             const cacheName = "rutinitas-pwa-" + process.argv[2];
 
-            // 1. Generate manifest.json for Android Chrome & iOS Safari
+            // 1. Generate valid PNG icons using built-in Node.js zlib (zero dependencies)
+            function makePng(size, filePath) {
+              const crcTable = new Uint32Array(256);
+              for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+                crcTable[n] = c;
+              }
+              function crc32(buf) {
+                let c = 0xffffffff;
+                for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+                return (c ^ 0xffffffff) >>> 0;
+              }
+              function chunk(type, data) {
+                const t = Buffer.from(type, "ascii");
+                const len = Buffer.alloc(4);
+                len.writeUInt32BE(data.length, 0);
+                const crc = Buffer.alloc(4);
+                crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+                return Buffer.concat([len, t, data, crc]);
+              }
+
+              const rowSize = 1 + size * 3;
+              const raw = Buffer.alloc(rowSize * size);
+              const pad = Math.floor(size * 0.16);
+              const inner = Math.floor(size * 0.24);
+
+              for (let y = 0; y < size; y++) {
+                const rowOff = y * rowSize;
+                raw[rowOff] = 0; // no filter
+                for (let x = 0; x < size; x++) {
+                  const px = rowOff + 1 + x * 3;
+                  const inBorder = x >= pad && x < size - pad && y >= pad && y < size - pad;
+                  const inCenter = x >= inner && x < size - inner && y >= inner && y < size - inner;
+                  if (inBorder && !inCenter) {
+                    // Teal/Emerald accent frame (#10b981)
+                    raw[px] = 16; raw[px + 1] = 185; raw[px + 2] = 129;
+                  } else {
+                    // Dark slate background (#0f172a)
+                    raw[px] = 15; raw[px + 1] = 23; raw[px + 2] = 42;
+                  }
+                }
+              }
+
+              const ihdr = Buffer.alloc(13);
+              ihdr.writeUInt32BE(size, 0);
+              ihdr.writeUInt32BE(size, 4);
+              ihdr[8] = 8; // 8-bit depth
+              ihdr[9] = 2; // RGB color (opaque, ideal for Android & iOS)
+
+              const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+              const png = Buffer.concat([
+                sig,
+                chunk("IHDR", ihdr),
+                chunk("IDAT", zlib.deflateSync(raw)),
+                chunk("IEND", Buffer.alloc(0))
+              ]);
+              fs.writeFileSync(filePath, png);
+            }
+
+            makePng(192, "_site/icon-192.png");
+            makePng(512, "_site/icon-512.png");
+            makePng(180, "_site/apple-touch-icon.png");
+
+            // 2. Generate manifest.json for Android Chrome & iOS Safari
             const manifest = {
               name: "Rutinitas Hafiz",
               short_name: "Rutinitas",
@@ -91,12 +136,12 @@ jobs:
             };
             fs.writeFileSync("_site/manifest.json", JSON.stringify(manifest, null, 2), "utf8");
 
-            // 2. Inject manifest, iOS Safari meta tags, and Service Worker into index.html
+            // 3. Inject manifest, iOS Safari meta tags, and Service Worker into index.html
             let html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
             const headTags = [
               "<link rel=\"manifest\" href=\"./manifest.json\">",
               "<link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\">",
-              "<meta name=\"apple-mobile-web-app-capable\" content="yes">",
+              "<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">",
               "<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">",
               "<meta name=\"apple-mobile-web-app-title\" content=\"Rutinitas Hafiz\">",
               "<meta name=\"theme-color\" content=\"#0f172a\">"
@@ -112,7 +157,7 @@ jobs:
             html = html.replace("</body>", () => swReg);
             fs.writeFileSync("_site/index.html", html, "utf8");
 
-            // 3. Create sw.js with manifest and icons cached for offline support
+            // 4. Create sw.js with manifest and icons cached for offline support
             const swCode = `const CACHE_NAME = ${JSON.stringify(cacheName)};
             const STATIC_ASSETS = [
               "./",
