@@ -4218,6 +4218,171 @@
     .hifz-accordion-trigger:disabled .hifz-accordion-sub {
       color: var(--disabled-text);
     }
+
+    /* Hifz-Mushaf Hide & Reveal (Header Toggle, Bottom Dock & Masking Tanpa Mengubah Lebar Baris) */
+    .quran-hifz-toggle-btn {
+      width: 40px;
+      min-width: 40px;
+      height: 40px;
+      color: var(--text-primary);
+    }
+
+    .quran-hifz-toggle-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .quran-hifz-toggle-btn:active {
+      background: var(--bg-subtle);
+    }
+
+    .quran-hifz-toggle-btn.is-active:active {
+      background: var(--accent-soft);
+    }
+
+    .quran-hifz-book-icon {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .quran-hifz-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(0.85rem, env(safe-area-inset-bottom));
+      z-index: 60;
+      display: flex;
+      justify-content: center;
+      padding: 0 1rem;
+      pointer-events: none;
+      contain: layout style;
+      transform: translateZ(0);
+    }
+
+    .quran-hifz-pill {
+      direction: ltr;
+      gap: 0.3rem;
+    }
+
+    .quran-hifz-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 44px;
+      padding: 0.45rem 0.5rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1;
+      touch-action: manipulation;
+      transition: background-color 0.14s ease, color 0.14s ease, transform 90ms ease-out;
+    }
+
+    .quran-hifz-btn.is-reveal-word {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px var(--accent-shadow);
+    }
+
+    .quran-hifz-btn.is-arrow {
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .quran-hifz-btn.is-toggle-active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .quran-hifz-btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .quran-hifz-btn:not(:disabled):active {
+      transform: scale(0.95);
+    }
+
+    .quran-hifz-svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .quran-hifz-mode-letter {
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .quran-hifz-toggle-btn:hover {
+        background: var(--bg-subtle);
+      }
+
+      .quran-hifz-toggle-btn.is-active:hover {
+        background: var(--accent-soft);
+      }
+
+      .quran-hifz-btn:not(:disabled):hover {
+        background: var(--bg-subtle);
+      }
+
+      .quran-hifz-btn.is-reveal-word:not(:disabled):hover {
+        background: var(--accent-hover);
+      }
+
+      .quran-hifz-btn.is-arrow:not(:disabled):hover {
+        background: var(--bg-hover);
+      }
+    }
+
+    @media (max-width: 380px) {
+      .quran-hifz-dock {
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+      }
+    }
+
+    .quran-ayah-list.is-hifz-masked .quran-word.is-hifz-hidden {
+      color: transparent !important;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule .quran-word.is-hifz-hidden {
+      border-radius: 0.24em;
+      background-color: var(--bg-hover);
+      box-shadow: inset 0 0 0 1px var(--border-hairline);
+    }
+
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule .quran-word.is-hifz-hidden.is-current,
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule .quran-mushaf-line.is-current-line .quran-word.is-hifz-hidden {
+      background-color: var(--accent-border);
+      box-shadow: inset 0 0 0 1px var(--accent-soft);
+    }
   </style>
 </head>
 <body>
@@ -5045,6 +5210,10 @@
           </span>
           <svg class="quran-header-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
+        <button id="quranHifzToggleBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn quran-hifz-toggle-btn" aria-label="Mode uji hafalan" aria-pressed="false">
+          <svg class="quran-hifz-book-icon is-book-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2c-2.3-1.8-5.2-2.1-8-1.3v13.4c3-.8 5.7-.5 8 1.3m0-13.4c2.3-1.8 5.2-2.1 8-1.3v13.4c-3-.8-5.7-.5-8 1.3m0-13.4v13.4"/></svg>
+          <svg class="quran-hifz-book-icon is-book-closed hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h10.5v14.5H8a2 2 0 0 0-2 2V5Z"/><path d="M6 19.5A2 2 0 0 1 8 17.5h10.5V21H8a2 2 0 0 1-2-1.5Z"/><path d="M10 7.5h5"/></svg>
+        </button>
         <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
@@ -5125,6 +5294,23 @@
         <span class="nav-pill-label">Qur'an</span>
       </button>
     </nav>
+  </div>
+
+  <!-- FLOATING PILL HAFALAN TEST DOCK (MODE BUKU TERTUTUP) -->
+  <div id="quranHifzDock" class="quran-hifz-dock hidden" role="toolbar" aria-label="Alat Uji Hafalan" aria-hidden="true">
+    <div class="floating-pill-nav quran-hifz-pill">
+      <button id="quranHifzStyleBtn" type="button" class="quran-hifz-btn" aria-label="Gaya sembunyi kapsul (ganti ke kosong)" aria-pressed="false">
+        <svg class="quran-hifz-svg is-style-capsule" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="4.5" fill="currentColor" fill-opacity="0.18"/><rect x="3.5" y="7.5" width="17" height="9" rx="4.5"/></svg>
+        <svg class="quran-hifz-svg is-style-blank hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="2.5" stroke-dasharray="3 2.5"/></svg>
+      </button>
+      <button id="quranHifzNextAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Buka ayat berikutnya">&lt;</button>
+      <button id="quranHifzRevealWordBtn" type="button" class="quran-hifz-btn is-reveal-word" aria-label="Buka satu kata">+1</button>
+      <button id="quranHifzPrevAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Tutup kembali ayat sebelumnya">&gt;</button>
+      <button id="quranHifzModeBtn" type="button" class="quran-hifz-btn is-mode" aria-label="Mode tampilkan dua kata awal (ganti ke nomor ayat saja)" aria-pressed="false">
+        <span class="quran-hifz-mode-letter">A</span>
+        <svg class="quran-hifz-svg is-mode-rosette hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.2"/><rect x="6" y="6" width="12" height="12" rx="1.2" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2"/></svg>
+      </button>
+    </div>
   </div>
 
   <script>
@@ -12249,7 +12435,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const effectiveEnd = effectiveStart + (stepIdx === 0 ? plannedWindowDur : remStepsMins);
     return { startMins: effectiveStart, endMins: effectiveEnd, shiftMins: Math.max(0, effectiveStart - plannedStartMins), isCompleted: false, isRunning: false };
   }
-  function buildDailySchedule(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
+  function buildDailyScheduleUncached(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
     const refState = state || {};
     const isLiveSchedule = !isPreview;
     const sameCompletedDate = !isPreview && getLocalDateString(dateObj) === refState.completedDate;
@@ -12925,6 +13111,30 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const finalBlocks = isHifzActive ? [...dayBlocks, presleepGate, sleepBlock] : [...dayBlocks, sleepBlock];
     return { prayerTimes, hifz, blocks: finalBlocks, conflicts, nonDeferredConflicts, skippedBlocks, deferredBlocks, slackBeforeGateMins, compressionRatio, trimmedPct };
   }
+  function buildDailySchedule(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
+    if (!state || typeof state !== "object") {
+      return buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
+    }
+    const dateStr = getLocalDateString(dateObj);
+    const minuteOfDay = dateObj.getHours() * 60 + dateObj.getMinutes();
+    const previewKey = Boolean(isPreview);
+    for (let i = dailyScheduleCache.length - 1; i >= 0; i -= 1) {
+      const entry = dailyScheduleCache[i];
+      if (entry.state === state && entry.dateStr === dateStr && entry.minuteOfDay === minuteOfDay && entry.manzilAhead === manzilAhead && entry.isPreview === previewKey) {
+        if (i !== dailyScheduleCache.length - 1) {
+          dailyScheduleCache.splice(i, 1);
+          dailyScheduleCache.push(entry);
+        }
+        return entry.value;
+      }
+    }
+    const value = buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
+    dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, value });
+    if (dailyScheduleCache.length > DAILY_SCHEDULE_CACHE_LIMIT) {
+      dailyScheduleCache.shift();
+    }
+    return value;
+  }
   function getBlockDurationSecs(state, block, hifz = null) {
     if (block && block.isPrimaryHifz && hifz) {
       const idx = Math.min(state.primarySubStep, hifz.totalSteps - 1);
@@ -13059,6 +13269,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const startNextSecs = (typeof nextMorningBlock.startMins === "number" ? nextMorningBlock.startMins : toMinutes(nextMorningBlock.start)) * 60;
     return { block: nextMorningBlock, status: "TOMORROW", targetSecs: secsUntilMidnight + startNextSecs, timerRunning: false, tomorrowSchedule };
   }
+  var DAILY_SCHEDULE_CACHE_LIMIT, dailyScheduleCache;
   var init_schedule_engine = __esm({
     "src/domain/schedule-engine.js"() {
       init_time();
@@ -13069,6 +13280,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_sabqi_engine();
       init_manzil_engine();
       /*! === src/domain/schedule-engine.js === */
+      DAILY_SCHEDULE_CACHE_LIMIT = 4;
+      dailyScheduleCache = [];
     }
   });
 
@@ -14686,7 +14899,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function saveState(state = store.getState()) {
     if (!state) return false;
     uiStore.markSettingsPanelsDirty();
-    const synced = syncActiveRoutineProfileStore(state);
+    //! [PERF-PERSIST-SYNC] Skip redundant routine profile sync when active profile already shares customRoutines reference.
+    const activeProfId = state.activeRoutineProfileId;
+    const alreadySynced = Boolean(
+      ROUTINE_PROFILE_IDS.includes(activeProfId) && state.routineProfiles && state.routineProfiles[activeProfId] && state.routineProfiles[activeProfId].customRoutines === state.customRoutines
+    );
+    const synced = alreadySynced ? state : syncActiveRoutineProfileStore(state);
     const toPersist = {
       ...synced,
       updatedAt: Number(synced.updatedAt) > 0 ? synced.updatedAt : Date.now()
@@ -14802,6 +15020,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         scheduleWarnActionText: document.getElementById("scheduleWarnActionText"),
         shellLogBox: document.getElementById("shellLogBox"),
         shellBlockFixed: document.getElementById("shellBlockFixed"),
+        shellMainInner: document.querySelector(".shell-main-inner"),
         blockTitle: document.getElementById("blockTitle"),
         hifzStepperContainer: document.getElementById("hifzStepperContainer"),
         stepperBars: document.getElementById("stepperBars"),
@@ -14976,7 +15195,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         confirmJuzSwitchHeading: document.getElementById("confirmJuzSwitchHeading"),
         confirmJuzSwitchBody: document.getElementById("confirmJuzSwitchBody"),
         confirmJuzSwitchCancelBtn: document.getElementById("confirmJuzSwitchCancelBtn"),
-        confirmJuzSwitchOkBtn: document.getElementById("confirmJuzSwitchOkBtn")
+        confirmJuzSwitchOkBtn: document.getElementById("confirmJuzSwitchOkBtn"),
+        bottomNavDock: document.querySelector(".bottom-nav-dock"),
+        appBottomNav: document.getElementById("appBottomNav")
       };
       quranReaderDom = {
         root: document.getElementById("quranReader"),
@@ -14986,6 +15207,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         headerSearch: document.getElementById("quranHeaderSearchBtn"),
         headerPrimary: document.getElementById("quranHeaderPrimary"),
         location: document.getElementById("quranLocationStatus"),
+        hifzToggle: document.getElementById("quranHifzToggleBtn"),
+        hifzDock: document.getElementById("quranHifzDock"),
+        hifzStyle: document.getElementById("quranHifzStyleBtn"),
+        hifzNextAyah: document.getElementById("quranHifzNextAyahBtn"),
+        hifzRevealWord: document.getElementById("quranHifzRevealWordBtn"),
+        hifzPrevAyah: document.getElementById("quranHifzPrevAyahBtn"),
+        hifzMode: document.getElementById("quranHifzModeBtn"),
         searchOverlay: document.getElementById("quranSearchOverlay"),
         searchModal: document.getElementById("quranSearchModal"),
         searchClose: document.getElementById("quranSearchCloseBtn"),
@@ -15376,10 +15604,18 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.openExactAlarmSettingsBtn) {
       dom.openExactAlarmSettingsBtn.classList.toggle("hidden", !showExactAlarmPrompt);
     }
+    syncAlarmAudioWarningOnly();
+  }
+  function syncAlarmAudioWarningOnly() {
+    if (!dom.alarmVolumeZeroHint) return;
+    const bridge = window.RutinitasAndroid;
     const audioWarning = bridge && typeof bridge.getAlarmAudioWarning === "function" ? String(bridge.getAlarmAudioWarning() || "").trim() : bridge && typeof bridge.isAlarmVolumeZero === "function" && bridge.isAlarmVolumeZero() ? "Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati." : "";
-    if (dom.alarmVolumeZeroHint) {
-      if (audioWarning) dom.alarmVolumeZeroHint.textContent = audioWarning;
-      dom.alarmVolumeZeroHint.classList.toggle("hidden", !audioWarning);
+    const shouldHide = !audioWarning;
+    if (audioWarning && dom.alarmVolumeZeroHint.textContent !== audioWarning) {
+      dom.alarmVolumeZeroHint.textContent = audioWarning;
+    }
+    if (dom.alarmVolumeZeroHint.classList.contains("hidden") !== shouldHide) {
+      dom.alarmVolumeZeroHint.classList.toggle("hidden", shouldHide);
     }
   }
   function applyThemePreference() {
@@ -15417,6 +15653,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       hasInitializedAlarmSync = false;
       lastSyncedAlarmEnabled = null;
       lastSyncedAlarmSpecs = /* @__PURE__ */ new Map();
+      //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
     }
   });
 
@@ -16877,8 +17114,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     uiStore.patch(plan.uiPatch);
     return plan;
   }
-  function render(state = store.getState(), now = /* @__PURE__ */ new Date()) {
-    const plan = computeHomeViewData(state, uiState, now);
+  function render(state = store.getState(), now = /* @__PURE__ */ new Date(), precomputedPlan = null) {
+    const plan = precomputedPlan || computeHomeViewData(state, uiState, now);
     const {
       schedule,
       selection,
@@ -17503,8 +17740,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (lastRenderedDomBlockId !== block.id) {
       lastRenderedDomBlockId = block.id;
-      const mainEl = document.querySelector(".shell-main-inner");
-      if (mainEl) mainEl.scrollTop = 0;
+      if (dom.shellMainInner) dom.shellMainInner.scrollTop = 0;
     }
     const androidBridge = window.RutinitasAndroid;
     if (androidBridge && typeof androidBridge.updateLockScreen === "function") {
@@ -17550,8 +17786,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function renderHome(now = /* @__PURE__ */ new Date()) {
     const state = store.getState();
-    reconcileUiState(state, now);
-    render(state, now);
+    const plan = reconcileUiState(state, now);
+    render(state, now, plan);
   }
   function getRenderMinuteKey(now) {
     return `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
@@ -17628,6 +17864,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastRenderContext = null;
       lastRenderedMinuteKey = "";
       lastAndroidLockFingerprint = "";
+      //! [PERF-SINGLE-HOME-PLAN] Reuse precomputed plan from reconcileUiState so computeHomeViewData runs once per render.
     }
   });
 
@@ -18628,7 +18865,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
     if (!(opts && opts.skipLazySync) && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
+      const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
       syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll });
+      if (nextCategory === "system" && !wasSystemDirty) {
+        syncAndroidSurfacePreferences();
+      }
     }
   }
   function parseManzilSpanBoundarySub(subText) {
@@ -18720,6 +18961,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.hifzCorpusListBox.appendChild(empty);
         return;
       }
+      //! [PERF-CORPUS-FRAGMENT] Batch .hv-row insertions into a single DocumentFragment append.
+      const sabqiFrag = document.createDocumentFragment();
       list.forEach((item, idx) => {
         const pg = getSabqiUnitPageSpan(item).startPage;
         const juzNo = getJuzNumberForPage(pg);
@@ -18727,8 +18970,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const div = document.createElement("div");
         div.className = "hv-row" + (idx === list.length - 1 ? " is-current-hv" : "");
         div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} \xB7 HARI ${ageDays + 1}/7${idx === list.length - 1 ? " \xB7 TERBARU" : ""}</span><span>JUZ ${juzNo} \xB7 HALAMAN ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div></div></div>`;
-        dom.hifzCorpusListBox.appendChild(div);
+        sabqiFrag.appendChild(div);
       });
+      dom.hifzCorpusListBox.appendChild(sabqiFrag);
       return;
     }
     if (p === "low") {
@@ -18767,6 +19011,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         return anchor !== null ? anchor : lvCtx.pool[0];
       };
+      const lvFrag = document.createDocumentFragment();
       for (let dIdx = 0; dIdx < totalDays; dIdx += 1) {
         const chunk = lvCtx.pool.slice(dIdx * pace2, (dIdx + 1) * pace2);
         if (!chunk.length) continue;
@@ -18779,8 +19024,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const div = document.createElement("div");
         div.className = `hv-row${isToday ? " is-current-hv" : ""}`;
         div.innerHTML = `<div class="hv-row-top"><span>HARI ${dIdx + 1}/${totalDays} \xB7 ${escapeHtml(juzSpan)}${isToday ? " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
-        dom.hifzCorpusListBox.appendChild(div);
+        lvFrag.appendChild(div);
       }
+      dom.hifzCorpusListBox.appendChild(lvFrag);
       return;
     }
     if (hintEl) hintEl.textContent = "Daftar Manzil (> 7 Juz): mengulang juz yang sudah hafal.";
@@ -18801,6 +19047,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       activeSet.add(roster[curIdx].juz);
       if (pace === 2 && roster.length >= 2) activeSet.add(roster[(curIdx + 1) % roster.length].juz);
     }
+    const hvFrag = document.createDocumentFragment();
     roster.forEach((item) => {
       const isToday = activeSet.has(item.juz);
       const ps = Array.isArray(item.partialSpans) && item.partialSpans.length ? item.partialSpans : item.partialSpan ? [item.partialSpan] : [];
@@ -18811,10 +19058,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const div = document.createElement("div");
       div.className = `hv-row${isToday ? " is-current-hv" : ""}`;
       div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? " \xB7 PARSIAL" : ""}${isToday ? " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
-      dom.hifzCorpusListBox.appendChild(div);
+      hvFrag.appendChild(div);
     });
+    dom.hifzCorpusListBox.appendChild(hvFrag);
   }
   function syncSettingsDrawerUI(opts = {}) {
+    //! [PERF-SKIP-HIDDEN-SETTINGS] Only mark panels dirty when #settingsOverlay is closed unless opts.force === true.
+    if (dom.settingsOverlay && dom.settingsOverlay.classList.contains("hidden") && !(opts && opts.force === true)) {
+      uiStore.markSettingsPanelsDirty();
+      return;
+    }
     const state = store.getState();
     const activeOnly = Boolean(opts && opts.activeOnly);
     const now = /* @__PURE__ */ new Date();
@@ -19201,7 +19454,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
     dom.settingsOverlay.classList.remove("hidden");
     settingsDrawerUiCallbacks.onSyncBottomNavPill();
+    const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
     syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+    if (uiState.activeSettingsCategory === "system" && !wasSystemDirty) {
+      syncAndroidSurfacePreferences();
+    }
   }
   function closeJuzSwitchConfirmModal(restoreDropdown = true) {
     const pending = pendingJuzSwitch;
@@ -19443,6 +19700,188 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   });
 
   // src/ui/quran-reader.js
+  function isQuranHifzHiddenMode() {
+    return Boolean(quranHifzState.enabled);
+  }
+  function getHifzBaseVisibleCount(totalWords, mode = quranHifzState.mode) {
+    if (mode === "marker_only") return 0;
+    return Math.min(totalWords, 2);
+  }
+  function getAyahEffectiveVisibleCount(entry) {
+    const total = entry.words.length;
+    const base = getHifzBaseVisibleCount(total, quranHifzState.mode);
+    const revealed = quranHifzState.revealedMap.get(entry.key);
+    if (revealed === void 0) return base;
+    return Math.min(total, Math.max(base, revealed));
+  }
+  function applyQuranHifzMaskToContainer(containerEl, ayahEntries, useRevealState) {
+    if (!containerEl) return;
+    const masked = Boolean(quranHifzState.enabled);
+    const isBlank = quranHifzState.style === "blank";
+    containerEl.classList.toggle("is-hifz-masked", masked);
+    containerEl.classList.toggle("is-hifz-capsule", masked && !isBlank);
+    containerEl.classList.toggle("is-hifz-blank", masked && isBlank);
+    if (!Array.isArray(ayahEntries)) return;
+    for (let i = 0; i < ayahEntries.length; i += 1) {
+      const entry = ayahEntries[i];
+      const visCount = masked ? useRevealState ? getAyahEffectiveVisibleCount(entry) : getHifzBaseVisibleCount(entry.words.length, quranHifzState.mode) : entry.words.length;
+      for (let w = 0; w < entry.words.length; w += 1) {
+        entry.words[w].classList.toggle("is-hifz-hidden", masked && w >= visCount);
+      }
+    }
+  }
+  function applyQuranHifzMask() {
+    applyQuranHifzMaskToContainer(quranReaderDom.ayahList, quranCurrentPageAyahs, true);
+  }
+  function syncQuranHifzDock() {
+    const readerOpen = Boolean(quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden"));
+    const showHifzDock = readerOpen && quranHifzState.enabled;
+    const bottomDock = dom.bottomNavDock || dom.appBottomNav && dom.appBottomNav.parentElement || document.querySelector(".bottom-nav-dock");
+    const bottomNav = dom.appBottomNav || document.getElementById("appBottomNav");
+    if (!showHifzDock && quranReaderDom.hifzDock && document.activeElement && quranReaderDom.hifzDock.contains(document.activeElement)) {
+      if (readerOpen && quranReaderDom.hifzToggle && typeof quranReaderDom.hifzToggle.focus === "function") {
+        quranReaderDom.hifzToggle.focus();
+      } else if (typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+    }
+    if (bottomDock) {
+      bottomDock.classList.toggle("hidden", showHifzDock);
+      bottomDock.setAttribute("aria-hidden", showHifzDock ? "true" : "false");
+    }
+    if (bottomNav) {
+      bottomNav.classList.toggle("hidden", showHifzDock);
+      bottomNav.setAttribute("aria-hidden", showHifzDock ? "true" : "false");
+    }
+    if (quranReaderDom.hifzDock) {
+      quranReaderDom.hifzDock.classList.toggle("hidden", !showHifzDock);
+      quranReaderDom.hifzDock.setAttribute("aria-hidden", showHifzDock ? "false" : "true");
+    }
+  }
+  function syncQuranHifzUI() {
+    const isHiddenMode = Boolean(quranHifzState.enabled);
+    const isBlank = quranHifzState.style === "blank";
+    const isMarkerOnly = quranHifzState.mode === "marker_only";
+    if (quranReaderDom.hifzToggle) {
+      quranReaderDom.hifzToggle.setAttribute("aria-pressed", isHiddenMode ? "true" : "false");
+      quranReaderDom.hifzToggle.setAttribute("aria-label", isHiddenMode ? "Keluar dari mode uji hafalan" : "Mode uji hafalan");
+      quranReaderDom.hifzToggle.classList.toggle("is-active", isHiddenMode);
+      const openIcon = quranReaderDom.hifzToggle.querySelector(".is-book-open");
+      const closedIcon = quranReaderDom.hifzToggle.querySelector(".is-book-closed");
+      if (openIcon) openIcon.classList.toggle("hidden", isHiddenMode);
+      if (closedIcon) closedIcon.classList.toggle("hidden", !isHiddenMode);
+    }
+    if (quranReaderDom.hifzStyle) {
+      quranReaderDom.hifzStyle.setAttribute("aria-pressed", isBlank ? "true" : "false");
+      quranReaderDom.hifzStyle.setAttribute(
+        "aria-label",
+        isBlank ? "Gaya sembunyi kosong (ganti ke kapsul)" : "Gaya sembunyi kapsul (ganti ke kosong)"
+      );
+      const capsuleIcon = quranReaderDom.hifzStyle.querySelector(".is-style-capsule");
+      const blankIcon = quranReaderDom.hifzStyle.querySelector(".is-style-blank");
+      if (capsuleIcon) capsuleIcon.classList.toggle("hidden", isBlank);
+      if (blankIcon) blankIcon.classList.toggle("hidden", !isBlank);
+    }
+    if (quranReaderDom.hifzMode) {
+      quranReaderDom.hifzMode.setAttribute("aria-pressed", isMarkerOnly ? "true" : "false");
+      quranReaderDom.hifzMode.setAttribute(
+        "aria-label",
+        isMarkerOnly ? "Mode tampilkan nomor ayat saja (ganti ke dua kata awal)" : "Mode tampilkan dua kata awal (ganti ke nomor ayat saja)"
+      );
+      quranReaderDom.hifzMode.classList.toggle("is-toggle-active", isMarkerOnly);
+      const letterEl = quranReaderDom.hifzMode.querySelector(".quran-hifz-mode-letter");
+      const rosetteEl = quranReaderDom.hifzMode.querySelector(".is-mode-rosette");
+      if (letterEl) letterEl.classList.toggle("hidden", isMarkerOnly);
+      if (rosetteEl) rosetteEl.classList.toggle("hidden", !isMarkerOnly);
+    }
+    let hasAnyHiddenWord = false;
+    let hasAnyExtraRevealed = false;
+    if (isHiddenMode && quranMushafData) {
+      for (let i = 0; i < quranCurrentPageAyahs.length; i += 1) {
+        const entry = quranCurrentPageAyahs[i];
+        const total = entry.words.length;
+        const base = getHifzBaseVisibleCount(total, quranHifzState.mode);
+        const eff = getAyahEffectiveVisibleCount(entry);
+        if (eff < total) hasAnyHiddenWord = true;
+        if (eff > base) hasAnyExtraRevealed = true;
+      }
+    }
+    if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.disabled = !isHiddenMode || !hasAnyHiddenWord;
+    if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.disabled = !isHiddenMode || !hasAnyHiddenWord;
+    if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.disabled = !isHiddenMode || !hasAnyExtraRevealed;
+    syncQuranHifzDock();
+  }
+  function setQuranHifzHiddenMode(enabled) {
+    const nextEnabled = Boolean(enabled);
+    if (quranHifzState.enabled === nextEnabled) {
+      syncQuranHifzUI();
+      return quranHifzState.enabled;
+    }
+    quranHifzState.enabled = nextEnabled;
+    applyQuranHifzMask();
+    syncQuranHifzUI();
+    return quranHifzState.enabled;
+  }
+  function toggleQuranHifzHiddenMode() {
+    return setQuranHifzHiddenMode(!quranHifzState.enabled);
+  }
+  function toggleQuranHifzStyle() {
+    quranHifzState.style = quranHifzState.style === "capsule" ? "blank" : "capsule";
+    applyQuranHifzMask();
+    syncQuranHifzUI();
+    return quranHifzState.style;
+  }
+  function toggleQuranHifzMode() {
+    quranHifzState.mode = quranHifzState.mode === "two_words" ? "marker_only" : "two_words";
+    applyQuranHifzMask();
+    syncQuranHifzUI();
+    return quranHifzState.mode;
+  }
+  function revealNextQuranHifzWord() {
+    if (!quranHifzState.enabled || !quranMushafData) return false;
+    for (let i = 0; i < quranCurrentPageAyahs.length; i += 1) {
+      const entry = quranCurrentPageAyahs[i];
+      const total = entry.words.length;
+      const eff = getAyahEffectiveVisibleCount(entry);
+      if (eff < total) {
+        quranHifzState.revealedMap.set(entry.key, eff + 1);
+        applyQuranHifzMask();
+        syncQuranHifzUI();
+        return true;
+      }
+    }
+    return false;
+  }
+  function revealNextQuranHifzAyah() {
+    if (!quranHifzState.enabled || !quranMushafData) return false;
+    for (let i = 0; i < quranCurrentPageAyahs.length; i += 1) {
+      const entry = quranCurrentPageAyahs[i];
+      const total = entry.words.length;
+      const eff = getAyahEffectiveVisibleCount(entry);
+      if (eff < total) {
+        quranHifzState.revealedMap.set(entry.key, total);
+        applyQuranHifzMask();
+        syncQuranHifzUI();
+        return true;
+      }
+    }
+    return false;
+  }
+  function rewindPrevQuranHifzAyah() {
+    if (!quranHifzState.enabled || !quranMushafData) return false;
+    for (let i = quranCurrentPageAyahs.length - 1; i >= 0; i -= 1) {
+      const entry = quranCurrentPageAyahs[i];
+      const base = getHifzBaseVisibleCount(entry.words.length, quranHifzState.mode);
+      const eff = getAyahEffectiveVisibleCount(entry);
+      if (eff > base) {
+        quranHifzState.revealedMap.delete(entry.key);
+        applyQuranHifzMask();
+        syncQuranHifzUI();
+        return true;
+      }
+    }
+    return false;
+  }
   function invalidateQuranFitCache() {
     quranFitCache.clear();
   }
@@ -20175,6 +20614,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const activeLineSet = getActiveLineSetForPage(pg, sortedLines, quranActiveHighlight && quranActiveHighlight.lineRanges);
     const ayahCumRanges = quranActiveHighlight && quranActiveHighlight.ayahCumRanges || [];
     const seenAyahStarts = /* @__PURE__ */ new Set();
+    const ayahEntriesMap = /* @__PURE__ */ new Map();
+    const ayahOrder = [];
     const article = document.createDocumentFragment();
     sortedLines.forEach((line) => {
       const lineNum = Number(line.n);
@@ -20237,13 +20678,22 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           lineEl.appendChild(marker);
         } else {
           const ayahKey = `${surahNum}:${ayahNum}`;
+          let ayahEntry = ayahEntriesMap.get(ayahKey);
+          if (!ayahEntry) {
+            ayahEntry = { key: ayahKey, words: [] };
+            ayahEntriesMap.set(ayahKey, ayahEntry);
+            ayahOrder.push(ayahEntry);
+          }
+          const wordIdxInAyah = ayahEntry.words.length;
           const isFirstOfAyah = !seenAyahStarts.has(ayahKey);
           if (isFirstOfAyah) seenAyahStarts.add(ayahKey);
           const wordSpan = document.createElement("span");
           wordSpan.className = `quran-word${isFirstOfAyah ? " quran-ayah" : ""}${isWordHighlighted ? " is-current" : ""}`;
           wordSpan.dataset.surah = String(surahNum);
           wordSpan.dataset.ayah = String(ayahNum);
+          wordSpan.dataset.ayahWordIdx = String(wordIdxInAyah);
           wordSpan.textContent = wordText;
+          ayahEntry.words.push(wordSpan);
           lineEl.appendChild(wordSpan);
         }
         if (wordIdx < words.length - 1) lineEl.appendChild(document.createTextNode(" "));
@@ -20254,6 +20704,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       article.appendChild(lineEl);
     });
     containerEl.appendChild(article);
+    if (containerEl === quranReaderDom.ayahList) {
+      quranCurrentPageAyahs = ayahOrder;
+      applyQuranHifzMaskToContainer(containerEl, ayahOrder, true);
+    } else {
+      applyQuranHifzMaskToContainer(containerEl, ayahOrder, false);
+    }
   }
   function renderQuranPage(page, focusRef = null) {
     if (!quranMushafData) return;
@@ -20265,6 +20721,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const pageAyahs = getAyahsOnPage(pg);
     if (!lines || !lines.length || !pageAyahs.length) return;
     quranCurrentPage = pg;
+    if (quranHifzState.page !== pg) {
+      quranHifzState.page = pg;
+      quranHifzState.revealedMap.clear();
+    }
     if (quranReaderDom.pagePicker) quranReaderDom.pagePicker.value = String(pg);
     if (quranReaderDom.surahPicker) quranReaderDom.surahPicker.value = String(pageAyahs[0].s);
     if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden") && typeof syncCustomSelectTriggers === "function") {
@@ -20287,6 +20747,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     syncQuranTargetPicker(pageInTarget);
     quranReaderDom.message.classList.add("hidden");
     renderMushafLinesInto(quranReaderDom.ayahList, pg, lines, true);
+    syncQuranHifzUI();
     const fKey = focusRef ? `${Number(focusRef.surah || focusRef.s) || 0}:${Number(focusRef.ayah || focusRef.a) || 0}` : "";
     const bKey = quranActiveHighlight && quranActiveHighlight.badge || "";
     quranLastRenderKey = `${pg}|${fKey}|${bKey}|${JSON.stringify(quranActiveHighlight && quranActiveHighlight.lineRanges || [])}|${JSON.stringify(quranActiveHighlight && quranActiveHighlight.ayahCumRanges || [])}`;
@@ -20378,6 +20839,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     quranReaderDom.root.classList.remove("hidden");
     quranReaderDom.root.setAttribute("aria-hidden", "false");
     syncBottomNavPill();
+    syncQuranHifzUI();
     if (quranMushafData) {
       setQuranLoadProgressVisible(false);
       if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function" && (typeof document.fonts.check !== "function" || !document.fonts.check('30px "UthmanicHafs"'))) {
@@ -20397,6 +20859,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         syncQuranTargetPicker(isPageInTargetHighlight(quranCurrentPage, quranActiveHighlight));
         setQuranCurrentRef(quranCurrentRef, false);
+        syncQuranHifzUI();
         return;
       }
       if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
@@ -20694,8 +21157,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     resetQuranSwipeState();
     setQuranLoadProgressVisible(false);
     closeQuranSearchOverlay();
+    if (quranHifzState.enabled) {
+      quranHifzState.enabled = false;
+      applyQuranHifzMask();
+    }
     quranReaderDom.root.classList.add("hidden");
     quranReaderDom.root.setAttribute("aria-hidden", "true");
+    syncQuranHifzUI();
     if (typeof closePriorJuzPopover === "function") closePriorJuzPopover();
     if (!(opts && opts.skipNavSync) && typeof syncBottomNavPill === "function") syncBottomNavPill();
   }
@@ -20772,7 +21240,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (visible) setQuranCurrentRef({ surah: Number(visible.dataset.surah), ayah: Number(visible.dataset.ayah) });
     }, 180);
   }
-  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranPickersPopulated, lastTargetPickerKey, quranFitCache, quranLastOpenedHomeSpanKey, quranPrefs, QURAN_SWIPE_GUTTER_PX, QURAN_SWIPE_ANIM_MS, QURAN_SWIPE_TRANSITION, quranSwipeState;
+  var quranCurrentPage, quranCurrentRef, quranActiveHighlight, quranScrollTimer, quranSuppressScrollSyncUntilMs, quranLastRenderKey, quranLastFitWidth, quranPickersPopulated, lastTargetPickerKey, quranFitCache, quranHifzState, quranCurrentPageAyahs, quranLastOpenedHomeSpanKey, quranPrefs, QURAN_SWIPE_GUTTER_PX, QURAN_SWIPE_ANIM_MS, QURAN_SWIPE_TRANSITION, quranSwipeState;
   var init_quran_reader = __esm({
     "src/ui/quran-reader.js"() {
       init_constants();
@@ -20798,6 +21266,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       quranPickersPopulated = false;
       lastTargetPickerKey = "";
       quranFitCache = /* @__PURE__ */ new Map();
+      quranHifzState = {
+        enabled: false,
+        style: "capsule",
+        mode: "two_words",
+        page: 0,
+        revealedMap: /* @__PURE__ */ new Map()
+      };
+      quranCurrentPageAyahs = [];
       quranLastOpenedHomeSpanKey = "";
       quranPrefs = (() => {
         try {
@@ -20988,8 +21464,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncTimerAlarmsToAndroid(store.getState(), now, { type: "BOOT_ROLLOVER" });
         }
         const drawerOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden");
-        if (rolledOver || drawerOpen) {
+        if (drawerOpen) {
           syncSettingsDrawerUI({ activeOnly: !rolledOver, skipCategorySync: true });
+        } else if (rolledOver) {
+          uiStore.markSettingsPanelsDirty();
         }
         return store.getState();
       }
@@ -21006,8 +21484,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncTime(tickNow);
           renderHome(tickNow);
         });
+        //! [PERF-ALARM-AUDIO-HINT] Poll only audio/silent/DND hint during 1s heartbeat in Sistem tab.
         if (typeof window !== "undefined" && window.RutinitasAndroid && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "system") {
-          syncAndroidSurfacePreferences();
+          syncAlarmAudioWarningOnly();
         }
       }
       store.subscribe((_nextState, _prevState, action) => {
@@ -21015,7 +21494,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (type === "SET_THEME" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE") {
           applyThemePreference();
         }
-        syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+        //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
+        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
+          syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+        } else {
+          uiStore.markSettingsPanelsDirty();
+        }
         const now = /* @__PURE__ */ new Date();
         if (type === "UNDO") {
           suppressExpiredTimersSilently(now);
@@ -21158,6 +21642,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             return;
           }
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) {
+            if (isQuranHifzHiddenMode()) {
+              setQuranHifzHiddenMode(false);
+              return;
+            }
             closeQuranReader();
             return;
           }
@@ -21512,6 +22000,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const bridge = window.RutinitasAndroid;
         if (bridge && typeof bridge.openOverlaySettings === "function") {
           bridge.openOverlaySettings();
+          syncAndroidSurfacePreferences();
         } else {
           showDrawerToast("BUKA SETELAN ANDROID \xB7 TAMPIL DI ATAS APLIKASI LAIN");
         }
@@ -21535,6 +22024,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const bridge = window.RutinitasAndroid;
         if (bridge && typeof bridge.openNotificationSettings === "function") {
           bridge.openNotificationSettings();
+          syncAndroidSurfacePreferences();
         } else {
           showDrawerToast("BUKA SETELAN ANDROID \xB7 APLIKASI \xB7 NOTIFIKASI");
         }
@@ -21555,8 +22045,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           const bridge = window.RutinitasAndroid;
           if (bridge && typeof bridge.requestNotificationPermission === "function") {
             bridge.requestNotificationPermission();
+            syncAndroidSurfacePreferences();
           } else if (bridge && typeof bridge.openNotificationSettings === "function") {
             bridge.openNotificationSettings();
+            syncAndroidSurfacePreferences();
           } else {
             showDrawerToast("BUKA SETELAN ANDROID \xB7 IZINKAN NOTIFIKASI");
           }
@@ -21567,6 +22059,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           const bridge = window.RutinitasAndroid;
           if (bridge && typeof bridge.openExactAlarmSettings === "function") {
             bridge.openExactAlarmSettings();
+            syncAndroidSurfacePreferences();
           } else {
             showDrawerToast("BUKA SETELAN ANDROID \xB7 IZINKAN ALARM TEPAT WAKTU");
           }
@@ -21953,6 +22446,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getReadingDurationMins,
           getDayBounds,
           getDailySabqiStatus,
+          buildDailySchedule,
+          syncAlarmAudioWarningOnly,
+          syncAndroidSurfacePreferences,
           getActiveQuranHifzTarget,
           fitQuranMushafLines,
           invalidateQuranFitCache,
@@ -22050,9 +22546,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             jumpToQuranReference();
           }
         });
+        if (quranReaderDom.hifzToggle) quranReaderDom.hifzToggle.addEventListener("click", toggleQuranHifzHiddenMode);
+        if (quranReaderDom.hifzStyle) quranReaderDom.hifzStyle.addEventListener("click", toggleQuranHifzStyle);
+        if (quranReaderDom.hifzMode) quranReaderDom.hifzMode.addEventListener("click", toggleQuranHifzMode);
+        if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener("click", revealNextQuranHifzAyah);
+        if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener("click", revealNextQuranHifzWord);
+        if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener("click", rewindPrevQuranHifzAyah);
         quranReaderDom.close.addEventListener("click", closeQuranReader);
         quranReaderDom.root.addEventListener("keydown", (event) => {
           if (event.key === "Escape") {
+            if (typeof event.stopPropagation === "function") event.stopPropagation();
             const customSelectPop = document.getElementById("customSelectPopover");
             if (customSelectPop && !customSelectPop.classList.contains("hidden")) {
               closeCustomSelectPopover();
@@ -22060,6 +22563,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             }
             if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden")) {
               closeQuranSearchOverlay();
+              return;
+            }
+            if (isQuranHifzHiddenMode()) {
+              setQuranHifzHiddenMode(false);
               return;
             }
             closeQuranReader();
@@ -22098,9 +22605,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
               if (!overlayOpen) {
                 openSettingsDrawer(view);
               } else {
+                const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
                 setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
                 syncBottomNavPill();
                 syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+                if (view === "system" && !wasSystemDirty) syncAndroidSurfacePreferences();
               }
             }
           });

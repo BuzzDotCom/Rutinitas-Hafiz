@@ -849,6 +849,10 @@
           </span>
           <svg class="quran-header-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
+        <button id="quranHifzToggleBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn quran-hifz-toggle-btn" aria-label="Mode uji hafalan" aria-pressed="false">
+          <svg class="quran-hifz-book-icon is-book-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2c-2.3-1.8-5.2-2.1-8-1.3v13.4c3-.8 5.7-.5 8 1.3m0-13.4c2.3-1.8 5.2-2.1 8-1.3v13.4c-3-.8-5.7-.5-8 1.3m0-13.4v13.4"/></svg>
+          <svg class="quran-hifz-book-icon is-book-closed hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h10.5v14.5H8a2 2 0 0 0-2 2V5Z"/><path d="M6 19.5A2 2 0 0 1 8 17.5h10.5V21H8a2 2 0 0 1-2-1.5Z"/><path d="M10 7.5h5"/></svg>
+        </button>
         <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
@@ -929,6 +933,23 @@
         <span class="nav-pill-label">Qur'an</span>
       </button>
     </nav>
+  </div>
+
+  <!-- FLOATING PILL HAFALAN TEST DOCK (MODE BUKU TERTUTUP) -->
+  <div id="quranHifzDock" class="quran-hifz-dock hidden" role="toolbar" aria-label="Alat Uji Hafalan" aria-hidden="true">
+    <div class="floating-pill-nav quran-hifz-pill">
+      <button id="quranHifzStyleBtn" type="button" class="quran-hifz-btn" aria-label="Gaya sembunyi kapsul (ganti ke kosong)" aria-pressed="false">
+        <svg class="quran-hifz-svg is-style-capsule" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="4.5" fill="currentColor" fill-opacity="0.18"/><rect x="3.5" y="7.5" width="17" height="9" rx="4.5"/></svg>
+        <svg class="quran-hifz-svg is-style-blank hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="2.5" stroke-dasharray="3 2.5"/></svg>
+      </button>
+      <button id="quranHifzNextAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Buka ayat berikutnya">&lt;</button>
+      <button id="quranHifzRevealWordBtn" type="button" class="quran-hifz-btn is-reveal-word" aria-label="Buka satu kata">+1</button>
+      <button id="quranHifzPrevAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Tutup kembali ayat sebelumnya">&gt;</button>
+      <button id="quranHifzModeBtn" type="button" class="quran-hifz-btn is-mode" aria-label="Mode tampilkan dua kata awal (ganti ke nomor ayat saja)" aria-pressed="false">
+        <span class="quran-hifz-mode-letter">A</span>
+        <svg class="quran-hifz-svg is-mode-rosette hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.2"/><rect x="6" y="6" width="12" height="12" rx="1.2" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2"/></svg>
+      </button>
+    </div>
   </div>
 
   <script type="module" src="main.js"></script>

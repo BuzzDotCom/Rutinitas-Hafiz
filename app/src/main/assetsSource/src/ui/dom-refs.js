@@ -209,7 +209,9 @@ export const dom = {
   confirmJuzSwitchHeading: document.getElementById('confirmJuzSwitchHeading'),
   confirmJuzSwitchBody: document.getElementById('confirmJuzSwitchBody'),
   confirmJuzSwitchCancelBtn: document.getElementById('confirmJuzSwitchCancelBtn'),
-  confirmJuzSwitchOkBtn: document.getElementById('confirmJuzSwitchOkBtn')
+  confirmJuzSwitchOkBtn: document.getElementById('confirmJuzSwitchOkBtn'),
+  bottomNavDock: document.querySelector('.bottom-nav-dock'),
+  appBottomNav: document.getElementById('appBottomNav')
 };
 
 export const quranReaderDom = {
@@ -220,6 +222,13 @@ export const quranReaderDom = {
   headerSearch: document.getElementById('quranHeaderSearchBtn'),
   headerPrimary: document.getElementById('quranHeaderPrimary'),
   location: document.getElementById('quranLocationStatus'),
+  hifzToggle: document.getElementById('quranHifzToggleBtn'),
+  hifzDock: document.getElementById('quranHifzDock'),
+  hifzStyle: document.getElementById('quranHifzStyleBtn'),
+  hifzNextAyah: document.getElementById('quranHifzNextAyahBtn'),
+  hifzRevealWord: document.getElementById('quranHifzRevealWordBtn'),
+  hifzPrevAyah: document.getElementById('quranHifzPrevAyahBtn'),
+  hifzMode: document.getElementById('quranHifzModeBtn'),
   searchOverlay: document.getElementById('quranSearchOverlay'),
   searchModal: document.getElementById('quranSearchModal'),
   searchClose: document.getElementById('quranSearchCloseBtn'),

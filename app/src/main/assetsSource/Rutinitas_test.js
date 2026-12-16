@@ -1127,6 +1127,7 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'priorJuzDropdownWrap', 'priorJuzDropdownBtn', 'priorJuzDropdownText',
     'priorJuzPopover', 'priorJuzSelectAllBtn', 'priorJuzClearAllBtn', 'priorJuzCheckboxList',
     'quranReader', 'quranNextPageBtn', 'quranHeaderSearchBtn', 'quranHeaderPrimary', 'quranLocationStatus',
+    'quranHifzToggleBtn', 'quranHifzDock', 'quranHifzStyleBtn', 'quranHifzNextAyahBtn', 'quranHifzRevealWordBtn', 'quranHifzPrevAyahBtn', 'quranHifzModeBtn',
     'quranPrevPageBtn', 'quranSwipePeek', 'quranSearchOverlay', 'quranSearchModal', 'quranSearchHeading', 'quranSearchCloseBtn',
     'quranTargetPicker', 'quranPagePicker', 'quranSurahPicker',
     'quranPageJumpForm', 'quranPageJumpInput', 'quranPageJumpBtn',
@@ -5166,7 +5167,8 @@ test('44. [REGRESI] Quran Reader Mushaf 15-Baris, Urutan Multi-Surah (Hal. 293 &
   const headerChildren = h.el('quranNextPageBtn').parentElement.children;
   assert.strictEqual(headerChildren[0].id, 'quranNextPageBtn');
   assert.strictEqual(headerChildren[1].id, 'quranHeaderSearchBtn');
-  assert.strictEqual(headerChildren[2].id, 'quranPrevPageBtn');
+  assert.strictEqual(headerChildren[2].id, 'quranHifzToggleBtn');
+  assert.strictEqual(headerChildren[3].id, 'quranPrevPageBtn');
   assert.ok(htmlSource.includes('id="quranNextPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman berikutnya">‹</button>'));
   assert.ok(htmlSource.includes('id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>'));
 
@@ -12618,6 +12620,277 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
   assert.strictEqual(volLockCalls, 0);
   assert.strictEqual(volExactCalls, 0);
   assert.strictEqual(hVol.el('alarmVolumeZeroHint').classList.contains('hidden'), true);
+});
+
+test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Restorasi, A/Rosette, +1/</>, Capsule/Blank + Sorotan, Persistensi Halaman Sama & Reset Swipe Peek', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        primarySubStep: 2,
+        sabaqMode: 'half_page',
+        memorizedUnits: [
+          { kind: 'line', startLineIdx: 1, endLineIdx: 338, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }
+        ]
+      }
+    },
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+
+  // 0. Audit CSS: pastikan tidak memakai opacity: 0, tetap pakai color: transparent, dan menjaga sorotan .is-current / .is-current-line di Kapsul & Kosong
+  assert.strictEqual(/\.is-hifz-hidden[\s\S]*?opacity:\s*0/i.test(htmlSource), false);
+  assert.ok(/\.quran-ayah-list\.is-hifz-masked\s+\.quran-word\.is-hifz-hidden\s*\{[^}]*color:\s*transparent\s*!important/i.test(htmlSource));
+  assert.ok(/\.quran-ayah-list\.is-hifz-masked\.is-hifz-capsule\s+\.quran-word\.is-hifz-hidden\.is-current,\s*\.quran-ayah-list\.is-hifz-masked\.is-hifz-capsule\s+\.quran-mushaf-line\.is-current-line\s+\.quran-word\.is-hifz-hidden\s*\{[^}]*background-color:\s*var\(--accent-border\)/i.test(htmlSource));
+
+  const bottomDock = h.document.querySelector('.bottom-nav-dock');
+  const hifzDock = h.el('quranHifzDock');
+  const toggleBtn = h.el('quranHifzToggleBtn');
+  const styleBtn = h.el('quranHifzStyleBtn');
+  const nextAyahBtn = h.el('quranHifzNextAyahBtn');
+  const revealWordBtn = h.el('quranHifzRevealWordBtn');
+  const prevAyahBtn = h.el('quranHifzPrevAyahBtn');
+  const modeBtn = h.el('quranHifzModeBtn');
+  const listEl = h.el('quranAyahList');
+
+  // Verifikasi urutan 5 tombol tepat di dalam #quranHifzDock
+  const dockPill = hifzDock.querySelector('.floating-pill-nav');
+  assert.deepStrictEqual(
+    dockPill.children.map((c) => c.id),
+    ['quranHifzStyleBtn', 'quranHifzNextAyahBtn', 'quranHifzRevealWordBtn', 'quranHifzPrevAyahBtn', 'quranHifzModeBtn']
+  );
+
+  // Buka reader di Hal. 23 Bawah (Baris 9–15: 2:150 terbelah B8-B9 dengan B9 .is-current, B10-B15 .is-current-line)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.strictEqual(h.el('quranPagePicker').value, '23');
+
+  // 1. Flow B Normal Mode (Book Open)
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(toggleBtn.classList.contains('is-active'), false);
+  assert.strictEqual(toggleBtn.querySelector('.is-book-open').classList.contains('hidden'), false);
+  assert.strictEqual(toggleBtn.querySelector('.is-book-closed').classList.contains('hidden'), true);
+  assert.strictEqual(bottomDock.classList.contains('hidden'), false);
+  assert.strictEqual(h.el('appBottomNav').classList.contains('hidden'), false);
+  assert.strictEqual(hifzDock.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-masked'), false);
+
+  // Klik #quranHifzToggleBtn -> Hidden Mode ON (Book Closed)
+  h.click('quranHifzToggleBtn');
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(toggleBtn.classList.contains('is-active'), true);
+  assert.strictEqual(toggleBtn.querySelector('.is-book-open').classList.contains('hidden'), true);
+  assert.strictEqual(toggleBtn.querySelector('.is-book-closed').classList.contains('hidden'), false);
+  assert.strictEqual(bottomDock.classList.contains('hidden'), true);
+  assert.strictEqual(h.el('appBottomNav').classList.contains('hidden'), true);
+  assert.strictEqual(hifzDock.classList.contains('hidden'), false);
+  assert.strictEqual(listEl.classList.contains('is-hifz-masked'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-capsule'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank'), false);
+
+  // Escape saat Search Overlay terbuka di Hidden Mode -> tutup search, tetap di Hidden Mode; Escape ke-2 -> keluar Hidden Mode; Escape ke-3 -> tutup reader
+  h.click('quranHeaderSearchBtn');
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), false);
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('quranSearchOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('quranReader').classList.contains('hidden'), false);
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'true');
+
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('quranReader').classList.contains('hidden'), false);
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(bottomDock.classList.contains('hidden'), false);
+  assert.strictEqual(hifzDock.classList.contains('hidden'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-masked'), false);
+
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('quranReader').classList.contains('hidden'), true);
+
+  // Re-open, aktifkan Hidden Mode, lalu tutup lewat #quranCloseBtn ("Kembali ke Beranda") -> harus memulihkan .bottom-nav-dock cleanly
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  h.click('quranHifzToggleBtn');
+  assert.strictEqual(bottomDock.classList.contains('hidden'), true);
+  h.click('quranHeaderSearchBtn');
+  h.click('quranCloseBtn');
+  assert.strictEqual(h.el('quranReader').classList.contains('hidden'), true);
+  assert.strictEqual(bottomDock.classList.contains('hidden'), false);
+  assert.strictEqual(h.el('appBottomNav').classList.contains('hidden'), false);
+  assert.strictEqual(hifzDock.classList.contains('hidden'), true);
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'false');
+
+  // 2. Uji pelacakan data-ayah-word-idx, mode A (two_words), marker visibility, & sorotan target di Hal. 23
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  h.click('quranHifzToggleBtn');
+
+  const getAyahWords = (s, a) => listEl.querySelectorAll(`.quran-word[data-surah="${s}"][data-ayah="${a}"]`)
+    .sort((x, y) => Number(x.dataset.ayahWordIdx) - Number(y.dataset.ayahWordIdx));
+  const countHiddenWords = (s, a) => getAyahWords(s, a).filter((w) => w.classList.contains('is-hifz-hidden')).length;
+
+  assert.deepStrictEqual(getAyahWords(2, 146).map((w) => w.dataset.ayahWordIdx), ['0', '1']);
+  assert.deepStrictEqual(getAyahWords(2, 149).map((w) => w.dataset.ayahWordIdx), ['0', '1', '2', '3', '4']);
+  assert.deepStrictEqual(getAyahWords(2, 150).map((w) => w.dataset.ayahWordIdx), ['0', '1', '2']);
+
+  // Semua marker ayat tidak pernah disembunyikan
+  const markers23 = listEl.querySelectorAll('.quran-verse-marker');
+  assert.strictEqual(markers23.length, 8);
+  assert.strictEqual(markers23.some((m) => m.classList.contains('is-hifz-hidden')), false);
+
+  // Sorotan target .is-current dan .is-current-line tetap utuh pada kata tersembunyi
+  const p23Lines = listEl.querySelectorAll('.quran-mushaf-line');
+  assert.strictEqual(p23Lines[8].classList.contains('is-current-line'), false);
+  assert.strictEqual(p23Lines[8].querySelectorAll('.quran-word.is-current.is-hifz-hidden').length, 1);
+  assert.strictEqual(p23Lines[9].classList.contains('is-current-line'), true);
+  assert.strictEqual(p23Lines[10].classList.contains('is-current-line'), true);
+  assert.strictEqual(p23Lines[10].querySelectorAll('.quran-word.is-current.is-hifz-hidden').length, 1);
+
+  // Mode A awal: 2:146 & 2:147 (2 kata) sudah terlihat semua; 2:148 (1 tersembunyi), 2:149 (3 tersembunyi), 2:150..2:153 (masing-masing 1 tersembunyi)
+  assert.strictEqual(countHiddenWords(2, 146), 0);
+  assert.strictEqual(countHiddenWords(2, 147), 0);
+  assert.strictEqual(countHiddenWords(2, 148), 1);
+  assert.strictEqual(countHiddenWords(2, 149), 3);
+  assert.strictEqual(countHiddenWords(2, 150), 1);
+  assert.strictEqual(prevAyahBtn.disabled, true);
+  assert.strictEqual(nextAyahBtn.disabled, false);
+  assert.strictEqual(revealWordBtn.disabled, false);
+
+  // 3. Stepping +1, < (Advance 1 Ayah), > (Rewind 1 Ayah)
+  h.click('quranHifzRevealWordBtn'); // +1 melewati 2:146 & 2:147, membuka 2:148 sepenuhnya
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 3);
+  assert.strictEqual(prevAyahBtn.disabled, false);
+
+  h.click('quranHifzRevealWordBtn'); // +1 membuka kata ke-3 pada 2:149 (sisa 2 tersembunyi)
+  assert.strictEqual(countHiddenWords(2, 149), 2);
+
+  h.click('quranHifzNextAyahBtn'); // < menuntaskan sisa kata 2:149 tanpa menyentuh 2:150
+  assert.strictEqual(countHiddenWords(2, 149), 0);
+  assert.strictEqual(countHiddenWords(2, 150), 1);
+
+  h.click('quranHifzRevealWordBtn'); // +1 menuntaskan kata terbelah 2:150 di Baris 9
+  assert.strictEqual(countHiddenWords(2, 150), 0);
+  assert.strictEqual(countHiddenWords(2, 151), 1);
+
+  // Beralih ke Mode ۝ (marker_only): ayat yang sudah dibuka penuh (2:148, 2:149, 2:150) tetap terbuka; ayat dasar berubah 2 -> 0
+  h.click('quranHifzModeBtn');
+  assert.strictEqual(modeBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(modeBtn.querySelector('.quran-hifz-mode-letter').classList.contains('hidden'), true);
+  assert.strictEqual(modeBtn.querySelector('.is-mode-rosette').classList.contains('hidden'), false);
+  assert.strictEqual(countHiddenWords(2, 146), 2);
+  assert.strictEqual(countHiddenWords(2, 147), 2);
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 0);
+  assert.strictEqual(countHiddenWords(2, 150), 0);
+  assert.strictEqual(countHiddenWords(2, 151), 3);
+  assert.strictEqual(markers23.some((m) => m.classList.contains('is-hifz-hidden')), false);
+
+  // Kembali ke Mode A: 2:148..2:150 tetap terbuka, ayat dasar kembali ke 2 kata awal
+  h.click('quranHifzModeBtn');
+  assert.strictEqual(modeBtn.getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(countHiddenWords(2, 146), 0);
+  assert.strictEqual(countHiddenWords(2, 147), 0);
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 0);
+  assert.strictEqual(countHiddenWords(2, 150), 0);
+  assert.strictEqual(countHiddenWords(2, 151), 1);
+
+  // Uji > rewind parsial lalu ayah sebelumnya
+  h.click('quranHifzNextAyahBtn'); // buka 2:151 penuh
+  h.click('quranHifzPrevAyahBtn'); // tutup kembali 2:151 ke dasar (1 tersembunyi)
+  assert.strictEqual(countHiddenWords(2, 151), 1);
+  assert.strictEqual(countHiddenWords(2, 150), 0);
+
+  h.click('quranHifzPrevAyahBtn'); // tutup 2:150
+  h.click('quranHifzPrevAyahBtn'); // tutup 2:149
+  h.click('quranHifzPrevAyahBtn'); // tutup 2:148 -> kembali ke nol ekstra
+  assert.strictEqual(prevAyahBtn.disabled, true);
+
+  // Buka 2:148 penuh & 2:149 parsial (3/5), lalu pastikan > mundur ke 2:149 dulu baru 2:148
+  h.click('quranHifzNextAyahBtn'); // buka 2:148
+  h.click('quranHifzRevealWordBtn'); // 2:149 jadi 3/5 (2 tersembunyi)
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 2);
+  h.click('quranHifzPrevAyahBtn'); // mundurkan 2:149 yang parsial kembali ke dasar (3 tersembunyi)
+  assert.strictEqual(countHiddenWords(2, 149), 3);
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+
+  // 4. Gaya Kapsul <-> Kosong & Buku Terbuka <-> Buku Tertutup pada halaman sama menjaga progres buka
+  h.click('quranHifzRevealWordBtn'); // 2:149 jadi 3/5 (2 tersembunyi), 2:148 tetap terbuka
+  h.click('quranHifzStyleBtn');
+  assert.strictEqual(styleBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(listEl.classList.contains('is-hifz-capsule'), false);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank'), true);
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 2);
+  assert.strictEqual(p23Lines[8].querySelectorAll('.quran-word.is-current.is-hifz-hidden').length, 1);
+
+  h.click('quranHifzToggleBtn'); // Book Open -> seluruh kata terlihat
+  assert.strictEqual(listEl.classList.contains('is-hifz-masked'), false);
+  assert.strictEqual(countHiddenWords(2, 149), 0);
+  h.click('quranHifzToggleBtn'); // Book Closed pada Hal. 23 sama -> progres 2:148 & 2:149 tetap terjaga!
+  assert.strictEqual(listEl.classList.contains('is-hifz-masked'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank'), true);
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 2);
+
+  // Selesaikan seluruh sisa ayat pada Hal. 23 -> tombol < dan +1 otomatis disabled
+  for (let guard = 0; guard < 10 && !nextAyahBtn.disabled; guard += 1) {
+    h.click('quranHifzNextAyahBtn');
+  }
+  assert.strictEqual(nextAyahBtn.disabled, true);
+  assert.strictEqual(revealWordBtn.disabled, true);
+  assert.strictEqual(prevAyahBtn.disabled, false);
+
+  // 5. Geser (Swipe) Hal. 23 -> Hal. 22 (prev RTL): #quranSwipePeek harus ikut tersembunyi dengan gaya aktif (Blank), lalu Hal. 22 mulai bersih dari 0 ekstra
+  const scrollEl = h.el('quranReaderScroll');
+  const peekEl = h.el('quranSwipePeek');
+  scrollEl.clientWidth = 360;
+  scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 300, clientY: 240 }], timeStamp: 1000 });
+  scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 170, clientY: 242 }], timeStamp: 1040 });
+  assert.strictEqual(peekEl.classList.contains('hidden'), false);
+  assert.strictEqual(peekEl.classList.contains('is-hifz-masked'), true);
+  assert.strictEqual(peekEl.classList.contains('is-hifz-blank'), true);
+  assert.strictEqual(peekEl.querySelectorAll('.quran-word.is-hifz-hidden').length, 4);
+  scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 170, clientY: 242 }], timeStamp: 1080 });
+  h.flushTimeouts(250);
+
+  assert.strictEqual(h.el('quranPagePicker').value, '22');
+  assert.strictEqual(prevAyahBtn.disabled, true);
+  assert.strictEqual(nextAyahBtn.disabled, false);
+  assert.strictEqual(countHiddenWords(2, 142), 1);
+
+  // 6. Halaman dengan surah_name + basmallah (Hal. 2 dan Hal. 604) tidak menyembunyikan judul surah, basmalah, atau marker ayat;
+  //    dan pada ayat 1 kata di mode ۝ yang sudah dibuka penuh tetap terlihat setelah bolak-balik ۝ -> A -> ۝.
+  h.click('quranHifzStyleBtn'); // kembali ke Kapsul
+  h.click('quranHifzModeBtn'); // ke mode ۝ (marker_only)
+  h.click('quranHeaderSearchBtn');
+  h.pickCustomSelect('quranPagePicker', '2');
+  assert.strictEqual(listEl.querySelectorAll('.quran-surah-heading .is-hifz-hidden, .quran-basmala.is-hifz-hidden, .quran-verse-marker.is-hifz-hidden').length, 0);
+  assert.strictEqual(countHiddenWords(2, 1), 1);
+  assert.strictEqual(countHiddenWords(2, 2), 1);
+
+  h.click('quranHifzRevealWordBtn'); // buka 2:1 (1 kata) penuh di mode ۝
+  assert.strictEqual(countHiddenWords(2, 1), 0);
+  h.click('quranHifzModeBtn'); // ke A -> semua ayat 1-kata tampil; 2:2..2:5 belum dibuka oleh user
+  assert.strictEqual(nextAyahBtn.disabled, true);
+  h.click('quranHifzModeBtn'); // kembali ke ۝ -> 2:1 yang sudah tuntas tetap terlihat, 2:2..2:5 kembali tersembunyi
+  assert.strictEqual(countHiddenWords(2, 1), 0);
+  assert.strictEqual(countHiddenWords(2, 2), 1);
+
+  h.click('quranHeaderSearchBtn');
+  h.pickCustomSelect('quranPagePicker', '604');
+  assert.strictEqual(listEl.querySelectorAll('.quran-surah-heading').length, 3);
+  assert.strictEqual(listEl.querySelectorAll('.quran-basmala').length, 3);
+  assert.strictEqual(listEl.querySelectorAll('.is-hifz-hidden').length, listEl.querySelectorAll('.quran-word').length);
+  assert.strictEqual(listEl.querySelectorAll('.quran-verse-marker.is-hifz-hidden').length, 0);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
