@@ -5027,13 +5027,17 @@ test('43. [REGRESI] Auto-Graduasi Mode 1-Juz ke priorJuzList saat Sabqi Kosong, 
   h.click('gatePassBtn');
   assert.strictEqual(h.ctx.getSabqiUnits(h.getState()).length, 0);
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [30]);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   assert.strictEqual(h.el('priorJuzCheckbox_30').checked, true);
   assert.strictEqual(h.el('priorJuzDropdownText').textContent, 'Juz 30');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   h.click('undoBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), []);
   assert.strictEqual(h.ctx.getSabqiUnits(h.getState()).length, 1);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   assert.strictEqual(h.el('priorJuzCheckbox_30').checked, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   h.click('gatePassBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), [30]);
@@ -12384,6 +12388,236 @@ test('84. [JADWAL PERF: IDLE PRE-WARM, FLAT SLEEP ZONE, TIME-GRID .is-single & F
     assert.strictEqual(grid.classList.contains('is-single'), false, `${twoPillId} seharusnya tidak memakai .is-single`);
     assert.strictEqual(grid.querySelectorAll('.rt-pill').length, 2, `${twoPillId} harus memiliki 2 .rt-pill`);
   }
+});
+
+test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Tersembunyi + Re-open Sistem & Polling Ringan Peringatan Audio', () => {
+  // 1. Verifikasi LRU 4-entri buildDailySchedule: cache hit per (state, minute, ahead, isPreview) & invalidasi penuh
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  const st1 = h.getState();
+  const dt0800 = new Date('2026-11-16T08:00:05+07:00');
+  const dt0800SameMin = new Date('2026-11-16T08:00:59+07:00');
+  const dt0801 = new Date('2026-11-16T08:01:00+07:00');
+  const dtNextDay0800 = new Date('2026-11-17T08:00:00+07:00');
+
+  const sA = h.ctx.buildDailySchedule(st1, dt0800, 0, false);
+  const sB = h.ctx.buildDailySchedule(st1, dt0800SameMin, 0, false);
+  assert.strictEqual(sB, sA);
+  assert.strictEqual(h.ctx.buildDailySchedule(st1, dt0800), sA);
+
+  const sMin = h.ctx.buildDailySchedule(st1, dt0801, 0, false);
+  assert.notStrictEqual(sMin, sA);
+  const sAhead = h.ctx.buildDailySchedule(st1, dt0800, 1, false);
+  assert.notStrictEqual(sAhead, sA);
+  const sPrev = h.ctx.buildDailySchedule(st1, dt0800, 0, true);
+  assert.notStrictEqual(sPrev, sA);
+
+  // Sentuh kembali sA agar menjadi MRU sebelum menambah entri ke-5 (dtNextDay0800) yang menggeser sMin keluar dari LRU 4-entri
+  assert.strictEqual(h.ctx.buildDailySchedule(st1, dt0800, 0, false), sA);
+  const sNextDay = h.ctx.buildDailySchedule(st1, dtNextDay0800, 0, false);
+  assert.notStrictEqual(sNextDay, sA);
+  assert.strictEqual(h.ctx.buildDailySchedule(st1, dt0800, 0, false), sA);
+  assert.notStrictEqual(h.ctx.buildDailySchedule(st1, dt0801, 0, false), sMin);
+
+  // Perubahan state mereferensikan objek baru & menginvalidasi cache; input non-objek tidak masuk cache
+  h.engine.setState({ sabaqFrozen: !st1.sabaqFrozen });
+  const st2 = h.getState();
+  assert.notStrictEqual(st2, st1);
+  const sNewState = h.ctx.buildDailySchedule(st2, dt0800, 0, false);
+  assert.notStrictEqual(sNewState, sA);
+  assert.strictEqual(h.ctx.buildDailySchedule(st2, dt0800SameMin, 0, false), sNewState);
+
+  const sNull1 = h.ctx.buildDailySchedule(null, dt0800, 0, false);
+  const sNull2 = h.ctx.buildDailySchedule(null, dt0800, 0, false);
+  assert.notStrictEqual(sNull1, sNull2);
+
+  // 2. Skip rebuild panel pengaturan saat #settingsOverlay tertutup + refresh penuh saat Sistem dibuka kembali meski dirty=false
+  let lockEnabled = false;
+  let exactAllowed = false;
+  let alarmAudioWarn = '';
+  let lockCheckCalls = 0;
+  let exactCheckCalls = 0;
+  let notifCheckCalls = 0;
+  let warnCalls = 0;
+
+  const hSys = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:10:00+07:00',
+    androidBridge: {
+      isSystemDarkMode: () => false,
+      setSystemTheme: () => {},
+      updateLockScreen: () => {},
+      isLockScreenSurfaceEnabled: () => { lockCheckCalls += 1; return lockEnabled; },
+      canScheduleExactAlarms: () => { exactCheckCalls += 1; return exactAllowed; },
+      canPostNotifications: () => { notifCheckCalls += 1; return true; },
+      getAlarmAudioWarning: () => { warnCalls += 1; return alarmAudioWarn; },
+      isAlarmVolumeZero: () => { warnCalls += 1; return Boolean(alarmAudioWarn); }
+    }
+  });
+  lockCheckCalls = 0;
+  exactCheckCalls = 0;
+  notifCheckCalls = 0;
+  warnCalls = 0;
+
+  assert.strictEqual(hSys.el('settingsOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(hSys.el('unifiedTimelineList').children.length, 0);
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children.length, 0);
+
+  // Aksi di Beranda saat pengaturan tertutup tidak membangun panel tersembunyi atau memanggil bridge surface check
+  hSys.click('primaryActionBtn');
+  hSys.click('dawnStepPassBtn');
+  assert.strictEqual(hSys.el('unifiedTimelineList').children.length, 0);
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children.length, 0);
+  assert.strictEqual(lockCheckCalls, 0);
+  assert.strictEqual(exactCheckCalls, 0);
+
+  // Buka Jadwal & Hafalan sekali, lalu tutup kembali ke Beranda
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  const timelineRow0 = hSys.el('unifiedTimelineList').children[0];
+  assert.ok(timelineRow0);
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  const corpusChild0 = hSys.el('hifzCorpusListBox').children[0];
+  assert.ok(corpusChild0);
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // Aksi di Beranda & panggilan langsung syncSettingsDrawerUI() saat tertutup tidak membangun ulang node panel
+  hSys.click('primaryActionBtn');
+  hSys.engine.syncSettingsDrawerUI();
+  assert.strictEqual(hSys.el('unifiedTimelineList').children[0], timelineRow0);
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children[0], corpusChild0);
+  assert.strictEqual(lockCheckCalls, 0);
+  assert.strictEqual(exactCheckCalls, 0);
+
+  // Membuka Jadwal & Hafalan setelah kotor membangun ulang DOM masing-masing
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.notStrictEqual(hSys.el('unifiedTimelineList').children[0], timelineRow0);
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.notStrictEqual(hSys.el('hifzCorpusListBox').children[0], corpusChild0);
+
+  // Masuk Sistem -> membersihkan dirtySettingsPanels.system dan memanggil syncAndroidSurfacePreferences()
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(lockCheckCalls, 1);
+  assert.strictEqual(exactCheckCalls, 1);
+  assert.strictEqual(hSys.el('openExactAlarmSettingsBtn').classList.contains('hidden'), false);
+  assert.strictEqual(hSys.el('toggleLockScreenSurfaceBtn').textContent, 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
+
+  // Tutup ke Beranda tanpa mutasi state (dirtySettingsPanels.system tetap false), ubah izin mock, lalu buka kembali Sistem
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  lockEnabled = true;
+  exactAllowed = true;
+  lockCheckCalls = 0;
+  exactCheckCalls = 0;
+
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(lockCheckCalls, 1);
+  assert.strictEqual(exactCheckCalls, 1);
+  assert.strictEqual(hSys.el('openExactAlarmSettingsBtn').classList.contains('hidden'), true);
+  assert.strictEqual(hSys.el('toggleLockScreenSurfaceBtn').textContent, 'TAMPIL DI LAYAR KUNCI · AKTIF');
+
+  // Pindah tab internal Sistem -> Jadwal -> Sistem tanpa mutasi state juga tetap menyegarkan permukaan Sistem
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  exactAllowed = false;
+  lockCheckCalls = 0;
+  exactCheckCalls = 0;
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(lockCheckCalls, 1);
+  assert.strictEqual(exactCheckCalls, 1);
+  assert.strictEqual(hSys.el('openExactAlarmSettingsBtn').classList.contains('hidden'), false);
+
+  // 3. Polling 1 detik di tab Sistem hanya memanggil getAlarmAudioWarning() tanpa check surface/permission lain,
+  //    serta hanya memutasi DOM ketika teks atau visibilitas berubah
+  const hintEl = hSys.el('alarmVolumeZeroHint');
+  const origHintToggle = hintEl.classList.toggle;
+  let hintToggleCalls = 0;
+  hintEl.classList.toggle = (cls, force) => {
+    hintToggleCalls += 1;
+    return origHintToggle(cls, force);
+  };
+
+  lockCheckCalls = 0;
+  exactCheckCalls = 0;
+  notifCheckCalls = 0;
+  warnCalls = 0;
+
+  alarmAudioWarn = 'Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.';
+  hSys.tick();
+  assert.strictEqual(warnCalls, 1);
+  assert.strictEqual(lockCheckCalls, 0);
+  assert.strictEqual(exactCheckCalls, 0);
+  assert.strictEqual(notifCheckCalls, 0);
+  assert.strictEqual(hintToggleCalls, 1);
+  assert.strictEqual(hintEl.classList.contains('hidden'), false);
+  assert.strictEqual(hintEl.textContent, alarmAudioWarn);
+
+  // Tick berikutnya dengan peringatan identik: tidak memicu classList.toggle lagi
+  hSys.tick();
+  assert.strictEqual(warnCalls, 2);
+  assert.strictEqual(hintToggleCalls, 1);
+  assert.strictEqual(lockCheckCalls, 0);
+  assert.strictEqual(exactCheckCalls, 0);
+
+  // Perubahan teks peringatan ke mode senyap tanpa mengubah status hidden
+  alarmAudioWarn = 'Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.';
+  hSys.tick();
+  assert.strictEqual(warnCalls, 3);
+  assert.strictEqual(hintToggleCalls, 1);
+  assert.strictEqual(hintEl.textContent, alarmAudioWarn);
+
+  // Peringatan hilang -> menyembunyikan hint sekali saja
+  alarmAudioWarn = '';
+  hSys.tick();
+  assert.strictEqual(warnCalls, 4);
+  assert.strictEqual(hintToggleCalls, 2);
+  assert.strictEqual(hintEl.classList.contains('hidden'), true);
+  hSys.tick();
+  assert.strictEqual(warnCalls, 5);
+  assert.strictEqual(hintToggleCalls, 2);
+
+  // syncAndroidSurfacePreferences() penuh tetap memanggil check permukaan lain saat dipanggil langsung
+  hSys.ctx.syncAndroidSurfacePreferences();
+  assert.strictEqual(lockCheckCalls, 1);
+  assert.strictEqual(exactCheckCalls, 1);
+
+  // Saat pindah ke tab lain (bukan Sistem), tickHeartbeat tidak memanggil check audio alarm
+  warnCalls = 0;
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  hSys.tick();
+  assert.strictEqual(warnCalls, 0);
+
+  // Fallback isAlarmVolumeZero() ketika bridge tidak menyediakan getAlarmAudioWarning()
+  let volZero = false;
+  let volLockCalls = 0;
+  let volExactCalls = 0;
+  let volZeroCalls = 0;
+  const hVol = createAppHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    androidBridge: {
+      isSystemDarkMode: () => false,
+      setSystemTheme: () => {},
+      updateLockScreen: () => {},
+      isLockScreenSurfaceEnabled: () => { volLockCalls += 1; return false; },
+      canScheduleExactAlarms: () => { volExactCalls += 1; return true; },
+      isAlarmVolumeZero: () => { volZeroCalls += 1; return volZero; }
+    }
+  });
+  hVol.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(hVol.el('alarmVolumeZeroHint').classList.contains('hidden'), true);
+  volLockCalls = 0;
+  volExactCalls = 0;
+  volZeroCalls = 0;
+
+  volZero = true;
+  hVol.tick();
+  assert.strictEqual(volZeroCalls, 1);
+  assert.strictEqual(volLockCalls, 0);
+  assert.strictEqual(volExactCalls, 0);
+  assert.strictEqual(hVol.el('alarmVolumeZeroHint').classList.contains('hidden'), false);
+  assert.ok(hVol.el('alarmVolumeZeroHint').textContent.includes('Volume Alarm Android sedang 0'));
+
+  volZero = false;
+  hVol.ctx.syncAlarmAudioWarningOnly();
+  assert.strictEqual(volZeroCalls, 2);
+  assert.strictEqual(volLockCalls, 0);
+  assert.strictEqual(volExactCalls, 0);
+  assert.strictEqual(hVol.el('alarmVolumeZeroHint').classList.contains('hidden'), true);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

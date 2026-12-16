@@ -131,7 +131,11 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
   return { startMins: effectiveStart, endMins: effectiveEnd, shiftMins: Math.max(0, effectiveStart - plannedStartMins), isCompleted: false, isRunning: false };
 }
 
-export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+// [PERF-SCHEDULE-LRU] 4-entry LRU cache keyed strictly by (stateRef, dateStr, minuteOfDay, manzilAhead, Boolean(isPreview)).
+const DAILY_SCHEDULE_CACHE_LIMIT = 4;
+const dailyScheduleCache = [];
+
+function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
   const refState = state || {};
   // [PURE-DOMAIN-DATE] Schedule evaluation depends strictly on (state, dateObj) without implicit wall-clock reads.
   const isLiveSchedule = !isPreview;
@@ -849,6 +853,37 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
 
   const finalBlocks = isHifzActive ? [...dayBlocks, presleepGate, sleepBlock] : [...dayBlocks, sleepBlock];
   return { prayerTimes, hifz, blocks: finalBlocks, conflicts, nonDeferredConflicts, skippedBlocks, deferredBlocks, slackBeforeGateMins, compressionRatio, trimmedPct };
+}
+
+export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+  if (!state || typeof state !== 'object') {
+    return buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
+  }
+  const dateStr = getLocalDateString(dateObj);
+  const minuteOfDay = (dateObj.getHours() * 60) + dateObj.getMinutes();
+  const previewKey = Boolean(isPreview);
+
+  for (let i = dailyScheduleCache.length - 1; i >= 0; i -= 1) {
+    const entry = dailyScheduleCache[i];
+    if (entry.state === state
+        && entry.dateStr === dateStr
+        && entry.minuteOfDay === minuteOfDay
+        && entry.manzilAhead === manzilAhead
+        && entry.isPreview === previewKey) {
+      if (i !== dailyScheduleCache.length - 1) {
+        dailyScheduleCache.splice(i, 1);
+        dailyScheduleCache.push(entry);
+      }
+      return entry.value;
+    }
+  }
+
+  const value = buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
+  dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, value });
+  if (dailyScheduleCache.length > DAILY_SCHEDULE_CACHE_LIMIT) {
+    dailyScheduleCache.shift();
+  }
+  return value;
 }
 
 /**

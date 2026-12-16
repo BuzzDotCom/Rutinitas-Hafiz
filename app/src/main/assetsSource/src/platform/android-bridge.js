@@ -185,14 +185,24 @@ export function syncAndroidSurfacePreferences() {
     dom.openExactAlarmSettingsBtn.classList.toggle('hidden', !showExactAlarmPrompt);
   }
 
+  syncAlarmAudioWarningOnly();
+}
+
+//! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
+export function syncAlarmAudioWarningOnly() {
+  if (!dom.alarmVolumeZeroHint) return;
+  const bridge = window.RutinitasAndroid;
   const audioWarning = (bridge && typeof bridge.getAlarmAudioWarning === 'function')
     ? String(bridge.getAlarmAudioWarning() || '').trim()
     : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
       ? 'Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.'
       : '');
-  if (dom.alarmVolumeZeroHint) {
-    if (audioWarning) dom.alarmVolumeZeroHint.textContent = audioWarning;
-    dom.alarmVolumeZeroHint.classList.toggle('hidden', !audioWarning);
+  const shouldHide = !audioWarning;
+  if (audioWarning && dom.alarmVolumeZeroHint.textContent !== audioWarning) {
+    dom.alarmVolumeZeroHint.textContent = audioWarning;
+  }
+  if (dom.alarmVolumeZeroHint.classList.contains('hidden') !== shouldHide) {
+    dom.alarmVolumeZeroHint.classList.toggle('hidden', shouldHide);
   }
 }
 

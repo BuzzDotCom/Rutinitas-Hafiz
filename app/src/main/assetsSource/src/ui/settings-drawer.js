@@ -111,7 +111,11 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   }
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
   if (!(opts && opts.skipLazySync) && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
     syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll });
+    if (nextCategory === 'system' && !wasSystemDirty) {
+      syncAndroidSurfacePreferences();
+    }
   }
 }
 
@@ -215,7 +219,9 @@ export function renderHifzCorpusList(schedule) {
       dom.hifzCorpusListBox.appendChild(empty);
       return;
     }
-    // [UI-HIFZ-CORPUS-CARDS] Samakan struktur kartu .hv-span-list > .hv-span-row > .hv-span-ayah dengan Daftar Manzil (teks tetap sama).
+
+    //! [PERF-CORPUS-FRAGMENT] Batch .hv-row insertions into a single DocumentFragment append.
+    const sabqiFrag = document.createDocumentFragment();
     list.forEach((item, idx) => {
       const pg = getSabqiUnitPageSpan(item).startPage;
       const juzNo = getJuzNumberForPage(pg);
@@ -223,8 +229,9 @@ export function renderHifzCorpusList(schedule) {
       const div = document.createElement('div');
       div.className = 'hv-row' + (idx === list.length - 1 ? ' is-current-hv' : '');
       div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · HARI ${ageDays + 1}/7${idx === list.length - 1 ? ' · TERBARU' : ''}</span><span>JUZ ${juzNo} · HALAMAN ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div></div></div>`;
-      dom.hifzCorpusListBox.appendChild(div);
+      sabqiFrag.appendChild(div);
     });
+    dom.hifzCorpusListBox.appendChild(sabqiFrag);
     return;
   }
 
@@ -266,6 +273,7 @@ export function renderHifzCorpusList(schedule) {
       }
       return anchor !== null ? anchor : lvCtx.pool[0];
     };
+    const lvFrag = document.createDocumentFragment();
     for (let dIdx = 0; dIdx < totalDays; dIdx += 1) {
       const chunk = lvCtx.pool.slice(dIdx * pace, (dIdx + 1) * pace);
       if (!chunk.length) continue;
@@ -278,8 +286,9 @@ export function renderHifzCorpusList(schedule) {
       const div = document.createElement('div');
       div.className = `hv-row${isToday ? ' is-current-hv' : ''}`;
       div.innerHTML = `<div class="hv-row-top"><span>HARI ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
-      dom.hifzCorpusListBox.appendChild(div);
+      lvFrag.appendChild(div);
     }
+    dom.hifzCorpusListBox.appendChild(lvFrag);
     return;
   }
 
@@ -301,6 +310,7 @@ export function renderHifzCorpusList(schedule) {
     activeSet.add(roster[curIdx].juz);
     if (pace === 2 && roster.length >= 2) activeSet.add(roster[(curIdx + 1) % roster.length].juz);
   }
+  const hvFrag = document.createDocumentFragment();
   roster.forEach((item) => {
     const isToday = activeSet.has(item.juz);
     const ps = (Array.isArray(item.partialSpans) && item.partialSpans.length) ? item.partialSpans : (item.partialSpan ? [item.partialSpan] : []);
@@ -311,11 +321,17 @@ export function renderHifzCorpusList(schedule) {
     const div = document.createElement('div');
     div.className = `hv-row${isToday ? ' is-current-hv' : ''}`;
     div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? ' · PARSIAL' : ''}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
-    dom.hifzCorpusListBox.appendChild(div);
+    hvFrag.appendChild(div);
   });
+  dom.hifzCorpusListBox.appendChild(hvFrag);
 }
 
 export function syncSettingsDrawerUI(opts = {}) {
+  //! [PERF-SKIP-HIDDEN-SETTINGS] Only mark panels dirty when #settingsOverlay is closed unless opts.force === true.
+  if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden') && !(opts && opts.force === true)) {
+    uiStore.markSettingsPanelsDirty();
+    return;
+  }
   const state = store.getState();
   const activeOnly = Boolean(opts && opts.activeOnly);
   const now = new Date();
@@ -768,7 +784,11 @@ export function openSettingsDrawer(initialTab = 'schedule') {
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
   dom.settingsOverlay.classList.remove('hidden');
   settingsDrawerUiCallbacks.onSyncBottomNavPill();
+  const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
   syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+  if (uiState.activeSettingsCategory === 'system' && !wasSystemDirty) {
+    syncAndroidSurfacePreferences();
+  }
 }
 
 export function closeJuzSwitchConfirmModal(restoreDropdown = true) {

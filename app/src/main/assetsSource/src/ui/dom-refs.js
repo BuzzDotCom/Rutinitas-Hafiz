@@ -18,6 +18,7 @@ export const dom = {
   scheduleWarnActionText: document.getElementById('scheduleWarnActionText'),
   shellLogBox: document.getElementById('shellLogBox'),
   shellBlockFixed: document.getElementById('shellBlockFixed'),
+  shellMainInner: document.querySelector('.shell-main-inner'),
   blockTitle: document.getElementById('blockTitle'),
 
   hifzStepperContainer: document.getElementById('hifzStepperContainer'),

@@ -1,4 +1,4 @@
-import { STORAGE_KEY, WINDOW_NAME_PREFIX, IDB_DB_NAME, IDB_STORE_NAME } from './constants.js';
+import { STORAGE_KEY, WINDOW_NAME_PREFIX, IDB_DB_NAME, IDB_STORE_NAME, ROUTINE_PROFILE_IDS } from './constants.js';
 import { isCanonicalSchemaObject } from './schema.js';
 import { store, uiStore } from './store.js';
 import { syncActiveRoutineProfileStore } from '../domain/routine-model.js';
@@ -59,7 +59,15 @@ export function readCanonicalPersistedObject() {
 export function saveState(state = store.getState()) {
   if (!state) return false;
   uiStore.markSettingsPanelsDirty();
-  const synced = syncActiveRoutineProfileStore(state);
+  //! [PERF-PERSIST-SYNC] Skip redundant routine profile sync when active profile already shares customRoutines reference.
+  const activeProfId = state.activeRoutineProfileId;
+  const alreadySynced = Boolean(
+    ROUTINE_PROFILE_IDS.includes(activeProfId)
+    && state.routineProfiles
+    && state.routineProfiles[activeProfId]
+    && state.routineProfiles[activeProfId].customRoutines === state.customRoutines
+  );
+  const synced = alreadySynced ? state : syncActiveRoutineProfileStore(state);
   const toPersist = {
     ...synced,
     updatedAt: Number(synced.updatedAt) > 0 ? synced.updatedAt : Date.now()

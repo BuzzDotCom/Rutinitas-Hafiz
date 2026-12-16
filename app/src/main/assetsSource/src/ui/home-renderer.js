@@ -329,8 +329,9 @@ export function reconcileUiState(state = store.getState(), now = new Date()) {
  * Pure DOM + bridge projection of (state, uiState, now).
  * Performs zero store dispatches, alarm evaluations, or uiState mutations.
  */
-export function render(state = store.getState(), now = new Date()) {
-  const plan = computeHomeViewData(state, uiState, now);
+//! [PERF-SINGLE-HOME-PLAN] Reuse precomputed plan from reconcileUiState so computeHomeViewData runs once per render.
+export function render(state = store.getState(), now = new Date(), precomputedPlan = null) {
+  const plan = precomputedPlan || computeHomeViewData(state, uiState, now);
   const {
     schedule,
     selection,
@@ -1056,8 +1057,7 @@ export function render(state = store.getState(), now = new Date()) {
 
   if (lastRenderedDomBlockId !== block.id) {
     lastRenderedDomBlockId = block.id;
-    const mainEl = document.querySelector('.shell-main-inner');
-    if (mainEl) mainEl.scrollTop = 0;
+    if (dom.shellMainInner) dom.shellMainInner.scrollTop = 0;
   }
 
   const androidBridge = window.RutinitasAndroid;
@@ -1119,8 +1119,8 @@ export function render(state = store.getState(), now = new Date()) {
 
 export function renderHome(now = new Date()) {
   const state = store.getState();
-  reconcileUiState(state, now);
-  render(state, now);
+  const plan = reconcileUiState(state, now);
+  render(state, now, plan);
 }
 
 export function getRenderMinuteKey(now) {

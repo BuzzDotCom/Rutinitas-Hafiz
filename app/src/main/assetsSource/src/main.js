@@ -35,7 +35,7 @@ import { getDayBounds, getDailySabqiStatus, buildDailySchedule, getBlockTimerKey
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, syncAndroidSurfacePreferences } from './platform/android-bridge.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
@@ -83,8 +83,10 @@ function syncTime(now = new Date()) {
     syncTimerAlarmsToAndroid(store.getState(), now, { type: 'BOOT_ROLLOVER' });
   }
   const drawerOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
-  if (rolledOver || drawerOpen) {
+  if (drawerOpen) {
     syncSettingsDrawerUI({ activeOnly: !rolledOver, skipCategorySync: true });
+  } else if (rolledOver) {
+    uiStore.markSettingsPanelsDirty();
   }
   return store.getState();
 }
@@ -102,10 +104,11 @@ function tickHeartbeat() {
     syncTime(tickNow);
     renderHome(tickNow);
   });
+  //! [PERF-ALARM-AUDIO-HINT] Poll only audio/silent/DND hint during 1s heartbeat in Sistem tab.
   if (typeof window !== 'undefined' && window.RutinitasAndroid
       && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
       && uiState.activeSettingsCategory === 'system') {
-    syncAndroidSurfacePreferences();
+    syncAlarmAudioWarningOnly();
   }
 }
 
@@ -114,7 +117,12 @@ store.subscribe((_nextState, _prevState, action) => {
   if (type === 'SET_THEME' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE') {
     applyThemePreference();
   }
-  syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+  //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
+  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+  } else {
+    uiStore.markSettingsPanelsDirty();
+  }
   const now = new Date();
   if (type === 'UNDO') {
     suppressExpiredTimersSilently(now);
@@ -664,6 +672,7 @@ dom.openOverlaySettingsBtn.addEventListener('click', () => {
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.openOverlaySettings === 'function') {
     bridge.openOverlaySettings();
+    syncAndroidSurfacePreferences();
   } else {
     showDrawerToast('BUKA SETELAN ANDROID · TAMPIL DI ATAS APLIKASI LAIN');
   }
@@ -688,6 +697,7 @@ dom.openNotificationSettingsBtn.addEventListener('click', () => {
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.openNotificationSettings === 'function') {
     bridge.openNotificationSettings();
+    syncAndroidSurfacePreferences();
   } else {
     showDrawerToast('BUKA SETELAN ANDROID · APLIKASI · NOTIFIKASI');
   }
@@ -711,8 +721,10 @@ if (dom.openTimerNotifPermissionBtn) {
     const bridge = window.RutinitasAndroid;
     if (bridge && typeof bridge.requestNotificationPermission === 'function') {
       bridge.requestNotificationPermission();
+      syncAndroidSurfacePreferences();
     } else if (bridge && typeof bridge.openNotificationSettings === 'function') {
       bridge.openNotificationSettings();
+      syncAndroidSurfacePreferences();
     } else {
       showDrawerToast('BUKA SETELAN ANDROID · IZINKAN NOTIFIKASI');
     }
@@ -724,6 +736,7 @@ if (dom.openExactAlarmSettingsBtn) {
     const bridge = window.RutinitasAndroid;
     if (bridge && typeof bridge.openExactAlarmSettings === 'function') {
       bridge.openExactAlarmSettings();
+      syncAndroidSurfacePreferences();
     } else {
       showDrawerToast('BUKA SETELAN ANDROID · IZINKAN ALARM TEPAT WAKTU');
     }
@@ -1148,6 +1161,9 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getReadingDurationMins,
     getDayBounds,
     getDailySabqiStatus,
+    buildDailySchedule,
+    syncAlarmAudioWarningOnly,
+    syncAndroidSurfacePreferences,
     getActiveQuranHifzTarget,
     fitQuranMushafLines,
     invalidateQuranFitCache,
@@ -1293,9 +1309,11 @@ if (quranReaderDom.surahPicker) {
         if (!overlayOpen) {
           openSettingsDrawer(view);
         } else {
+          const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
           setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
           syncBottomNavPill();
           syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+          if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
         }
       }
     });
