@@ -1,0 +1,32 @@
+# Node / esbuild (covers ./assetsSource/node_modules too)
+node_modules/
+npm-debug.log*
+dist/
+ai_upload/
+
+# Android Studio / Gradle build outputs
+*.iml
+.gradle/
+build/
+app/build/
+*/build/
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+
+# IDE files
+.idea/
+
+# Signing keys & compiled binaries (use GitHub Releases for APKs)
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
