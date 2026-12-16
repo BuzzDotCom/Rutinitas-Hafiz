@@ -12634,7 +12634,7 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
         primarySubStep: 2,
         sabaqMode: 'half_page',
         memorizedUnits: [
-          { kind: 'line', startLineIdx: 1, endLineIdx: 338, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }
+          { kind: 'line', startLineIdx: 1, endLineIdx: 323, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }
         ]
       }
     },
@@ -12746,7 +12746,8 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
 
   // Sorotan target .is-current dan .is-current-line tetap utuh pada kata tersembunyi
   const p23Lines = listEl.querySelectorAll('.quran-mushaf-line');
-  assert.strictEqual(p23Lines[8].classList.contains('is-current-line'), false);
+  assert.strictEqual(p23Lines[7].classList.contains('is-current-line'), false);
+  assert.strictEqual(p23Lines[8].classList.contains('is-current-line'), true);
   assert.strictEqual(p23Lines[8].querySelectorAll('.quran-word.is-current.is-hifz-hidden').length, 1);
   assert.strictEqual(p23Lines[9].classList.contains('is-current-line'), true);
   assert.strictEqual(p23Lines[10].classList.contains('is-current-line'), true);
