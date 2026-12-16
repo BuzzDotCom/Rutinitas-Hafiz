@@ -44,6 +44,19 @@ jobs:
             const assetsDir = process.argv[1];
             const cacheName = "rutinitas-pwa-" + process.argv[2];
 
+            // Match exact Android launcher background color from colors.xml (fallback #15745A)
+            let bgHex = "#15745A";
+            const colorsXmlPath = "app/src/main/res/values/colors.xml";
+            if (fs.existsSync(colorsXmlPath)) {
+              const colorsXml = fs.readFileSync(colorsXmlPath, "utf8");
+              const m = colorsXml.match(/name="ic_launcher_background"[^>]*>\s*(#[0-9a-fA-F]{6})\s*</);
+              if (m) bgHex = m[1];
+            }
+            const bgR = parseInt(bgHex.slice(1, 3), 16);
+            const bgG = parseInt(bgHex.slice(3, 5), 16);
+            const bgB = parseInt(bgHex.slice(5, 7), 16);
+            const fgR = 255, fgG = 255, fgB = 255;
+
             function cubicAt(p0, p1, p2, p3, t) {
               const mt = 1 - t;
               return mt * mt * mt * p0 + 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t * p3;
@@ -57,7 +70,7 @@ jobs:
             ];
             const crescentPoly = [];
             for (const [p0, p1, p2, p3] of crescentCurves) {
-              const steps = 40;
+              const steps = 512;
               for (let i = 0; i < steps; i++) {
                 const t = i / steps;
                 crescentPoly.push([
@@ -81,7 +94,20 @@ jobs:
               return inside;
             }
 
-            function makeExactApkIcon(size, filePath, isMaskable) {
+            function roundedRectAlpha(px, py, size, radius) {
+              const half = size * 0.5;
+              const qx = Math.abs(px - half) - (half - radius);
+              const qy = Math.abs(py - half) - (half - radius);
+              const dist = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
+              if (dist <= -0.5) return 1;
+              if (dist >= 0.5) return 0;
+              return 0.5 - dist;
+            }
+
+            function makeExactApkIcon(size, filePath, opts) {
+              const isMaskable = Boolean(opts && opts.maskable);
+              const isRounded = Boolean(opts && opts.rounded);
+
               const crcTable = new Uint32Array(256);
               for (let n = 0; n < 256; n++) {
                 let c = n;
@@ -102,33 +128,48 @@ jobs:
                 return Buffer.concat([len, t, data, crc]);
               }
 
-              const bgR = 21, bgG = 116, bgB = 90;
-              const fgR = 255, fgG = 255, fgB = 255;
+              const viewMin = isMaskable ? 0 : 15;
+              const viewSpan = isMaskable ? 108 : 78;
+              const cornerRadius = size * 0.225;
 
-              const viewMin = isMaskable ? 0 : 12;
-              const viewSpan = isMaskable ? 108 : 84;
-
-              const rowSize = 1 + size * 3;
+              // 32-bit RGBA (colorType = 6) for crisp anti-aliased rounded corners
+              const rowSize = 1 + size * 4;
               const raw = Buffer.alloc(rowSize * size);
+
+              const grid = 8;
+              const invGrid = 1 / grid;
+              const sampleWeight = 1 / (grid * grid);
 
               for (let y = 0; y < size; y++) {
                 const rowOff = y * rowSize;
                 raw[rowOff] = 0;
                 for (let x = 0; x < size; x++) {
+                  const alpha = isRounded ? roundedRectAlpha(x + 0.5, y + 0.5, size, cornerRadius) : 1;
+                  const idx = rowOff + 1 + x * 4;
+
+                  if (alpha <= 0) {
+                    raw[idx] = 0;
+                    raw[idx + 1] = 0;
+                    raw[idx + 2] = 0;
+                    raw[idx + 3] = 0;
+                    continue;
+                  }
+
                   let cov = 0;
-                  for (let sy = 0.125; sy < 1; sy += 0.25) {
-                    for (let sx = 0.125; sx < 1; sx += 0.25) {
-                      const vx = viewMin + ((x + sx) / size) * viewSpan;
-                      const vy = viewMin + ((y + sy) / size) * viewSpan;
+                  for (let sy = 0; sy < grid; sy++) {
+                    const vy = viewMin + ((y + (sy + 0.5) * invGrid) / size) * viewSpan;
+                    for (let sx = 0; sx < grid; sx++) {
+                      const vx = viewMin + ((x + (sx + 0.5) * invGrid) / size) * viewSpan;
                       if (pointInPoly(vx, vy, crescentPoly) || pointInPoly(vx, vy, starPoly)) {
-                        cov += 0.0625;
+                        cov += sampleWeight;
                       }
                     }
                   }
-                  const idx = rowOff + 1 + x * 3;
+
                   raw[idx]     = Math.round(bgR + (fgR - bgR) * cov);
                   raw[idx + 1] = Math.round(bgG + (fgG - bgG) * cov);
                   raw[idx + 2] = Math.round(bgB + (fgB - bgB) * cov);
+                  raw[idx + 3] = Math.round(alpha * 255);
                 }
               }
 
@@ -136,27 +177,39 @@ jobs:
               ihdr.writeUInt32BE(size, 0);
               ihdr.writeUInt32BE(size, 4);
               ihdr[8] = 8;
-              ihdr[9] = 2;
+              ihdr[9] = 6;
 
               const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
               const png = Buffer.concat([
                 sig,
                 chunk("IHDR", ihdr),
-                chunk("IDAT", zlib.deflateSync(raw)),
+                chunk("IDAT", zlib.deflateSync(raw, { level: 9 })),
                 chunk("IEND", Buffer.alloc(0))
               ]);
               fs.writeFileSync(filePath, png);
             }
 
-            makeExactApkIcon(192, "_site/icon-192.png", false);
-            makeExactApkIcon(512, "_site/icon-512.png", false);
-            makeExactApkIcon(512, "_site/icon-maskable-512.png", true);
-            makeExactApkIcon(180, "_site/apple-touch-icon.png", false);
+            makeExactApkIcon(192, "_site/icon-192.png", { maskable: false, rounded: true });
+            makeExactApkIcon(512, "_site/icon-512.png", { maskable: false, rounded: true });
+            makeExactApkIcon(512, "_site/icon-maskable-512.png", { maskable: true, rounded: false });
+            makeExactApkIcon(180, "_site/apple-touch-icon.png", { maskable: false, rounded: false });
+
+            // Vector SVG matching ic_launcher_foreground.xml
+            const svgIcon = [
+              "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 108 108\">",
+              "  <rect width=\"108\" height=\"108\" rx=\"24\" fill=\"" + bgHex + "\"/>",
+              "  <g transform=\"translate(54 54) scale(1.38) translate(-54 -54)\">",
+              "    <path fill=\"#FFFFFF\" d=\"M61,24 C43,23 28,37 28,54 C28,72 43,85 61,83 C49,78 42,67 42,54 C42,41 49,29 61,24 Z\"/>",
+              "    <path fill=\"#FFFFFF\" d=\"M76,31 L78,36 L83,38 L78,40 L76,45 L74,40 L69,38 L74,36 Z\"/>",
+              "  </g>",
+              "</svg>"
+            ].join("\n");
+            fs.writeFileSync("_site/icon.svg", svgIcon, "utf8");
 
             const manifest = {
               name: "Rutinitas Hafiz",
               short_name: "Rutinitas",
-              description: "Tracker Rutinitas dan Hafalan & Muraja'\''ah harian otomatis",
+              description: "Tracker Rutinitas dan Hafalan & Muraja\x27ah harian otomatis",
               start_url: "./",
               scope: "./",
               display: "standalone",
@@ -181,6 +234,12 @@ jobs:
                   sizes: "512x512",
                   type: "image/png",
                   purpose: "maskable"
+                },
+                {
+                  src: "./icon.svg",
+                  sizes: "any",
+                  type: "image/svg+xml",
+                  purpose: "any"
                 }
               ]
             };
@@ -188,46 +247,96 @@ jobs:
 
             let html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
 
-            if (/name=["'\'']viewport["'\'']/i.test(html)) {
-              html = html.replace(/(<meta[^>]*name=["'\'']viewport["'\''][^>]*content=["'\''])([^"'\'']*)(["'\''][^>]*>)/i, (m, p1, content, p3) => {
+            // Allow ./manifest.json in Content-Security-Policy on GitHub Pages
+            html = html.replace(/manifest-src\s+data:\s*;/i, "manifest-src \x27self\x27 data:;");
+
+            if (/name=["\x27]viewport["\x27]/i.test(html)) {
+              html = html.replace(/(<meta[^>]*name=["\x27]viewport["\x27][^>]*content=["\x27])([^"\x27]*)(["\x27][^>]*>)/i, (m, p1, content, p3) => {
                 if (content.includes("viewport-fit")) return m;
                 return p1 + content + ", viewport-fit=cover" + p3;
               });
             }
 
-            const headTags = [
-              "<link rel=\"manifest\" href=\"./manifest.json\">",
-              "<link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\">",
-              "<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">",
-              "<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">",
-              "<meta name=\"apple-mobile-web-app-title\" content=\"Rutinitas Hafiz\">",
-              "<meta name=\"theme-color\" id=\"pwaThemeColor\" content=\"#F5F7F3\">"
+            // Replace existing theme-color meta in-place so Chrome only sees ONE dynamic tag
+            const themeMetas = [
+              "<meta name=\"theme-color\" id=\"pwaThemeColor\" content=\"#F5F7F3\">",
+              "<meta name=\"color-scheme\" id=\"pwaColorScheme\" content=\"light dark\">"
             ].join("\n  ");
 
-            if (html.includes("</head>")) {
-              html = html.replace("</head>", () => "  " + headTags + "\n</head>");
+            if (/<meta[^>]*name=["\x27]theme-color["\x27][^>]*>/i.test(html)) {
+              html = html.replace(/<meta[^>]*name=["\x27]theme-color["\x27][^>]*>/i, themeMetas);
             } else {
-              html = headTags + "\n" + html;
+              html = html.replace("</head>", () => "  " + themeMetas + "\n</head>");
+            }
+
+            // Upgrade apple-mobile-web-app-status-bar-style if present
+            html = html.replace(
+              /(<meta[^>]*name=["\x27]apple-mobile-web-app-status-bar-style["\x27][^>]*content=["\x27])[^"\x27]*(["\x27][^>]*>)/i,
+              "$1black-translucent$2"
+            );
+
+            // Replace inline data: manifest in-place with external ./manifest.json + HD icons
+            const manifestAndIcons = [
+              "<link rel=\"manifest\" href=\"./manifest.json\">",
+              "<link rel=\"icon\" type=\"image/svg+xml\" href=\"./icon.svg\">",
+              "<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"./icon-192.png\">",
+              "<link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\">"
+            ].join("\n  ");
+
+            if (/<link[^>]*rel=["\x27]manifest["\x27][^>]*>/i.test(html)) {
+              html = html.replace(/<link[^>]*rel=["\x27]manifest["\x27][^>]*>/i, manifestAndIcons);
+            } else {
+              html = html.replace("</head>", () => "  " + manifestAndIcons + "\n</head>");
             }
 
             const pwaScripts = `<script>
             (function() {
               if ("serviceWorker" in navigator) {
-                navigator.serviceWorker.register("./sw.js").catch(function(){});
+                navigator.serviceWorker.register("./sw.js").catch(function() {});
               }
+
+              function isDarkMode() {
+                var attr = (document.documentElement.getAttribute("data-theme") || "").toLowerCase();
+                if (attr === "dark") return true;
+                if (attr === "light") return false;
+                return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+              }
+
               function syncPwaSystemBars() {
-                var isDark = document.documentElement.getAttribute("data-theme") === "dark";
-                var bg = isDark ? "#0F1612" : "#F5F7F3";
-                document.documentElement.style.backgroundColor = bg;
-                document.body.style.backgroundColor = bg;
-                var meta = document.getElementById("pwaThemeColor");
-                if (meta) meta.setAttribute("content", bg);
+                var isDark = isDarkMode();
+                var scheme = isDark ? "dark" : "light";
+                var html = document.documentElement;
+                var body = document.body;
+
+                html.style.colorScheme = scheme;
+                var schemeMeta = document.getElementById("pwaColorScheme");
+                if (schemeMeta) schemeMeta.setAttribute("content", scheme);
+
+                var tokenBg = getComputedStyle(html).getPropertyValue("--bg-pure").trim();
+                var bg = tokenBg || (isDark ? "#0F1612" : "#F5F7F3");
+
+                html.style.backgroundColor = bg;
+                if (body) body.style.backgroundColor = bg;
+
+                var themeMeta = document.getElementById("pwaThemeColor");
+                if (themeMeta) themeMeta.setAttribute("content", bg);
               }
+
               syncPwaSystemBars();
+              if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", syncPwaSystemBars);
+              }
+              window.addEventListener("load", syncPwaSystemBars);
+
               new MutationObserver(syncPwaSystemBars).observe(document.documentElement, {
                 attributes: true,
-                attributeFilter: ["data-theme"]
+                attributeFilter: ["data-theme", "class", "style"]
               });
+
+              if (window.matchMedia) {
+                var mq = window.matchMedia("(prefers-color-scheme: dark)");
+                if (mq.addEventListener) mq.addEventListener("change", syncPwaSystemBars);
+              }
             })();
             </script>\n</body>`;
 
@@ -243,6 +352,7 @@ jobs:
               "./icon-512.png",
               "./icon-maskable-512.png",
               "./apple-touch-icon.png",
+              "./icon.svg",
               "./quran-mushaf.json",
               "./fonts/Inter-Regular.otf",
               "./fonts/Inter-SemiBold.otf",
@@ -281,7 +391,7 @@ jobs:
                 return;
               }
               event.respondWith(
-                caches.match(req).then((cached) => cached || fetch(req))
+                caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req))
               );
             });
             `.replace(/^            /gm, "");
