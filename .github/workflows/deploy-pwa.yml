@@ -1,0 +1,105 @@
+name: Deploy Offline PWA
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'app/src/main/assets/**'
+      - '.github/workflows/deploy-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Prepare PWA site from Android assets
+        run: |
+          ASSETS_DIR="app/src/main/assets"
+          mkdir -p _site
+          cp "$ASSETS_DIR/quran-mushaf.json" _site/
+          cp -r "$ASSETS_DIR/fonts" _site/
+
+          node -e '
+            const fs = require("fs");
+            const assetsDir = process.argv[1];
+            const cacheName = "rutinitas-pwa-" + process.argv[2];
+
+            // 1. Create web index.html with Service Worker registration
+            const html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
+            const swReg = "<script>if(\"serviceWorker\"in navigator){navigator.serviceWorker.register(\"./sw.js\").catch(()=>{});}</script>\n</body>";
+            fs.writeFileSync("_site/index.html", html.replace("</body>", () => swReg), "utf8");
+
+            // 2. Create sw.js cleanly without bash heredoc indentation bugs
+            const swCode = `const CACHE_NAME = ${JSON.stringify(cacheName)};
+            const STATIC_ASSETS = [
+              "./",
+              "./index.html",
+              "./quran-mushaf.json",
+              "./fonts/Inter-Regular.otf",
+              "./fonts/Inter-SemiBold.otf",
+              "./fonts/JetBrainsMono-Regular.ttf",
+              "./fonts/JetBrainsMono-Bold.ttf",
+              "./fonts/UthmanicHafs.woff2"
+            ];
+
+            self.addEventListener("install", (event) => {
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((c) => c.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+              );
+            });
+
+            self.addEventListener("activate", (event) => {
+              event.waitUntil(
+                caches.keys().then((keys) =>
+                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                ).then(() => self.clients.claim())
+              );
+            });
+
+            self.addEventListener("fetch", (event) => {
+              if (event.request.method !== "GET") return;
+              const req = event.request;
+              if (req.mode === "navigate" || req.destination === "document") {
+                event.respondWith(
+                  fetch(req)
+                    .then((res) => {
+                      const copy = res.clone();
+                      caches.open(CACHE_NAME).then((c) => c.put("./index.html", copy));
+                      return res;
+                    })
+                    .catch(() => caches.match("./index.html"))
+                );
+                return;
+              }
+              event.respondWith(
+                caches.match(req).then((cached) => cached || fetch(req))
+              );
+            });
+            `.replace(/^            /gm, "");
+            fs.writeFileSync("_site/sw.js", swCode, "utf8");
+          ' "$ASSETS_DIR" "${{ github.sha }}"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
