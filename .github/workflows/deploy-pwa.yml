@@ -206,9 +206,18 @@ jobs:
             ].join("\n");
             fs.writeFileSync("_site/icon.svg", svgIcon, "utf8");
 
+            // Match exact Android app_name from strings.xml (fallback "Rutinitas Hafiz")
+            let appName = "Rutinitas Hafiz";
+            const stringsXmlPath = "app/src/main/res/values/strings.xml";
+            if (fs.existsSync(stringsXmlPath)) {
+              const stringsXml = fs.readFileSync(stringsXmlPath, "utf8");
+              const m = stringsXml.match(/name="app_name"[^>]*>\s*([^<]+?)\s*</);
+              if (m) appName = m[1].replace(/\\'/g, "'");
+            }
+
             const manifest = {
-              name: "Rutinitas Hafiz",
-              short_name: "Rutinitas",
+              name: appName,
+              short_name: appName,
               description: "Tracker Rutinitas dan Hafalan & Muraja\x27ah harian otomatis",
               start_url: "./",
               scope: "./",
@@ -269,10 +278,18 @@ jobs:
               html = html.replace("</head>", () => "  " + themeMetas + "\n</head>");
             }
 
-            // Upgrade apple-mobile-web-app-status-bar-style if present
+            // Upgrade apple-mobile-web-app-status-bar-style and app titles to match APK
             html = html.replace(
               /(<meta[^>]*name=["\x27]apple-mobile-web-app-status-bar-style["\x27][^>]*content=["\x27])[^"\x27]*(["\x27][^>]*>)/i,
               "$1black-translucent$2"
+            );
+            html = html.replace(
+              /(<meta[^>]*name=["\x27]apple-mobile-web-app-title["\x27][^>]*content=["\x27])[^"\x27]*(["\x27][^>]*>)/i,
+              "$1" + appName + "$2"
+            );
+            html = html.replace(
+              /(<meta[^>]*name=["\x27]application-name["\x27][^>]*content=["\x27])[^"\x27]*(["\x27][^>]*>)/i,
+              "$1" + appName + "$2"
             );
 
             // Replace inline data: manifest in-place with external ./manifest.json + HD icons
