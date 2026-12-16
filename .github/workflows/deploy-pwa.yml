@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'app/src/main/assets/**'
+      - 'app/src/main/res/**'
       - '.github/workflows/deploy-pwa.yml'
   workflow_dispatch:
 
@@ -37,21 +38,89 @@ jobs:
           cp "$ASSETS_DIR/quran-mushaf.json" _site/
           cp -r "$ASSETS_DIR/fonts" _site/
 
+          # Find highest-resolution Android launcher icon (.png or .webp) or generate a fallback
+          ICON_SRC=$(find app/src/main/res -type f \( -name "ic_launcher.png" -o -name "ic_launcher.webp" \) | sort -r | head -n 1)
+          if [ -n "$ICON_SRC" ]; then
+            echo "Using launcher icon: $ICON_SRC"
+            convert "$ICON_SRC" -resize 512x512 _site/icon-512.png
+            convert "$ICON_SRC" -resize 192x192 _site/icon-192.png
+            convert "$ICON_SRC" -background "#0f172a" -alpha remove -alpha off -resize 180x180 _site/apple-touch-icon.png
+          else
+            echo "No raster ic_launcher found, generating fallback icon"
+            cat << 'EOF' > /tmp/icon.svg
+          <svg xmlns="http://w3.org" width="512" height="512" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#0f172a"/>
+            <text x="256" y="305" font-family="sans-serif" font-size="220" font-weight="bold" fill="#38bdf8" text-anchor="middle">RH</text>
+          </svg>
+          EOF
+            convert /tmp/icon.svg -resize 512x512 _site/icon-512.png
+            convert /tmp/icon.svg -resize 192x192 _site/icon-192.png
+            convert /tmp/icon.svg -background "#0f172a" -alpha remove -alpha off -resize 180x180 _site/apple-touch-icon.png
+          fi
+
           node -e '
             const fs = require("fs");
             const assetsDir = process.argv[1];
             const cacheName = "rutinitas-pwa-" + process.argv[2];
 
-            // 1. Create web index.html with Service Worker registration
-            const html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
-            const swReg = "<script>if(\"serviceWorker\"in navigator){navigator.serviceWorker.register(\"./sw.js\").catch(()=>{});}</script>\n</body>";
-            fs.writeFileSync("_site/index.html", html.replace("</body>", () => swReg), "utf8");
+            // 1. Generate manifest.json for Android Chrome & iOS Safari
+            const manifest = {
+              name: "Rutinitas Hafiz",
+              short_name: "Rutinitas",
+              description: "Tracker Rutinitas dan Hafalan & Muraja'\''ah harian otomatis",
+              start_url: "./",
+              scope: "./",
+              display: "standalone",
+              orientation: "portrait",
+              background_color: "#0f172a",
+              theme_color: "#0f172a",
+              icons: [
+                {
+                  src: "./icon-192.png",
+                  sizes: "192x192",
+                  type: "image/png",
+                  purpose: "any"
+                },
+                {
+                  src: "./icon-512.png",
+                  sizes: "512x512",
+                  type: "image/png",
+                  purpose: "any"
+                }
+              ]
+            };
+            fs.writeFileSync("_site/manifest.json", JSON.stringify(manifest, null, 2), "utf8");
 
-            // 2. Create sw.js cleanly without bash heredoc indentation bugs
+            // 2. Inject manifest, iOS Safari meta tags, and Service Worker into index.html
+            let html = fs.readFileSync(assetsDir + "/Rutinitas.html", "utf8");
+            const headTags = [
+              "<link rel=\"manifest\" href=\"./manifest.json\">",
+              "<link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\">",
+              "<meta name=\"apple-mobile-web-app-capable\" content="yes">",
+              "<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">",
+              "<meta name=\"apple-mobile-web-app-title\" content=\"Rutinitas Hafiz\">",
+              "<meta name=\"theme-color\" content=\"#0f172a\">"
+            ].join("\n  ");
+
+            if (html.includes("</head>")) {
+              html = html.replace("</head>", () => "  " + headTags + "\n</head>");
+            } else {
+              html = headTags + "\n" + html;
+            }
+
+            const swReg = "<script>if(\"serviceWorker\"in navigator){navigator.serviceWorker.register(\"./sw.js\").catch(()=>{});}</script>\n</body>";
+            html = html.replace("</body>", () => swReg);
+            fs.writeFileSync("_site/index.html", html, "utf8");
+
+            // 3. Create sw.js with manifest and icons cached for offline support
             const swCode = `const CACHE_NAME = ${JSON.stringify(cacheName)};
             const STATIC_ASSETS = [
               "./",
               "./index.html",
+              "./manifest.json",
+              "./icon-192.png",
+              "./icon-512.png",
+              "./apple-touch-icon.png",
               "./quran-mushaf.json",
               "./fonts/Inter-Regular.otf",
               "./fonts/Inter-SemiBold.otf",
