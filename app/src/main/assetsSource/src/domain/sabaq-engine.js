@@ -6,6 +6,7 @@ import {
   createDefaultFromSchema,
   normalizeFromSchema
 } from '../state/schema.js';
+import { normalizeLang } from '../i18n/index.js';
 import {
   hasFiniteNumber,
   mergeCumRanges,
@@ -71,26 +72,42 @@ export function getCustomPageRangePatch(startPage, endPage) {
   };
 }
 
-export function getSabaqTargetSummary(stateOrConfig) {
+export function getSabaqTargetSummary(stateOrConfig, langOverride = null) {
+  const lang = normalizeLang(langOverride || (stateOrConfig && stateOrConfig.language));
+  const isEn = lang === 'en';
   const cfg = normalizeTargetConfig(stateOrConfig);
   const tr = cfg.targetRange;
   if (tr.targetJuz > 0) {
     const juz = QURAN_30_JUZ.find((entry) => entry.juz === tr.targetJuz);
-    if (juz) return `Juz ${juz.juz} · Mulai ${juz.start} · Halaman ${tr.startPage} → Selesai ${juz.end} · Halaman ${tr.endPage}`;
+    if (juz) {
+      return isEn
+        ? `Juz ${juz.juz} · Start ${juz.start} · Page ${tr.startPage} → Finish ${juz.end} · Page ${tr.endPage}`
+        : `Juz ${juz.juz} · Mulai ${juz.start} · Halaman ${tr.startPage} → Selesai ${juz.end} · Halaman ${tr.endPage}`;
+    }
   }
   if (cfg.sabaqMode === 'ayah') {
     const startName = getSurahByNumber(tr.startSurah).name;
     const endName = getSurahByNumber(tr.endSurah).name;
-    return `Target ayat · Mulai ${startName} ${tr.startSurah}:${tr.startAyah} → Selesai ${endName} ${tr.endSurah}:${tr.endAyah}`;
+    return isEn
+      ? `Ayah target · Start ${startName} ${tr.startSurah}:${tr.startAyah} → Finish ${endName} ${tr.endSurah}:${tr.endAyah}`
+      : `Target ayat · Mulai ${startName} ${tr.startSurah}:${tr.startAyah} → Selesai ${endName} ${tr.endSurah}:${tr.endAyah}`;
   }
-  if (tr.startPage === 1 && tr.endPage === 604) return 'Seluruh mushaf · Al-Fatihah 1:1 sampai An-Nas 114:6 · Halaman 1–604';
-  return `Rentang pilihan · Halaman ${tr.startPage}–${tr.endPage}`;
+  if (tr.startPage === 1 && tr.endPage === 604) {
+    return isEn
+      ? 'Whole mushaf · Al-Fatihah 1:1 to An-Nas 114:6 · Pages 1–604'
+      : 'Seluruh mushaf · Al-Fatihah 1:1 sampai An-Nas 114:6 · Halaman 1–604';
+  }
+  return isEn
+    ? `Custom range · Pages ${tr.startPage}–${tr.endPage}`
+    : `Rentang pilihan · Halaman ${tr.startPage}–${tr.endPage}`;
 }
 
-export function getSabaqTargetNote(stateOrConfig) {
+export function getSabaqTargetNote(stateOrConfig, langOverride = null) {
+  const lang = normalizeLang(langOverride || (stateOrConfig && stateOrConfig.language));
+  const pgShort = lang === 'en' ? 'Pg.' : 'Hal.';
   const cfg = normalizeTargetConfig(stateOrConfig);
   const tr = cfg.targetRange;
-  if (tr.targetJuz > 0) return `Target · Juz ${tr.targetJuz} (Hal. ${tr.startPage}–${tr.endPage})`;
+  if (tr.targetJuz > 0) return `Target · Juz ${tr.targetJuz} (${pgShort} ${tr.startPage}–${tr.endPage})`;
   if (cfg.sabaqMode === 'ayah'
       && (tr.startSurah !== 1 || tr.startAyah !== 1 || tr.endSurah !== 114 || tr.endAyah !== 6)) {
     const startName = getSurahByNumber(tr.startSurah).name;
@@ -98,7 +115,7 @@ export function getSabaqTargetNote(stateOrConfig) {
     return `Target · ${startName} ${tr.startSurah}:${tr.startAyah} → ${endName} ${tr.endSurah}:${tr.endAyah}`;
   }
   if (tr.startPage !== 1 || tr.endPage !== 604) {
-    return `Target · Hal. ${tr.startPage}–${tr.endPage}`;
+    return `Target · ${pgShort} ${tr.startPage}–${tr.endPage}`;
   }
   return '';
 }
@@ -135,7 +152,10 @@ export function getPageDivisionLineRange(page, mode, slot = 0) {
   return { startLine: 1, endLine: bounds.totalLines };
 }
 
-export function formatBarisSpanText(startLine, endLine) {
+export function formatBarisSpanText(startLine, endLine, lang = 'id') {
+  if (lang === 'en') {
+    return startLine === endLine ? `Line ${startLine}` : `Lines ${startLine}–${endLine}`;
+  }
   return startLine === endLine ? `Baris ${startLine}` : `Baris ${startLine}–${endLine}`;
 }
 
@@ -181,28 +201,28 @@ export function getBoundaryRefForPageLine(page, line, isStart = true) {
   return { s: Number(picked.s), a: Number(picked.a), page: pg, line: ln };
 }
 
-export function formatPageLineBoundary(page, line, isStart = true) {
+export function formatPageLineBoundary(page, line, isStart = true, lang = 'id') {
   const ref = getBoundaryRefForPageLine(page, line, isStart);
   const surahName = getSurahByNumber(ref.s).name;
   const juzNum = getJuzNumberForSurahAyah(ref.s, ref.a);
   return {
-    primary: `Hal. ${ref.page} Baris ${ref.line}`,
+    primary: lang === 'en' ? `Pg. ${ref.page} Line ${ref.line}` : `Hal. ${ref.page} Baris ${ref.line}`,
     secondary: `Juz ${juzNum} · ${surahName} ${ref.a}`
   };
 }
 
-export function formatSurahAyahBoundary(surahNum, ayahNum) {
+export function formatSurahAyahBoundary(surahNum, ayahNum, lang = 'id') {
   const sObj = getSurahByNumber(surahNum);
   const aNum = Math.max(1, Math.min(sObj.ayahs, Math.round(Number(ayahNum) || 1)));
   const estPg = estimatePageForSurahAyah(sObj.n, aNum);
   const juzNum = getJuzNumberForSurahAyah(sObj.n, aNum);
   return {
     primary: `${sObj.name} ${sObj.n}:${aNum}`,
-    secondary: `Juz ${juzNum} · Hal. ${estPg}`
+    secondary: `Juz ${juzNum} · ${lang === 'en' ? 'Pg.' : 'Hal.'} ${estPg}`
   };
 }
 
-export function buildLineGroupSpans(fullPages, partialSpans) {
+export function buildLineGroupSpans(fullPages, partialSpans, lang = 'id') {
   const segs = [];
   (fullPages || []).forEach((pg) => {
     const p = Math.max(1, Math.min(604, Math.round(Number(pg) || 1)));
@@ -287,8 +307,8 @@ export function buildLineGroupSpans(fullPages, partialSpans) {
   return groups.map((grp) => {
     const first = grp.first;
     const last = grp.last;
-    const bStart = formatPageLineBoundary(first.page, first.startLine, true);
-    const bFinish = formatPageLineBoundary(last.page, last.endLine, false);
+    const bStart = formatPageLineBoundary(first.page, first.startLine, true, lang);
+    const bFinish = formatPageLineBoundary(last.page, last.endLine, false, lang);
     let startRef;
     if (first.ayahPartial && first.ayahPartial.from) {
       const fs = Number(first.ayahPartial.from.s);
@@ -391,7 +411,7 @@ export function getPagesAndPartialsCumRanges(fullPages, partialSpans) {
   return mergeCumRanges(out);
 }
 
-export function createLinePartialSpan(page, startLine, endLine) {
+export function createLinePartialSpan(page, startLine, endLine, lang = 'id') {
   const pg = Math.max(1, Math.min(604, Math.round(Number(page) || 1)));
   const bounds = getPageLineBounds(pg);
   const sLn = Math.max(1, Math.min(bounds.totalLines, Math.round(Number(startLine) || bounds.firstAyahLine)));
@@ -402,7 +422,7 @@ export function createLinePartialSpan(page, startLine, endLine) {
     endLine: eLn,
     from: null,
     to: null,
-    label: formatBarisSpanText(sLn, eLn)
+    label: formatBarisSpanText(sLn, eLn, lang)
   };
 }
 
@@ -504,7 +524,8 @@ export function splitCumRangeToSegments(startCum, endCum) {
   return segs;
 }
 
-export function formatMemorizedUnitShort(unit, includeCount = true) {
+export function formatMemorizedUnitShort(unit, includeCount = true, lang = 'id') {
+  const isEn = lang === 'en';
   if (!unit || typeof unit !== 'object') return '';
   if (unit.kind === 'ayah') {
     const segs = splitCumRangeToSegments(unit.startCum, unit.endCum);
@@ -516,7 +537,9 @@ export function formatMemorizedUnitShort(unit, includeCount = true) {
     }).join(' + ');
     if (!includeCount) return segText;
     const total = Math.max(1, (unit.endCum - unit.startCum) + 1);
-    return `${segText} (${total} Ayat)`;
+    return isEn
+      ? `${segText} (${total} ${total === 1 ? 'Ayah' : 'Ayahs'})`
+      : `${segText} (${total} Ayat)`;
   }
   if (unit.kind === 'line') {
     const p1L1 = fromGlobalLineIndex(unit.startLineIdx);
@@ -525,24 +548,31 @@ export function formatMemorizedUnitShort(unit, includeCount = true) {
     const endPage = p2L2.page;
     const uMode = unit.unitMode || (endPage > startPage ? 'multi_page' : 'one_page');
     if (uMode === 'multi_page' || endPage > startPage) {
+      if (isEn) {
+        return startPage === endPage ? `Page ${startPage}` : `Pages ${startPage}–${endPage}`;
+      }
       return startPage === endPage ? `Halaman ${startPage}` : `Halaman ${startPage}–${endPage}`;
     }
     const bounds = getPageLineBounds(startPage);
     if (uMode === 'one_page' && p1L1.line <= bounds.firstAyahLine && p2L2.line >= bounds.totalLines) {
-      return `Halaman ${startPage}`;
+      return isEn ? `Page ${startPage}` : `Halaman ${startPage}`;
     }
-    const lineSpan = formatBarisSpanText(p1L1.line, p2L2.line);
+    const lineSpan = formatBarisSpanText(p1L1.line, p2L2.line, lang);
     if (uMode === 'half_page') {
       const half0 = getPageDivisionLineRange(startPage, 'half_page', 0);
       const half1 = getPageDivisionLineRange(startPage, 'half_page', 1);
       if (p1L1.line <= half0.startLine && p2L2.line === half0.endLine) {
-        return `Halaman ${startPage} Atas (${lineSpan})`;
+        return isEn
+          ? `Page ${startPage} Top (${lineSpan})`
+          : `Halaman ${startPage} Atas (${lineSpan})`;
       }
       if (p1L1.line === half1.startLine && p2L2.line >= half1.endLine) {
-        return `Halaman ${startPage} Bawah (${lineSpan})`;
+        return isEn
+          ? `Page ${startPage} Bottom (${lineSpan})`
+          : `Halaman ${startPage} Bawah (${lineSpan})`;
       }
     }
-    return `Halaman ${startPage} (${lineSpan})`;
+    return isEn ? `Page ${startPage} (${lineSpan})` : `Halaman ${startPage} (${lineSpan})`;
   }
   return '';
 }
@@ -581,7 +611,8 @@ export function deriveActiveFrontier(stateOrConfig) {
       ayahsPerDay: cfg.ayahsPerDay,
       sundayNewSabaq: cfg.sundayNewSabaq,
       sabaqCompleted: false,
-      targetCompleted: false
+      targetCompleted: false,
+      language: normalizeLang(src.language)
     };
   };
 
@@ -787,23 +818,25 @@ export function getSabaqCumRanges(frontierOrState) {
   return startCum <= endCum ? [{ startCum, endCum }] : [];
 }
 
-export function describeCurrentSabaqUnit(frontierOrState) {
+export function describeCurrentSabaqUnit(frontierOrState, langOverride = null) {
   const s = (frontierOrState && frontierOrState.currentPage !== undefined && frontierOrState.targetRange)
     ? frontierOrState
     : deriveActiveFrontier(frontierOrState);
+  const lang = normalizeLang(langOverride || (frontierOrState && frontierOrState.language) || s.language);
+  const isEn = lang === 'en';
   const tr = s.targetRange;
-  const targetNote = getSabaqTargetNote({ sabaqMode: s.mode, targetRange: tr });
+  const targetNote = getSabaqTargetNote({ sabaqMode: s.mode, targetRange: tr }, lang);
 
   if (s.sabaqCompleted) {
-    const bStart = formatPageLineBoundary(1, 1, true);
-    const bFinish = formatPageLineBoundary(604, 15, false);
+    const bStart = formatPageLineBoundary(1, 1, true, lang);
+    const bFinish = formatPageLineBoundary(604, 15, false, lang);
     return {
       mode: s.mode,
       isCompleted: true,
-      stepTitle: '3. KHATAM 30 JUZ SELESAI · KONSOLIDASI',
-      cue: 'Khatam 30 Juz selesai · Mode Pemeliharaan.',
-      unitShort: 'Khatam 30 Juz Selesai',
-      unitFull: 'Khatam 30 Juz Selesai (Halaman 1–604 · Mode Pemeliharaan)',
+      stepTitle: isEn ? '3. KHATAM 30 JUZ COMPLETED · MAINTENANCE' : '3. KHATAM 30 JUZ SELESAI · KONSOLIDASI',
+      cue: isEn ? 'Khatam 30 Juz completed · Maintenance Mode.' : 'Khatam 30 Juz selesai · Mode Pemeliharaan.',
+      unitShort: isEn ? 'Khatam 30 Juz Completed' : 'Khatam 30 Juz Selesai',
+      unitFull: isEn ? 'Khatam 30 Juz Completed (Pages 1–604 · Maintenance Mode)' : 'Khatam 30 Juz Selesai (Halaman 1–604 · Mode Pemeliharaan)',
       startText: bStart.primary,
       startSub: bStart.secondary,
       finishText: bFinish.primary,
@@ -818,23 +851,27 @@ export function describeCurrentSabaqUnit(frontierOrState) {
   }
 
   if (s.targetCompleted) {
-    const range = getSabaqTargetSummary({ sabaqMode: s.mode, targetRange: tr });
+    const range = getSabaqTargetSummary({ sabaqMode: s.mode, targetRange: tr }, lang);
     const bStart = s.mode === 'ayah'
-      ? formatSurahAyahBoundary(tr.startSurah, tr.startAyah)
-      : formatPageLineBoundary(tr.startPage, 1, true);
+      ? formatSurahAyahBoundary(tr.startSurah, tr.startAyah, lang)
+      : formatPageLineBoundary(tr.startPage, 1, true, lang);
     const bFinish = s.mode === 'ayah'
-      ? formatSurahAyahBoundary(tr.endSurah, tr.endAyah)
-      : formatPageLineBoundary(tr.endPage, getPageLineBounds(tr.endPage).totalLines, false);
+      ? formatSurahAyahBoundary(tr.endSurah, tr.endAyah, lang)
+      : formatPageLineBoundary(tr.endPage, getPageLineBounds(tr.endPage).totalLines, false, lang);
     const tcRef = s.mode === 'ayah'
       ? { surah: tr.startSurah, ayah: tr.startAyah }
       : (() => { const r = getBoundaryRefForPageLine(tr.startPage, 1, true); return { surah: r.s, ayah: r.a }; })();
     return {
       mode: s.mode,
       isCompleted: true,
-      stepTitle: '3. TARGET PILIHAN SELESAI',
-      cue: `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Hal. ${tr.startPage}–${tr.endPage}`} selesai. Pilih target baru untuk lanjut.`,
-      unitShort: `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Halaman ${tr.startPage}–${tr.endPage}`} selesai`,
-      unitFull: `${range} · Selesai`,
+      stepTitle: isEn ? '3. SELECTED TARGET COMPLETED' : '3. TARGET PILIHAN SELESAI',
+      cue: isEn
+        ? `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Pg. ${tr.startPage}–${tr.endPage}`} completed. Choose a new target to continue.`
+        : `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Hal. ${tr.startPage}–${tr.endPage}`} selesai. Pilih target baru untuk lanjut.`,
+      unitShort: isEn
+        ? `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Pages ${tr.startPage}–${tr.endPage}`} completed`
+        : `Target ${tr.targetJuz > 0 ? `Juz ${tr.targetJuz}` : `Halaman ${tr.startPage}–${tr.endPage}`} selesai`,
+      unitFull: isEn ? `${range} · Completed` : `${range} · Selesai`,
       startText: bStart.primary,
       startSub: bStart.secondary,
       finishText: bFinish.primary,
@@ -859,14 +896,14 @@ export function describeCurrentSabaqUnit(frontierOrState) {
   const finishReadingCursor = (kind, endPos) => ({ kind, pos: endPos, completed: true });
   const targetPrefix = tr.targetJuz > 0
     ? `Juz ${tr.targetJuz} (${QURAN_30_JUZ.find((entry) => entry.juz === tr.targetJuz).start} → ${QURAN_30_JUZ.find((entry) => entry.juz === tr.targetJuz).end}) · `
-    : ((tr.startPage !== 1 || tr.endPage !== 604) ? `Target halaman ${tr.startPage}–${tr.endPage} · ` : '');
+    : ((tr.startPage !== 1 || tr.endPage !== 604) ? `${isEn ? 'Target pages' : 'Target halaman'} ${tr.startPage}–${tr.endPage} · ` : '');
 
   if (s.mode === 'quarter_page') {
     const div = getPageDivisionLineRange(s.currentPage, 'quarter_page', s.subSlot);
     const bounds = getPageLineBounds(s.currentPage);
-    const slotLbl = formatBarisSpanText(div.startLine, div.endLine);
-    const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
-    const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
+    const slotLbl = formatBarisSpanText(div.startLine, div.endLine, lang);
+    const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true, lang);
+    const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false, lang);
     const qRef = getBoundaryRefForPageLine(s.currentPage, div.startLine, true);
     const isFullPage = div.startLine <= bounds.firstAyahLine && div.endLine >= bounds.totalLines;
     const sLineIdx = toGlobalLineIndex(s.currentPage, Math.max(bounds.firstAyahLine, div.startLine));
@@ -875,10 +912,10 @@ export function describeCurrentSabaqUnit(frontierOrState) {
     return {
       mode: s.mode,
       isCompleted: false,
-      stepTitle: '3. SABAQ 1/4 HALAMAN',
+      stepTitle: isEn ? '3. SABAQ 1/4 PAGE' : '3. SABAQ 1/4 HALAMAN',
       cue: targetNote,
-      unitShort: formatMemorizedUnitShort(unitObj),
-      unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${slotLbl}`,
+      unitShort: formatMemorizedUnitShort(unitObj, true, lang),
+      unitFull: `${targetPrefix}${isEn ? 'Page' : 'Halaman'} ${s.currentPage} · ${slotLbl}`,
       startText: bStart.primary,
       startSub: bStart.secondary,
       finishText: bFinish.primary,
@@ -917,9 +954,9 @@ export function describeCurrentSabaqUnit(frontierOrState) {
     const isTop = s.subSlot === 0;
     const div = getPageDivisionLineRange(s.currentPage, 'half_page', s.subSlot);
     const bounds = getPageLineBounds(s.currentPage);
-    const halfLbl = `${isTop ? 'Atas' : 'Bawah'} (${formatBarisSpanText(div.startLine, div.endLine)})`;
-    const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true);
-    const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false);
+    const halfLbl = `${isTop ? (isEn ? 'Top' : 'Atas') : (isEn ? 'Bottom' : 'Bawah')} (${formatBarisSpanText(div.startLine, div.endLine, lang)})`;
+    const bStart = formatPageLineBoundary(s.currentPage, div.startLine, true, lang);
+    const bFinish = formatPageLineBoundary(s.currentPage, div.endLine, false, lang);
     const hRef = getBoundaryRefForPageLine(s.currentPage, div.startLine, true);
     const sLineIdx = toGlobalLineIndex(s.currentPage, Math.max(bounds.firstAyahLine, div.startLine));
     const eLineIdx = toGlobalLineIndex(s.currentPage, div.endLine);
@@ -927,10 +964,10 @@ export function describeCurrentSabaqUnit(frontierOrState) {
     return {
       mode: s.mode,
       isCompleted: false,
-      stepTitle: '3. SABAQ 1/2 HALAMAN',
+      stepTitle: isEn ? '3. SABAQ 1/2 PAGE' : '3. SABAQ 1/2 HALAMAN',
       cue: targetNote,
-      unitShort: formatMemorizedUnitShort(unitObj),
-      unitFull: `${targetPrefix}Halaman ${s.currentPage} · ${halfLbl}`,
+      unitShort: formatMemorizedUnitShort(unitObj, true, lang),
+      unitFull: `${targetPrefix}${isEn ? 'Page' : 'Halaman'} ${s.currentPage} · ${halfLbl}`,
       startText: bStart.primary,
       startSub: bStart.secondary,
       finishText: bFinish.primary,
@@ -967,8 +1004,8 @@ export function describeCurrentSabaqUnit(frontierOrState) {
 
   if (s.mode === 'one_page') {
     const oBounds = getPageLineBounds(s.currentPage);
-    const bStart = formatPageLineBoundary(s.currentPage, 1, true);
-    const bFinish = formatPageLineBoundary(s.currentPage, oBounds.totalLines, false);
+    const bStart = formatPageLineBoundary(s.currentPage, 1, true, lang);
+    const bFinish = formatPageLineBoundary(s.currentPage, oBounds.totalLines, false, lang);
     const oRef = getBoundaryRefForPageLine(s.currentPage, 1, true);
     const sLineIdx = toGlobalLineIndex(s.currentPage, oBounds.firstAyahLine);
     const eLineIdx = toGlobalLineIndex(s.currentPage, oBounds.totalLines);
@@ -976,10 +1013,10 @@ export function describeCurrentSabaqUnit(frontierOrState) {
     return {
       mode: s.mode,
       isCompleted: false,
-      stepTitle: '3. SABAQ 1 HALAMAN',
+      stepTitle: isEn ? '3. SABAQ 1 PAGE' : '3. SABAQ 1 HALAMAN',
       cue: targetNote,
-      unitShort: formatMemorizedUnitShort(unitObj),
-      unitFull: `${targetPrefix}Halaman ${s.currentPage}`,
+      unitShort: formatMemorizedUnitShort(unitObj, true, lang),
+      unitFull: `${targetPrefix}${isEn ? 'Page' : 'Halaman'} ${s.currentPage}`,
       startText: bStart.primary,
       startSub: bStart.secondary,
       finishText: bFinish.primary,
@@ -1014,14 +1051,14 @@ export function describeCurrentSabaqUnit(frontierOrState) {
     const sLineIdx = toGlobalLineIndex(s.currentPage, mStartBounds.firstAyahLine);
     const eLineIdx = toGlobalLineIndex(endPg, mEndBounds.totalLines);
     const unitObj = { kind: 'line', startLineIdx: sLineIdx, endLineIdx: eLineIdx, status: 'sabqi', sabqiPasses: 0, unitMode: 'multi_page' };
-    const label = formatMemorizedUnitShort(unitObj);
-    const bStart = formatPageLineBoundary(s.currentPage, 1, true);
-    const bFinish = formatPageLineBoundary(endPg, mEndBounds.totalLines, false);
+    const label = formatMemorizedUnitShort(unitObj, true, lang);
+    const bStart = formatPageLineBoundary(s.currentPage, 1, true, lang);
+    const bFinish = formatPageLineBoundary(endPg, mEndBounds.totalLines, false, lang);
     const mRef = getBoundaryRefForPageLine(s.currentPage, 1, true);
     return {
       mode: s.mode,
       isCompleted: false,
-      stepTitle: `3. SABAQ (${actualCount} HALAMAN)`,
+      stepTitle: isEn ? `3. SABAQ (${actualCount} ${actualCount === 1 ? 'PAGE' : 'PAGES'})` : `3. SABAQ (${actualCount} HALAMAN)`,
       cue: targetNote,
       unitShort: label,
       unitFull: `${targetPrefix}${label}`,
@@ -1103,17 +1140,21 @@ export function describeCurrentSabaqUnit(frontierOrState) {
   const startCum = firstSeg ? getCumulativeAyahIndex(firstSeg.surahNum, firstSeg.startAyah) : getCumulativeAyahIndex(s.surahNum, s.startAyah);
   const endCum = lastSeg ? getCumulativeAyahIndex(lastSeg.surahNum, lastSeg.endAyah) : startCum;
   const unitObj = { kind: 'ayah', startCum, endCum, status: 'sabqi', sabqiPasses: 0 };
-  const unitShort = formatMemorizedUnitShort(unitObj);
-  const bStart = firstSeg ? formatSurahAyahBoundary(firstSeg.surahNum, firstSeg.startAyah) : { primary: null, secondary: null };
-  const bFinish = lastSeg ? formatSurahAyahBoundary(lastSeg.surahNum, lastSeg.endAyah) : { primary: null, secondary: null };
+  const unitShort = formatMemorizedUnitShort(unitObj, true, lang);
+  const bStart = firstSeg ? formatSurahAyahBoundary(firstSeg.surahNum, firstSeg.startAyah, lang) : { primary: null, secondary: null };
+  const bFinish = lastSeg ? formatSurahAyahBoundary(lastSeg.surahNum, lastSeg.endAyah, lang) : { primary: null, secondary: null };
 
   return {
     mode: 'ayah',
     isCompleted: false,
-    stepTitle: `3. SABAQ (${totalAssigned} AYAT/HARI)`,
+    stepTitle: isEn
+      ? `3. SABAQ (${totalAssigned} ${totalAssigned === 1 ? 'AYAH' : 'AYAHS'}/DAY)`
+      : `3. SABAQ (${totalAssigned} AYAT/HARI)`,
     cue: targetNote,
     unitShort,
-    unitFull: `${targetPrefix}${segText} (${totalAssigned} Ayat · ~Halaman ${s.currentPage})`,
+    unitFull: isEn
+      ? `${targetPrefix}${segText} (${totalAssigned} ${totalAssigned === 1 ? 'Ayah' : 'Ayahs'} · ~Page ${s.currentPage})`
+      : `${targetPrefix}${segText} (${totalAssigned} Ayat · ~Halaman ${s.currentPage})`,
     startText: bStart.primary,
     startSub: bStart.secondary,
     finishText: bFinish.primary,
@@ -1630,6 +1671,7 @@ export function buildReadingCursorFromFrontier(frontier) {
    * Note: validSabqiCount is passed in by callers to preserve DAG layering (sabaq-engine -> interval-math).
    */
   export function planSabaqTargetJuzChange(state, rawJuz, validSabqiCount = 0) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const juz = Number(rawJuz) || 0;
     if (state && state.hifzEnabled && cur.targetRange.targetJuz > 0
@@ -1642,11 +1684,14 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch: { targetRange },
       rebuildSabqi: true,
       clearReview: true,
-      toast: juz ? `TARGET JUZ ${juz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH'
+      toast: isEn
+        ? (juz ? `JUZ ${juz} TARGET SELECTED` : 'WHOLE MUSHAF TARGET SELECTED')
+        : (juz ? `TARGET JUZ ${juz} DIPILIH` : 'TARGET SELURUH MUSHAF DIPILIH')
     };
   }
 
   export function planSabaqRangeStartChange(state, rawStart) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     let start = Math.round(Number(rawStart));
@@ -1662,6 +1707,7 @@ export function buildReadingCursorFromFrontier(frontier) {
       startAyah: edgeS.a
     });
     const keepProgress = cur.currentPage >= start && !cur.sabaqCompleted && !(cur.targetCompleted && start < tr.startPage);
+    const toast = isEn ? `TARGET START PAGE ${start}` : `TARGET MULAI HALAMAN ${start}`;
     if (keepProgress) {
       const startCum = getCumulativeAyahIndex(nextRange.startSurah, nextRange.startAyah);
       return {
@@ -1669,7 +1715,7 @@ export function buildReadingCursorFromFrontier(frontier) {
         patch: { targetRange: nextRange, filterSabqiFromStartPage: start, filterSabqiStartCum: startCum },
         rebuildSabqi: false,
         clearReview: false,
-        toast: `TARGET MULAI HALAMAN ${start}`
+        toast
       };
     }
     return {
@@ -1680,11 +1726,12 @@ export function buildReadingCursorFromFrontier(frontier) {
       },
       rebuildSabqi: true,
       clearReview: true,
-      toast: `TARGET MULAI HALAMAN ${start}`
+      toast
     };
   }
 
   export function planSabaqRangeEndChange(state, rawEnd) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     let end = Math.round(Number(rawEnd));
@@ -1699,6 +1746,7 @@ export function buildReadingCursorFromFrontier(frontier) {
       endSurah: edgeE.s,
       endAyah: edgeE.a
     });
+    const toast = isEn ? `TARGET END PAGE ${end}` : `TARGET SAMPAI HALAMAN ${end}`;
     const clamped = cur.currentPage > end;
     if (clamped) {
       const edgeAtEnd = getPageEdgeAyah(end, 'start');
@@ -1710,7 +1758,7 @@ export function buildReadingCursorFromFrontier(frontier) {
         },
         rebuildSabqi: true,
         clearReview: false,
-        toast: `TARGET SAMPAI HALAMAN ${end}`
+        toast
       };
     }
     const expandedCompleted = !(state && state.hifzEnabled) && cur.targetCompleted && !cur.sabaqCompleted && end > tr.endPage;
@@ -1729,7 +1777,7 @@ export function buildReadingCursorFromFrontier(frontier) {
           },
           rebuildSabqi: false,
           clearReview: false,
-          toast: `TARGET SAMPAI HALAMAN ${end}`
+          toast
         };
       }
       const resumePg = Math.min(end, cur.currentPage + 1);
@@ -1742,7 +1790,7 @@ export function buildReadingCursorFromFrontier(frontier) {
         },
         rebuildSabqi: false,
         clearReview: false,
-        toast: `TARGET SAMPAI HALAMAN ${end}`
+        toast
       };
     }
     return {
@@ -1750,11 +1798,12 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch: { targetRange: nextRange },
       rebuildSabqi: false,
       clearReview: false,
-      toast: `TARGET SAMPAI HALAMAN ${end}`
+      toast
     };
   }
 
   export function planSabaqPageChange(state, rawPage) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     let pg = Math.round(Number(rawPage));
@@ -1762,7 +1811,9 @@ export function buildReadingCursorFromFrontier(frontier) {
     pg = Math.max(tr.startPage, Math.min(tr.endPage, pg));
     const changedPage = pg !== cur.currentPage;
     const edgeRef = changedPage ? getPageEdgeAyah(pg, 'start') : { s: cur.surahNum, a: cur.startAyah };
-    const pagePrefix = (state && state.hifzEnabled) ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN';
+    const pagePrefix = isEn
+      ? ((state && state.hifzEnabled) ? 'SABAQ PAGE' : 'READING PAGE')
+      : ((state && state.hifzEnabled) ? 'HALAMAN SABAQ' : 'HALAMAN BACAAN');
     return {
       status: 'apply',
       patch: {
@@ -1776,15 +1827,18 @@ export function buildReadingCursorFromFrontier(frontier) {
       },
       rebuildSabqi: true,
       clearReview: false,
-      toast: `${pagePrefix} ${pg} DIATUR`
+      toast: isEn ? `${pagePrefix} ${pg} SET` : `${pagePrefix} ${pg} DIATUR`
     };
   }
 
   export function planSabaqSlotChange(state, rawSlot) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const maxSlot = cur.mode === 'quarter_page' ? 3 : (cur.mode === 'half_page' ? 1 : 0);
     const slot = Math.max(0, Math.min(maxSlot, Math.round(Number(rawSlot) || 0)));
-    const posLabel = (state && state.hifzEnabled) ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI';
+    const posLabel = isEn
+      ? ((state && state.hifzEnabled) ? 'SABAQ POSITION UPDATED' : 'READING POSITION UPDATED')
+      : ((state && state.hifzEnabled) ? 'POSISI SABAQ DIPERBARUI' : 'POSISI BACAAN DIPERBARUI');
     return {
       status: 'apply',
       patch: {
@@ -1802,7 +1856,7 @@ export function buildReadingCursorFromFrontier(frontier) {
     };
   }
 
-  export function planSabaqPagesPerDayChange(rawPagesPerDay) {
+  export function planSabaqPagesPerDayChange(rawPagesPerDay, lang = 'id') {
     let n = Math.round(Number(rawPagesPerDay));
     if (!Number.isFinite(n) || n < 1) n = 1;
     if (n > 20) n = 20;
@@ -1811,16 +1865,20 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch: { pagesPerDay: n },
       rebuildSabqi: false,
       clearReview: false,
-      toast: `TARGET: ${n} HALAMAN/HARI`
+      toast: lang === 'en' ? `TARGET: ${n} ${n === 1 ? 'PAGE' : 'PAGES'}/DAY` : `TARGET: ${n} HALAMAN/HARI`
     };
   }
 
   export function planSabaqSurahChange(state, rawSurah) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     const sNum = Math.max(1, Math.min(114, Math.round(Number(rawSurah) || 1)));
     if (sNum > tr.endSurah || (sNum === tr.endSurah && 1 > tr.endAyah)) {
-      return { status: 'reject', toast: 'SURAH MULAI HARUS SEBELUM SURAH AKHIR TARGET' };
+      return {
+        status: 'reject',
+        toast: isEn ? 'START SURAH MUST BE BEFORE TARGET END SURAH' : 'SURAH MULAI HARUS SEBELUM SURAH AKHIR TARGET'
+      };
     }
     const estPg = estimatePageForSurahAyah(sNum, 1);
     const inTarget = sNum > tr.startSurah || (sNum === tr.startSurah && 1 >= tr.startAyah);
@@ -1845,11 +1903,14 @@ export function buildReadingCursorFromFrontier(frontier) {
       },
       rebuildSabqi: true,
       clearReview: !inTarget,
-      toast: `${getSurahByNumber(sNum).name.toUpperCase()} DIPILIH`
+      toast: isEn
+        ? `${getSurahByNumber(sNum).name.toUpperCase()} SELECTED`
+        : `${getSurahByNumber(sNum).name.toUpperCase()} DIPILIH`
     };
   }
 
   export function planSabaqStartAyahChange(state, rawStartAyah) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     const maxA = getSurahByNumber(cur.surahNum).ayahs;
@@ -1857,7 +1918,10 @@ export function buildReadingCursorFromFrontier(frontier) {
     if (!Number.isFinite(a) || a < 1) a = 1;
     if (a > maxA) a = maxA;
     if (cur.surahNum > tr.endSurah || (cur.surahNum === tr.endSurah && a > tr.endAyah)) {
-      return { status: 'reject', toast: 'AYAT MULAI HARUS SEBELUM AYAT AKHIR TARGET' };
+      return {
+        status: 'reject',
+        toast: isEn ? 'START AYAH MUST BE BEFORE TARGET END AYAH' : 'AYAT MULAI HARUS SEBELUM AYAT AKHIR TARGET'
+      };
     }
     const estPg = estimatePageForSurahAyah(cur.surahNum, a);
     const inTarget = cur.surahNum > tr.startSurah || (cur.surahNum === tr.startSurah && a >= tr.startAyah);
@@ -1882,11 +1946,12 @@ export function buildReadingCursorFromFrontier(frontier) {
       },
       rebuildSabqi: true,
       clearReview: !inTarget,
-      toast: `AYAT MULAI ${a} DIATUR`
+      toast: isEn ? `START AYAH ${a} SET` : `AYAT MULAI ${a} DIATUR`
     };
   }
 
   export function planSabaqEndSurahChange(state, rawEndSurah) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     const endSurah = Math.max(1, Math.min(114, Math.round(Number(rawEndSurah) || 114)));
@@ -1895,7 +1960,10 @@ export function buildReadingCursorFromFrontier(frontier) {
     const beforeStart = endSurah < tr.startSurah || (endSurah === tr.startSurah && endAyah < tr.startAyah);
     const beforeCur = cur.mode === 'ayah' && (endSurah < cur.surahNum || (endSurah === cur.surahNum && endAyah < cur.startAyah));
     if (beforeStart || beforeCur) {
-      return { status: 'reject', toast: 'SURAH AKHIR HARUS SETELAH POSISI SAAT INI' };
+      return {
+        status: 'reject',
+        toast: isEn ? 'END SURAH MUST BE AFTER CURRENT POSITION' : 'SURAH AKHIR HARUS SETELAH POSISI SAAT INI'
+      };
     }
     const endPage = estimatePageForSurahAyah(endSurah, endAyah);
     const unchangedEnd = endSurah === tr.endSurah && endAyah === tr.endAyah;
@@ -1929,11 +1997,14 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch,
       rebuildSabqi: false,
       clearReview: false,
-      toast: `TARGET AKHIR ${getSurahByNumber(endSurah).name.toUpperCase()} DIATUR`
+      toast: isEn
+        ? `TARGET END ${getSurahByNumber(endSurah).name.toUpperCase()} SET`
+        : `TARGET AKHIR ${getSurahByNumber(endSurah).name.toUpperCase()} DIATUR`
     };
   }
 
   export function planSabaqEndAyahChange(state, rawEndAyah) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     const maxAyah = getSurahByNumber(tr.endSurah).ayahs;
@@ -1943,7 +2014,10 @@ export function buildReadingCursorFromFrontier(frontier) {
     const beforeStart = tr.endSurah < tr.startSurah || (tr.endSurah === tr.startSurah && endAyah < tr.startAyah);
     const beforeCur = cur.mode === 'ayah' && (tr.endSurah < cur.surahNum || (tr.endSurah === cur.surahNum && endAyah < cur.startAyah));
     if (beforeStart || beforeCur) {
-      return { status: 'reject', toast: 'AYAT AKHIR HARUS SETELAH POSISI SAAT INI' };
+      return {
+        status: 'reject',
+        toast: isEn ? 'END AYAH MUST BE AFTER CURRENT POSITION' : 'AYAT AKHIR HARUS SETELAH POSISI SAAT INI'
+      };
     }
     const endPage = estimatePageForSurahAyah(tr.endSurah, endAyah);
     const unchangedEnd = endAyah === tr.endAyah;
@@ -1974,11 +2048,11 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch,
       rebuildSabqi: false,
       clearReview: false,
-      toast: `AYAT AKHIR ${endAyah} DIATUR`
+      toast: isEn ? `END AYAH ${endAyah} SET` : `AYAT AKHIR ${endAyah} DIATUR`
     };
   }
 
-  export function planSabaqAyahsPerDayChange(rawAyahsPerDay) {
+  export function planSabaqAyahsPerDayChange(rawAyahsPerDay, lang = 'id') {
     let n = Math.round(Number(rawAyahsPerDay));
     if (!Number.isFinite(n) || n < 1) n = 1;
     if (n > 150) n = 150;
@@ -1987,16 +2061,18 @@ export function buildReadingCursorFromFrontier(frontier) {
       patch: { ayahsPerDay: n },
       rebuildSabqi: false,
       clearReview: false,
-      toast: `TARGET: ${n} AYAT/HARI`
+      toast: lang === 'en' ? `TARGET: ${n} ${n === 1 ? 'AYAH' : 'AYAHS'}/DAY` : `TARGET: ${n} AYAT/HARI`
     };
   }
 
   export function planSabaqApproxPageChange(state, rawApproxPage) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const cur = deriveActiveFrontier(state);
     const tr = cur.targetRange;
     let pg = Math.round(Number(rawApproxPage));
     if (!Number.isFinite(pg)) pg = cur.currentPage;
     pg = Math.max(tr.startPage, Math.min(tr.endPage, pg));
+    const toast = isEn ? `APPROXIMATE PAGE ${pg} SET` : `HALAMAN PERKIRAAN ${pg} DIATUR`;
     if (cur.mode === 'ayah') {
       const onPage = getAyahsOnPage(pg);
       if (onPage.length > 0) {
@@ -2016,7 +2092,7 @@ export function buildReadingCursorFromFrontier(frontier) {
           },
           rebuildSabqi: true,
           clearReview: false,
-          toast: `HALAMAN PERKIRAAN ${pg} DIATUR`
+          toast
         };
       }
     }
@@ -2027,13 +2103,16 @@ export function buildReadingCursorFromFrontier(frontier) {
       },
       rebuildSabqi: true,
       clearReview: false,
-      toast: `HALAMAN PERKIRAAN ${pg} DIATUR`
+      toast
     };
   }
 
   export function planSabaqModeChange(state, rawMode) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const newMode = String(rawMode || 'half_page');
-    const modePrefix = (state && state.hifzEnabled) ? 'MODE SABAQ' : 'MODE BACAAN';
+    const modePrefix = isEn
+      ? ((state && state.hifzEnabled) ? 'SABAQ MODE' : 'READING MODE')
+      : ((state && state.hifzEnabled) ? 'MODE SABAQ' : 'MODE BACAAN');
     const switched = computeModeSwitchFrontier(state, newMode);
     const patch = { sabaqMode: newMode };
     if (!(state && state.hifzEnabled)) {
@@ -2049,12 +2128,15 @@ export function buildReadingCursorFromFrontier(frontier) {
   }
 
   export function planSundaySabaqToggle(state) {
+    const isEn = normalizeLang(state && state.language) === 'en';
     const nextSun = !Boolean(state && state.sundayNewSabaq);
     return {
       status: 'apply',
       patch: { sundayNewSabaq: nextSun },
       rebuildSabqi: false,
       clearReview: false,
-      toast: nextSun ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA'
+      toast: isEn
+        ? (nextSun ? 'SUNDAY: NEW SABAQ ON' : 'SUNDAY: AUDIT ONLY')
+        : (nextSun ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA')
     };
   }

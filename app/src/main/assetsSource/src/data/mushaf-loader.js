@@ -22,38 +22,41 @@ export function getMushafAyahLineNums(lines) {
 
 export function parseQuranMushafAsset(rawText, options) {
   const strict = !options || options.strict !== false;
-  if (typeof rawText !== 'string' || !rawText) throw new Error('Data mushaf offline kosong.');
+  const isEn = Boolean(options && options.lang === 'en');
+  if (typeof rawText !== 'string' || !rawText) {
+    throw new Error(isEn ? 'Offline mushaf data is empty.' : 'Data mushaf offline kosong.');
+  }
   const cleanText = rawText.charCodeAt(0) === 0xFEFF ? rawText.slice(1) : rawText;
   let parsed;
   try {
     parsed = JSON.parse(cleanText);
   } catch (_) {
-    throw new Error('Format JSON mushaf offline tidak valid.');
+    throw new Error(isEn ? 'Invalid offline mushaf JSON format.' : 'Format JSON mushaf offline tidak valid.');
   }
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.pages) || parsed.pages.length !== 604) {
-    throw new Error('Jumlah halaman mushaf tidak sesuai metadata (harus 604).');
+    throw new Error(isEn ? 'Mushaf page count does not match metadata (must be 604).' : 'Jumlah halaman mushaf tidak sesuai metadata (harus 604).');
   }
   if (strict) {
     for (let p = 0; p < 604; p += 1) {
       const lines = parsed.pages[p];
       if (!Array.isArray(lines) || !lines.length) {
-        throw new Error(`Halaman mushaf ${p + 1} kosong atau tidak valid.`);
+        throw new Error(isEn ? `Mushaf page ${p + 1} is empty or invalid.` : `Halaman mushaf ${p + 1} kosong atau tidak valid.`);
       }
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
         if (!line || !Number.isInteger(Number(line.n)) || Number(line.n) < 1) {
-          throw new Error(`Nomor baris tidak valid pada halaman ${p + 1}.`);
+          throw new Error(isEn ? `Invalid line number on page ${p + 1}.` : `Nomor baris tidak valid pada halaman ${p + 1}.`);
         }
         if (line.t === 'surah_name') {
           const s = Number(line.s);
           if (!Number.isInteger(s) || s < 1 || s > 114) {
-            throw new Error(`Nomor surah tidak valid pada halaman ${p + 1}.`);
+            throw new Error(isEn ? `Invalid surah number on page ${p + 1}.` : `Nomor surah tidak valid pada halaman ${p + 1}.`);
           }
         } else if (line.t === 'basmallah') {
           // valid header line
         } else if (line.t === 'ayah') {
           if (!Array.isArray(line.w) || !line.w.length) {
-            throw new Error(`Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
+            throw new Error(isEn ? `Empty word list on page ${p + 1} line ${line.n}.` : `Daftar kata kosong pada halaman ${p + 1} baris ${line.n}.`);
           }
           for (let k = 0; k < line.w.length; k += 1) {
             const word = line.w[k];
@@ -61,11 +64,11 @@ export function parseQuranMushafAsset(rawText, options) {
             const a = Array.isArray(word) ? Number(word[1]) : 0;
             const txt = Array.isArray(word) ? word[2] : '';
             if (!Number.isInteger(s) || s < 1 || s > 114 || !Number.isInteger(a) || a < 1 || a > SURAHS_114[s - 1].ayahs || typeof txt !== 'string' || !txt) {
-              throw new Error(`Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
+              throw new Error(isEn ? `Invalid word data on page ${p + 1} line ${line.n}.` : `Data kata tidak valid pada halaman ${p + 1} baris ${line.n}.`);
             }
           }
         } else {
-          throw new Error(`Jenis baris tidak dikenal pada halaman ${p + 1}.`);
+          throw new Error(isEn ? `Unknown line type on page ${p + 1}.` : `Jenis baris tidak dikenal pada halaman ${p + 1}.`);
         }
       }
     }
@@ -81,17 +84,20 @@ export function parseQuranMushafAsset(rawText, options) {
   };
 }
 
-export async function ensureQuranAssetsLoaded() {
+export async function ensureQuranAssetsLoaded(lang = 'id') {
   if (quranMushafData) return quranMushafData;
+  const isEn = lang === 'en';
   if (!quranLoadPromise) {
     quranLoadPromise = fetch('quran-mushaf.json', { cache: 'force-cache' })
       .then((response) => {
-        if (!response.ok) throw new Error(`Mushaf offline gagal dibuka (${response.status}).`);
+        if (!response.ok) {
+          throw new Error(isEn ? `Offline mushaf failed to open (${response.status}).` : `Mushaf offline gagal dibuka (${response.status}).`);
+        }
         return response.text();
       })
       .then((rawText) => {
         const isDev = typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
-        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev });
+        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev, lang: isEn ? 'en' : 'id' });
         return quranMushafData;
       })
       .catch((error) => {

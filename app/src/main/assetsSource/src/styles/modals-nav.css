@@ -258,6 +258,27 @@
       font-weight: 600;
     }
 
+    /* Popup Pilih Bahasa Pertama Kali (Di Atas Seluruh Overlay & Navbar) */
+    .confirm-overlay.language-onboarding-overlay {
+      z-index: 95;
+    }
+
+    .language-onboarding-modal {
+      max-width: 22rem;
+    }
+
+    .language-onboarding-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .language-onboarding-btn {
+      min-height: 46px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;

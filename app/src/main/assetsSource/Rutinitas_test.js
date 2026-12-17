@@ -930,7 +930,7 @@ function createHifzHarness(opts = {}) {
   }
   const h = createAppHarness({ ...opts, initialStorage });
   if (needPostEnable) {
-    h.engine.setState({ hifzEnabled: true });
+    h.engine.setState({ hifzEnabled: true, languageSelected: true });
     h.ctx.saveState(h.getState());
     h.engine.render();
   }
@@ -1135,7 +1135,8 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'quranSearchFeedback', 'quranCloseBtn', 'quranSourceAttribution',
     'timerNotifPermissionHint', 'openTimerNotifPermissionBtn',
     'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn',
-    'alarmVolumeZeroHint'
+    'alarmVolumeZeroHint',
+    'languageOnboardingOverlay', 'pickLangIdBtn', 'pickLangEnBtn', 'languageSelect'
   ]) {
     assert.ok(htmlIds.includes(reqId), `Elemen wajib #${reqId} tidak ada di HTML`);
   }
@@ -3812,7 +3813,7 @@ test('32. [REGRESI BUG-01, BUG-02] Custom Select Popover (#customSelectPopover),
     .map((t) => t.attrs.id);
   const domSelects = h.document.querySelectorAll('select');
   assert.strictEqual(domSelects.length, htmlSelectIds.length);
-  assert.strictEqual(htmlSelectIds.length, 18);
+  assert.strictEqual(htmlSelectIds.length, 19);
   for (const selId of htmlSelectIds) {
     assert.ok(selId, 'Setiap <select> harus memiliki id');
     const sel = h.el(selId);
@@ -12966,6 +12967,463 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(listEl.querySelectorAll('.quran-basmala').length, 3);
   assert.strictEqual(listEl.querySelectorAll('.is-hifz-hidden').length, listEl.querySelectorAll('.quran-word').length);
   assert.strictEqual(listEl.querySelectorAll('.quran-verse-marker.is-hifz-hidden').length, 0);
+});
+
+test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & Escape), Pemilih Bahasa di Sistem, Persistensi Reload, Ekspor/Impor, IDB & isSundayAudit', async () => {
+  // 1. Fresh install (createDefaultState & empty initialStorage)
+  const h = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  const def = h.ctx.createDefaultState();
+  assert.strictEqual(def.language, 'id');
+  assert.strictEqual(def.languageSelected, false);
+
+  assert.strictEqual(h.getState().language, 'id');
+  assert.strictEqual(h.getState().languageSelected, false);
+  assert.strictEqual(h.document.documentElement.lang, 'id');
+  assert.strictEqual(h.document.documentElement.getAttribute('lang'), 'id');
+
+  const onb = h.el('languageOnboardingOverlay');
+  assert.strictEqual(onb.classList.contains('hidden'), false);
+  assert.strictEqual(onb.getAttribute('aria-hidden'), 'false');
+  assert.strictEqual(h.el('pickLangIdBtn').tagName, 'BUTTON');
+  assert.strictEqual(h.el('pickLangEnBtn').tagName, 'BUTTON');
+
+  // Clicking backdrop or pressing Escape MUST NOT dismiss #languageOnboardingOverlay
+  onb.click();
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  h.el('quranReader').dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(onb.classList.contains('hidden'), false);
+  assert.strictEqual(h.getState().languageSelected, false);
+
+  // Choose English
+  h.click('pickLangEnBtn');
+  assert.strictEqual(h.getState().language, 'en');
+  assert.strictEqual(h.getState().languageSelected, true);
+  assert.strictEqual(onb.classList.contains('hidden'), true);
+  assert.strictEqual(onb.getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(h.document.documentElement.lang, 'en');
+  assert.strictEqual(h.document.documentElement.getAttribute('lang'), 'en');
+  assert.strictEqual(h.document.title, 'Hafiz Routine');
+
+  // Verify static HTML translations (text, option labels, custom triggers, placeholders, aria-labels)
+  assert.strictEqual(h.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Home');
+  assert.strictEqual(h.document.querySelector('[data-nav-view="hifz"] .nav-pill-label').textContent, 'Hifz');
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET TIMER');
+  assert.strictEqual(h.el('openUnifiedBlockEditorBtn').textContent, '+ Add Activity');
+  assert.strictEqual(h.el('quranJumpInput').getAttribute('placeholder'), 'Ayah / Surah,ayah');
+  assert.strictEqual(h.el('inpUnifiedTitle').getAttribute('placeholder'), 'Activity title (e.g. Evening Exercise / Self-Study)');
+  assert.strictEqual(h.el('quranNextPageBtn').getAttribute('aria-label'), 'Next page');
+  assert.strictEqual(h.el('quranPrevPageBtn').getAttribute('aria-label'), 'Previous page');
+  assert.strictEqual(h.el('themePreferenceSelect').options[0].textContent, 'Follow device');
+  assert.strictEqual(h.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Follow device');
+  assert.strictEqual(h.el('selSabaqMode').options[1].textContent, '1/2 Page per Day');
+  assert.strictEqual(h.el('selSabaqMode')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Page per Day');
+  assert.strictEqual(h.el('selPrayerSource').options[0].textContent, 'Manual Input');
+  assert.strictEqual(h.el('selUnifiedPrayer').options[0].textContent, 'AT FAJR');
+
+  // Reload persists English & keeps onboarding hidden
+  const hReload = h.reload();
+  assert.strictEqual(hReload.getState().language, 'en');
+  assert.strictEqual(hReload.getState().languageSelected, true);
+  assert.strictEqual(hReload.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(hReload.document.documentElement.lang, 'en');
+  assert.strictEqual(hReload.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Home');
+
+  // 2. Switch via #languageSelect in Sistem tab & verify order right below Waktu perangkat
+  const sysPanel = hReload.document.querySelector('.protocol-cat-panel[data-cat-panel="system"]');
+  const sysHtml = htmlSource.match(/data-cat-panel="system"[\s\S]*?<\/section>/)[0];
+  assert.ok(
+    sysHtml.indexOf('openDeviceDateTimeSettingsBtn') < sysHtml.indexOf('languageSelect')
+    && sysHtml.indexOf('languageSelect') < sysHtml.indexOf('themePreferenceSelect'),
+    '#languageSelect harus berada di bawah Waktu perangkat dan di atas Tema aplikasi'
+  );
+  assert.ok(sysPanel);
+
+  hReload.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(hReload.el('languageSelect').value, 'en');
+  assert.strictEqual(hReload.el('languageSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'English');
+
+  hReload.pickCustomSelect('languageSelect', 'id');
+  assert.strictEqual(hReload.getState().language, 'id');
+  assert.strictEqual(hReload.getState().languageSelected, true);
+  assert.strictEqual(hReload.document.documentElement.lang, 'id');
+  assert.strictEqual(hReload.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Beranda');
+  assert.strictEqual(hReload.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Ikuti perangkat');
+  assert.strictEqual(hReload.el('selSabaqMode')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Halaman per Hari');
+  assert.strictEqual(hReload.el('quranJumpInput').getAttribute('placeholder'), 'Ayat / Surah,ayat');
+
+  hReload.setInput('languageSelect', 'en');
+  assert.strictEqual(hReload.getState().language, 'en');
+  assert.strictEqual(hReload.el('languageSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'English');
+
+  // 3. t(lang, key, vars) + fallback
+  assert.strictEqual(hReload.ctx.t('en', 'nav.home'), 'Home');
+  assert.strictEqual(hReload.ctx.t('id', 'nav.home'), 'Beranda');
+  assert.strictEqual(hReload.ctx.t('en', 'nonexistent.key'), 'nonexistent.key');
+
+  // 4. JSON Export / Import round-trip + schema validation
+  hReload.click('exportScheduleBtn');
+  const exportedText = hReload.getLastExportedText();
+  const exportedObj = JSON.parse(exportedText);
+  assert.strictEqual(exportedObj.appearanceSettings.language, 'en');
+  assert.strictEqual(hReload.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { language: 'fr' } }).ok, false);
+  assert.strictEqual(hReload.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { themePreference: 'dark' } }).ok, true);
+
+  const hImportFresh = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  assert.strictEqual(hImportFresh.el('languageOnboardingOverlay').classList.contains('hidden'), false);
+  const fi = hImportFresh.el('importScheduleFileInput');
+  fi.files = [{ _text: exportedText }];
+  fi.dispatchEvent({ type: 'change', target: fi });
+  assert.strictEqual(hImportFresh.getState().language, 'en');
+  assert.strictEqual(hImportFresh.getState().languageSelected, true);
+  assert.strictEqual(hImportFresh.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(hImportFresh.document.documentElement.lang, 'en');
+
+  const hImportPartial = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
+  const fiPartial = hImportPartial.el('importScheduleFileInput');
+  fiPartial.files = [{ _text: JSON.stringify({ schemaVersion: 10, customRoutines: [] }) }];
+  fiPartial.dispatchEvent({ type: 'change', target: fiPartial });
+  assert.strictEqual(hImportPartial.getState().languageSelected, true);
+  assert.strictEqual(hImportPartial.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+
+  // 5. hydrateCanonicalState, resetState({}), and RESTORE_IDB_STATE
+  assert.strictEqual(hImportFresh.ctx.hydrateCanonicalState({}).languageSelected, false);
+  assert.strictEqual(hImportFresh.ctx.hydrateCanonicalState({ phaseDay: 3 }).languageSelected, true);
+  assert.strictEqual(hImportFresh.ctx.hydrateCanonicalState({ phaseDay: 3, languageSelected: false }).languageSelected, false);
+
+  hImportFresh.engine.resetState({});
+  assert.strictEqual(hImportFresh.getState().languageSelected, false);
+  assert.strictEqual(hImportFresh.el('languageOnboardingOverlay').classList.contains('hidden'), false);
+
+  const idbStored = JSON.stringify({
+    schemaVersion: 10,
+    language: 'en',
+    completedDate: '2026-11-16',
+    updatedAt: 50000
+  });
+  const hIdb = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    initialIdbRaw: idbStored
+  });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.strictEqual(hIdb.getState().language, 'en');
+  assert.strictEqual(hIdb.getState().languageSelected, true);
+  assert.strictEqual(hIdb.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(hIdb.document.documentElement.lang, 'en');
+
+  // 6. isSundayAudit & formatReadingTargetForDisplay
+  const hAudit = createHifzHarness({
+    fixedNowIso: '2026-11-22T05:10:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-22',
+        sundayNewSabaq: false,
+        sabaqMode: 'one_page',
+        memorizedUnits: [
+          { kind: 'line', startLineIdx: 1, endLineIdx: 300, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 301, endLineIdx: 315, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }
+        ]
+      }
+    }
+  });
+  const rxSunLow = hAudit.engine.getPrescription(new Date('2026-11-22T05:10:00+07:00'));
+  assert.strictEqual(rxSunLow.steps[2].isSundayAudit, true);
+  const rxMonLow = hAudit.engine.getPrescription(new Date('2026-11-23T05:10:00+07:00'));
+  assert.strictEqual(rxMonLow.steps[2].isSundayAudit, false);
+
+  hAudit.engine.setState({ priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8] });
+  const rxSunHigh = hAudit.engine.getPrescription(new Date('2026-11-22T05:10:00+07:00'));
+  assert.strictEqual(rxSunHigh.steps[2].isSundayAudit, true);
+  const tgtSun = hAudit.ctx.getActiveQuranHifzTarget(new Date('2026-11-22T05:10:00+07:00'));
+  assert.strictEqual(tgtSun.otherSpans.some((s) => s.sourceKey === 'sabaq'), false);
+
+  assert.strictEqual(
+    hAudit.ctx.formatReadingTargetForDisplay('Target halaman 1–20 · Halaman 1'),
+    'Target · Halaman 1–20\nHari ini · Halaman 1'
+  );
+  assert.strictEqual(
+    hAudit.ctx.formatReadingTargetForDisplay('Target pages 1–20 · Page 1', 'en'),
+    'Target · Pages 1–20\nToday · Page 1'
+  );
+  assert.strictEqual(
+    hAudit.ctx.formatReadingTargetForDisplay('Juz 1 (Al-Fatihah 1:1 → Al-Baqarah 2:141) · Hal. 1', 'en'),
+    'Juz 1 · Pages 1–21\nStart · Al-Fatihah 1:1\nFinish · Al-Baqarah 2:141\nToday · Hal. 1'
+  );
+});
+
+test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Status & Undo), Jadwal, Hafalan, Shalat, Sistem, Alarm/LockScreen, Reader & Upload JSON', async () => {
+  const mushafJson = buildSyntheticQuranMushafJson();
+  const leakedIdRe = /\b(Beranda|Jadwal|Hafalan|Shalat|Sistem|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Sisa|Lewat|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Berhasil|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Cadangan|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Direset|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Batalkan|Mushaf offline|Format JSON|Jumlah halaman|Nomor baris|Nomor surah|Daftar kata|Data kata|Jenis baris)\b/i;
+
+  const assertNoIndonesianLeak = (txt, label) => {
+    const str = String(txt || '');
+    const m = str.match(leakedIdRe);
+    assert.strictEqual(m, null, `Kata Indonesia terdeteksi di ${label}: "${m && m[0]}" dalam "${str}"`);
+  };
+
+  const lockCalls = [];
+  const alarmCalls = [];
+  const mockBridge = {
+    isSystemDarkMode: () => false,
+    setSystemTheme: () => {},
+    updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running }),
+    setTimerAlarmEnabled: (en) => alarmCalls.push(['enabled', en]),
+    scheduleTimerAlarm: (k, trig, st, title, body) => alarmCalls.push(['sched', k, title, body]),
+    cancelTimerAlarm: () => {},
+    cancelAllTimerAlarms: () => {},
+    consumeFiredTimerAlarms: () => '[]',
+    isLockScreenSurfaceEnabled: () => false,
+    isNotificationSurfaceEnabled: () => true,
+    canPostNotifications: () => true,
+    isTimerAlarmChannelBlocked: () => false,
+    canScheduleExactAlarms: () => true,
+    isAlarmVolumeZero: () => true,
+    getAlarmAudioWarning: () => ''
+  };
+
+  const h = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    androidBridge: mockBridge,
+    fetchBehavior: async (url) => {
+      if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
+      return { ok: false, status: 404, async text() { return ''; } };
+    }
+  });
+  h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
+
+  // Pilih English saat onboarding
+  h.click('pickLangEnBtn');
+  assert.strictEqual(h.getState().language, 'en');
+  assert.strictEqual(h.document.title, 'Hafiz Routine');
+
+  // 1. Beranda Mode Bacaan (Reading Mode): Active -> Running -> Completed (Next block)
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'FAJR 04:30');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'DHUHR 11:50');
+  assert.strictEqual(h.el('stateLabel').textContent, 'ACTIVE · 05:00 → 05:30');
+  assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Reading");
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'READING TARGET');
+  assert.strictEqual(h.el('rxStartVal').textContent, 'Pg. 1 Line 2');
+  assert.strictEqual(h.el('rxFinishVal').textContent, 'Pg. 1 Line 5');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START TIMER');
+  assertNoIndonesianLeak(h.el('blockProtocol').textContent, 'reading protocol');
+
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET TIMER');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MARK DONE');
+  assert.strictEqual(h.el('undoBtn').textContent, 'UNDO LAST ACTION · START TIMER');
+  assert.ok(alarmCalls.some((c) => c[0] === 'sched' && c[2].startsWith('Timer Finished ·') && !leakedIdRe.test(c[2]) && !leakedIdRe.test(c[3])));
+
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('blockTitle').textContent, "Dhuhr + Afternoon Qur'an Reading");
+  assert.ok(h.el('stateLabel').textContent.startsWith('NEXT ·'));
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'STARTS IN');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'LOCKED');
+
+  // 2. Beralih ke Mode Hafalan (Hifz) + cek semua tab Pengaturan dan Beranda (Active, Repeat, Gate, Frozen, Sleep, Warn)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'HIFZ MODE');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Hifz Settings');
+  assert.strictEqual(h.el('hifzModeToggleBtn').textContent, 'HIFZ MODE');
+  assert.strictEqual(h.el('sabaqAccordionTitle').textContent, 'New Memorization (Sabaq)');
+
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    language: 'en',
+    languageSelected: true,
+    hifzEnabled: true,
+    phaseDay: 1,
+    priorJuzList: [1],
+    lvMaghribEnabled: true,
+    lvPace: 20,
+    manzilCursor: { kind: 'page', value: 1 },
+    sabaqMode: 'half_page',
+    sundayNewSabaq: false,
+    memorizedUnits: [
+      tFullPages(h, 1, 21, 'manzil', 7),
+      tLineUnit(h, 22, 1, 22, 8, 'manzil', 7, 'half_page'),
+      tLineUnit(h, 23, 1, 23, 8, 'sabqi', 1, 'half_page'),
+      tLineUnit(h, 23, 9, 23, 15, 'sabqi', 0, 'half_page')
+    ],
+    customRoutines: [
+      { id: 'daily_dzuhur_hifz', title: 'Dzuhur + Penguatan Hafalan Siang', protocol: 'Shalat Dzuhur, 15 menit cek hafalan.', anchor: { type: 'prayer', prayer: 'dzuhur', offsetMins: 15 }, windowMins: 30, durationMins: 15, isFlexible: true, includeHifzTarget: true, conflictPolicy: 'shift', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], enabled: true },
+      { id: 'late_en_overflow', title: 'Late Reading Block', anchor: { type: 'fixed', time: '21:10' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+    ]
+  });
+
+  // Beranda 05:00 -> Fajar Hafalan Aktif + scheduleWarnBanner + LockScreen
+  h.setNow('2026-11-16T05:00:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Memorization");
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW');
+  assert.ok(h.el('subStepLabel').textContent.startsWith('1. MANZIL'));
+  assert.strictEqual(h.el('subStepStartVal').textContent, 'Pg. 1 Line 1');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START STEP 1');
+  assert.strictEqual(h.el('scheduleWarnBanner').classList.contains('hidden'), false);
+  assertNoIndonesianLeak(h.el('scheduleWarnText').textContent, 'scheduleWarnText');
+  assertNoIndonesianLeak(h.el('scheduleWarnActionText').textContent, 'scheduleWarnActionText');
+  assertNoIndonesianLeak(h.el('subStepNote').textContent, 'subStepNote');
+  assertNoIndonesianLeak(h.el('subStepLabel').textContent, 'subStepLabel');
+  assert.ok(lockCalls.some((c) => c.txt.includes('Start Pg. 1 Line 1') && c.txt.includes('Finish Pg.')));
+
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW LEFT');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL PASSED');
+  assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT MANZIL TOMORROW');
+  h.click('dawnStepRepeatBtn');
+  assert.strictEqual(h.el('freezeReasonText').textContent, 'REPEAT MANZIL TOMORROW');
+  assert.strictEqual(h.el('freezeDayText').textContent, 'SABAQ PAUSED');
+  assert.strictEqual(h.el('undoBtn').textContent, 'UNDO LAST ACTION · REPEAT MANZIL TOMORROW');
+  h.click('undoBtn');
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.el('subStepLabel').textContent, '2. SABQI (LAST 7 DAYS)');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI PASSED');
+  assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT SABQI TOMORROW');
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.el('subStepLabel').textContent, '3. SABAQ 1/2 PAGE');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'COMPLETE HIFZ SESSION');
+
+  // Overrun window (06:35)
+  h.setNow('2026-11-16T06:35:00+07:00');
+  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW · OVERRUN');
+
+  // Waiting / Preview (04:40)
+  h.setNow('2026-11-16T04:40:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'STARTS IN');
+  assert.ok(h.el('subStepLabel').textContent.includes('PREVIEW 1/'));
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'LOCKED');
+
+  // Gate 21:20 (Active Sabaq, Stopped, Sunday Audit)
+  h.setNow('2026-11-16T21:20:00+07:00');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Pre-Sleep Evaluation');
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'NEW MEMORIZATION EVALUATION (SABAQ)');
+  assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ PASSED');
+  assert.strictEqual(h.el('gateFailBtn').textContent, 'REPEAT SABAQ TOMORROW');
+
+  h.engine.setState({ sabaqFrozen: true, sabaqManualFrozen: true, sabaqFrozenForNextDay: true });
+  h.engine.render(h.now());
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'NEW MEMORIZATION PAUSED');
+  assertNoIndonesianLeak(h.el('hifzPrescriptionText').textContent, 'gate stopped');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MARK DONE');
+
+  // Sleep Lock (22:05)
+  h.setNow('2026-11-16T22:05:00+07:00');
+  assert.ok(h.el('stateLabel').textContent.startsWith('LOCKED · 22:00 →'));
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'NEXT WAKE IN');
+  assert.strictEqual(h.el('blockTitle').textContent, 'Rest & Protected Sleep');
+  assertNoIndonesianLeak(h.el('blockProtocol').textContent, 'sleep protocol');
+
+  // Sunday Audit Gate
+  h.setNow('2026-11-22T21:20:00+07:00');
+  h.engine.setState({ sabaqFrozen: false, sabaqManualFrozen: false, sabaqFrozenForNextDay: false, manzilDawnPassedToday: true, manzilMaghribPassedToday: true, sabqiDawnPassedToday: true });
+  h.engine.render(h.now());
+  assert.strictEqual(h.el('prescriptionKicker').textContent, 'SUNDAY WEEKLY AUDIT');
+  assertNoIndonesianLeak(h.el('hifzPrescriptionText').textContent, 'sunday audit rx');
+  assert.strictEqual(h.el('gatePassBtn').textContent, 'COMPLETE SUNDAY AUDIT');
+
+  // 3. Tab Jadwal (Schedule) + Editor Modal
+  h.setNow('2026-11-16T08:00:00+07:00');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Daily Schedule');
+  assert.ok(h.el('vizDayLabel').textContent.includes('MONDAY (TODAY) · 00:00–23:59'));
+  assertNoIndonesianLeak(h.el('vizLoadBreakdown').textContent, 'vizLoadBreakdown');
+  assertNoIndonesianLeak(h.el('unifiedConflictBox').textContent, 'unifiedConflictBox');
+  assertNoIndonesianLeak(h.el('routineProfileHint').textContent, 'routineProfileHint');
+  const timelineHtmlText = h.el('unifiedTimelineList').children.map((c) => c.textContent).join(' | ');
+  assertNoIndonesianLeak(timelineHtmlText, 'unifiedTimelineList');
+  assert.ok(timelineHtmlText.includes("Dhuhr + Afternoon Hifz Review"));
+  assert.ok(timelineHtmlText.includes('Exceeds Bedtime'));
+
+  h.click('openUnifiedBlockEditorBtn');
+  assert.strictEqual(h.document.getElementById('unifiedEditorHeading').textContent, 'ADD NEW ACTIVITY');
+  assertNoIndonesianLeak(h.document.getElementById('unifiedBehaviorSummary').textContent, 'editor summary');
+  h.setInput('selUnifiedAnchor', 'after_block');
+  const afterOptsText = h.el('selUnifiedAfterBlock').options.map((o) => o.textContent).join(' | ');
+  assertNoIndonesianLeak(afterOptsText, 'selUnifiedAfterBlock options');
+  h.setInput('inpUnifiedTitle', 'Study Block');
+  h.click('saveUnifiedBlockBtn');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'ACTIVITY SAVED');
+
+  // 4. Tab Hafalan (Hifz): Daftar Sabqi, Daftar Manzil, Dropdowns, Modal Konfirmasi Juz
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Hifz Settings');
+  h.click('btnShowSabqiList');
+  assertNoIndonesianLeak(h.el('hifzCorpusHint').textContent, 'sabqi hint');
+  assertNoIndonesianLeak(h.el('hifzCorpusListBox').children.map((c) => c.textContent).join(' | '), 'sabqi cards');
+  h.click('btnShowManzilList');
+  assertNoIndonesianLeak(h.el('hifzCorpusHint').textContent, 'manzil hint');
+  assertNoIndonesianLeak(h.el('hifzCorpusListBox').children.map((c) => c.textContent).join(' | '), 'manzil cards');
+  h.click('sabaqDropdownToggleBtn');
+  h.click('manzilDropdownToggleBtn');
+  const hifzPanelText = h.document.querySelector('.protocol-cat-panel[data-cat-panel="hifz"]').textContent;
+  assertNoIndonesianLeak(hifzPanelText, 'hifz panel');
+
+  // 5. Tab Shalat (Prayer)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Prayer Times');
+  h.setInput('selPrayerSource', 'gps');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'PRAYER SOURCE: GPS');
+  assertNoIndonesianLeak(h.el('gpsCoordsText').textContent, 'gpsCoordsText');
+  assertNoIndonesianLeak(h.el('prayerTimingHint').textContent, 'prayerTimingHint');
+  h.el('inpGpsLat').value = '999';
+  h.click('applyManualCoordsBtn');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'INVALID COORDINATES (-90..90 / -180..180)');
+
+  // 6. Tab Sistem (System) & Upload JSON Error
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'System & Display');
+  h.click('advancedSettingsToggleBtn');
+  const sysPanelNoLangSelect = h.document.querySelector('.protocol-cat-panel[data-cat-panel="system"]')
+    .children.map((c) => c.textContent)
+    .join(' | ')
+    .replace(/Bahasa Indonesia/g, '');
+  assertNoIndonesianLeak(sysPanelNoLangSelect, 'system panel');
+  assert.strictEqual(h.el('toggleLockScreenSurfaceBtn').textContent, 'SHOW ON LOCK SCREEN · OFF');
+  assert.strictEqual(h.el('toggleNotificationSurfaceBtn').textContent, 'ROUTINE NOTIFICATION · ON');
+  assert.strictEqual(h.el('toggleTimerAlarmBtn').textContent, 'ALARM: ON');
+  assert.ok(h.el('alarmVolumeZeroHint').textContent.includes('Android alarm volume is 0'));
+
+  h.click('testTimerAlarmBtn');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'ALARM PLAYED · ANDROID ALARM VOLUME IS 0.');
+
+  const fi = h.el('importScheduleFileInput');
+  for (const badJson of ['{broken', JSON.stringify({ schemaVersion: 9 }), JSON.stringify({ schemaVersion: 10, customRoutines: [{ id: 'a', title: 'A' }] })]) {
+    fi.files = [{ _text: badJson }];
+    fi.dispatchEvent({ type: 'change', target: fi });
+    assertNoIndonesianLeak(h.el('drawerFeedback').textContent, `upload error (${badJson})`);
+    assert.ok(h.el('drawerFeedback').textContent.startsWith('UPLOAD FAILED:') || h.el('drawerFeedback').textContent === 'JSON PARSING ERROR');
+  }
+
+  // 7. Pembaca Al-Qur'an (Qur'an Reader)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  assert.match(h.el('quranHeaderPrimary').textContent, /^Pg\. \d+ · .+ \d+:\d+$/);
+  assert.match(h.el('quranLocationStatus').textContent, /^Juz \d+ · (Right|Left) · Active: /);
+  assertNoIndonesianLeak(h.el('quranHeaderPrimary').textContent, 'quranHeaderPrimary');
+  assertNoIndonesianLeak(h.el('quranLocationStatus').textContent, 'quranLocationStatus');
+
+  h.click('quranHeaderSearchBtn');
+  const tgtOpts = h.el('quranTargetPicker').options.map((o) => o.textContent).join(' | ');
+  assert.ok(tgtOpts.includes('(Highlighted)') && tgtOpts.includes('(Not highlighted)'));
+  assertNoIndonesianLeak(tgtOpts, 'quranTargetPicker');
+  assert.ok(h.el('quranPagePicker').options[0].textContent.startsWith('Pg. 1 · '));
+  assertNoIndonesianLeak(h.el('quranPagePicker').options[0].textContent, 'quranPagePicker');
+
+  h.el('quranPageJumpInput').value = '999';
+  h.click('quranPageJumpBtn');
+  assert.strictEqual(h.el('quranSearchFeedback').textContent, 'Page number must be between 1 and 604.');
+  h.el('quranJumpInput').value = 'abc';
+  h.click('quranJumpBtn');
+  assert.strictEqual(h.el('quranSearchFeedback').textContent, 'Enter an ayah number or surah and ayah (e.g., 15 or 19,1).');
+  h.click('quranSearchCloseBtn');
+
+  // Kembalikan ke Mode Bacaan + bahasa Indonesia dan pastikan 'id' berfungsi normal kembali
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('languageSelect', 'id');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Sistem & Tampilan');
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

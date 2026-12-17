@@ -1,10 +1,12 @@
 import { toMinutes, formatHMS } from '../lib/time.js';
 import { SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
+import { applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '../i18n/index.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView, getPrimaryHifzWindowMins } from '../domain/manzil-engine.js';
 import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
+import { syncCustomSelectTriggers } from './custom-select.js';
 
 let lastRenderedDomBlockId = null;
 
@@ -44,7 +46,7 @@ function computeHomeViewData(state, ui, now) {
       ? (effPreviewSubStep % activeHifz.totalSteps)
       : Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
     const stepData = activeHifz.steps[shownStepIdx];
-    const isAuditStep3Displayed = Boolean(shownStepIdx === 2 && String(stepData.label || '').includes('AUDIT'));
+    const isAuditStep3Displayed = Boolean(shownStepIdx === 2 && stepData && stepData.isSundayAudit);
     const stepSpans = Array.isArray(stepData.spans) && stepData.spans.length
       ? stepData.spans
       : (stepData.startText && stepData.finishText
@@ -330,7 +332,41 @@ export function reconcileUiState(state = store.getState(), now = new Date()) {
  * Performs zero store dispatches, alarm evaluations, or uiState mutations.
  */
 //! [PERF-SINGLE-HOME-PLAN] Reuse precomputed plan from reconcileUiState so computeHomeViewData runs once per render.
+function resolveUndoActionLabel(act, lang) {
+  if (!act || lang !== 'en') return act && act.label ? act.label : '';
+  const map = {
+    'MANZIL SELESAI': 'MANZIL PASSED',
+    'SABQI SELESAI': 'SABQI PASSED',
+    'MANZIL MAGHRIB LANCAR': 'MAGHRIB MANZIL PASSED',
+    'ULANGI MANZIL BESOK': 'REPEAT MANZIL TOMORROW',
+    'ULANGI SABQI BESOK': 'REPEAT SABQI TOMORROW',
+    'SABAQ SELESAI': 'SABAQ PASSED',
+    'ULANGI SABAQ BESOK': 'REPEAT SABAQ TOMORROW',
+    'TUTUP HARI (SABAQ STOP)': 'CLOSE DAY (SABAQ PAUSED)',
+    'EVALUASI': 'EVALUATION',
+    'STOP SABAQ': 'PAUSE SABAQ',
+    'BUKA SABAQ': 'RESUME SABAQ',
+    'MULAI TIMER': 'START TIMER',
+    'ATUR ULANG': 'RESET TIMER',
+    'HAFALAN SELESAI': 'HIFZ DONE',
+    'BACAAN SELESAI': 'READING DONE',
+    'SELESAI': 'DONE'
+  };
+  return map[act.label] || act.label || '';
+}
+
 export function render(state = store.getState(), now = new Date(), precomputedPlan = null) {
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
+  if (applyStaticDomTranslations(lang)) {
+    syncCustomSelectTriggers(document);
+  }
+  if (dom.languageOnboardingOverlay) {
+    const showOnboarding = !Boolean(state && state.languageSelected);
+    dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
+    dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
+  }
+
   const plan = precomputedPlan || computeHomeViewData(state, uiState, now);
   const {
     schedule,
@@ -353,11 +389,11 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   dom.topLiveClock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const pt = schedule.prayerTimes;
   const prayerOrder = [
-    { name: 'SUBUH',   time: pt.subuh,   mins: toMinutes(pt.subuh) },
-    { name: 'DZUHUR',  time: pt.dzuhur,  mins: toMinutes(pt.dzuhur) },
-    { name: 'ASHAR',   time: pt.ashar,   mins: toMinutes(pt.ashar) },
-    { name: 'MAGHRIB', time: pt.maghrib, mins: toMinutes(pt.maghrib) },
-    { name: 'ISYA',    time: pt.isya,    mins: toMinutes(pt.isya) }
+    { name: getPrayerLabel('subuh', lang, true),   time: pt.subuh,   mins: toMinutes(pt.subuh) },
+    { name: getPrayerLabel('dzuhur', lang, true),  time: pt.dzuhur,  mins: toMinutes(pt.dzuhur) },
+    { name: getPrayerLabel('ashar', lang, true),   time: pt.ashar,   mins: toMinutes(pt.ashar) },
+    { name: getPrayerLabel('maghrib', lang, true), time: pt.maghrib, mins: toMinutes(pt.maghrib) },
+    { name: getPrayerLabel('isya', lang, true),    time: pt.isya,    mins: toMinutes(pt.isya) }
   ];
   const curMins = (now.getHours() * 60) + now.getMinutes();
   let prevPrayer = prayerOrder[prayerOrder.length - 1];
@@ -378,21 +414,21 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   if (isSleepLock) {
     dom.stateBadge.classList.add('is-next');
     dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `TERKUNCI · ${timeSpanText}`;
+    dom.stateLabel.textContent = `${isEn ? 'LOCKED' : 'TERKUNCI'} · ${timeSpanText}`;
   } else if (isActive) {
     dom.stateBadge.classList.remove('is-next');
     dom.stateDot.classList.remove('hidden');
     dom.stateLabel.textContent = block.shiftMins > 0
-      ? `BERGESER · ${timeSpanText}`
-      : `AKTIF · ${timeSpanText}`;
+      ? `${isEn ? 'SHIFTED' : 'BERGESER'} · ${timeSpanText}`
+      : `${isEn ? 'ACTIVE' : 'AKTIF'} · ${timeSpanText}`;
   } else if (isTomorrow) {
     dom.stateBadge.classList.add('is-next');
     dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `BESOK · ${timeSpanText}`;
+    dom.stateLabel.textContent = `${isEn ? 'TOMORROW' : 'BESOK'} · ${timeSpanText}`;
   } else {
     dom.stateBadge.classList.add('is-next');
     dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `BERIKUTNYA · ${timeSpanText}`;
+    dom.stateLabel.textContent = `${isEn ? 'NEXT' : 'BERIKUTNYA'} · ${timeSpanText}`;
   }
 
   const gateState = isHifzActive ? state.gateResultToday : null;
@@ -401,8 +437,8 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
 
   if (gateState === 'failed') {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-    dom.freezeReasonText.textContent = 'SABAQ DIULANG BESOK';
-    dom.freezeDayText.textContent = 'ULANGI BESOK';
+    dom.freezeReasonText.textContent = isEn ? 'REPEAT SABAQ TOMORROW' : 'SABAQ DIULANG BESOK';
+    dom.freezeDayText.textContent = isEn ? 'REPEAT TOMORROW' : 'ULANGI BESOK';
   } else if (isSabaqFrozenNow) {
     dom.freezeBanner.classList.remove('hidden');
     dom.freezeBanner.classList.add('is-sabaq-only');
@@ -411,34 +447,34 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     const effBannerManzilFail = Boolean(state.manzilFailedToday) && hasBannerManzil;
     const effBannerSabqiFail = Boolean(state.sabqiFailedToday) && hasBannerSabqi;
     if (effBannerManzilFail && effBannerSabqiFail) {
-      dom.freezeReasonText.textContent = 'MANZIL & SABQI DIULANG BESOK';
-      dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
+      dom.freezeReasonText.textContent = isEn ? 'REPEAT MANZIL & SABQI TOMORROW' : 'MANZIL & SABQI DIULANG BESOK';
+      dom.freezeDayText.textContent = isEn ? 'SABAQ PAUSED' : 'SABAQ DIHENTIKAN';
     } else if (effBannerManzilFail) {
-      dom.freezeReasonText.textContent = 'MANZIL DIULANG BESOK';
-      dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
+      dom.freezeReasonText.textContent = isEn ? 'REPEAT MANZIL TOMORROW' : 'MANZIL DIULANG BESOK';
+      dom.freezeDayText.textContent = isEn ? 'SABAQ PAUSED' : 'SABAQ DIHENTIKAN';
     } else if (effBannerSabqiFail) {
-      dom.freezeReasonText.textContent = 'SABQI DIULANG BESOK';
-      dom.freezeDayText.textContent = 'SABAQ DIHENTIKAN';
+      dom.freezeReasonText.textContent = isEn ? 'REPEAT SABQI TOMORROW' : 'SABQI DIULANG BESOK';
+      dom.freezeDayText.textContent = isEn ? 'SABAQ PAUSED' : 'SABAQ DIHENTIKAN';
     } else {
-      dom.freezeReasonText.textContent = 'SABAQ DIHENTIKAN';
-      dom.freezeDayText.textContent = 'UBAH DI PENGATURAN';
+      dom.freezeReasonText.textContent = isEn ? 'SABAQ PAUSED' : 'SABAQ DIHENTIKAN';
+      dom.freezeDayText.textContent = isEn ? 'CHANGE IN SETTINGS' : 'UBAH DI PENGATURAN';
     }
   } else if (gateState === 'failed_prev') {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-    dom.freezeReasonText.textContent = 'SABAQ KEMARIN BELUM LANCAR';
-    dom.freezeDayText.textContent = 'ULANGI SABAQ';
+    dom.freezeReasonText.textContent = isEn ? "YESTERDAY'S SABAQ NOT FLUENT" : 'SABAQ KEMARIN BELUM LANCAR';
+    dom.freezeDayText.textContent = isEn ? 'REPEAT SABAQ' : 'ULANGI SABAQ';
   } else if (gateState === 'unlogged_prev') {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-    dom.freezeReasonText.textContent = 'KEMARIN BELUM DICATAT · TAHAN HARI';
-    dom.freezeDayText.textContent = 'ISI EVALUASI!';
+    dom.freezeReasonText.textContent = isEn ? 'YESTERDAY UNLOGGED · DAY HELD' : 'KEMARIN BELUM DICATAT · TAHAN HARI';
+    dom.freezeDayText.textContent = isEn ? 'LOG EVALUATION!' : 'ISI EVALUASI!';
   } else if (uiState.storageWarning) {
     dom.freezeBanner.classList.remove('hidden', 'is-sabaq-only');
-    dom.freezeReasonText.textContent = 'PENYIMPANAN PENUH · BACKUP JADWAL';
-    dom.freezeDayText.textContent = 'CADANGKAN';
+    dom.freezeReasonText.textContent = isEn ? 'STORAGE FULL · BACKUP SCHEDULE' : 'PENYIMPANAN PENUH · BACKUP JADWAL';
+    dom.freezeDayText.textContent = isEn ? 'BACKUP' : 'CADANGKAN';
   } else if (isContentUri) {
     dom.freezeBanner.classList.remove('hidden');
     dom.freezeBanner.classList.add('is-sabaq-only');
-    dom.freezeReasonText.textContent = 'VIEWER TERBATAS (content://) · BUKA DI CHROME';
+    dom.freezeReasonText.textContent = isEn ? 'LIMITED VIEWER (content://) · OPEN IN CHROME' : 'VIEWER TERBATAS (content://) · BUKA DI CHROME';
     dom.freezeDayText.textContent = 'DOWNLOAD JSON';
   } else {
     dom.freezeBanner.classList.add('hidden');
@@ -447,24 +483,28 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   if (dom.scheduleWarnBanner && dom.scheduleWarnText && dom.scheduleWarnActionText) {
     const schedWarnParts = [];
     if (schedule.deferredBlocks && schedule.deferredBlocks.length > 0) {
-      schedWarnParts.push(`${schedule.deferredBlocks.length} AKTIVITAS MELEBIHI WAKTU TIDUR`);
+      const defCnt = schedule.deferredBlocks.length;
+      schedWarnParts.push(isEn
+        ? `${defCnt} ${defCnt === 1 ? 'ACTIVITY EXCEEDS' : 'ACTIVITIES EXCEED'} BEDTIME`
+        : `${defCnt} AKTIVITAS MELEBIHI WAKTU TIDUR`);
     }
     if (schedule.trimmedPct > 0 || schedule.compressionRatio < 1) {
       const cutPct = schedule.trimmedPct > 0 ? schedule.trimmedPct : Math.max(1, Math.round((1 - schedule.compressionRatio) * 100));
-      schedWarnParts.push(`DIPANGKAS ${cutPct}%`);
+      schedWarnParts.push(isEn ? `TRIMMED ${cutPct}%` : `DIPANGKAS ${cutPct}%`);
     }
     const nonDeferredConflictCnt = Array.isArray(schedule.nonDeferredConflicts)
       ? schedule.nonDeferredConflicts.length
       : ((schedule.conflicts && schedule.conflicts.length) || 0);
     if (schedWarnParts.length === 0 && schedule.conflicts && schedule.conflicts.length > 0) {
-      schedWarnParts.push(`BENTROK: ${schedule.conflicts.length} JADWAL`);
+      const cCnt = schedule.conflicts.length;
+      schedWarnParts.push(isEn ? `CONFLICT: ${cCnt} ${cCnt === 1 ? 'ITEM' : 'ITEMS'}` : `BENTROK: ${cCnt} JADWAL`);
     } else if (schedWarnParts.length > 0 && nonDeferredConflictCnt > 0) {
-      schedWarnParts.push(`BENTROK ${nonDeferredConflictCnt}`);
+      schedWarnParts.push(isEn ? `CONFLICTS ${nonDeferredConflictCnt}` : `BENTROK ${nonDeferredConflictCnt}`);
     }
     if (schedWarnParts.length > 0) {
       dom.scheduleWarnBanner.classList.remove('hidden');
       dom.scheduleWarnText.textContent = schedWarnParts.join(' · ');
-      dom.scheduleWarnActionText.textContent = 'CEK JADWAL';
+      dom.scheduleWarnActionText.textContent = isEn ? 'CHECK SCHEDULE' : 'CEK JADWAL';
     } else {
       dom.scheduleWarnBanner.classList.add('hidden');
     }
@@ -480,7 +520,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     if (dom.hifzPrescriptionText) dom.hifzPrescriptionText.textContent = '';
 
     dom.subStepLabel.textContent = isPreviewingNext
-      ? `${stepData.label} · PRATINJAU ${shownStepIdx + 1}/${activeHifz.totalSteps}`
+      ? `${stepData.label} · ${isEn ? 'PREVIEW' : 'PRATINJAU'} ${shownStepIdx + 1}/${activeHifz.totalSteps}`
       : stepData.label;
 
     dom.substepCard.classList.toggle('is-preview-tap', isPreviewingNext && activeHifz.totalSteps > 1);
@@ -497,12 +537,12 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     }
     if (dom.subStepNote) {
       const cueStr = String(stepData.cue || '').trim();
-      const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai');
+      const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai') || cueStr.includes('completed');
       const rawNoteText = !hasStepBounds
-        ? (cueStr || stepData.target || 'Belum ada antrean baru')
+        ? (cueStr || stepData.target || (isEn ? 'No active items yet' : 'Belum ada antrean baru'))
         : cueStr;
       const noteText = !hasStepBounds
-        ? rawNoteText.replace(/^Belum ada (?:Juz di )?Manzil\s*·\s*/u, '')
+        ? rawNoteText.replace(/^(?:Belum ada (?:Juz di )?Manzil|No (?:Juz in )?Manzil yet)\s*·\s*/u, '')
         : rawNoteText;
       dom.subStepNote.textContent = noteText;
       dom.subStepNote.classList.toggle('hidden', !shouldShowNote || !noteText);
@@ -533,60 +573,68 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       if (gateMode === 'stopped') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
-        dom.prescriptionKicker.textContent = 'HAFALAN BARU DIHENTIKAN';
+        dom.prescriptionKicker.textContent = isEn ? 'NEW MEMORIZATION PAUSED' : 'HAFALAN BARU DIHENTIKAN';
         dom.blockProtocol.textContent = '';
-        const manualSuffix = manualFrozen ? ' Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.' : '';
+        const manualSuffix = manualFrozen
+          ? (isEn ? ' Re-enable new memorization in Settings when ready to continue.' : ' Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.')
+          : '';
         if (!effManzilNotPassed && !effSabqiNotPassed) {
           const coreMsg = (sGateStatus.sabqiDone && validSabqiCount > 0)
-            ? (hasAnyManzilToday ? 'Manzil dan Sabqi maju.' : 'Sabqi maju.')
-            : (hasAnyManzilToday ? 'Manzil maju.' : '');
+            ? (hasAnyManzilToday ? (isEn ? 'Manzil and Sabqi advance.' : 'Manzil dan Sabqi maju.') : (isEn ? 'Sabqi advances.' : 'Sabqi maju.'))
+            : (hasAnyManzilToday ? (isEn ? 'Manzil advances.' : 'Manzil maju.') : '');
           const tailMsg = manualFrozen
-            ? 'Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.'
-            : 'Hafalan baru dihentikan hari ini.';
+            ? (isEn ? 'Re-enable new memorization in Settings when ready to continue.' : 'Aktifkan kembali hafalan baru di Pengaturan saat siap lanjut.')
+            : (isEn ? 'New memorization is paused today.' : 'Hafalan baru dihentikan hari ini.');
           dom.hifzPrescriptionText.textContent = coreMsg
             ? `${coreMsg} ${manualFrozen ? tailMsg : ''}`.trim()
             : tailMsg;
         } else if (effManzilNotPassed && !effSabqiNotPassed) {
           const coreMsg = (sGateStatus.sabqiDone && validSabqiCount > 0)
-            ? 'Manzil diulang besok, sedangkan Sabqi maju.'
-            : 'Manzil diulang besok.';
+            ? (isEn ? 'Manzil repeats tomorrow, while Sabqi advances.' : 'Manzil diulang besok, sedangkan Sabqi maju.')
+            : (isEn ? 'Manzil repeats tomorrow.' : 'Manzil diulang besok.');
           dom.hifzPrescriptionText.textContent = `${coreMsg}${manualSuffix}`;
         } else if (!effManzilNotPassed && effSabqiNotPassed) {
           const coreMsg = hasAnyManzilToday
-            ? 'Manzil maju, sedangkan Sabqi diulang besok.'
-            : 'Sabqi diulang besok.';
+            ? (isEn ? 'Manzil advances, while Sabqi repeats tomorrow.' : 'Manzil maju, sedangkan Sabqi diulang besok.')
+            : (isEn ? 'Sabqi repeats tomorrow.' : 'Sabqi diulang besok.');
           dom.hifzPrescriptionText.textContent = `${coreMsg}${manualSuffix}`;
         } else {
           const coreMsg = hasAnyManzilToday
-            ? 'Manzil dan Sabqi diulang besok.'
-            : 'Sabqi diulang besok.';
+            ? (isEn ? 'Manzil and Sabqi repeat tomorrow.' : 'Manzil dan Sabqi diulang besok.')
+            : (isEn ? 'Sabqi repeats tomorrow.' : 'Sabqi diulang besok.');
           dom.hifzPrescriptionText.textContent = `${coreMsg}${manualSuffix}`;
         }
       } else if (gateMode === 'completed') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
-        dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET HAFALAN SELESAI';
+        dom.prescriptionKicker.textContent = curGateSabaq.sabaqCompleted
+          ? (isEn ? 'KHATAM 30 JUZ COMPLETED' : 'KHATAM 30 JUZ SELESAI')
+          : (isEn ? 'MEMORIZATION TARGET COMPLETED' : 'TARGET HAFALAN SELESAI');
         dom.hifzPrescriptionText.textContent = validSabqiCount > 0
           ? (hasAnyManzilToday
-              ? 'Tidak ada hafalan baru. Menutup hari ini, memajukan Manzil dan Sabqi.'
-              : 'Tidak ada hafalan baru. Menutup hari ini, memajukan Sabqi.')
+              ? (isEn ? 'No new memorization. Closing today, advancing Manzil and Sabqi.' : 'Tidak ada hafalan baru. Menutup hari ini, memajukan Manzil dan Sabqi.')
+              : (isEn ? 'No new memorization. Closing today, advancing Sabqi.' : 'Tidak ada hafalan baru. Menutup hari ini, memajukan Sabqi.'))
           : (curGateSabaq.sabaqCompleted
-              ? 'Semua target hafalan dan Sabqi sudah lulus ke Manzil.'
-              : 'Target hafalan dan Sabqi sudah lulus ke Manzil.');
-        dom.blockProtocol.textContent = 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
+              ? (isEn ? 'All memorization targets and Sabqi have graduated to Manzil.' : 'Semua target hafalan dan Sabqi sudah lulus ke Manzil.')
+              : (isEn ? 'Memorization target and Sabqi have graduated to Manzil.' : 'Target hafalan dan Sabqi sudah lulus ke Manzil.'));
+        dom.blockProtocol.textContent = isEn
+          ? 'Select a new target in Hifz Settings anytime to continue memorizing.'
+          : 'Pilih target baru di Pengaturan Hafalan kapan saja jika ingin menambah hafalan baru.';
       } else if (gateMode === 'audit') {
         dom.rxStartFinish.classList.add('hidden');
         dom.hifzPrescriptionText.classList.remove('hidden');
-        dom.prescriptionKicker.textContent = 'EVALUASI PEKANAN MINGGU';
-        dom.hifzPrescriptionText.textContent = 'Hari Minggu: Evaluasi pekanan Sabqi (tanpa hafalan baru).';
-        if (hasAnyManzilToday && validSabqiCount > 0) dom.blockProtocol.textContent = 'Manzil dan Sabqi maju.';
-        else if (hasAnyManzilToday) dom.blockProtocol.textContent = 'Manzil maju.';
-        else if (validSabqiCount > 0) dom.blockProtocol.textContent = 'Sabqi maju.';
-        else dom.blockProtocol.textContent = 'Belum ada antrean Sabqi atau Manzil.';
+        dom.prescriptionKicker.textContent = isEn ? 'SUNDAY WEEKLY AUDIT' : 'EVALUASI PEKANAN MINGGU';
+        dom.hifzPrescriptionText.textContent = isEn
+          ? 'Sunday: Weekly Sabqi audit (no new memorization).'
+          : 'Hari Minggu: Evaluasi pekanan Sabqi (tanpa hafalan baru).';
+        if (hasAnyManzilToday && validSabqiCount > 0) dom.blockProtocol.textContent = isEn ? 'Manzil and Sabqi advance.' : 'Manzil dan Sabqi maju.';
+        else if (hasAnyManzilToday) dom.blockProtocol.textContent = isEn ? 'Manzil advances.' : 'Manzil maju.';
+        else if (validSabqiCount > 0) dom.blockProtocol.textContent = isEn ? 'Sabqi advances.' : 'Sabqi maju.';
+        else dom.blockProtocol.textContent = isEn ? 'No Sabqi or Manzil items yet.' : 'Belum ada antrean Sabqi atau Manzil.';
       } else {
         const hasGateRxBounds = Boolean(curGateDesc.startText && curGateDesc.finishText);
-        dom.prescriptionKicker.textContent = 'EVALUASI HAFALAN BARU (SABAQ)';
-        dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(curGateDesc.unitFull || curGateDesc.unitShort);
+        dom.prescriptionKicker.textContent = isEn ? 'NEW MEMORIZATION EVALUATION (SABAQ)' : 'EVALUASI HAFALAN BARU (SABAQ)';
+        dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(curGateDesc.unitFull || curGateDesc.unitShort, lang);
         dom.hifzPrescriptionText.classList.toggle('hidden', hasGateRxBounds);
         if (hasGateRxBounds) {
           dom.rxStartVal.textContent = curGateDesc.startText;
@@ -619,7 +667,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     } else {
       const { sleepReadPreview, effTarget } = plan;
       const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
-      const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm) : null;
+      const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm, lang) : null;
       const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
 
       dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
@@ -630,16 +678,20 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         dom.hifzPrescriptionBox.classList.remove('hidden');
         dom.prescriptionKicker.textContent = sleepReadPreview
           ? (isReadBlockDone
-              ? (readSabaqNorm.sabaqCompleted ? 'PRATINJAU · KHATAM 30 JUZ SELESAI' : 'PRATINJAU · TARGET BACAAN SELESAI')
-              : 'PRATINJAU TARGET BACAAN BESOK')
+              ? (readSabaqNorm.sabaqCompleted
+                  ? (isEn ? 'PREVIEW · KHATAM 30 JUZ COMPLETED' : 'PRATINJAU · KHATAM 30 JUZ SELESAI')
+                  : (isEn ? 'PREVIEW · READING TARGET COMPLETED' : 'PRATINJAU · TARGET BACAAN SELESAI'))
+              : (isEn ? "TOMORROW'S READING TARGET PREVIEW" : 'PRATINJAU TARGET BACAAN BESOK'))
           : (!isHifzActive
               ? (isReadBlockDone
-                  ? (readSabaqNorm.sabaqCompleted ? 'KHATAM 30 JUZ SELESAI' : 'TARGET BACAAN SELESAI')
-                  : 'TARGET BACAAN')
+                  ? (readSabaqNorm.sabaqCompleted
+                      ? (isEn ? 'KHATAM 30 JUZ COMPLETED' : 'KHATAM 30 JUZ SELESAI')
+                      : (isEn ? 'READING TARGET COMPLETED' : 'TARGET BACAAN SELESAI'))
+                  : (isEn ? 'READING TARGET' : 'TARGET BACAAN'))
               : ((block.id === 'hv_maghrib_manzil' || block.id === 'lv_maghrib_manzil')
-                  ? 'TARGET MANZIL MAGHRIB'
-                  : 'TARGET HAFALAN'));
-        dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget);
+                  ? (isEn ? 'MAGHRIB MANZIL TARGET' : 'TARGET MANZIL MAGHRIB')
+                  : (isEn ? 'MEMORIZATION TARGET' : 'TARGET HAFALAN')));
+        dom.hifzPrescriptionText.textContent = formatReadingTargetForDisplay(effTarget, lang);
         dom.hifzPrescriptionText.classList.toggle('hidden', hasRxBounds);
         if (hasRxBounds) {
           dom.rxStartVal.textContent = curSpan.startText;
@@ -762,14 +814,20 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running) {
       if (winStatus.overrunSecs > 0) {
-        dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT · LEWAT`;
+        dom.windowSubtimerKicker.textContent = isEn
+          ? `${winMins}-MIN WINDOW · OVERRUN`
+          : `RENTANG ${winMins} MENIT · LEWAT`;
         dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
       } else {
-        dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
+        dom.windowSubtimerKicker.textContent = isEn
+          ? `${winMins}-MIN WINDOW LEFT`
+          : `SISA RENTANG ${winMins} MENIT`;
         dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
       }
     } else {
-      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+      dom.windowSubtimerKicker.textContent = isEn
+        ? `${winMins}-MIN WINDOW`
+        : `RENTANG ${winMins} MENIT`;
       dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     }
   } else {
@@ -816,8 +874,8 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   } else {
     dom.timerModeLabel.classList.remove('hidden');
     dom.timerModeLabel.textContent = isSleepLock
-      ? 'BANGUN BERIKUTNYA DALAM'
-      : 'MULAI DALAM';
+      ? (isEn ? 'NEXT WAKE IN' : 'BANGUN BERIKUTNYA DALAM')
+      : (isEn ? 'STARTS IN' : 'MULAI DALAM');
     dom.liveTimer.textContent = formatHMS(selection.targetSecs);
   }
 
@@ -860,20 +918,20 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       dom.gateActionGroup.classList.add('hidden');
       dom.primaryActionBtn.classList.remove('hidden', 'is-preview-inspect');
       dom.primaryActionBtn.disabled = false;
-      dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
+      dom.primaryActionBtn.textContent = isEn ? 'MARK DONE' : 'TANDAI SELESAI';
     } else {
       dom.primaryActionBtn.classList.add('hidden');
       dom.gateActionGroup.classList.remove('hidden');
       if (curSabaqDescGate.isCompleted) {
-        dom.gatePassBtn.textContent = 'TANDAI SELESAI';
+        dom.gatePassBtn.textContent = isEn ? 'MARK DONE' : 'TANDAI SELESAI';
         dom.gateFailBtn.classList.add('hidden');
       } else if (sunAuditGate) {
-        dom.gatePassBtn.textContent = 'SELESAIKAN AUDIT MINGGU';
+        dom.gatePassBtn.textContent = isEn ? 'COMPLETE SUNDAY AUDIT' : 'SELESAIKAN AUDIT MINGGU';
         dom.gateFailBtn.classList.add('hidden');
       } else {
-        dom.gatePassBtn.textContent = 'SABAQ SELESAI';
+        dom.gatePassBtn.textContent = isEn ? 'SABAQ PASSED' : 'SABAQ SELESAI';
         dom.gateFailBtn.classList.remove('hidden');
-        dom.gateFailBtn.textContent = 'ULANGI SABAQ BESOK';
+        dom.gateFailBtn.textContent = isEn ? 'REPEAT SABAQ TOMORROW' : 'ULANGI SABAQ BESOK';
       }
     }
   } else if (isDawnChoiceStep || isMaghribChoiceBlock) {
@@ -907,15 +965,15 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     }
     if (isMaghribChoiceBlock || safeDawnStepIdx === 0) {
       const hasManzilOpt = isMaghribChoiceBlock || Boolean(activeHifz && activeHifz.steps[0] && activeHifz.steps[0].hasManzilTarget);
-      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'MANZIL SELESAI';
+      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'MANZIL PASSED' : 'MANZIL SELESAI';
       if (dom.dawnStepRepeatBtn) {
-        dom.dawnStepRepeatBtn.textContent = 'ULANGI MANZIL BESOK';
+        dom.dawnStepRepeatBtn.textContent = isEn ? 'REPEAT MANZIL TOMORROW' : 'ULANGI MANZIL BESOK';
         dom.dawnStepRepeatBtn.classList.toggle('hidden', !hasManzilOpt);
       }
     } else {
-      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = 'SABQI SELESAI';
+      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'SABQI PASSED' : 'SABQI SELESAI';
       if (dom.dawnStepRepeatBtn) {
-        dom.dawnStepRepeatBtn.textContent = 'ULANGI SABQI BESOK';
+        dom.dawnStepRepeatBtn.textContent = isEn ? 'REPEAT SABQI TOMORROW' : 'ULANGI SABQI BESOK';
         dom.dawnStepRepeatBtn.classList.toggle('hidden', !Boolean(activeHifz.steps[1].hasSabqiTarget));
       }
     }
@@ -946,7 +1004,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
           const nextStepObj = previewStepNavMeta.steps && previewStepNavMeta.steps[curStep + 1];
           const nextLabel = curStep === 0
             ? 'SABQI'
-            : (nextStepObj && String(nextStepObj.label || '').includes('AUDIT') ? 'AUDIT MINGGU' : 'SABAQ');
+            : (nextStepObj && nextStepObj.isSundayAudit ? (isEn ? 'SUNDAY AUDIT' : 'AUDIT MINGGU') : 'SABAQ');
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = nextLabel;
           dom.previewSpanNextBtn.classList.add('is-step-label');
@@ -979,17 +1037,19 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
 
     if (isSleepLock || !isActive) {
       dom.primaryActionBtn.disabled = true;
-      dom.primaryActionBtn.textContent = 'TERKUNCI';
+      dom.primaryActionBtn.textContent = isEn ? 'LOCKED' : 'TERKUNCI';
     } else if (isReadyFlex) {
       dom.primaryActionBtn.disabled = false;
       dom.primaryActionBtn.textContent = block.isPrimaryHifz
-        ? `MULAI LANGKAH ${state.primarySubStep + 1}`
-        : 'MULAI TIMER';
+        ? `${isEn ? 'START STEP' : 'MULAI LANGKAH'} ${state.primarySubStep + 1}`
+        : (isEn ? 'START TIMER' : 'MULAI TIMER');
     } else if (block.isPrimaryHifz) {
       dom.primaryActionBtn.disabled = false;
       dom.primaryActionBtn.textContent = state.primarySubStep < activeHifz.totalSteps - 1
-        ? `SELESAIKAN LANGKAH ${state.primarySubStep + 1} DARI ${activeHifz.totalSteps}`
-        : 'SELESAIKAN AKTIVITAS HAFALAN';
+        ? (isEn
+            ? `COMPLETE STEP ${state.primarySubStep + 1} OF ${activeHifz.totalSteps}`
+            : `SELESAIKAN LANGKAH ${state.primarySubStep + 1} DARI ${activeHifz.totalSteps}`)
+        : (isEn ? 'COMPLETE HIFZ SESSION' : 'SELESAIKAN AKTIVITAS HAFALAN');
 
       if (isAuditStep3Displayed && hasMultiSpan) {
         if (dom.primaryInlinePrevBtn) {
@@ -1025,7 +1085,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
           if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
           dom.primaryActionBtn.classList.remove('hidden');
           dom.primaryActionBtn.disabled = false;
-          dom.primaryActionBtn.textContent = 'SELESAI';
+          dom.primaryActionBtn.textContent = isEn ? 'DONE' : 'SELESAI';
           if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
         } else {
           dom.primaryActionBtn.classList.add('hidden');
@@ -1040,7 +1100,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         }
       } else {
         dom.primaryActionBtn.disabled = false;
-        dom.primaryActionBtn.textContent = 'TANDAI SELESAI';
+        dom.primaryActionBtn.textContent = isEn ? 'MARK DONE' : 'TANDAI SELESAI';
       }
     }
   }
@@ -1048,8 +1108,11 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   const undoCount = Array.isArray(state.undoStack) ? state.undoStack.length : 0;
   if (undoCount > 0) {
     const topAct = state.undoStack[undoCount - 1];
-    const shortLabel = topAct.label ? ` · ${topAct.label}` : '';
-    dom.undoBtn.textContent = undoCount > 1 ? `BATALKAN AKSI (${undoCount})${shortLabel}` : `BATALKAN AKSI TERAKHIR${shortLabel}`;
+    const resolvedUndoLbl = resolveUndoActionLabel(topAct, lang);
+    const shortLabel = resolvedUndoLbl ? ` · ${resolvedUndoLbl}` : '';
+    dom.undoBtn.textContent = undoCount > 1
+      ? (isEn ? `UNDO ACTION (${undoCount})${shortLabel}` : `BATALKAN AKSI (${undoCount})${shortLabel}`)
+      : (isEn ? `UNDO LAST ACTION${shortLabel}` : `BATALKAN AKSI TERAKHIR${shortLabel}`);
     dom.undoBtn.classList.remove('hidden');
   } else {
     dom.undoBtn.classList.add('hidden');
@@ -1064,22 +1127,28 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
     const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
     const nextPrayerLabel = `${nextPrayer.name} ${nextPrayer.time}`;
+    const startWord = isEn ? 'Start' : 'Mulai';
+    const finishWord = isEn ? 'Finish' : 'Selesai';
     const hifzTargetText = isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))
       ? (dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains('hidden')
-          ? `Mulai ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ''} → Selesai ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ''}`
+          ? `${startWord} ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ''} → ${finishWord} ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ''}`
           : String((dom.subStepNote && dom.subStepNote.textContent) || '').replace(/\s*\n\s*/gu, ' · ').trim())
       : ((((!isHifzActive && (block.id === 'primary_hifz' || (isSleepLock && activeHifz))) || (isHifzActive && isMaghribManzilBlock))
           && dom.rxStartFinish && !dom.rxStartFinish.classList.contains('hidden'))
-          ? `Mulai ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ''} → Selesai ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ''}`
+          ? `${startWord} ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ''} → ${finishWord} ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ''}`
           : '');
     const lockScreenText = hifzTargetText
       ? hifzTargetText
       : selection.timerRunning
-      ? (selection.targetSecs > 0 ? `Timer berjalan · ${nextPrayerLabel}` : `Timer selesai · ${nextPrayerLabel}`)
-      : `Sampai ${block.end} · ${nextPrayerLabel}`;
+      ? (selection.targetSecs > 0
+          ? `${isEn ? 'Timer running' : 'Timer berjalan'} · ${nextPrayerLabel}`
+          : `${isEn ? 'Timer finished' : 'Timer selesai'} · ${nextPrayerLabel}`)
+      : `${isEn ? 'Until' : 'Sampai'} ${block.end} · ${nextPrayerLabel}`;
     const lockScreenTitle = isSleepLock && activeHifz
-      ? (isHifzActive ? 'Hafalan Subuh' : 'Bacaan Subuh')
-      : String(dom.blockTitle.textContent || 'Rutinitas').trim();
+      ? (isHifzActive
+          ? (isEn ? 'Fajr Memorization' : 'Hafalan Subuh')
+          : (isEn ? 'Fajr Reading' : 'Bacaan Subuh'))
+      : String(dom.blockTitle.textContent || (isEn ? 'Routine' : 'Rutinitas')).trim();
     const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
     const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
     const lockScreenFingerprint = JSON.stringify([
@@ -1178,17 +1247,24 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
 
   if (context.block.isPrimaryHifz && !context.isTomorrow) {
     const stNow = store.getState();
+    const isHbEn = normalizeLang(stNow && stNow.language) === 'en';
     const winStatus = getPrimaryHifzWindowStatus(stNow, now);
     const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
     dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
     if (winStatus.running && winStatus.overrunSecs > 0) {
-      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT · LEWAT`;
+      dom.windowSubtimerKicker.textContent = isHbEn
+        ? `${winMins}-MIN WINDOW · OVERRUN`
+        : `RENTANG ${winMins} MENIT · LEWAT`;
       dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
     } else if (winStatus.running) {
-      dom.windowSubtimerKicker.textContent = `SISA RENTANG ${winMins} MENIT`;
+      dom.windowSubtimerKicker.textContent = isHbEn
+        ? `${winMins}-MIN WINDOW LEFT`
+        : `SISA RENTANG ${winMins} MENIT`;
       dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     } else {
-      dom.windowSubtimerKicker.textContent = `RENTANG ${winMins} MENIT`;
+      dom.windowSubtimerKicker.textContent = isHbEn
+        ? `${winMins}-MIN WINDOW`
+        : `RENTANG ${winMins} MENIT`;
       dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
     }
   }

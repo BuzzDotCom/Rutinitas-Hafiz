@@ -1,5 +1,6 @@
 import { getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getJuzNumberForPage } from '../data/mushaf.js';
 import { getStaticPageLineBounds, getRealPageAyahLineBounds, areLinesContiguousOnPage, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
+import { normalizeLang } from '../i18n/index.js';
 import { parsePriorJuzList, mergeCumRanges, getUnitCoveredAyahRanges, normalizeMemorizedUnit, normalizeMemorizedUnits } from './interval-math.js';
 import { normalizeTargetRange, getPageLineBounds, getPageDivisionLineRange, getBoundaryRefForPageLine, formatPageLineBoundary, getPageLineCumRange, createLinePartialSpan, createAyahPartialSpan, makePageLineRanges, getPartialStartLine, getPartialEndLine, formatMemorizedUnitShort, deriveActiveFrontier } from './sabaq-engine.js';
 
@@ -154,7 +155,7 @@ export function getSabqiListCumRanges(stateOrUnits, targetRangeOverride = null, 
   return mergeCumRanges(out);
 }
 
-export function extractSabqiUnitBound(unit, isStart) {
+export function extractSabqiUnitBound(unit, isStart, lang = 'id') {
   const item = normalizeMemorizedUnit(unit);
   if (!item) return null;
   if (item.kind === 'ayah') {
@@ -166,7 +167,7 @@ export function extractSabqiUnitBound(unit, isStart) {
     let estLine = findStaticAyahLine(estPg, ref.s, ref.a, isStart);
     if (estLine === null) estLine = isStart ? estBounds.firstAyahLine : estBounds.totalLines;
     return {
-      primary: `Hal. ${estPg} Baris ${estLine}`,
+      primary: lang === 'en' ? `Pg. ${estPg} Line ${estLine}` : `Hal. ${estPg} Baris ${estLine}`,
       secondary: `Juz ${juzNum} · ${sObj.name} ${ref.a}`
     };
   }
@@ -178,12 +179,12 @@ export function extractSabqiUnitBound(unit, isStart) {
     const sLn = p1L1.line <= b1.firstAyahLine ? 1 : p1L1.line;
     const eLn = p2L2.line >= b2.totalLines ? b2.totalLines : p2L2.line;
     return isStart
-      ? formatPageLineBoundary(p1L1.page, sLn, true)
-      : formatPageLineBoundary(p2L2.page, eLn, false);
+      ? formatPageLineBoundary(p1L1.page, sLn, true, lang)
+      : formatPageLineBoundary(p2L2.page, eLn, false, lang);
   }
   return isStart
-    ? formatPageLineBoundary(p1L1.page, p1L1.line, true)
-    : formatPageLineBoundary(p2L2.page, p2L2.line, false);
+    ? formatPageLineBoundary(p1L1.page, p1L1.line, true, lang)
+    : formatPageLineBoundary(p2L2.page, p2L2.line, false, lang);
 }
 
 export function extractSabqiStartRef(unit) {
@@ -202,30 +203,39 @@ export function extractSabqiStartRef(unit) {
   return { page: p1L1.page, ref: { surah: ref.s, ayah: ref.a } };
 }
 
-export function formatRolling7DaySabqi(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
+export function formatRolling7DaySabqi(stateOrUnits, targetRangeOverride = null, frontierOverride = null, langOverride = null) {
   const { frontier } = resolveUnitsAndScope(stateOrUnits, targetRangeOverride, frontierOverride);
+  const lang = normalizeLang(langOverride || (stateOrUnits && !Array.isArray(stateOrUnits) && stateOrUnits.language) || frontier.language);
+  const isEn = lang === 'en';
   const list = getSabqiUnits(stateOrUnits, targetRangeOverride, frontier);
   if (!list.length) {
-    if (frontier.sabaqCompleted) return 'Seluruh 30 Juz telah lulus ke Manzil (0 Sabqi)';
-    return `Belum ada Sabqi\nMulai · Juz ${getJuzNumberForPage(frontier.currentPage)} · Halaman ${frontier.currentPage}`;
+    if (frontier.sabaqCompleted) {
+      return isEn ? 'All 30 Juz have graduated to Manzil (0 Sabqi)' : 'Seluruh 30 Juz telah lulus ke Manzil (0 Sabqi)';
+    }
+    return isEn
+      ? `No Sabqi yet\nStart · Juz ${getJuzNumberForPage(frontier.currentPage)} · Page ${frontier.currentPage}`
+      : `Belum ada Sabqi\nMulai · Juz ${getJuzNumberForPage(frontier.currentPage)} · Halaman ${frontier.currentPage}`;
   }
   const count = list.length;
   if (count === 1) {
     const sp = getSabqiUnitPageSpan(list[0]);
-    return `Hari ke-1 · Juz ${getJuzNumberForPage(sp.startPage)} · ${formatMemorizedUnitShort(list[0])}`;
+    return isEn
+      ? `Day 1 · Juz ${getJuzNumberForPage(sp.startPage)} · ${formatMemorizedUnitShort(list[0], true, lang)}`
+      : `Hari ke-1 · Juz ${getJuzNumberForPage(sp.startPage)} · ${formatMemorizedUnitShort(list[0], true, lang)}`;
   }
   const first = list[0];
   const last = list[count - 1];
   const fSp = getSabqiUnitPageSpan(first);
   const lSp = getSabqiUnitPageSpan(last);
   return [
-    `Mulai · Juz ${getJuzNumberForPage(fSp.startPage)} · ${formatMemorizedUnitShort(first, false)}`,
-    `Selesai · Juz ${getJuzNumberForPage(lSp.startPage)} · ${formatMemorizedUnitShort(last, false)}`,
-    `${count} hari terakhir`
+    `${isEn ? 'Start' : 'Mulai'} · Juz ${getJuzNumberForPage(fSp.startPage)} · ${formatMemorizedUnitShort(first, false, lang)}`,
+    `${isEn ? 'Finish' : 'Selesai'} · Juz ${getJuzNumberForPage(lSp.startPage)} · ${formatMemorizedUnitShort(last, false, lang)}`,
+    isEn ? `Last ${count} ${count === 1 ? 'day' : 'days'}` : `${count} hari terakhir`
   ].join('\n');
 }
 
-export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
+export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontierOverride = null, langOverride = null) {
+  const lang = normalizeLang(langOverride || (stateOrUnits && !Array.isArray(stateOrUnits) && stateOrUnits.language) || (frontierOverride && frontierOverride.language));
   const { targetRange, frontier } = resolveUnitsAndScope(stateOrUnits, targetRangeOverride, frontierOverride);
   const list = getSabqiUnits(stateOrUnits, targetRange, frontier);
   if (!list.length) return [];
@@ -307,8 +317,8 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
   });
 
   return groups.map((grp) => {
-    const bStart = extractSabqiUnitBound(grp.first.item, true);
-    const bFinish = extractSabqiUnitBound(grp.last.item, false);
+    const bStart = extractSabqiUnitBound(grp.first.item, true, lang);
+    const bFinish = extractSabqiUnitBound(grp.last.item, false, lang);
     const sr = extractSabqiStartRef(grp.first.item);
     const hl = getSabqiListHighlight(grp.items, targetRange, frontier);
     return {
@@ -325,16 +335,18 @@ export function getSabqiSpans(stateOrUnits, targetRangeOverride = null, frontier
   });
 }
 
-export function getSabqiRangeSummary(stateOrUnits, targetRangeOverride = null, frontierOverride = null) {
+export function getSabqiRangeSummary(stateOrUnits, targetRangeOverride = null, frontierOverride = null, langOverride = null) {
   const { targetRange, frontier } = resolveUnitsAndScope(stateOrUnits, targetRangeOverride, frontierOverride);
+  const lang = normalizeLang(langOverride || (stateOrUnits && !Array.isArray(stateOrUnits) && stateOrUnits.language) || frontier.language);
+  const isEn = lang === 'en';
   const list = getSabqiUnits(stateOrUnits, targetRange, frontier);
   if (!list.length) {
     return {
       summary: frontier.sabaqCompleted
-        ? 'Seluruh 30 Juz telah lulus ke Manzil (0 Sabqi)'
+        ? (isEn ? 'All 30 Juz have graduated to Manzil (0 Sabqi)' : 'Seluruh 30 Juz telah lulus ke Manzil (0 Sabqi)')
         : (frontier.targetCompleted
-            ? 'Target pilihan selesai · Belum ada Sabqi'
-            : `Belum ada Sabqi · Mulai dari Hal. ${frontier.currentPage}`),
+            ? (isEn ? 'Selected target completed · No Sabqi yet' : 'Target pilihan selesai · Belum ada Sabqi')
+            : (isEn ? `No Sabqi yet · Starting from Pg. ${frontier.currentPage}` : `Belum ada Sabqi · Mulai dari Hal. ${frontier.currentPage}`)),
       startText: null,
       startSub: null,
       finishText: null,
@@ -342,7 +354,7 @@ export function getSabqiRangeSummary(stateOrUnits, targetRangeOverride = null, f
       spans: []
     };
   }
-  const spans = getSabqiSpans(stateOrUnits, targetRange, frontier);
+  const spans = getSabqiSpans(stateOrUnits, targetRange, frontier, lang);
   const firstSpan = spans[0] || {};
   return {
     summary: '',
@@ -368,7 +380,8 @@ export function getSabqiCoveredPageSet(stateOrUnits, targetRangeOverride = null)
 }
 
 // [PROYEKSI MANZIL KANONIK] Menghasilkan fullPages[] dan partials[] secara murni dari entri status === 'manzil' di memorizedUnits.
-export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverride = null) {
+export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverride = null, langOverride = null) {
+  const lang = normalizeLang(langOverride || (stateOrUnits && !Array.isArray(stateOrUnits) && stateOrUnits.language));
   const { units, targetRange } = resolveUnitsAndScope(stateOrUnits, targetRangeOverride);
   const rStartPg = targetRange.startPage;
   const rEndPg = targetRange.endPage;
@@ -454,7 +467,7 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
       if (lineSegs.length === 1 && lineSegs[0][0] <= bounds.firstAyahLine && lineSegs[0][1] >= bounds.totalLines) {
         fullPageSet.add(pg);
       } else {
-        lineSegs.forEach(([s, e]) => partials.push(createLinePartialSpan(pg, s, e)));
+        lineSegs.forEach(([s, e]) => partials.push(createLinePartialSpan(pg, s, e, lang)));
       }
       return;
     }
@@ -507,7 +520,7 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
         const fromRef = g.head.kind === 'ayah' ? g.head.from : getSurahAyahFromCumIndex(pgStartC);
         partials.push(createAyahPartialSpan(pg, fromRef, g.tail.to));
       } else {
-        partials.push(createLinePartialSpan(pg, g.sLn, g.eLn));
+        partials.push(createLinePartialSpan(pg, g.sLn, g.eLn, lang));
       }
     });
   });
@@ -516,12 +529,12 @@ export function projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverrid
   return { fullPages, partials };
 }
 
-export function getAllPartialPageSpans(stateOrUnits, targetRangeOverride = null) {
-  return projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverride).partials;
+export function getAllPartialPageSpans(stateOrUnits, targetRangeOverride = null, langOverride = null) {
+  return projectManzilFromMemorizedUnits(stateOrUnits, targetRangeOverride, langOverride).partials;
 }
 
-export function getPartialPageSpan(stateOrUnits, targetRangeOverride = null) {
-  return getAllPartialPageSpans(stateOrUnits, targetRangeOverride)[0] || null;
+export function getPartialPageSpan(stateOrUnits, targetRangeOverride = null, langOverride = null) {
+  return getAllPartialPageSpans(stateOrUnits, targetRangeOverride, langOverride)[0] || null;
 }
 
 export function getGraduatedFullPages(stateOrUnits, targetRangeOverride = null) {

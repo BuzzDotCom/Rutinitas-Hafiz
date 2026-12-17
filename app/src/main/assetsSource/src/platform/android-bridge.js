@@ -1,4 +1,5 @@
 import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
+import { normalizeLang } from '../i18n/index.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
 import { firedAlarmKeys } from './alarm-wakelock.js';
@@ -13,37 +14,42 @@ export function forgetSyncedTimerAlarm(tKey) {
 }
 
 function resolveAlarmTextForTimerKey(state, tKey, scheduleRef) {
+  const isEn = normalizeLang(state && state.language) === 'en';
+  const donePrefix = isEn ? 'Timer Finished' : 'Timer Selesai';
+  const fallbackStepBody = isEn ? 'Memorization step timer has ended.' : 'Waktu langkah hafalan telah berakhir.';
+  const fallbackActBody = isEn ? 'Activity timer has ended.' : 'Waktu aktivitas telah berakhir.';
+  const dawnLabelFallback = isEn ? 'Fajr Memorization' : 'Hafalan Subuh';
   const customRoutines = Array.isArray(state && state.customRoutines) ? state.customRoutines : [];
   if (tKey.startsWith('primary_hifz_step_')) {
     const stepIdx = Number(tKey.slice('primary_hifz_step_'.length));
     const hifz = scheduleRef && scheduleRef.hifz;
     const step = hifz && Array.isArray(hifz.steps) ? hifz.steps[stepIdx] : null;
     if (step) {
-      const title = `Timer Selesai · ${step.label || 'Hafalan Subuh'}`;
+      const title = `${donePrefix} · ${step.label || dawnLabelFallback}`;
       const body = (step.startText && step.finishText)
         ? `${step.startText} → ${step.finishText}`
-        : (step.cue || 'Waktu langkah hafalan telah berakhir.');
+        : (step.cue || fallbackStepBody);
       return { title, body };
     }
-    return { title: 'Timer Selesai · Hafalan Subuh', body: 'Waktu langkah hafalan telah berakhir.' };
+    return { title: `${donePrefix} · ${dawnLabelFallback}`, body: fallbackStepBody };
   }
   const blocks = scheduleRef && Array.isArray(scheduleRef.blocks) ? scheduleRef.blocks : [];
   const blk = blocks.find((b) => b && b.id === tKey);
   if (blk) {
-    const title = `Timer Selesai · ${blk.title}`;
+    const title = `${donePrefix} · ${blk.title}`;
     const body = (blk.hifzTargetStart && blk.hifzTargetFinish)
       ? `${blk.hifzTargetStart} → ${blk.hifzTargetFinish}`
-      : (blk.hifzTarget || blk.protocol || 'Waktu aktivitas telah berakhir.');
+      : (blk.hifzTarget || blk.protocol || fallbackActBody);
     return { title, body };
   }
   const customDef = customRoutines.find((r) => r && r.id === tKey);
   if (customDef) {
     return {
-      title: `Timer Selesai · ${customDef.title}`,
-      body: customDef.protocol || 'Waktu aktivitas telah berakhir.'
+      title: `${donePrefix} · ${customDef.title}`,
+      body: customDef.protocol || fallbackActBody
     };
   }
-  return { title: 'Timer Selesai · Rutinitas', body: 'Waktu aktivitas telah berakhir.' };
+  return { title: `${donePrefix} · ${isEn ? 'Routine' : 'Rutinitas'}`, body: fallbackActBody };
 }
 
 export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null) {
@@ -130,6 +136,8 @@ export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null)
 
 export function syncAndroidSurfacePreferences() {
   const bridge = window.RutinitasAndroid;
+  const st = store.getState();
+  const isEn = normalizeLang(st && st.language) === 'en';
   try {
     // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
     if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
@@ -147,20 +155,24 @@ export function syncAndroidSurfacePreferences() {
   } catch (_) {}
   if (dom.toggleLockScreenSurfaceBtn) {
     dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', uiState.lockScreenSurfaceEnabled);
-    dom.toggleLockScreenSurfaceBtn.textContent = uiState.lockScreenSurfaceEnabled
-      ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
-      : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+    dom.toggleLockScreenSurfaceBtn.textContent = isEn
+      ? (uiState.lockScreenSurfaceEnabled ? 'SHOW ON LOCK SCREEN · ON' : 'SHOW ON LOCK SCREEN · OFF')
+      : (uiState.lockScreenSurfaceEnabled ? 'TAMPIL DI LAYAR KUNCI · AKTIF' : 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
   }
   if (dom.lockScreenActivationHint) {
-    dom.lockScreenActivationHint.textContent = uiState.lockScreenSurfaceEnabled
-      ? 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android.'
-      : 'Nonaktif: tetap di balik kunci layar Android.';
+    dom.lockScreenActivationHint.textContent = isEn
+      ? (uiState.lockScreenSurfaceEnabled
+          ? 'Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android.'
+          : 'Inactive: stays behind the Android lock screen.')
+      : (uiState.lockScreenSurfaceEnabled
+          ? 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android.'
+          : 'Nonaktif: tetap di balik kunci layar Android.');
   }
   if (dom.toggleNotificationSurfaceBtn) {
     dom.toggleNotificationSurfaceBtn.classList.toggle('selected', uiState.notificationSurfaceEnabled);
-    dom.toggleNotificationSurfaceBtn.textContent = uiState.notificationSurfaceEnabled
-      ? 'NOTIFIKASI RUTINITAS · AKTIF'
-      : 'NOTIFIKASI RUTINITAS · NONAKTIF';
+    dom.toggleNotificationSurfaceBtn.textContent = isEn
+      ? (uiState.notificationSurfaceEnabled ? 'ROUTINE NOTIFICATION · ON' : 'ROUTINE NOTIFICATION · OFF')
+      : (uiState.notificationSurfaceEnabled ? 'NOTIFIKASI RUTINITAS · AKTIF' : 'NOTIFIKASI RUTINITAS · NONAKTIF');
   }
   const showNotifPrompt = Boolean(
     bridge && (
@@ -192,10 +204,15 @@ export function syncAndroidSurfacePreferences() {
 export function syncAlarmAudioWarningOnly() {
   if (!dom.alarmVolumeZeroHint) return;
   const bridge = window.RutinitasAndroid;
+  const st = store.getState();
+  const isEn = normalizeLang(st && st.language) === 'en';
+  const fallbackVolWarn = isEn
+    ? 'Android alarm volume is 0. Raise alarm volume using your phone volume buttons so it is audible while the screen is off.'
+    : 'Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.';
   const audioWarning = (bridge && typeof bridge.getAlarmAudioWarning === 'function')
     ? String(bridge.getAlarmAudioWarning() || '').trim()
     : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
-      ? 'Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.'
+      ? fallbackVolWarn
       : '');
   const shouldHide = !audioWarning;
   if (audioWarning && dom.alarmVolumeZeroHint.textContent !== audioWarning) {

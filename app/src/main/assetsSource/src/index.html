@@ -77,13 +77,13 @@
             <span id="subStepLabel" class="substep-label">1. MANZIL (MURAJA'AH HAFALAN LAMA)</span>
           </div>
           <div id="subStepStartFinish" class="sf-grid hidden">
-            <button id="subStepStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini">
-              <span class="sf-kicker">MULAI</span>
+            <button id="subStepStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini" data-i18n-aria="home.jumpStartAria">
+              <span class="sf-kicker" data-i18n="home.start">MULAI</span>
               <span id="subStepStartVal" class="sf-val">—</span>
               <span id="subStepStartSub" class="sf-sub"></span>
             </button>
             <div class="sf-pill is-finish">
-              <span class="sf-kicker">SELESAI</span>
+              <span class="sf-kicker" data-i18n="home.finish">SELESAI</span>
               <span id="subStepFinishVal" class="sf-val">—</span>
               <span id="subStepFinishSub" class="sf-sub"></span>
             </div>
@@ -96,13 +96,13 @@
           <div id="prescriptionKicker" class="prescription-kicker">TARGET HAFALAN</div>
           <div id="hifzPrescriptionText" class="prescription-text">Halaman 1</div>
           <div id="rxStartFinish" class="sf-grid hidden">
-            <button id="rxStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini">
-              <span class="sf-kicker">MULAI</span>
+            <button id="rxStartPill" type="button" class="sf-pill is-jumpable" aria-label="Buka Al-Qur'an di awal rentang ini" data-i18n-aria="home.jumpStartAria">
+              <span class="sf-kicker" data-i18n="home.start">MULAI</span>
               <span id="rxStartVal" class="sf-val">—</span>
               <span id="rxStartSub" class="sf-sub"></span>
             </button>
             <div class="sf-pill is-finish">
-              <span class="sf-kicker">SELESAI</span>
+              <span class="sf-kicker" data-i18n="home.finish">SELESAI</span>
               <span id="rxFinishVal" class="sf-val">—</span>
               <span id="rxFinishSub" class="sf-sub"></span>
             </div>
@@ -115,7 +115,7 @@
   <!-- ZONA TENGAH FLEKSIBEL: BLOK LOG & STATUS (TERSEMBUNYI PENUH SAAT KOSONG) -->
   <div class="shell-main-slot">
     <main id="shellLogBox" class="shell-main hidden">
-      <div class="shell-log-head">LOG</div>
+      <div class="shell-log-head" data-i18n="home.logHead">LOG</div>
       <div class="shell-main-inner">
         <p id="subStepNote" class="substep-note hidden"></p>
 
@@ -130,9 +130,9 @@
         </div>
 
         <!-- Spanduk Peringatan Jadwal Terpisah (Ketuk untuk membuka tab Jadwal) -->
-        <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal">
+        <button id="scheduleWarnBanner" type="button" class="freeze-banner is-schedule-warn hidden" aria-label="Buka tab Jadwal untuk memeriksa peringatan jadwal" data-i18n-aria="home.checkScheduleAria">
           <span id="scheduleWarnText" class="font-mono-tabular freeze-reason-text">1 AKTIVITAS MELEBIHI WAKTU TIDUR</span>
-          <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text">CEK JADWAL →</span>
+          <span id="scheduleWarnActionText" class="font-mono-tabular freeze-day-text" data-i18n="home.checkSchedule">CEK JADWAL →</span>
         </button>
       </div>
     </main>
@@ -141,31 +141,31 @@
   <!-- KONTROL ZONA IBU JARI BAWAH -->
   <footer class="shell-footer">
 
-    <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden">ATUR ULANG TIMER</button>
+    <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden" data-i18n="home.resetTimer">ATUR ULANG TIMER</button>
 
     <!-- Navigasi rentang saat mode pratinjau (tanpa tombol Selesai) -->
     <div id="previewSpanNavRow" class="span-nav-row hidden">
-      <button id="previewSpanPrevBtn" type="button" class="btn-span-nav is-prev" aria-label="Rentang sebelumnya">&lt;</button>
-      <button id="previewSpanNextBtn" type="button" class="btn-span-nav is-next" aria-label="Rentang berikutnya">&gt;</button>
+      <button id="previewSpanPrevBtn" type="button" class="btn-span-nav is-prev" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
+      <button id="previewSpanNextBtn" type="button" class="btn-span-nav is-next" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
     <!-- Baris aksi utama: mendukung navigasi < / > saat Audit Pekanan Minggu (Langkah 3) memiliki >1 rentang -->
     <div id="primaryActionRow" class="span-nav-row">
-      <button id="primaryInlinePrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya">&lt;</button>
+      <button id="primaryInlinePrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
       <button id="primaryActionBtn" type="button" class="btn-primary">
         MULAI LANGKAH 1
       </button>
-      <button id="primaryInlineNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya">&gt;</button>
+      <button id="primaryInlineNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
     <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil, Langkah 2 Sabqi & Manzil Maghrib saat timer berjalan) -->
     <div id="dawnStepChoiceGroup" class="gate-group hidden">
       <div id="dawnChoicePrimaryRow" class="span-nav-row">
-        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya">&lt;</button>
+        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
         <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
           MANZIL SELESAI
         </button>
-        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya">&gt;</button>
+        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
       </div>
       <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
         ULANGI MANZIL BESOK
@@ -192,7 +192,7 @@
     <div id="settingsSheetModal" class="settings-modal">
       <div class="modal-header">
         <h2 id="settingsModalTitle" class="modal-title">Jadwal Harian</h2>
-        <button id="openHelpManualBtn" type="button" class="help-circle-btn" aria-label="Panduan Aplikasi" aria-haspopup="dialog" aria-expanded="false">?</button>
+        <button id="openHelpManualBtn" type="button" class="help-circle-btn" aria-label="Panduan Aplikasi" data-i18n-aria="settings.helpAria" aria-haspopup="dialog" aria-expanded="false">?</button>
       </div>
 
       <div class="drawer-scroll" id="drawerScrollBody">
@@ -202,16 +202,16 @@
 
           <div class="section-stack">
             <div class="section-header-inline">
-              <select id="selUnifiedDay" class="dark-select" style="width:auto;min-width:9.5rem;" aria-label="Pilih Hari Jadwal">
-                <option value="0">Minggu</option>
-                <option value="1">Senin</option>
-                <option value="2">Selasa</option>
-                <option value="3">Rabu</option>
-                <option value="4">Kamis</option>
-                <option value="5">Jumat</option>
-                <option value="6">Sabtu</option>
+              <select id="selUnifiedDay" class="dark-select" style="width:auto;min-width:9.5rem;" aria-label="Pilih Hari Jadwal" data-i18n-aria="sched.dayAria">
+                <option value="0" data-i18n="day.0">Minggu</option>
+                <option value="1" data-i18n="day.1">Senin</option>
+                <option value="2" data-i18n="day.2">Selasa</option>
+                <option value="3" data-i18n="day.3">Rabu</option>
+                <option value="4" data-i18n="day.4">Kamis</option>
+                <option value="5" data-i18n="day.5">Jumat</option>
+                <option value="6" data-i18n="day.6">Sabtu</option>
               </select>
-              <button type="button" id="openUnifiedBlockEditorBtn" class="mini-chip-btn is-on">+ Tambah Aktivitas</button>
+              <button type="button" id="openUnifiedBlockEditorBtn" class="mini-chip-btn is-on" data-i18n="sched.addActivity">+ Tambah Aktivitas</button>
             </div>
           </div>
 
@@ -239,17 +239,17 @@
 
           <!-- Profil Aktivitas (Profil 1 - Profil 3, Terpisah dari Hafalan & Shalat) -->
           <div class="settings-section-block">
-            <label for="selRoutineProfile" class="field-label">Profil Jadwal Aktivitas</label>
+            <label for="selRoutineProfile" class="field-label" data-i18n="sched.profileLabel">Profil Jadwal Aktivitas</label>
             <div class="sub-card">
               <div class="input-row">
-                <span class="input-row-label">Preset Aktif</span>
-                <select id="selRoutineProfile" class="dark-select" style="width:10rem;flex-shrink:0;" aria-label="Profil Jadwal Aktivitas">
-                  <option value="profile_1">Profil 1</option>
-                  <option value="profile_2">Profil 2</option>
-                  <option value="profile_3">Profil 3</option>
+                <span class="input-row-label" data-i18n="sched.activePreset">Preset Aktif</span>
+                <select id="selRoutineProfile" class="dark-select" style="width:10rem;flex-shrink:0;" aria-label="Profil Jadwal Aktivitas" data-i18n-aria="sched.profileLabel">
+                  <option value="profile_1" data-i18n="sched.profile1">Profil 1</option>
+                  <option value="profile_2" data-i18n="sched.profile2">Profil 2</option>
+                  <option value="profile_3" data-i18n="sched.profile3">Profil 3</option>
                 </select>
               </div>
-              <p id="routineProfileHint" class="field-hint" style="margin-top:0;">
+              <p id="routineProfileHint" class="field-hint" style="margin-top:0;" data-i18n="sched.profileHint">
                 Mengganti preset daftar aktivitas saja. Progres hafalan dan waktu shalat tetap sama.
               </p>
             </div>
@@ -261,16 +261,16 @@
 
           <!-- 0. Sakelar Mode Bacaan dan Mode Hafalan -->
           <div id="hifzModeSection">
-            <label class="field-label">Mode Program Harian</label>
+            <label class="field-label" data-i18n="hifz.programMode">Mode Program Harian</label>
             <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE BACAAN</button>
           </div>
 
           <!-- 1. Daftar Hafalan (Sabqi & Manzil) -->
           <div id="hifzCorpusSection" class="settings-section-block">
-            <label class="field-label">Daftar Hafalan</label>
+            <label class="field-label" data-i18n="hifz.corpusLabel">Daftar Hafalan</label>
             <div class="grid-2" style="margin-bottom:0.6rem;">
-              <button type="button" id="btnShowSabqiList" class="opt-btn selected">DAFTAR SABQI</button>
-              <button type="button" id="btnShowManzilList" class="opt-btn">DAFTAR MANZIL</button>
+              <button type="button" id="btnShowSabqiList" class="opt-btn selected" data-i18n="hifz.sabqiListBtn">DAFTAR SABQI</button>
+              <button type="button" id="btnShowManzilList" class="opt-btn" data-i18n="hifz.manzilListBtn">DAFTAR MANZIL</button>
             </div>
             <div id="hifzCorpusListBox" class="hv-table-box"></div>
             <p id="hifzCorpusHint" class="field-hint" style="margin-top:0.5rem;">
@@ -292,19 +292,19 @@
               <div id="detachedSabaqSection">
                 <div class="sabaq-target-card">
                   <div class="sabaq-target-field">
-                    <label for="selSabaqMode" class="input-row-label">Target per hari</label>
-                    <select id="selSabaqMode" class="dark-select" aria-label="Mode Target Harian">
-                      <option value="quarter_page">1/4 Halaman per Hari</option>
-                      <option value="half_page">1/2 Halaman per Hari</option>
-                      <option value="one_page">1 Halaman per Hari</option>
-                      <option value="multi_page">Beberapa Halaman (N Halaman)</option>
-                      <option value="ayah">Target Ayat (N Ayat)</option>
+                    <label for="selSabaqMode" class="input-row-label" data-i18n="hifz.targetPerDay">Target per hari</label>
+                    <select id="selSabaqMode" class="dark-select" aria-label="Mode Target Harian" data-i18n-aria="hifz.modeAria">
+                      <option value="quarter_page" data-i18n="hifz.modeQuarter">1/4 Halaman per Hari</option>
+                      <option value="half_page" data-i18n="hifz.modeHalf">1/2 Halaman per Hari</option>
+                      <option value="one_page" data-i18n="hifz.modeOne">1 Halaman per Hari</option>
+                      <option value="multi_page" data-i18n="hifz.modeMulti">Beberapa Halaman (N Halaman)</option>
+                      <option value="ayah" data-i18n="hifz.modeAyah">Target Ayat (N Ayat)</option>
                     </select>
                   </div>
                   <div class="sabaq-target-field">
                     <label id="lblSabaqTargetJuz" for="selSabaqTargetJuz" class="input-row-label">Cakupan bacaan</label>
-                    <select id="selSabaqTargetJuz" class="dark-select" aria-label="Pilih target hafalan">
-                      <option value="0">Seluruh mushaf</option>
+                    <select id="selSabaqTargetJuz" class="dark-select" aria-label="Pilih target hafalan" data-i18n-aria="hifz.scopeAria">
+                      <option value="0" data-i18n="hifz.fullMushaf">Seluruh mushaf</option>
                       <option value="1">Juz 1</option><option value="2">Juz 2</option><option value="3">Juz 3</option>
                       <option value="4">Juz 4</option><option value="5">Juz 5</option><option value="6">Juz 6</option>
                       <option value="7">Juz 7</option><option value="8">Juz 8</option><option value="9">Juz 9</option>
@@ -319,11 +319,11 @@
                   </div>
                   <div id="sabaqPageRangeFields" class="grid-2">
                     <div class="sabaq-range-field">
-                      <label for="inpSabaqRangeStart" class="input-row-label">Mulai halaman</label>
+                      <label for="inpSabaqRangeStart" class="input-row-label" data-i18n="hifz.startPage">Mulai halaman</label>
                       <input type="number" id="inpSabaqRangeStart" class="num-input" min="1" max="604" value="1">
                     </div>
                     <div class="sabaq-range-field">
-                      <label for="inpSabaqRangeEnd" class="input-row-label">Sampai halaman</label>
+                      <label for="inpSabaqRangeEnd" class="input-row-label" data-i18n="hifz.endPage">Sampai halaman</label>
                       <input type="number" id="inpSabaqRangeEnd" class="num-input" min="1" max="604" value="604">
                     </div>
                   </div>
@@ -331,18 +331,18 @@
 
                 <div id="sabaqPageControls" class="sub-card">
                   <div class="input-row">
-                    <span class="input-row-label">Halaman Saat Ini</span>
+                    <span class="input-row-label" data-i18n="hifz.currentPage">Halaman Saat Ini</span>
                     <input type="number" id="inpSabaqPage" class="num-input" min="1" max="604" value="1">
                   </div>
 
                   <div id="sabaqHalfSlotRow" class="grid-2">
-                    <button type="button" data-sslot="0" class="opt-btn sslot-opt">ATAS</button>
-                    <button type="button" data-sslot="1" class="opt-btn sslot-opt">BAWAH</button>
+                    <button type="button" data-sslot="0" class="opt-btn sslot-opt" data-i18n="hifz.halfTop">ATAS</button>
+                    <button type="button" data-sslot="1" class="opt-btn sslot-opt" data-i18n="hifz.halfBottom">BAWAH</button>
                   </div>
 
                   <div id="sabaqQuarterSlotRow" class="input-row hidden">
-                    <label for="selSabaqQuarterSlot" class="input-row-label">Bagian Baris (1/4 Halaman)</label>
-                    <select id="selSabaqQuarterSlot" class="dark-select" style="width:9.5rem;flex-shrink:0;" aria-label="Bagian 1/4 Halaman">
+                    <label for="selSabaqQuarterSlot" class="input-row-label" data-i18n="hifz.quarterSlotLabel">Bagian Baris (1/4 Halaman)</label>
+                    <select id="selSabaqQuarterSlot" class="dark-select" style="width:9.5rem;flex-shrink:0;" aria-label="Bagian 1/4 Halaman" data-i18n-aria="hifz.quarterSlotAria">
                       <option value="0">Baris 1–4</option>
                       <option value="1">Baris 5–8</option>
                       <option value="2">Baris 9–12</option>
@@ -351,34 +351,34 @@
                   </div>
 
                   <div id="sabaqMultiPageRow" class="input-row hidden">
-                    <span class="input-row-label">Halaman per Hari</span>
+                    <span class="input-row-label" data-i18n="hifz.pagesPerDay">Halaman per Hari</span>
                     <input type="number" id="inpSabaqPagesPerDay" class="num-input" min="1" max="20" value="2">
                   </div>
                 </div>
 
                 <div id="sabaqAyahControls" class="sub-card hidden">
                   <div>
-                    <span class="input-row-label" style="display:block;margin-bottom:0.3rem;">Surah Saat Ini (1–114)</span>
-                    <select id="selSabaqSurah" class="dark-select" aria-label="Surah Saat Ini"></select>
+                    <span class="input-row-label" style="display:block;margin-bottom:0.3rem;" data-i18n="hifz.currentSurah">Surah Saat Ini (1–114)</span>
+                    <select id="selSabaqSurah" class="dark-select" aria-label="Surah Saat Ini" data-i18n-aria="hifz.currentSurahAria"></select>
                   </div>
                   <div class="input-row">
-                    <span class="input-row-label">Ayat Mulai</span>
+                    <span class="input-row-label" data-i18n="hifz.startAyah">Ayat Mulai</span>
                     <input type="number" id="inpSabaqStartAyah" class="num-input" min="1" max="286" value="1">
                   </div>
                   <div>
-                    <span class="input-row-label" style="display:block;margin-bottom:0.3rem;">Surah Akhir Target</span>
-                    <select id="selSabaqEndSurah" class="dark-select" aria-label="Surah akhir target"></select>
+                    <span class="input-row-label" style="display:block;margin-bottom:0.3rem;" data-i18n="hifz.endSurah">Surah Akhir Target</span>
+                    <select id="selSabaqEndSurah" class="dark-select" aria-label="Surah akhir target" data-i18n-aria="hifz.endSurahAria"></select>
                   </div>
                   <div class="input-row">
-                    <span class="input-row-label">Ayat Akhir Target</span>
+                    <span class="input-row-label" data-i18n="hifz.endAyah">Ayat Akhir Target</span>
                     <input type="number" id="inpSabaqEndAyah" class="num-input" min="1" max="286" value="6">
                   </div>
                   <div class="input-row">
-                    <span class="input-row-label">Jumlah Ayat per Hari</span>
+                    <span class="input-row-label" data-i18n="hifz.ayahsPerDay">Jumlah Ayat per Hari</span>
                     <input type="number" id="inpSabaqAyahsPerDay" class="num-input" min="1" max="150" value="10">
                   </div>
                   <div class="input-row">
-                    <span class="input-row-label">Halaman (Otomatis)</span>
+                    <span class="input-row-label" data-i18n="hifz.approxPage">Halaman (Otomatis)</span>
                     <input type="number" id="inpSabaqApproxPage" class="num-input" min="1" max="604" value="1">
                   </div>
                 </div>
@@ -389,7 +389,7 @@
               </div>
 
               <div id="sabaqFreezeSection" class="settings-section-block">
-                <label class="field-label">Stop Hafalan Baru</label>
+                <label class="field-label" data-i18n="hifz.stopNewLabel">Stop Hafalan Baru</label>
                 <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
                 <p id="sabaqProgressHint" class="field-hint">
                 </p>
@@ -401,7 +401,7 @@
           <div id="manzilAccordionSection" class="settings-section-block hifz-accordion">
             <button type="button" id="manzilDropdownToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="manzilDropdownBody">
               <span class="hifz-accordion-head">
-                <span class="hifz-accordion-title">Hafalan Lama (Manzil)</span>
+                <span class="hifz-accordion-title" data-i18n="hifz.manzilTitle">Hafalan Lama (Manzil)</span>
                 <span id="manzilDropdownSummary" class="hifz-accordion-sub">&lt; 7 Juz · Hari 1/1</span>
               </span>
               <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -410,16 +410,16 @@
             <div id="manzilDropdownBody" class="hifz-accordion-body hidden">
               <!-- Kategori Total Hafalan & Checkbox Dropdown Juz Hafalan Lama -->
               <div id="autoPhaseSection">
-                <label class="field-label">Kategori Total Hafalan</label>
+                <label class="field-label" data-i18n="hifz.totalCategory">Kategori Total Hafalan</label>
                 <div class="sub-card" id="autoPhaseStatusBox">
                   <div class="input-row">
                     <span id="autoPhaseBadge" class="timeline-badge">OTOMATIS · &lt; 7 JUZ</span>
                     <span id="autoPhaseProgressText" class="timeline-badge">0 / 141 HALAMAN LULUS</span>
                   </div>
                   <div class="input-row">
-                    <span class="input-row-label">Juz Hafalan Lama</span>
+                    <span class="input-row-label" data-i18n="hifz.priorJuzLabel">Juz Hafalan Lama</span>
                     <div id="priorJuzDropdownWrap" class="cselect-wrap" style="width:10.5rem;flex-shrink:0;">
-                      <button type="button" id="priorJuzDropdownBtn" class="cselect-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Pilih Juz Hafalan Lama">
+                      <button type="button" id="priorJuzDropdownBtn" class="cselect-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Pilih Juz Hafalan Lama" data-i18n-aria="hifz.priorJuzAria">
                         <span id="priorJuzDropdownText" class="cselect-trigger-text">Belum dipilih</span>
                         <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                       </button>
@@ -433,11 +433,11 @@
 
               <!-- Siklus Manzil Hari Ke- -->
               <div id="manzilCycleSection" class="settings-section-block">
-                <label class="field-label">Siklus Manzil Hari Ke-</label>
+                <label class="field-label" data-i18n="hifz.manzilCycleDay">Siklus Manzil Hari Ke-</label>
                 <div class="day-stepper">
                   <button id="decDayBtn" type="button" class="stepper-btn">−</button>
                   <div class="stepper-center">
-                    <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil">
+                    <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil" data-i18n-aria="hifz.manzilCycleAria">
                     <span id="settingsPhaseDayMax" class="stepper-max">/ 1</span>
                   </div>
                   <button id="incDayBtn" type="button" class="stepper-btn">+</button>
@@ -446,21 +446,21 @@
 
               <!-- Kontrol Manzil < 7 Juz (10 vs 20 Halaman/Hari & Sesi Maghrib) -->
               <div id="LowVolumeControlsSection" class="settings-section-block">
-                <label class="field-label">Pengaturan Manzil Sesi Maghrib &amp; Target Halaman</label>
+                <label class="field-label" data-i18n="hifz.lvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Halaman</label>
                 <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="lvMaghribToggle" class="opt-btn full-width"></button><p id="lvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
-                  <button type="button" data-lvpace="10" class="opt-btn lvpace-opt">10 HALAMAN/HARI</button>
-                  <button type="button" data-lvpace="20" class="opt-btn lvpace-opt">20 HALAMAN/HARI</button>
+                  <button type="button" data-lvpace="10" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace10">10 HALAMAN/HARI</button>
+                  <button type="button" data-lvpace="20" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace20">20 HALAMAN/HARI</button>
                 </div>
               </div>
 
               <!-- Kontrol Manzil > 7 Juz (1 vs 2 Juz/Hari & Sesi Maghrib) -->
               <div id="HighVolumeControlsSection" class="settings-section-block hidden">
-                <label class="field-label">Pengaturan Manzil Sesi Maghrib &amp; Target Juz</label>
+                <label class="field-label" data-i18n="hifz.hvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Juz</label>
                 <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="hvMaghribToggle" class="opt-btn full-width"></button><p id="hvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
-                  <button type="button" data-hvpace="1" class="opt-btn hvpace-opt">1 JUZ/HARI</button>
-                  <button type="button" data-hvpace="2" class="opt-btn hvpace-opt">2 JUZ/HARI</button>
+                  <button type="button" data-hvpace="1" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace1">1 JUZ/HARI</button>
+                  <button type="button" data-hvpace="2" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace2">2 JUZ/HARI</button>
                 </div>
               </div>
             </div>
@@ -471,43 +471,43 @@
         <section class="protocol-cat-panel hidden" data-cat-panel="prayer">
 
           <div>
-            <label for="selPrayerSource" class="field-label">Sumber Waktu Shalat</label>
-            <select id="selPrayerSource" class="dark-select" aria-label="Sumber Waktu Shalat">
-              <option value="manual">Input Manual</option>
-              <option value="gps">Lokasi GPS (Otomatis)</option>
+            <label for="selPrayerSource" class="field-label" data-i18n="prayer.sourceLabel">Sumber Waktu Shalat</label>
+            <select id="selPrayerSource" class="dark-select" aria-label="Sumber Waktu Shalat" data-i18n-aria="prayer.sourceLabel">
+              <option value="manual" data-i18n="prayer.sourceManual">Input Manual</option>
+              <option value="gps" data-i18n="prayer.sourceGps">Lokasi GPS (Otomatis)</option>
             </select>
 
             <div id="prayerReadOnlyPills" class="grid-5 hidden" style="margin-top:0.5rem;">
-              <div class="prayer-pill"><div class="prayer-cell-lbl">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:30</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:10</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">17:55</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:08</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:30</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:10</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">17:55</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:08</div></div>
             </div>
 
             <div id="manualPrayerPanel" class="prayer-subbox">
               <div class="grid-5">
-                <div class="prayer-time-cell"><span class="prayer-cell-lbl">SUBUH</span><input type="time" id="inpSubuh" class="prayer-time-input" value="04:30"></div>
-                <div class="prayer-time-cell"><span class="prayer-cell-lbl">DZUHUR</span><input type="time" id="inpDzuhur" class="prayer-time-input" value="11:50"></div>
-                <div class="prayer-time-cell"><span class="prayer-cell-lbl">ASHAR</span><input type="time" id="inpAshar" class="prayer-time-input" value="15:10"></div>
-                <div class="prayer-time-cell"><span class="prayer-cell-lbl">MAGHRIB</span><input type="time" id="inpMaghrib" class="prayer-time-input" value="17:55"></div>
-                <div class="prayer-time-cell"><span class="prayer-cell-lbl">ISYA</span><input type="time" id="inpIsya" class="prayer-time-input" value="19:08"></div>
+                <div class="prayer-time-cell"><span class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</span><input type="time" id="inpSubuh" class="prayer-time-input" value="04:30"></div>
+                <div class="prayer-time-cell"><span class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</span><input type="time" id="inpDzuhur" class="prayer-time-input" value="11:50"></div>
+                <div class="prayer-time-cell"><span class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</span><input type="time" id="inpAshar" class="prayer-time-input" value="15:10"></div>
+                <div class="prayer-time-cell"><span class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</span><input type="time" id="inpMaghrib" class="prayer-time-input" value="17:55"></div>
+                <div class="prayer-time-cell"><span class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</span><input type="time" id="inpIsya" class="prayer-time-input" value="19:08"></div>
               </div>
             </div>
 
             <div id="gpsPrayerPanel" class="prayer-subbox hidden">
-              <button type="button" id="detectGpsBtn" class="opt-btn full-width">DETEKSI GPS</button>
+              <button type="button" id="detectGpsBtn" class="opt-btn full-width" data-i18n="prayer.detectGps">DETEKSI GPS</button>
               <div class="grid-2">
-                <div class="input-row"><span class="input-row-label">LINTANG</span><input type="number" id="inpGpsLat" class="num-input" step="0.0001" min="-90" max="90" value="-6.9175"></div>
-                <div class="input-row"><span class="input-row-label">BUJUR</span><input type="number" id="inpGpsLon" class="num-input" step="0.0001" min="-180" max="180" value="107.6191"></div>
+                <div class="input-row"><span class="input-row-label" data-i18n="prayer.lat">LINTANG</span><input type="number" id="inpGpsLat" class="num-input" step="0.0001" min="-90" max="90" value="-6.9175"></div>
+                <div class="input-row"><span class="input-row-label" data-i18n="prayer.lon">BUJUR</span><input type="number" id="inpGpsLon" class="num-input" step="0.0001" min="-180" max="180" value="107.6191"></div>
               </div>
-              <button type="button" id="applyManualCoordsBtn" class="opt-btn-sm" style="width:100%;">TERAPKAN KOORDINAT MANUAL</button>
-              <select id="gpsMethodSelect" class="dark-select" aria-label="Metode Hisab Waktu Shalat">
-                <option value="kemenag">KEMENAG RI (20° / 18° +2 MENIT IHTIYAT)</option>
-                <option value="mwl">MUSLIM WORLD LEAGUE (18° / 17°)</option>
-                <option value="isna">ISNA AMERIKA UTARA (15° / 15°)</option>
-                <option value="makkah">UMM AL-QURA MAKKAH (18.5° / 90 MENIT)</option>
-                <option value="egypt">OTORITAS MESIR (19.5° / 17.5°)</option>
+              <button type="button" id="applyManualCoordsBtn" class="opt-btn-sm" style="width:100%;" data-i18n="prayer.applyCoords">TERAPKAN KOORDINAT MANUAL</button>
+              <select id="gpsMethodSelect" class="dark-select" aria-label="Metode Hisab Waktu Shalat" data-i18n-aria="prayer.methodAria">
+                <option value="kemenag" data-i18n="prayer.methodKemenag">KEMENAG RI (20° / 18° +2 MENIT IHTIYAT)</option>
+                <option value="mwl" data-i18n="prayer.methodMwl">MUSLIM WORLD LEAGUE (18° / 17°)</option>
+                <option value="isna" data-i18n="prayer.methodIsna">ISNA AMERIKA UTARA (15° / 15°)</option>
+                <option value="makkah" data-i18n="prayer.methodMakkah">UMM AL-QURA MAKKAH (18.5° / 90 MENIT)</option>
+                <option value="egypt" data-i18n="prayer.methodEgypt">OTORITAS MESIR (19.5° / 17.5°)</option>
               </select>
               <div id="gpsCoordsText" class="field-hint" style="margin-top:0;">
                 Status: Bandung · UTC+7 · Offline
@@ -516,13 +516,13 @@
 
             <div id="subuhOffsetSection" style="margin-top:0.85rem;" class="settings-section-block">
               <div class="input-row">
-                <label for="selSubuhOffset" class="field-label" style="margin-bottom:0;">Jeda Mulai Setelah Subuh</label>
-                <select id="selSubuhOffset" class="dark-select" style="width:9.5rem;flex-shrink:0;" aria-label="Jeda Mulai Setelah Subuh">
-                  <option value="0">+0 Menit</option>
-                  <option value="10">+10 Menit</option>
-                  <option value="15">+15 Menit</option>
-                  <option value="20">+20 Menit</option>
-                  <option value="30">+30 Menit</option>
+                <label for="selSubuhOffset" class="field-label" style="margin-bottom:0;" data-i18n="prayer.subuhOffset">Jeda Mulai Setelah Subuh</label>
+                <select id="selSubuhOffset" class="dark-select" style="width:9.5rem;flex-shrink:0;" aria-label="Jeda Mulai Setelah Subuh" data-i18n-aria="prayer.subuhOffset">
+                  <option value="0" data-i18n="prayer.off0">+0 Menit</option>
+                  <option value="10" data-i18n="prayer.off10">+10 Menit</option>
+                  <option value="15" data-i18n="prayer.off15">+15 Menit</option>
+                  <option value="20" data-i18n="prayer.off20">+20 Menit</option>
+                  <option value="30" data-i18n="prayer.off30">+30 Menit</option>
                 </select>
               </div>
             </div>
@@ -538,60 +538,68 @@
 
           <div class="utility-stack">
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Waktu perangkat</div>
-              <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN WAKTU HP</button>
+              <div class="surface-setting-title" data-i18n="sys.deviceTime">Waktu perangkat</div>
+              <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
             </div>
 
             <div class="settings-section-block">
-              <label for="themePreferenceSelect" class="field-label">Tema aplikasi</label>
-              <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi">
-                <option value="system">Ikuti perangkat</option>
-                <option value="light">Terang</option>
-                <option value="dark">Gelap</option>
+              <label for="languageSelect" class="field-label" data-i18n="sys.language">Bahasa</label>
+              <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
+                <option value="id">Bahasa Indonesia</option>
+                <option value="en">English</option>
               </select>
-              <p class="field-hint">Pilihan tema tersimpan hanya di perangkat ini.</p>
+            </div>
+
+            <div class="settings-section-block">
+              <label for="themePreferenceSelect" class="field-label" data-i18n="sys.theme">Tema aplikasi</label>
+              <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
+                <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
+                <option value="light" data-i18n="sys.themeLight">Terang</option>
+                <option value="dark" data-i18n="sys.themeDark">Gelap</option>
+              </select>
+              <p class="field-hint" data-i18n="sys.themeHint">Pilihan tema tersimpan hanya di perangkat ini.</p>
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Layar kunci</div>
+              <div class="surface-setting-title" data-i18n="sys.lockScreen">Layar kunci</div>
               <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="lockScreenActivationHint" class="surface-setting-status">Aktif: tampil langsung saat layar kunci menyala. Butuh izin <strong>Tampilkan di atas aplikasi lain</strong> di Android.</p>
-              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
+              <p id="lockScreenActivationHint" class="surface-setting-status"><span data-i18n="sys.lockHintPrefix">Aktif: tampil langsung saat layar kunci menyala. Butuh izin </span><strong data-i18n="sys.lockHintStrong">Tampilkan di atas aplikasi lain</strong><span data-i18n="sys.lockHintSuffix"> di Android.</span></p>
+              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openOverlay">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Notifikasi</div>
+              <div class="surface-setting-title" data-i18n="sys.notif">Notifikasi</div>
               <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih <strong>Tampilkan konten</strong> di setelan layar kunci Android bila perlu.</p>
-              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action">BUKA SETELAN NOTIFIKASI ANDROID</button>
+              <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
+              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
             </div>
 
             <div class="surface-setting-card">
-              <div class="surface-setting-title">Alarm Selesai Timer</div>
+              <div class="surface-setting-title" data-i18n="sys.alarmTitle">Alarm Selesai Timer</div>
               <div class="grid-2">
                 <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
-                <button id="testTimerAlarmBtn" type="button" class="opt-btn">TES SUARA ALARM</button>
+                <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
               </div>
-              <p class="field-hint">Berbunyi walau layar mati atau pindah aplikasi.</p>
-              <p id="timerNotifPermissionHint" class="surface-setting-status hidden">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
-              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN NOTIFIKASI ALARM</button>
-              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
-              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden">IZINKAN ALARM TEPAT WAKTU</button>
-              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
+              <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
+              <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
+              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
+              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openExactAlarm">IZINKAN ALARM TEPAT WAKTU</button>
+              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden" data-i18n="sys.alarmVolZeroHint">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
             </div>
 
             <div class="settings-section-block">
-              <label class="field-label">Cadangan &amp; Pemulihan Data</label>
+              <label class="field-label" data-i18n="sys.backupTitle">Cadangan &amp; Pemulihan Data</label>
               <div class="grid-2">
-                <button id="exportScheduleBtn" type="button" class="btn-reset">Download Jadwal & Settings</button>
-                <button id="importScheduleBtn" type="button" class="btn-reset">Upload Jadwal & Settings</button>
+                <button id="exportScheduleBtn" type="button" class="btn-reset" data-i18n="sys.exportBtn">Download Jadwal &amp; Settings</button>
+                <button id="importScheduleBtn" type="button" class="btn-reset" data-i18n="sys.importBtn">Upload Jadwal &amp; Settings</button>
               </div>
               <input type="file" id="importScheduleFileInput" accept=".json,application/json" class="hidden">
             </div>
 
             <div class="settings-section-block">
-              <label class="field-label">Pengaturan Ulang Harian</label>
-              <button id="resetTodayBtn" type="button" class="btn-reset">
+              <label class="field-label" data-i18n="sys.dailyResetTitle">Pengaturan Ulang Harian</label>
+              <button id="resetTodayBtn" type="button" class="btn-reset" data-i18n="sys.resetTodayBtn">
                 Reset Aktivitas Hari Ini
               </button>
             </div>
@@ -599,7 +607,7 @@
             <div id="advancedSettingsAccordionSection" class="settings-section-block hifz-accordion">
               <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
                 <span class="hifz-accordion-head">
-                  <span class="hifz-accordion-title">Pengaturan Lanjutan</span>
+                  <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
                   <span id="advancedSettingsSummary" class="hifz-accordion-sub">21:15–22:00 · 90m Subuh</span>
                 </span>
                 <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -608,14 +616,14 @@
               <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
                 <div class="sub-card">
                   <div class="input-row">
-                    <label for="inpAdvEvalStart" class="input-row-label">Mulai Evaluasi (Mode Hafalan)</label>
+                    <label for="inpAdvEvalStart" class="input-row-label" data-i18n="sys.advEvalStart">Mulai Evaluasi (Mode Hafalan)</label>
                     <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
                   </div>
                   <div class="input-row">
-                    <label for="inpAdvSleepStart" class="input-row-label">Mulai Waktu Tidur</label>
+                    <label for="inpAdvSleepStart" class="input-row-label" data-i18n="sys.advSleepStart">Mulai Waktu Tidur</label>
                     <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
                   </div>
-                  <p class="field-hint field-hint-tight">
+                  <p class="field-hint field-hint-tight" data-i18n="sys.advEvalSleepHint">
                     Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
                   </p>
                 </div>
@@ -623,15 +631,15 @@
                 <div class="sub-card">
                   <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
                   <div class="input-row">
-                    <label for="inpAdvManzilMins" class="input-row-label">Manzil Subuh (Menit)</label>
+                    <label for="inpAdvManzilMins" class="input-row-label" data-i18n="sys.advManzilMins">Manzil Subuh (Menit)</label>
                     <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
                   </div>
                   <div class="input-row">
-                    <label for="inpAdvSabqiMins" class="input-row-label">Sabqi Subuh (Menit)</label>
+                    <label for="inpAdvSabqiMins" class="input-row-label" data-i18n="sys.advSabqiMins">Sabqi Subuh (Menit)</label>
                     <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
                   </div>
                   <div class="input-row">
-                    <label for="inpAdvSabaqMins" class="input-row-label">Sabaq Subuh (Menit)</label>
+                    <label for="inpAdvSabaqMins" class="input-row-label" data-i18n="sys.advSabaqMins">Sabaq Subuh (Menit)</label>
                     <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
                   </div>
                 </div>
@@ -639,16 +647,16 @@
                 <div class="sub-card">
                   <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
                   <div class="input-row">
-                    <label for="inpAdvHifzWindowMins" class="input-row-label">Rentang Hafalan Subuh (Menit)</label>
+                    <label for="inpAdvHifzWindowMins" class="input-row-label" data-i18n="sys.advHifzWinMins">Rentang Hafalan Subuh (Menit)</label>
                     <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
                   </div>
                   <div class="input-row">
-                    <label for="inpAdvReadingDurMins" class="input-row-label">Durasi Bacaan Subuh (Menit)</label>
+                    <label for="inpAdvReadingDurMins" class="input-row-label" data-i18n="sys.advReadDurMins">Durasi Bacaan Subuh (Menit)</label>
                     <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
                   </div>
                 </div>
 
-                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width">Kembalikan ke Bawaan</button>
+                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width" data-i18n="sys.advReset">Kembalikan ke Bawaan</button>
               </div>
             </div>
 
@@ -657,7 +665,7 @@
             </p>
 
             <div class="settings-section-block quran-source-block">
-              <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/">Sumber Al-Quran: QUL · KFGQPC V2</a>
+              <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
             </div>
 
           </div>
@@ -673,13 +681,13 @@
   <!-- POPUP KONFIRMASI HAPUS AKTIVITAS -->
   <div id="confirmDeleteOverlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteHeading">
     <div class="confirm-modal">
-      <div id="confirmDeleteHeading" class="confirm-title">Hapus Aktivitas?</div>
+      <div id="confirmDeleteHeading" class="confirm-title" data-i18n="modal.delTitle">Hapus Aktivitas?</div>
       <p class="confirm-body">
-        Apakah Anda yakin ingin menghapus <span id="confirmDeleteName" class="confirm-target-name">aktivitas ini</span> dari jadwal?
+        <span data-i18n="modal.delBodyPrefix">Apakah Anda yakin ingin menghapus </span><span id="confirmDeleteName" class="confirm-target-name" data-i18n="modal.delDefaultName">aktivitas ini</span><span data-i18n="modal.delBodySuffix"> dari jadwal?</span>
       </p>
       <div class="grid-2">
-        <button type="button" id="confirmDeleteCancelBtn" class="opt-btn">BATAL</button>
-        <button type="button" id="confirmDeleteOkBtn" class="opt-btn selected">YA, HAPUS</button>
+        <button type="button" id="confirmDeleteCancelBtn" class="opt-btn" data-i18n="common.cancel">BATAL</button>
+        <button type="button" id="confirmDeleteOkBtn" class="opt-btn selected" data-i18n="modal.delConfirm">YA, HAPUS</button>
       </div>
     </div>
   </div>
@@ -687,13 +695,13 @@
   <!-- POPUP KONFIRMASI PINDAH TARGET JUZ -->
   <div id="confirmJuzSwitchOverlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmJuzSwitchHeading">
     <div class="confirm-modal">
-      <div id="confirmJuzSwitchHeading" class="confirm-title">Pindah Target Hafalan?</div>
-      <p id="confirmJuzSwitchBody" class="confirm-body">
+      <div id="confirmJuzSwitchHeading" class="confirm-title" data-i18n="modal.juzTitle">Pindah Target Hafalan?</div>
+      <p id="confirmJuzSwitchBody" class="confirm-body" data-i18n="modal.juzBodyDefault">
         Masih ada item Sabqi aktif pada target saat ini.
       </p>
       <div class="grid-2">
-        <button type="button" id="confirmJuzSwitchCancelBtn" class="opt-btn">BATAL</button>
-        <button type="button" id="confirmJuzSwitchOkBtn" class="opt-btn selected">YA, PINDAH TARGET</button>
+        <button type="button" id="confirmJuzSwitchCancelBtn" class="opt-btn" data-i18n="common.cancel">BATAL</button>
+        <button type="button" id="confirmJuzSwitchOkBtn" class="opt-btn selected" data-i18n="modal.juzConfirm">YA, PINDAH TARGET</button>
       </div>
     </div>
   </div>
@@ -702,96 +710,96 @@
   <div id="unifiedBlockEditorOverlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="unifiedEditorHeading">
     <div id="unifiedBlockEditorCard" class="confirm-modal unified-editor-modal hidden">
       <div class="quran-search-head">
-        <h2 id="unifiedEditorHeading" class="confirm-title">TAMBAH AKTIVITAS BARU</h2>
-        <button type="button" id="closeUnifiedBlockEditorBtn" class="close-btn" aria-label="Tutup editor aktivitas">✕</button>
+        <h2 id="unifiedEditorHeading" class="confirm-title" data-i18n="editor.addTitle">TAMBAH AKTIVITAS BARU</h2>
+        <button type="button" id="closeUnifiedBlockEditorBtn" class="close-btn" aria-label="Tutup editor aktivitas" data-i18n-aria="editor.closeAria">✕</button>
       </div>
-      <input type="text" id="inpUnifiedTitle" class="text-input" placeholder="Judul aktivitas (contoh: Olahraga Sore / Belajar Mandiri)">
-      <input type="text" id="inpUnifiedProtocol" class="text-input" placeholder="Catatan (opsional)">
+      <input type="text" id="inpUnifiedTitle" class="text-input" placeholder="Judul aktivitas (contoh: Olahraga Sore / Belajar Mandiri)" data-i18n-placeholder="editor.titlePh">
+      <input type="text" id="inpUnifiedProtocol" class="text-input" placeholder="Catatan (opsional)" data-i18n-placeholder="editor.notePh">
 
       <div id="unifiedCustomDaysRow">
-        <span class="input-row-label" style="display:block;margin-bottom:0.35rem;">Hari Aktif Rutinitas</span>
+        <span class="input-row-label" style="display:block;margin-bottom:0.35rem;" data-i18n="editor.daysLabel">Hari Aktif Rutinitas</span>
         <div class="grid-7-compact" id="unifiedCustomDaysGroup">
-          <button type="button" data-ucday="0" class="opt-btn-sm ucday-opt selected">MINGGU</button>
-          <button type="button" data-ucday="1" class="opt-btn-sm ucday-opt selected">SENIN</button>
-          <button type="button" data-ucday="2" class="opt-btn-sm ucday-opt selected">SELASA</button>
-          <button type="button" data-ucday="3" class="opt-btn-sm ucday-opt selected">RABU</button>
-          <button type="button" data-ucday="4" class="opt-btn-sm ucday-opt selected">KAMIS</button>
-          <button type="button" data-ucday="5" class="opt-btn-sm ucday-opt selected">JUMAT</button>
-          <button type="button" data-ucday="6" class="opt-btn-sm ucday-opt selected">SABTU</button>
+          <button type="button" data-ucday="0" class="opt-btn-sm ucday-opt selected" data-i18n="day.short0">MINGGU</button>
+          <button type="button" data-ucday="1" class="opt-btn-sm ucday-opt selected" data-i18n="day.short1">SENIN</button>
+          <button type="button" data-ucday="2" class="opt-btn-sm ucday-opt selected" data-i18n="day.short2">SELASA</button>
+          <button type="button" data-ucday="3" class="opt-btn-sm ucday-opt selected" data-i18n="day.short3">RABU</button>
+          <button type="button" data-ucday="4" class="opt-btn-sm ucday-opt selected" data-i18n="day.short4">KAMIS</button>
+          <button type="button" data-ucday="5" class="opt-btn-sm ucday-opt selected" data-i18n="day.short5">JUMAT</button>
+          <button type="button" data-ucday="6" class="opt-btn-sm ucday-opt selected" data-i18n="day.short6">SABTU</button>
         </div>
         <p id="unifiedAfterDaysHint" class="field-hint hidden"></p>
       </div>
 
       <div class="input-row">
-        <label for="selUnifiedAnchor" class="input-row-label">Waktu</label>
-        <select id="selUnifiedAnchor" class="dark-select" style="width:12.5rem;flex-shrink:0;" aria-label="Waktu">
-          <option value="fixed">Jadwal Jam</option>
-          <option value="prayer">Shalat +/− Menit</option>
-          <option value="after_block">Setelah Aktivitas</option>
+        <label for="selUnifiedAnchor" class="input-row-label" data-i18n="editor.timeLabel">Waktu</label>
+        <select id="selUnifiedAnchor" class="dark-select" style="width:12.5rem;flex-shrink:0;" aria-label="Waktu" data-i18n-aria="editor.timeLabel">
+          <option value="fixed" data-i18n="editor.anchorFixed">Jadwal Jam</option>
+          <option value="prayer" data-i18n="editor.anchorPrayer">Shalat +/− Menit</option>
+          <option value="after_block" data-i18n="editor.anchorAfter">Setelah Aktivitas</option>
         </select>
       </div>
 
       <div id="uAnchorFixedRow" class="input-row">
-        <span class="input-row-label">Waktu Mulai</span>
+        <span class="input-row-label" data-i18n="editor.startTime">Waktu Mulai</span>
         <input type="time" id="inpUnifiedFixedTime" class="prayer-time-input" style="width:6.5rem;" value="09:00">
       </div>
 
       <div id="uAnchorPrayerRow" class="grid-2 hidden">
-        <select id="selUnifiedPrayer" class="dark-select" aria-label="Jangkar Shalat">
-          <option value="subuh">SAAT SUBUH</option>
-          <option value="dzuhur" selected>SAAT DZUHUR</option>
-          <option value="ashar">SAAT ASHAR</option>
-          <option value="maghrib">SAAT MAGHRIB</option>
-          <option value="isya">SAAT ISYA</option>
+        <select id="selUnifiedPrayer" class="dark-select" aria-label="Jangkar Shalat" data-i18n-aria="editor.prayerAnchorAria">
+          <option value="subuh" data-i18n="editor.atSubuh">SAAT SUBUH</option>
+          <option value="dzuhur" selected data-i18n="editor.atDzuhur">SAAT DZUHUR</option>
+          <option value="ashar" data-i18n="editor.atAshar">SAAT ASHAR</option>
+          <option value="maghrib" data-i18n="editor.atMaghrib">SAAT MAGHRIB</option>
+          <option value="isya" data-i18n="editor.atIsya">SAAT ISYA</option>
         </select>
         <div class="input-row">
-          <span class="input-row-label">Geser (Menit)</span>
+          <span class="input-row-label" data-i18n="editor.shiftMins">Geser (Menit)</span>
           <input type="number" id="inpUnifiedPrayerOffset" class="num-input" style="width:4.5rem;" min="-120" max="240" value="15">
         </div>
       </div>
 
       <div id="uAnchorBlockRow" class="hidden" style="display:flex;flex-direction:column;gap:0.45rem;">
-        <select id="selUnifiedAfterBlock" class="dark-select" aria-label="Setelah Aktivitas">
-          <option value="primary_hifz">SETELAH HAFALAN SUBUH</option>
-          <option value="hv_maghrib_manzil">SETELAH MANZIL MAGHRIB</option>
+        <select id="selUnifiedAfterBlock" class="dark-select" aria-label="Setelah Aktivitas" data-i18n-aria="editor.afterBlockAria">
+          <option value="primary_hifz" data-i18n="editor.afterDawn">SETELAH HAFALAN SUBUH</option>
+          <option value="hv_maghrib_manzil" data-i18n="editor.afterMaghrib">SETELAH MANZIL MAGHRIB</option>
         </select>
         <div class="input-row">
-          <span class="input-row-label">Jeda Setelah Aktivitas (Menit)</span>
+          <span class="input-row-label" data-i18n="editor.afterGapMins">Jeda Setelah Aktivitas (Menit)</span>
           <input type="number" id="inpUnifiedBlockOffset" class="num-input" style="width:4.5rem;" min="0" max="240" value="15">
         </div>
       </div>
 
       <div class="editor-cat-box">
-        <div class="editor-cat-title">Aktivitas Spesial</div>
+        <div class="editor-cat-title" data-i18n="editor.specialTitle">Aktivitas Spesial</div>
         <div id="unifiedAcadFlagsRow" class="grid-2">
-          <button type="button" id="toggleUnifiedHifzBtn" class="opt-btn-sm" aria-pressed="false">Hafalan</button>
-          <button type="button" id="toggleUnifiedCommuteBtn" class="opt-btn-sm" aria-pressed="false">Perjalanan</button>
+          <button type="button" id="toggleUnifiedHifzBtn" class="opt-btn-sm" aria-pressed="false" data-i18n="editor.flagHifz">Hafalan</button>
+          <button type="button" id="toggleUnifiedCommuteBtn" class="opt-btn-sm" aria-pressed="false" data-i18n="editor.flagCommute">Perjalanan</button>
         </div>
       </div>
 
       <div class="editor-cat-box">
-        <div class="editor-cat-title">Durasi</div>
+        <div class="editor-cat-title" data-i18n="editor.durTitle">Durasi</div>
         <div class="input-row">
-          <span class="input-row-label">Rentang (Menit)</span>
+          <span class="input-row-label" data-i18n="editor.winMins">Rentang (Menit)</span>
           <input type="number" id="inpUnifiedWindowMins" class="num-input" style="width:4.5rem;" min="5" max="480" value="60">
         </div>
         <button type="button" id="toggleUnifiedFlexBtn" class="opt-btn-sm full-width selected" aria-pressed="true">FLEKSIBEL (BISA DIPANGKAS)</button>
       </div>
 
       <div class="editor-cat-box">
-        <div class="editor-cat-title">Jika Bentrok</div>
-        <select id="selUnifiedConflictPolicy" class="dark-select" aria-label="Kebijakan Bentrok">
-          <option value="strict">Tetap</option>
-          <option value="shift">Geser</option>
-          <option value="skip_if_busy">Lewati</option>
+        <div class="editor-cat-title" data-i18n="editor.conflictTitle">Jika Bentrok</div>
+        <select id="selUnifiedConflictPolicy" class="dark-select" aria-label="Kebijakan Bentrok" data-i18n-aria="editor.conflictPolicyAria">
+          <option value="strict" data-i18n="editor.policyStrict">Tetap</option>
+          <option value="shift" data-i18n="editor.policyShift">Geser</option>
+          <option value="skip_if_busy" data-i18n="editor.policySkip">Lewati</option>
         </select>
       </div>
 
       <div class="editor-cat-box">
-        <div class="editor-cat-title">Timer</div>
+        <div class="editor-cat-title" data-i18n="editor.timerTitle">Timer</div>
         <button type="button" id="toggleUnifiedStartGatedBtn" class="opt-btn-sm full-width selected" aria-pressed="true">MULAI MANUAL (KETUK MULAI)</button>
         <div id="unifiedTimerRow" class="input-row">
-          <span class="input-row-label">Timer (Menit)</span>
+          <span class="input-row-label" data-i18n="editor.timerMins">Timer (Menit)</span>
           <input type="number" id="inpUnifiedTimerMins" class="num-input" style="width:4.5rem;" min="1" max="480" value="60">
         </div>
       </div>
@@ -801,8 +809,8 @@
       <p id="unifiedEditorFeedback" class="field-hint quran-search-feedback hidden" role="alert"></p>
 
       <div class="grid-2 editor-actions-row">
-        <button type="button" id="cancelUnifiedBlockBtn" class="opt-btn-sm">BATAL</button>
-        <button type="button" id="saveUnifiedBlockBtn" class="opt-btn-sm selected">SIMPAN AKTIVITAS</button>
+        <button type="button" id="cancelUnifiedBlockBtn" class="opt-btn-sm" data-i18n="common.cancel">BATAL</button>
+        <button type="button" id="saveUnifiedBlockBtn" class="opt-btn-sm selected" data-i18n="editor.saveBtn">SIMPAN AKTIVITAS</button>
       </div>
     </div>
   </div>
@@ -811,14 +819,14 @@
   <div id="helpManualOverlay" class="confirm-overlay help-manual-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpManualHeading" aria-hidden="true">
     <div id="helpManualModal" class="confirm-modal help-manual-modal">
       <div class="help-manual-header">
-        <h2 id="helpManualHeading" class="confirm-title">Panduan Aplikasi</h2>
-        <button id="closeHelpManualBtn" type="button" class="close-btn" aria-label="Tutup panduan">✕</button>
+        <h2 id="helpManualHeading" class="confirm-title" data-i18n="help.title">Panduan Aplikasi</h2>
+        <button id="closeHelpManualBtn" type="button" class="close-btn" aria-label="Tutup panduan" data-i18n-aria="help.closeAria">✕</button>
       </div>
-      <div id="helpBookTabs" class="help-book-tabs" role="tablist" aria-label="Pilih buku panduan">
-        <button type="button" class="help-book-tab is-active" data-help-book="hafalan" role="tab" aria-selected="true">Hafalan</button>
-        <button type="button" class="help-book-tab" data-help-book="jadwal" role="tab" aria-selected="false">Jadwal</button>
-        <button type="button" class="help-book-tab" data-help-book="quran" role="tab" aria-selected="false">Al-Qur'an</button>
-        <button type="button" class="help-book-tab" data-help-book="cadangan" role="tab" aria-selected="false">Cadangan</button>
+      <div id="helpBookTabs" class="help-book-tabs" role="tablist" aria-label="Pilih buku panduan" data-i18n-aria="help.tabsAria">
+        <button type="button" class="help-book-tab is-active" data-help-book="hafalan" role="tab" aria-selected="true" data-i18n="help.tabHafalan">Hafalan</button>
+        <button type="button" class="help-book-tab" data-help-book="jadwal" role="tab" aria-selected="false" data-i18n="help.tabJadwal">Jadwal</button>
+        <button type="button" class="help-book-tab" data-help-book="quran" role="tab" aria-selected="false" data-i18n="help.tabQuran">Al-Qur'an</button>
+        <button type="button" class="help-book-tab" data-help-book="cadangan" role="tab" aria-selected="false" data-i18n="help.tabBackup">Cadangan</button>
       </div>
       <div id="helpManualScroll" class="help-manual-scroll" tabindex="0">
         <div id="helpChaptersList" class="help-chapters-list"></div>
@@ -827,42 +835,55 @@
   </div>
 
   <!-- POPOVER CUSTOM SELECT DROPDOWN -->
-  <div id="customSelectPopover" class="cselect-popover hidden" role="listbox" aria-label="Pilihan Dropdown"></div>
+  <div id="customSelectPopover" class="cselect-popover hidden" role="listbox" aria-label="Pilihan Dropdown" data-i18n-aria="common.dropdownAria"></div>
 
   <!-- POPOVER CHECKBOX JUZ HAFALAN LAMA -->
-  <div id="priorJuzPopover" class="cselect-popover prior-juz-popover hidden" role="dialog" aria-label="Pilih Juz Hafalan Lama">
+  <div id="priorJuzPopover" class="cselect-popover prior-juz-popover hidden" role="dialog" aria-label="Pilih Juz Hafalan Lama" data-i18n-aria="hifz.priorJuzAria">
     <div class="prior-juz-pop-head">
-      <button type="button" id="priorJuzSelectAllBtn" class="opt-btn-sm">PILIH SEMUA</button>
-      <button type="button" id="priorJuzClearAllBtn" class="opt-btn-sm">HAPUS SEMUA</button>
+      <button type="button" id="priorJuzSelectAllBtn" class="opt-btn-sm" data-i18n="common.selectAll">PILIH SEMUA</button>
+      <button type="button" id="priorJuzClearAllBtn" class="opt-btn-sm" data-i18n="common.clearAll">HAPUS SEMUA</button>
     </div>
     <div id="priorJuzCheckboxList" class="prior-juz-grid"></div>
   </div>
+
+  <!-- POPUP PILIH BAHASA INSTALASI BARU (MEMBLOKIR LAYAR) -->
+  <div id="languageOnboardingOverlay" class="confirm-overlay language-onboarding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="languageOnboardingHeading" aria-hidden="true">
+    <div id="languageOnboardingModal" class="confirm-modal language-onboarding-modal">
+      <div id="languageOnboardingHeading" class="confirm-title">Pilih Bahasa / Choose Language</div>
+      <p id="languageOnboardingSubtitle" class="confirm-body">Pilih bahasa aplikasi untuk memulai / Choose your app language to begin</p>
+      <div class="language-onboarding-actions">
+        <button type="button" id="pickLangIdBtn" class="opt-btn full-width language-onboarding-btn">Bahasa Indonesia</button>
+        <button type="button" id="pickLangEnBtn" class="opt-btn full-width language-onboarding-btn">English</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PEMBACA AL-QUR'AN OFFLINE -->
-  <section id="quranReader" class="quran-reader hidden" aria-label="Pembaca Al-Qur'an" aria-hidden="true">
+  <section id="quranReader" class="quran-reader hidden" aria-label="Pembaca Al-Qur'an" data-i18n-aria="quran.readerAria" aria-hidden="true">
     <div class="quran-reader-shell">
       <header class="quran-reader-header">
-        <button id="quranNextPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman berikutnya">‹</button>
-        <button id="quranHeaderSearchBtn" type="button" class="quran-header-search-btn" aria-label="Cari halaman, surah, ayat, atau target hafalan" aria-haspopup="dialog" aria-expanded="false">
+        <button data-i18n-aria="quran.nextPageAria" id="quranNextPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman berikutnya">‹</button>
+        <button id="quranHeaderSearchBtn" type="button" class="quran-header-search-btn" aria-label="Cari halaman, surah, ayat, atau target hafalan" data-i18n-aria="quran.searchBtnAria" aria-haspopup="dialog" aria-expanded="false">
           <span class="quran-header-search-text">
             <span id="quranHeaderPrimary" class="quran-reader-title">Al-Qur'an</span>
             <span id="quranLocationStatus" class="quran-header-meta" role="status" aria-live="polite">Menyiapkan mushaf offline…</span>
           </span>
           <svg class="quran-header-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
-        <button id="quranHifzToggleBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn quran-hifz-toggle-btn" aria-label="Mode uji hafalan" aria-pressed="false">
+        <button id="quranHifzToggleBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn quran-hifz-toggle-btn" aria-label="Mode uji hafalan" data-i18n-aria="quran.hifzToggleAria" aria-pressed="false">
           <svg class="quran-hifz-book-icon is-book-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2c-2.3-1.8-5.2-2.1-8-1.3v13.4c3-.8 5.7-.5 8 1.3m0-13.4c2.3-1.8 5.2-2.1 8-1.3v13.4c-3-.8-5.7-.5-8 1.3m0-13.4v13.4"/></svg>
           <svg class="quran-hifz-book-icon is-book-closed hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h10.5v14.5H8a2 2 0 0 0-2 2V5Z"/><path d="M6 19.5A2 2 0 0 1 8 17.5h10.5V21H8a2 2 0 0 1-2-1.5Z"/><path d="M10 7.5h5"/></svg>
         </button>
-        <button id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
+        <button data-i18n-aria="quran.prevPageAria" id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
       <div id="quranLoadProgress" class="quran-load-progress hidden" aria-hidden="true">
         <div id="quranLoadProgressBar" class="quran-load-progress-bar"></div>
       </div>
 
-      <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an">
+      <div id="quranReaderScroll" class="quran-reader-scroll" tabindex="0" aria-label="Teks Al-Qur'an" data-i18n-aria="quran.textAria">
         <div id="quranLoadMessage" class="quran-load-message hidden" role="status"></div>
-        <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman"></article>
+        <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman" data-i18n-aria="quran.pageAyahsAria"></article>
         <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
       </div>
     </div>
@@ -872,80 +893,80 @@
   <div id="quranSearchOverlay" class="confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quranSearchHeading">
     <div id="quranSearchModal" class="confirm-modal quran-search-modal">
       <div class="quran-search-head">
-        <h2 id="quranSearchHeading" class="confirm-title">Cari &amp; Navigasi Al-Qur'an</h2>
-        <button id="quranSearchCloseBtn" type="button" class="close-btn" aria-label="Tutup pencarian">✕</button>
+        <h2 id="quranSearchHeading" class="confirm-title" data-i18n="quran.searchTitle">Cari &amp; Navigasi Al-Qur'an</h2>
+        <button id="quranSearchCloseBtn" type="button" class="close-btn" aria-label="Tutup pencarian" data-i18n-aria="quran.searchCloseAria">✕</button>
       </div>
       <div class="quran-search-field">
-        <label for="quranTargetPicker" class="input-row-label">Loncat kepada target</label>
-        <select id="quranTargetPicker" class="dark-select quran-surah-select" aria-label="Loncat kepada target hafalan aktif"></select>
+        <label for="quranTargetPicker" class="input-row-label" data-i18n="quran.jumpTargetLabel">Loncat kepada target</label>
+        <select id="quranTargetPicker" class="dark-select quran-surah-select" aria-label="Loncat kepada target hafalan aktif" data-i18n-aria="quran.jumpTargetAria"></select>
       </div>
       <div class="quran-search-field">
-        <label for="quranPagePicker" class="input-row-label">Pilih halaman</label>
-        <select id="quranPagePicker" class="dark-select quran-surah-select" aria-label="Pilih halaman"></select>
+        <label for="quranPagePicker" class="input-row-label" data-i18n="quran.pickPageLabel">Pilih halaman</label>
+        <select id="quranPagePicker" class="dark-select quran-surah-select" aria-label="Pilih halaman" data-i18n-aria="quran.pickPageLabel"></select>
       </div>
       <div class="quran-search-field">
-        <label for="quranSurahPicker" class="input-row-label">Pilih surah</label>
-        <select id="quranSurahPicker" class="dark-select quran-surah-select" aria-label="Pilih surah"></select>
+        <label for="quranSurahPicker" class="input-row-label" data-i18n="quran.pickSurahLabel">Pilih surah</label>
+        <select id="quranSurahPicker" class="dark-select quran-surah-select" aria-label="Pilih surah" data-i18n-aria="quran.pickSurahLabel"></select>
       </div>
       <div class="quran-search-field">
-        <label for="quranPageJumpInput" class="input-row-label">Lompat ke halaman</label>
+        <label for="quranPageJumpInput" class="input-row-label" data-i18n="quran.goPageLabel">Lompat ke halaman</label>
         <form id="quranPageJumpForm" class="quran-tools-row" novalidate>
-          <input id="quranPageJumpInput" class="quran-jump-input" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="604" placeholder="1–604" aria-label="Lompat ke halaman">
-          <button id="quranPageJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka halaman">Buka</button>
+          <input id="quranPageJumpInput" class="quran-jump-input" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="604" placeholder="1–604" aria-label="Lompat ke halaman" data-i18n-aria="quran.goPageLabel">
+          <button id="quranPageJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka halaman" data-i18n="quran.goBtn" data-i18n-aria="quran.goBtn">Buka</button>
         </form>
       </div>
       <div class="quran-search-field">
-        <label for="quranJumpInput" class="input-row-label">Lompat ke Ayat</label>
+        <label for="quranJumpInput" class="input-row-label" data-i18n="quran.goAyahLabel">Lompat ke Ayat</label>
         <form id="quranJumpForm" class="quran-tools-row" novalidate>
-          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" enterkeyhint="go" autocomplete="off" aria-label="Lompat ke ayat atau surah dan ayat" placeholder="Ayat / Surah,ayat">
-          <button id="quranJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka ayat">Buka</button>
+          <input id="quranJumpInput" class="quran-jump-input" type="search" inputmode="text" enterkeyhint="go" autocomplete="off" aria-label="Lompat ke ayat atau surah dan ayat" data-i18n-aria="quran.goAyahAria" placeholder="Ayat / Surah,ayat" data-i18n-placeholder="quran.goAyahPh">
+          <button id="quranJumpBtn" type="submit" class="quran-reader-small-btn" aria-label="Buka ayat" data-i18n="quran.goBtn" data-i18n-aria="quran.goBtn">Buka</button>
         </form>
       </div>
       <p id="quranSearchFeedback" class="field-hint quran-search-feedback hidden" role="alert"></p>
-      <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda">Kembali ke Beranda</button>
+      <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda" data-i18n="quran.backHome" data-i18n-aria="quran.backHome">Kembali ke Beranda</button>
     </div>
   </div>
   <!-- FLOATING PILL BOTTOM NAVBAR -->
   <div class="bottom-nav-dock">
-    <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama">
-      <button type="button" class="nav-pill-btn is-active" data-nav-view="home" aria-label="Beranda">
+    <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama" data-i18n-aria="nav.mainAria">
+      <button type="button" class="nav-pill-btn is-active" data-nav-view="home" aria-label="Beranda" data-i18n-aria="nav.home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10.5L12 4l8 6.5V20"/><path d="M8 20v-5.5h8V20"/><path d="M9 10.5h.01M15 10.5h.01"/></svg>
-        <span class="nav-pill-label">Beranda</span>
+        <span class="nav-pill-label" data-i18n="nav.home">Beranda</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="schedule" aria-label="Jadwal">
+      <button type="button" class="nav-pill-btn" data-nav-view="schedule" aria-label="Jadwal" data-i18n-aria="nav.schedule">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5v13"/><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="8" cy="7" r=".65" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r=".65" fill="currentColor" stroke="none"/><circle cx="11" cy="17" r=".65" fill="currentColor" stroke="none"/></svg>
-        <span class="nav-pill-label">Jadwal</span>
+        <span class="nav-pill-label" data-i18n="nav.schedule">Jadwal</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="hifz" aria-label="Hafalan">
+      <button type="button" class="nav-pill-btn" data-nav-view="hifz" aria-label="Hafalan" data-i18n-aria="nav.hifz">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5c-2.3-1.7-5.2-2-8.5-1.1v13.1c3.3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.2-2 8.5-1.1V5.4c-3.3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13.1M6.5 9h2.8M14.7 9h2.8M6.5 12h2.8M14.7 12h2.8"/></svg>
-        <span class="nav-pill-label">Hafalan</span>
+        <span class="nav-pill-label" data-i18n="nav.hifz">Hafalan</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="prayer" aria-label="Shalat">
+      <button type="button" class="nav-pill-btn" data-nav-view="prayer" aria-label="Shalat" data-i18n-aria="nav.prayer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5h16M6.5 18.5a5.5 5.5 0 0 1 11 0"/><circle cx="12" cy="9" r="2.1"/><path d="M12 3.5v1M5.7 7l.8.5M18.3 7l-.8.5"/></svg>
-        <span class="nav-pill-label">Shalat</span>
+        <span class="nav-pill-label" data-i18n="nav.prayer">Shalat</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="system" aria-label="Sistem">
+      <button type="button" class="nav-pill-btn" data-nav-view="system" aria-label="Sistem" data-i18n-aria="nav.system">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/><circle cx="9" cy="6.5" r="1.7" fill="var(--bg-surface)"/><circle cx="15" cy="12" r="1.7" fill="var(--bg-surface)"/><circle cx="10.5" cy="17.5" r="1.7" fill="var(--bg-surface)"/></svg>
-        <span class="nav-pill-label">Sistem</span>
+        <span class="nav-pill-label" data-i18n="nav.system">Sistem</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="quran" aria-label="Baca Al-Qur'an">
+      <button type="button" class="nav-pill-btn" data-nav-view="quran" aria-label="Baca Al-Qur'an" data-i18n-aria="nav.quranAria">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2c-2.3-1.8-5.2-2.1-8-1.3v13.4c3-.8 5.7-.5 8 1.3m0-13.4c2.3-1.8 5.2-2.1 8-1.3v13.4c-3-.8-5.7-.5-8 1.3m0-13.4v13.4"/><path d="M6.6 8.4c1.3-.2 2.5 0 3.5.6m7.3-.6c-1.3-.2-2.5 0-3.5.6"/></svg>
-        <span class="nav-pill-label">Qur'an</span>
+        <span class="nav-pill-label" data-i18n="nav.quran">Qur'an</span>
       </button>
     </nav>
   </div>
 
   <!-- FLOATING PILL HAFALAN TEST DOCK (MODE BUKU TERTUTUP) -->
-  <div id="quranHifzDock" class="quran-hifz-dock hidden" role="toolbar" aria-label="Alat Uji Hafalan" aria-hidden="true">
+  <div id="quranHifzDock" class="quran-hifz-dock hidden" role="toolbar" aria-label="Alat Uji Hafalan" data-i18n-aria="quran.hifzDockAria" aria-hidden="true">
     <div class="floating-pill-nav quran-hifz-pill">
-      <button id="quranHifzStyleBtn" type="button" class="quran-hifz-btn" aria-label="Gaya sembunyi kapsul (ganti ke kosong)" aria-pressed="false">
+      <button id="quranHifzStyleBtn" type="button" class="quran-hifz-btn" aria-label="Gaya sembunyi kapsul (ganti ke kosong)" data-i18n-aria="quran.styleCapsuleAria" aria-pressed="false">
         <svg class="quran-hifz-svg is-style-capsule" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="4.5" fill="currentColor" fill-opacity="0.18"/><rect x="3.5" y="7.5" width="17" height="9" rx="4.5"/></svg>
         <svg class="quran-hifz-svg is-style-blank hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="9" rx="2.5" stroke-dasharray="3 2.5"/></svg>
       </button>
-      <button id="quranHifzNextAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Buka ayat berikutnya">&lt;</button>
-      <button id="quranHifzRevealWordBtn" type="button" class="quran-hifz-btn is-reveal-word" aria-label="Buka satu kata">+1</button>
-      <button id="quranHifzPrevAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Tutup kembali ayat sebelumnya">&gt;</button>
-      <button id="quranHifzModeBtn" type="button" class="quran-hifz-btn is-mode" aria-label="Mode tampilkan dua kata awal (ganti ke nomor ayat saja)" aria-pressed="false">
+      <button id="quranHifzNextAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Buka ayat berikutnya" data-i18n-aria="quran.nextAyahAria">&lt;</button>
+      <button id="quranHifzRevealWordBtn" type="button" class="quran-hifz-btn is-reveal-word" aria-label="Buka satu kata" data-i18n-aria="quran.revealWordAria">+1</button>
+      <button id="quranHifzPrevAyahBtn" type="button" class="quran-hifz-btn is-arrow" aria-label="Tutup kembali ayat sebelumnya" data-i18n-aria="quran.prevAyahAria">&gt;</button>
+      <button id="quranHifzModeBtn" type="button" class="quran-hifz-btn is-mode" aria-label="Mode tampilkan dua kata awal (ganti ke nomor ayat saja)" data-i18n-aria="quran.modeTwoWordsAria" aria-pressed="false">
         <span class="quran-hifz-mode-letter">A</span>
         <svg class="quran-hifz-svg is-mode-rosette hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.2"/><rect x="6" y="6" width="12" height="12" rx="1.2" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2"/></svg>
       </button>

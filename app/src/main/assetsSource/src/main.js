@@ -34,6 +34,8 @@ import {
 import { getDayBounds, getDailySabqiStatus, buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
+import { hydrateCanonicalState } from './domain/rollover.js';
+import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
 import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
@@ -112,10 +114,27 @@ function tickHeartbeat() {
   }
 }
 
-store.subscribe((_nextState, _prevState, action) => {
+function applyLanguagePreference(state = store.getState()) {
+  const lang = state && state.language === 'en' ? 'en' : 'id';
+  const changed = applyStaticDomTranslations(lang);
+  if (dom.languageSelect) dom.languageSelect.value = lang;
+  if (changed) syncCustomSelectTriggers(document);
+  if (dom.languageOnboardingOverlay) {
+    const showOnboarding = !Boolean(state && state.languageSelected);
+    dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
+    dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
+  }
+}
+
+store.subscribe((nextState, prevState, action) => {
   const type = action && action.type;
   if (type === 'SET_THEME' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE') {
     applyThemePreference();
+  }
+  const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
+  const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
+  if (type === 'SET_LANGUAGE' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || langChanged || langSelChanged) {
+    applyLanguagePreference(nextState);
   }
   //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
@@ -278,6 +297,7 @@ if (dom.confirmJuzSwitchOkBtn) {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
     const customSelectPop = document.getElementById('customSelectPopover');
     if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
     if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return; }
@@ -362,30 +382,38 @@ if (dom.manzilDropdownToggleBtn) {
 
 dom.decDayBtn.addEventListener('click', () => {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: -1 });
+  const lang = normalizeLang(nextState && nextState.language);
+  const isEn = lang === 'en';
   const p = resolveAutoHifzPhase(nextState);
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(nextState);
+    const lvCtx = getLVManzilContext(nextState, lang);
     const curPg = getManzilPageCursor(nextState);
     const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
-    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
+    showDrawerToast(slice.startPage
+      ? (isEn ? `MANZIL CYCLE ${slice.passNo}/${slice.cycleDays} · PAGE ${curPg}` : `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}`)
+      : (isEn ? 'MANZIL DAY 1/1' : 'MANZIL HARI 1/1'));
     return;
   }
   const curJ = getManzilJuzCursor(nextState);
-  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : 'MANZIL HARI 1/1');
+  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : (isEn ? 'MANZIL DAY 1/1' : 'MANZIL HARI 1/1'));
 });
 
 dom.incDayBtn.addEventListener('click', () => {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: 1 });
+  const lang = normalizeLang(nextState && nextState.language);
+  const isEn = lang === 'en';
   const p = resolveAutoHifzPhase(nextState);
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(nextState);
+    const lvCtx = getLVManzilContext(nextState, lang);
     const curPg = getManzilPageCursor(nextState);
     const slice = getLVManzilSlice(lvCtx, curPg, 0, getActiveLVPace(nextState));
-    showDrawerToast(slice.startPage ? `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}` : 'MANZIL HARI 1/1');
+    showDrawerToast(slice.startPage
+      ? (isEn ? `MANZIL CYCLE ${slice.passNo}/${slice.cycleDays} · PAGE ${curPg}` : `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${curPg}`)
+      : (isEn ? 'MANZIL DAY 1/1' : 'MANZIL HARI 1/1'));
     return;
   }
   const curJ = getManzilJuzCursor(nextState);
-  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : 'MANZIL HARI 1/1');
+  showDrawerToast(curJ ? `MANZIL · JUZ ${curJ}` : (isEn ? 'MANZIL DAY 1/1' : 'MANZIL HARI 1/1'));
 });
 
 dom.settingsPhaseDayInput.addEventListener('change', () => setManzilDayDirect(dom.settingsPhaseDayInput.value));
@@ -435,7 +463,7 @@ document.querySelectorAll('#sabaqHalfSlotRow .sslot-opt').forEach((btn) => {
 });
 
 dom.inpSabaqPagesPerDay.addEventListener('change', () => {
-  applySabaqPlan(planSabaqPagesPerDayChange(dom.inpSabaqPagesPerDay.value));
+  applySabaqPlan(planSabaqPagesPerDayChange(dom.inpSabaqPagesPerDay.value, store.getState().language));
 });
 
 dom.selSabaqSurah.addEventListener('change', () => {
@@ -455,7 +483,7 @@ dom.inpSabaqEndAyah.addEventListener('change', () => {
 });
 
 dom.inpSabaqAyahsPerDay.addEventListener('change', () => {
-  applySabaqPlan(planSabaqAyahsPerDayChange(dom.inpSabaqAyahsPerDay.value));
+  applySabaqPlan(planSabaqAyahsPerDayChange(dom.inpSabaqAyahsPerDay.value, store.getState().language));
 });
 
 dom.inpSabaqApproxPage.addEventListener('change', () => {
@@ -471,7 +499,10 @@ const hifzModeToggleBtnEl = document.getElementById('hifzModeToggleBtn');
 if (hifzModeToggleBtnEl) {
   hifzModeToggleBtnEl.addEventListener('click', () => {
     const nextState = store.dispatch({ type: 'TOGGLE_HIFZ_MODE', now: new Date() });
-    showDrawerToast(nextState.hifzEnabled ? 'MODE HAFALAN' : 'MODE BACAAN');
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? (nextState.hifzEnabled ? 'HIFZ MODE' : 'READING MODE')
+      : (nextState.hifzEnabled ? 'MODE HAFALAN' : 'MODE BACAAN'));
   });
 }
 
@@ -481,45 +512,65 @@ if (dom.sabaqFreezeToggleBtn) {
 
 dom.lvMaghribToggle.addEventListener('click', () => {
   const nextState = store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_lv_maghrib' });
-  showDrawerToast(nextState.lvMaghribEnabled ? 'MANZIL MAGHRIB AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
+  const isEn = normalizeLang(nextState && nextState.language) === 'en';
+  showDrawerToast(isEn
+    ? (nextState.lvMaghribEnabled ? 'MAGHRIB MANZIL ON' : 'MAGHRIB MANZIL OFF')
+    : (nextState.lvMaghribEnabled ? 'MANZIL MAGHRIB AKTIF' : 'MANZIL MAGHRIB NONAKTIF'));
 });
 
 document.querySelectorAll('.lvpace-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    const st = store.getState();
+    const isEn = normalizeLang(st && st.language) === 'en';
     const nextPace = Number(btn.getAttribute('data-lvpace')) === 20 ? 20 : 10;
-    if (nextPace === 20 && !store.getState().lvMaghribEnabled) {
-      showDrawerToast('AKTIFKAN MANZIL MAGHRIB UNTUK 20 HALAMAN/HARI');
+    if (nextPace === 20 && !st.lvMaghribEnabled) {
+      showDrawerToast(isEn
+        ? 'ENABLE MAGHRIB MANZIL FOR 20 PAGES/DAY'
+        : 'AKTIFKAN MANZIL MAGHRIB UNTUK 20 HALAMAN/HARI');
       return;
     }
     store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'set_lv_pace', pace: nextPace });
-    showDrawerToast(`TARGET MANZIL < 7 JUZ: ${nextPace} HALAMAN/HARI`);
+    showDrawerToast(isEn
+      ? `MANZIL < 7 JUZ TARGET: ${nextPace} PAGES/DAY`
+      : `TARGET MANZIL < 7 JUZ: ${nextPace} HALAMAN/HARI`);
   });
 });
 
 dom.hvMaghribToggle.addEventListener('click', () => {
-  if (hvPace(store.getState()) === 2) { showDrawerToast('2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB'); return; }
+  const st = store.getState();
+  const isEn = normalizeLang(st && st.language) === 'en';
+  if (hvPace(st) === 2) {
+    showDrawerToast(isEn ? '2 JUZ/DAY REQUIRES MAGHRIB MANZIL' : '2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB');
+    return;
+  }
   const nextState = store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_hv_maghrib' });
-  showDrawerToast(nextState.HighVolumeMaghribOn ? 'MANZIL MAGHRIB (> 7 JUZ) AKTIF' : 'MANZIL MAGHRIB NONAKTIF');
+  showDrawerToast(isEn
+    ? (nextState.HighVolumeMaghribOn ? 'MAGHRIB MANZIL (> 7 JUZ) ON' : 'MAGHRIB MANZIL OFF')
+    : (nextState.HighVolumeMaghribOn ? 'MANZIL MAGHRIB (> 7 JUZ) AKTIF' : 'MANZIL MAGHRIB NONAKTIF'));
 });
 
 document.querySelectorAll('.hvpace-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const pace = Number(btn.getAttribute('data-hvpace')) === 2 ? 2 : 1;
-    store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'set_hv_pace', pace });
-    showDrawerToast(`TARGET > 7 JUZ: ${pace} JUZ/HARI`);
+    const nextState = store.dispatch({ type: 'UPDATE_MANZIL_SETTINGS', op: 'set_hv_pace', pace });
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn ? `> 7 JUZ TARGET: ${pace} JUZ/DAY` : `TARGET > 7 JUZ: ${pace} JUZ/HARI`);
   });
 });
 
 function bindPrayerTimeInput(el, key) {
   el.addEventListener('change', () => {
     if (!el.value) return;
-    store.dispatch({
+    const nextState = store.dispatch({
       type: 'UPDATE_PRAYER',
       manualTimeKey: key,
       manualTimeVal: el.value,
       meta: { activeOnlySettings: true }
     });
-    showDrawerToast(`${key.toUpperCase()} DIATUR KE ${el.value}`);
+    const lang = normalizeLang(nextState && nextState.language);
+    showDrawerToast(lang === 'en'
+      ? `${getPrayerLabel(key, 'en', true)} SET TO ${el.value}`
+      : `${key.toUpperCase()} DIATUR KE ${el.value}`);
   });
 }
 
@@ -530,24 +581,28 @@ bindPrayerTimeInput(dom.inpMaghrib, 'maghrib');
 bindPrayerTimeInput(dom.inpIsya, 'isya');
 
 dom.gpsMethodSelect.addEventListener('change', () => {
-  store.dispatch({
+  const nextState = store.dispatch({
     type: 'UPDATE_PRAYER',
     gpsMethod: dom.gpsMethodSelect.value,
     meta: { activeOnlySettings: true }
   });
-  showDrawerToast('METODE HISAB DIPERBARUI');
+  const isEn = normalizeLang(nextState && nextState.language) === 'en';
+  showDrawerToast(isEn ? 'CALCULATION METHOD UPDATED' : 'METODE HISAB DIPERBARUI');
 });
 
 dom.applyManualCoordsBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const lat = parseFloat(dom.inpGpsLat.value);
   const lon = parseFloat(dom.inpGpsLon.value);
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) {
-    showDrawerToast('KOORDINAT TIDAK VALID (-90..90 / -180..180)');
+    showDrawerToast(isEn
+      ? 'INVALID COORDINATES (-90..90 / -180..180)'
+      : 'KOORDINAT TIDAK VALID (-90..90 / -180..180)');
     return;
   }
   cancelPendingGpsRequest();
   applyGpsCoordinates(lat, lon, 'Koordinat Manual', false);
-  showDrawerToast('KOORDINAT MANUAL DITERAPKAN');
+  showDrawerToast(isEn ? 'MANUAL COORDINATES APPLIED' : 'KOORDINAT MANUAL DITERAPKAN');
 });
 
 dom.detectGpsBtn.addEventListener('click', () => requestGpsLocation({ silent: false }));
@@ -561,8 +616,12 @@ if (selRoutineProfileEl) {
     if (nextId === prevState.activeRoutineProfileId) return;
     closeUnifiedBlockEditor();
     const nextState = store.dispatch({ type: 'SWITCH_PROFILE', profileId: nextId });
-    const profName = (nextState.routineProfiles[nextId] && nextState.routineProfiles[nextId].name) || nextId;
-    showDrawerToast(`PROFIL AKTIVITAS: ${profName.toUpperCase()}`);
+    const lang = normalizeLang(nextState && nextState.language);
+    const rawProfName = (nextState.routineProfiles[nextId] && nextState.routineProfiles[nextId].name) || nextId;
+    const dispProfName = formatProfileDisplayName(rawProfName, lang);
+    showDrawerToast(lang === 'en'
+      ? `ACTIVITY PROFILE: ${dispProfName.toUpperCase()}`
+      : `PROFIL AKTIVITAS: ${dispProfName.toUpperCase()}`);
   });
 }
 
@@ -622,7 +681,8 @@ dom.exportScheduleBtn.addEventListener('click', () => {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
-  showDrawerToast('JADWAL SUDAH DIDOWNLOAD');
+  const isEnExport = normalizeLang(store.getState() && store.getState().language) === 'en';
+  showDrawerToast(isEnExport ? 'SCHEDULE DOWNLOADED' : 'JADWAL SUDAH DIDOWNLOAD');
 });
 
 dom.importScheduleBtn.addEventListener('click', () => { dom.importScheduleFileInput.value = ''; dom.importScheduleFileInput.click(); });
@@ -632,18 +692,24 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
+    const curLang = normalizeLang(store.getState() && store.getState().language);
+    const curIsEn = curLang === 'en';
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
-      const result = validateAndParseBundle(parsed);
-      if (!result.ok) { showDrawerToast(`UPLOAD GAGAL: ${result.errors[0]}`); return; }
+      const result = validateAndParseBundle(parsed, curLang);
+      if (!result.ok) {
+        showDrawerToast(`${curIsEn ? 'UPLOAD FAILED' : 'UPLOAD GAGAL'}: ${result.errors[0]}`);
+        return;
+      }
 
       uiStore.resetSpanNavigation();
       firedAlarmKeys.clear();
       syncWakeLock(false);
-      store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, parsedPatch: result.statePatch, now: new Date() });
-      showDrawerToast('JADWAL DIUPLOAD & TERVALIDASI');
+      const nextState = store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, parsedPatch: result.statePatch, now: new Date() });
+      const nextIsEn = normalizeLang(nextState && nextState.language) === 'en';
+      showDrawerToast(nextIsEn ? 'SCHEDULE UPLOADED & VALIDATED' : 'JADWAL DIUPLOAD & TERVALIDASI');
     } catch (err) {
-      showDrawerToast('KESALAHAN PARSING JSON');
+      showDrawerToast(curIsEn ? 'JSON PARSING ERROR' : 'KESALAHAN PARSING JSON');
     }
   };
   reader.readAsText(file);
@@ -652,10 +718,14 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
 dom.toggleTimerAlarmBtn.addEventListener('click', () => {
   unlockAudioContext();
   const nextState = store.dispatch({ type: 'TOGGLE_TIMER_ALARM' });
-  showDrawerToast(nextState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF');
+  const isEn = normalizeLang(nextState && nextState.language) === 'en';
+  showDrawerToast(isEn
+    ? (nextState.timerAlarmEnabled ? 'TIMER ALARM: ON' : 'TIMER ALARM: OFF')
+    : (nextState.timerAlarmEnabled ? 'ALARM TIMER: AKTIF' : 'ALARM TIMER: NONAKTIF'));
 });
 
 dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const nextLock = !uiState.lockScreenSurfaceEnabled;
   uiStore.patch({ lockScreenSurfaceEnabled: nextLock });
   try { localStorage.setItem('rutinitas_lockscreen_surface', String(nextLock)); } catch (_) {}
@@ -664,28 +734,38 @@ dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
     bridge.setLockScreenSurfaceEnabled(nextLock);
   }
   dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', nextLock);
-  dom.toggleLockScreenSurfaceBtn.textContent = nextLock
-    ? 'TAMPIL DI LAYAR KUNCI · AKTIF'
-    : 'TAMPIL DI LAYAR KUNCI · NONAKTIF';
+  dom.toggleLockScreenSurfaceBtn.textContent = isEn
+    ? (nextLock ? 'SHOW ON LOCK SCREEN · ON' : 'SHOW ON LOCK SCREEN · OFF')
+    : (nextLock ? 'TAMPIL DI LAYAR KUNCI · AKTIF' : 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
   if (dom.lockScreenActivationHint) {
-    dom.lockScreenActivationHint.textContent = nextLock
-      ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
-      : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.';
+    dom.lockScreenActivationHint.textContent = isEn
+      ? (nextLock
+          ? 'Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android.'
+          : 'Inactive: stays behind the Android lock screen.')
+      : (nextLock
+          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
+          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.');
   }
-  showDrawerToast(nextLock ? 'TAMPIL DI LAYAR KUNCI AKTIF' : 'TAMPIL DI LAYAR KUNCI NONAKTIF');
+  showDrawerToast(isEn
+    ? (nextLock ? 'SHOW ON LOCK SCREEN ON' : 'SHOW ON LOCK SCREEN OFF')
+    : (nextLock ? 'TAMPIL DI LAYAR KUNCI AKTIF' : 'TAMPIL DI LAYAR KUNCI NONAKTIF'));
 });
 
 dom.openOverlaySettingsBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.openOverlaySettings === 'function') {
     bridge.openOverlaySettings();
     syncAndroidSurfacePreferences();
   } else {
-    showDrawerToast('BUKA SETELAN ANDROID · TAMPIL DI ATAS APLIKASI LAIN');
+    showDrawerToast(isEn
+      ? 'OPEN ANDROID SETTINGS · DISPLAY OVER OTHER APPS'
+      : 'BUKA SETELAN ANDROID · TAMPIL DI ATAS APLIKASI LAIN');
   }
 });
 
 dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const nextNotif = !uiState.notificationSurfaceEnabled;
   uiStore.patch({ notificationSurfaceEnabled: nextNotif });
   try { localStorage.setItem('rutinitas_notification_surface', String(nextNotif)); } catch (_) {}
@@ -694,30 +774,56 @@ dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
     bridge.setNotificationSurfaceEnabled(nextNotif);
   }
   dom.toggleNotificationSurfaceBtn.classList.toggle('selected', nextNotif);
-  dom.toggleNotificationSurfaceBtn.textContent = nextNotif
-    ? 'NOTIFIKASI RUTINITAS · AKTIF'
-    : 'NOTIFIKASI RUTINITAS · NONAKTIF';
-  showDrawerToast(nextNotif ? 'NOTIFIKASI RUTINITAS AKTIF' : 'NOTIFIKASI RUTINITAS NONAKTIF');
+  dom.toggleNotificationSurfaceBtn.textContent = isEn
+    ? (nextNotif ? 'ROUTINE NOTIFICATION · ON' : 'ROUTINE NOTIFICATION · OFF')
+    : (nextNotif ? 'NOTIFIKASI RUTINITAS · AKTIF' : 'NOTIFIKASI RUTINITAS · NONAKTIF');
+  showDrawerToast(isEn
+    ? (nextNotif ? 'ROUTINE NOTIFICATION ON' : 'ROUTINE NOTIFICATION OFF')
+    : (nextNotif ? 'NOTIFIKASI RUTINITAS AKTIF' : 'NOTIFIKASI RUTINITAS NONAKTIF'));
 });
 
 dom.openNotificationSettingsBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.openNotificationSettings === 'function') {
     bridge.openNotificationSettings();
     syncAndroidSurfacePreferences();
   } else {
-    showDrawerToast('BUKA SETELAN ANDROID · APLIKASI · NOTIFIKASI');
+    showDrawerToast(isEn
+      ? 'OPEN ANDROID SETTINGS · APPS · NOTIFICATIONS'
+      : 'BUKA SETELAN ANDROID · APLIKASI · NOTIFIKASI');
   }
 });
 
 dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.openDeviceDateTimeSettings === 'function') {
     bridge.openDeviceDateTimeSettings();
   } else {
-    showDrawerToast('BUKA SETELAN ANDROID · TANGGAL & WAKTU');
+    showDrawerToast(isEn
+      ? 'OPEN ANDROID SETTINGS · DATE & TIME'
+      : 'BUKA SETELAN ANDROID · TANGGAL & WAKTU');
   }
 });
+
+if (dom.pickLangIdBtn) {
+  dom.pickLangIdBtn.addEventListener('click', () => {
+    store.dispatch({ type: 'SET_LANGUAGE', language: 'id' });
+  });
+}
+
+if (dom.pickLangEnBtn) {
+  dom.pickLangEnBtn.addEventListener('click', () => {
+    store.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
+  });
+}
+
+if (dom.languageSelect) {
+  dom.languageSelect.addEventListener('change', () => {
+    store.dispatch({ type: 'SET_LANGUAGE', language: dom.languageSelect.value === 'en' ? 'en' : 'id' });
+  });
+}
 
 dom.themePreferenceSelect.addEventListener('change', () => {
   store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
@@ -725,6 +831,7 @@ dom.themePreferenceSelect.addEventListener('change', () => {
 
 if (dom.openTimerNotifPermissionBtn) {
   dom.openTimerNotifPermissionBtn.addEventListener('click', () => {
+    const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
     const bridge = window.RutinitasAndroid;
     if (bridge && typeof bridge.requestNotificationPermission === 'function') {
       bridge.requestNotificationPermission();
@@ -733,24 +840,26 @@ if (dom.openTimerNotifPermissionBtn) {
       bridge.openNotificationSettings();
       syncAndroidSurfacePreferences();
     } else {
-      showDrawerToast('BUKA SETELAN ANDROID · IZINKAN NOTIFIKASI');
+      showDrawerToast(isEn ? 'OPEN ANDROID SETTINGS · ALLOW NOTIFICATIONS' : 'BUKA SETELAN ANDROID · IZINKAN NOTIFIKASI');
     }
   });
 }
 
 if (dom.openExactAlarmSettingsBtn) {
   dom.openExactAlarmSettingsBtn.addEventListener('click', () => {
+    const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
     const bridge = window.RutinitasAndroid;
     if (bridge && typeof bridge.openExactAlarmSettings === 'function') {
       bridge.openExactAlarmSettings();
       syncAndroidSurfacePreferences();
     } else {
-      showDrawerToast('BUKA SETELAN ANDROID · IZINKAN ALARM TEPAT WAKTU');
+      showDrawerToast(isEn ? 'OPEN ANDROID SETTINGS · ALLOW EXACT ALARMS' : 'BUKA SETELAN ANDROID · IZINKAN ALARM TEPAT WAKTU');
     }
   });
 }
 
 dom.testTimerAlarmBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   playTimerClockChime(true);
   const bridge = window.RutinitasAndroid;
   if (bridge && typeof bridge.testTimerAlarmNotification === 'function') {
@@ -760,24 +869,29 @@ dom.testTimerAlarmBtn.addEventListener('click', () => {
   const audioWarning = (bridge && typeof bridge.getAlarmAudioWarning === 'function')
     ? String(bridge.getAlarmAudioWarning() || '').trim()
     : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
-      ? 'Volume Alarm Android masih 0.'
+      ? (isEn ? 'Android alarm volume is 0.' : 'Volume Alarm Android masih 0.')
       : '');
   if (audioWarning) {
-    showDrawerToast(`ALARM DIBUNYIKAN · ${audioWarning.toUpperCase()}`);
+    showDrawerToast(`${isEn ? 'ALARM PLAYED' : 'ALARM DIBUNYIKAN'} · ${audioWarning.toUpperCase()}`);
   } else if (bridge && typeof bridge.canPostNotifications === 'function' && !bridge.canPostNotifications()) {
-    showDrawerToast('ALARM DIBUNYIKAN · IZINKAN NOTIFIKASI UNTUK LAYAR MATI');
+    showDrawerToast(isEn
+      ? 'ALARM PLAYED · ALLOW NOTIFICATIONS FOR SCREEN OFF'
+      : 'ALARM DIBUNYIKAN · IZINKAN NOTIFIKASI UNTUK LAYAR MATI');
   } else if (bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()) {
-    showDrawerToast('ALARM DIBUNYIKAN · IZINKAN ALARM TEPAT WAKTU');
+    showDrawerToast(isEn
+      ? 'ALARM PLAYED · ALLOW EXACT ALARMS'
+      : 'ALARM DIBUNYIKAN · IZINKAN ALARM TEPAT WAKTU');
   } else {
-    showDrawerToast('ALARM DIBUNYIKAN');
+    showDrawerToast(isEn ? 'ALARM PLAYED' : 'ALARM DIBUNYIKAN');
   }
 });
 
 dom.resetTodayBtn.addEventListener('click', () => {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   firedAlarmKeys.clear();
   syncWakeLock(false);
   store.dispatch({ type: 'RESET_TODAY' });
-  showDrawerToast('PROGRES & TIMER HARI INI DIRESET');
+  showDrawerToast(isEn ? "TODAY'S PROGRESS & TIMERS RESET" : 'PROGRES & TIMER HARI INI DIRESET');
 });
 
 // [ADVANCED-SETTINGS] Pengikatan UI Pengaturan Lanjutan (lipat bawaan, validasi jam/durasi, timer aktif & reset).
@@ -793,6 +907,7 @@ function clearPrimaryAlarmDedupe(stateObj, forceRunning = false) {
 }
 
 function formatStepOverflowRejectionToast(stateObj, patch) {
+  const isEn = normalizeLang(stateObj && stateObj.language) === 'en';
   const autoSub = patch.autoSubstepDurations !== undefined ? Boolean(patch.autoSubstepDurations) : (stateObj.autoSubstepDurations !== false);
   const winAuto = patch.hifzWindowAuto !== undefined ? Boolean(patch.hifzWindowAuto) : (stateObj.hifzWindowAuto !== false);
   const m = patch.manzilMins !== undefined ? Math.max(1, Math.min(240, Math.round(Number(patch.manzilMins) || 30))) : stateObj.manzilMins;
@@ -800,6 +915,12 @@ function formatStepOverflowRejectionToast(stateObj, patch) {
   const b = patch.sabaqMins !== undefined ? Math.max(1, Math.min(240, Math.round(Number(patch.sabaqMins) || 30))) : stateObj.sabaqMins;
   const subSum = autoSub ? 90 : (m + s + b);
   const totalHifz = winAuto ? 480 : (patch.hifzWindowMins !== undefined ? Math.max(5, Math.min(480, Math.round(Number(patch.hifzWindowMins) || 90))) : stateObj.hifzWindowMins);
+  if (isEn) {
+    if (patch.hifzWindowMins !== undefined && !winAuto && subSum > totalHifz) {
+      return `REJECTED: HIFZ WINDOW (${totalHifz}M) IS LESS THAN MANZIL+SABQI+SABAQ (${subSum}M)`;
+    }
+    return `REJECTED: MANZIL+SABQI+SABAQ (${subSum}M) EXCEEDS HIFZ WINDOW (${totalHifz}M)`;
+  }
   if (patch.hifzWindowMins !== undefined && !winAuto && subSum > totalHifz) {
     return `DITOLAK: RENTANG HAFALAN (${totalHifz}M) KURANG DARI MANZIL+SABQI+SABAQ (${subSum}M)`;
   }
@@ -838,11 +959,14 @@ if (dom.inpAdvEvalStart) {
     const rawVal = String(dom.inpAdvEvalStart.value || '').trim();
     if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
     const nextState = applyAdvancedPatchAndSyncInput({ evalStartTime: rawVal }, dom.inpAdvEvalStart, 'evalStartTime', null);
-    showDrawerToast(
-      nextState.evalStartTime !== rawVal
-        ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)`
-        : `MULAI EVALUASI: ${nextState.evalStartTime}`
-    );
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? (nextState.evalStartTime !== rawVal
+          ? `EVALUATION ADJUSTED TO ${nextState.evalStartTime} (AT LEAST 15M BEFORE BEDTIME)`
+          : `EVALUATION START: ${nextState.evalStartTime}`)
+      : (nextState.evalStartTime !== rawVal
+          ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)`
+          : `MULAI EVALUASI: ${nextState.evalStartTime}`));
   });
 }
 
@@ -851,7 +975,10 @@ if (dom.inpAdvSleepStart) {
     const rawVal = String(dom.inpAdvSleepStart.value || '').trim();
     if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
     const nextState = applyAdvancedPatchAndSyncInput({ sleepStartTime: rawVal }, dom.inpAdvSleepStart, 'sleepStartTime', null);
-    showDrawerToast(`MULAI TIDUR: ${nextState.sleepStartTime}`);
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? `BEDTIME START: ${nextState.sleepStartTime}`
+      : `MULAI TIDUR: ${nextState.sleepStartTime}`);
   });
 }
 
@@ -859,7 +986,10 @@ if (dom.toggleAdvAutoSubstepsBtn) {
   dom.toggleAdvAutoSubstepsBtn.addEventListener('click', () => {
     const nextAuto = !(store.getState().autoSubstepDurations !== false);
     const nextState = applyAdvancedPatchAndSyncInput({ autoSubstepDurations: nextAuto }, null, null, null);
-    showDrawerToast(nextState.autoSubstepDurations ? 'DURASI LANGKAH FAJAR: OTOMATIS' : 'DURASI LANGKAH FAJAR: MANUAL');
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? (nextState.autoSubstepDurations ? 'FAJR STEP DURATIONS: AUTO' : 'FAJR STEP DURATIONS: MANUAL')
+      : (nextState.autoSubstepDurations ? 'DURASI LANGKAH FAJAR: OTOMATIS' : 'DURASI LANGKAH FAJAR: MANUAL'));
   });
 }
 
@@ -873,8 +1003,11 @@ if (dom.inpAdvManzilMins) {
       'manzilMins',
       null
     );
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
     if (nextState !== prevState || rawVal === prevState.manzilMins) {
-      showDrawerToast(`DURASI MANZIL SUBUH: ${nextState.manzilMins} MENIT`);
+      showDrawerToast(isEn
+        ? `FAJR MANZIL DURATION: ${nextState.manzilMins} ${nextState.manzilMins === 1 ? 'MIN' : 'MINS'}`
+        : `DURASI MANZIL SUBUH: ${nextState.manzilMins} MENIT`);
     }
   });
 }
@@ -889,8 +1022,11 @@ if (dom.inpAdvSabqiMins) {
       'sabqiMins',
       null
     );
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
     if (nextState !== prevState || rawVal === prevState.sabqiMins) {
-      showDrawerToast(`DURASI SABQI SUBUH: ${nextState.sabqiMins} MENIT`);
+      showDrawerToast(isEn
+        ? `FAJR SABQI DURATION: ${nextState.sabqiMins} ${nextState.sabqiMins === 1 ? 'MIN' : 'MINS'}`
+        : `DURASI SABQI SUBUH: ${nextState.sabqiMins} MENIT`);
     }
   });
 }
@@ -905,8 +1041,11 @@ if (dom.inpAdvSabaqMins) {
       'sabaqMins',
       null
     );
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
     if (nextState !== prevState || rawVal === prevState.sabaqMins) {
-      showDrawerToast(`DURASI SABAQ SUBUH: ${nextState.sabaqMins} MENIT`);
+      showDrawerToast(isEn
+        ? `FAJR SABAQ DURATION: ${nextState.sabaqMins} ${nextState.sabaqMins === 1 ? 'MIN' : 'MINS'}`
+        : `DURASI SABAQ SUBUH: ${nextState.sabaqMins} MENIT`);
     }
   });
 }
@@ -915,7 +1054,10 @@ if (dom.toggleAdvHifzWindowAutoBtn) {
   dom.toggleAdvHifzWindowAutoBtn.addEventListener('click', () => {
     const nextWinAuto = !(store.getState().hifzWindowAuto !== false);
     const nextState = applyAdvancedPatchAndSyncInput({ hifzWindowAuto: nextWinAuto }, null, null, null);
-    showDrawerToast(nextState.hifzWindowAuto ? 'RENTANG TOTAL HAFALAN: OTOMATIS' : 'RENTANG TOTAL HAFALAN: MANUAL');
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? (nextState.hifzWindowAuto ? 'TOTAL HIFZ WINDOW: AUTO' : 'TOTAL HIFZ WINDOW: MANUAL')
+      : (nextState.hifzWindowAuto ? 'RENTANG TOTAL HAFALAN: OTOMATIS' : 'RENTANG TOTAL HAFALAN: MANUAL'));
   });
 }
 
@@ -929,8 +1071,11 @@ if (dom.inpAdvHifzWindowMins) {
       'hifzWindowMins',
       null
     );
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
     if (nextState !== prevState || rawVal === prevState.hifzWindowMins) {
-      showDrawerToast(`RENTANG HAFALAN SUBUH: ${nextState.hifzWindowMins} MENIT`);
+      showDrawerToast(isEn
+        ? `FAJR HIFZ WINDOW: ${nextState.hifzWindowMins} ${nextState.hifzWindowMins === 1 ? 'MIN' : 'MINS'}`
+        : `RENTANG HAFALAN SUBUH: ${nextState.hifzWindowMins} MENIT`);
     }
   });
 }
@@ -943,7 +1088,10 @@ if (dom.inpAdvReadingDurMins) {
       'readingDurationMins',
       null
     );
-    showDrawerToast(`DURASI BACAAN SUBUH: ${nextState.readingDurationMins} MENIT`);
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? `FAJR READING DURATION: ${nextState.readingDurationMins} ${nextState.readingDurationMins === 1 ? 'MIN' : 'MINS'}`
+      : `DURASI BACAAN SUBUH: ${nextState.readingDurationMins} MENIT`);
   });
 }
 
@@ -952,7 +1100,10 @@ if (dom.resetAdvancedSettingsBtn) {
     clearPrimaryAlarmDedupe(store.getState(), true);
     const nextState = store.dispatch({ type: 'RESET_ADVANCED_SETTINGS', now: new Date() });
     clearPrimaryAlarmDedupe(nextState, false);
-    showDrawerToast('PENGATURAN LANJUTAN DIKEMBALIKAN KE BAWAAN');
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? 'ADVANCED SETTINGS RESTORED TO DEFAULTS'
+      : 'PENGATURAN LANJUTAN DIKEMBALIKAN KE BAWAAN');
   });
 }
 
@@ -1004,9 +1155,11 @@ document.addEventListener('visibilitychange', () => {
 
 uiStore.patch({ selectedScheduleDay: new Date().getDay() });
 applyThemePreference();
+applyLanguagePreference(store.getState());
 
 restoreFromIndexedDBIfNeeded(() => {
   applyThemePreference();
+  applyLanguagePreference(store.getState());
   const now = new Date();
   consumeAndroidFiredAlarms();
   syncTime(now);
@@ -1097,6 +1250,9 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     normalizeState,
     buildExportBundle,
     validateAndParseBundle,
+    hydrateCanonicalState,
+    t,
+    applyStaticDomTranslations,
     inferLineUnitMode,
     getMergedCoveredLineRangesForUnits,
     getMergedCoveredAyahRangesForUnits,
@@ -1282,6 +1438,7 @@ if (quranReaderDom.surahPicker) {
   quranReaderDom.close.addEventListener('click', closeQuranReader);
   quranReaderDom.root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
       if (typeof event.stopPropagation === 'function') event.stopPropagation();
       const customSelectPop = document.getElementById('customSelectPopover');
       if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
@@ -1374,12 +1531,15 @@ if (quranReaderDom.surahPicker) {
       const prevSource = store.getState().prayerSource;
       const nextSrc = selPrayerSourceEl.value === 'gps' ? 'gps' : 'manual';
       if (nextSrc !== 'gps') cancelPendingGpsRequest();
-      store.dispatch({
+      const nextState = store.dispatch({
         type: 'UPDATE_PRAYER',
         prayerSource: nextSrc,
         meta: { activeOnlySettings: true }
       });
-      showDrawerToast(`SUMBER SHALAT: ${nextSrc.toUpperCase()}`);
+      const isEn = normalizeLang(nextState && nextState.language) === 'en';
+      showDrawerToast(isEn
+        ? `PRAYER SOURCE: ${nextSrc.toUpperCase()}`
+        : `SUMBER SHALAT: ${nextSrc.toUpperCase()}`);
       if (nextSrc === 'gps' && prevSource !== 'gps' && window.RutinitasAndroid) {
         requestGpsLocation({ silent: false });
       }
@@ -1395,7 +1555,10 @@ if (quranReaderDom.surahPicker) {
         subuhOffsetMins: Number.isFinite(off) ? off : 15,
         meta: { activeOnlySettings: true }
       });
-      showDrawerToast(`JEDA SUBUH: +${nextState.subuhOffsetMins} MENIT`);
+      const isEn = normalizeLang(nextState && nextState.language) === 'en';
+      showDrawerToast(isEn
+        ? `FAJR DELAY: +${nextState.subuhOffsetMins} ${nextState.subuhOffsetMins === 1 ? 'MIN' : 'MINS'}`
+        : `JEDA SUBUH: +${nextState.subuhOffsetMins} MENIT`);
     });
   }
 

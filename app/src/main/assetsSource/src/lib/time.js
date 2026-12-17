@@ -13,8 +13,10 @@ export function minutesToHHMM(totalMins) {
   return `${h}:${m}`;
 }
 
-export function formatStepDur(mins) {
-  return `${Math.round(mins)} MENIT`;
+export function formatStepDur(mins, lang = 'id') {
+  const n = Math.round(mins);
+  if (lang === 'en') return n === 1 ? '1 MIN' : `${n} MINS`;
+  return `${n} MENIT`;
 }
 
 /**

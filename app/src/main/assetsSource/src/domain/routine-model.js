@@ -1,4 +1,5 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
+import { normalizeLang, getDayName, getPrayerLabel, formatDurationMins } from '../i18n/index.js';
 import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import {
   ANCHOR_SCHEMA,
@@ -92,12 +93,12 @@ export function blocksOverlap(aStart, aEnd, bStart, bEnd) {
   return aStart < bEnd && bStart < aEnd;
 }
 
-export function formatDaysShortLabel(days) {
-  const names = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+export function formatDaysShortLabel(days, lang = 'id') {
+  const isEn = normalizeLang(lang) === 'en';
   const sorted = Array.from(new Set((days || []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort();
-  if (sorted.length === 7) return 'Setiap hari';
-  if (sorted.length === 0) return 'Tidak ada hari';
-  return sorted.map((d) => names[d]).join(', ');
+  if (sorted.length === 7) return isEn ? 'Every day' : 'Setiap hari';
+  if (sorted.length === 0) return isEn ? 'No days' : 'Tidak ada hari';
+  return sorted.map((d) => getDayName(d, lang, 'short')).join(', ');
 }
 
 export function getAfterBlockDescendantIds(stateOrRoutines, rootId) {
@@ -122,10 +123,13 @@ export function getAfterBlockDescendantIds(stateOrRoutines, rootId) {
 }
 
 export function getAfterBlockParentInfo(state, blockId, visited = new Set()) {
+  const isEn = normalizeLang(state && state.language) === 'en';
   const builtInNames = {
-    primary_hifz: (state && state.hifzEnabled) ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
-    hv_maghrib_manzil: 'Manzil Maghrib',
-    lv_maghrib_manzil: 'Manzil Maghrib'
+    primary_hifz: isEn
+      ? ((state && state.hifzEnabled) ? "Fajr Qur'an Memorization" : "Fajr Qur'an Reading")
+      : ((state && state.hifzEnabled) ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh'),
+    hv_maghrib_manzil: isEn ? 'Maghrib Manzil' : 'Manzil Maghrib',
+    lv_maghrib_manzil: isEn ? 'Maghrib Manzil' : 'Manzil Maghrib'
   };
   if (builtInNames[blockId]) {
     return {
@@ -157,7 +161,7 @@ export function getAfterBlockParentInfo(state, blockId, visited = new Set()) {
     isCustom: true,
     parentExists: true,
     parentEnabled: Boolean(parent.enabled),
-    parentTitle: parent.title
+    parentTitle: getEffectiveRoutineDisplay(state, parent).title
   };
 }
 
@@ -204,11 +208,26 @@ export function cascadeSyncAfterBlockChildren(stateOrRoutines, parentId) {
   return { customRoutines: routines, narrowedCount, disabledCount };
 }
 
-// [FIX-A4-DEFAULT-DZUHUR-MODE] Tampilkan teks Mode Bacaan untuk aktivitas bawaan daily_dzuhur_hifz bila belum diedit pengguna,
+// [FIX-A4-DEFAULT-DZUHUR-MODE] Tampilkan teks Mode Bacaan (serta bahasa aktif) untuk aktivitas bawaan daily_dzuhur_hifz bila belum diedit pengguna,
 // tanpa mengubah data tersimpan sehingga Mode Hafalan tetap mempertahankan teks aslinya.
 export function getEffectiveRoutineDisplay(state, b) {
   if (!b) return { title: '', protocol: '' };
-  if (!state || state.hifzEnabled || b.id !== 'daily_dzuhur_hifz') {
+  const isEn = normalizeLang(state && state.language) === 'en';
+  if (b.id !== 'daily_dzuhur_hifz') {
+    return { title: b.title, protocol: b.protocol };
+  }
+  const hifzOn = Boolean(state && state.hifzEnabled);
+  if (isEn) {
+    return {
+      title: b.title === 'Dzuhur + Penguatan Hafalan Siang'
+        ? (hifzOn ? 'Dhuhr + Afternoon Hifz Review' : "Dhuhr + Afternoon Qur'an Reading")
+        : b.title,
+      protocol: b.protocol === 'Shalat Dzuhur, 15 menit cek hafalan.'
+        ? (hifzOn ? 'Dhuhr prayer, 15 minutes memorization review.' : "Dhuhr prayer, 15 minutes Qur'an reading.")
+        : b.protocol
+    };
+  }
+  if (!state || hifzOn) {
     return { title: b.title, protocol: b.protocol };
   }
   return {
@@ -218,23 +237,36 @@ export function getEffectiveRoutineDisplay(state, b) {
 }
 
 export function formatAnchorHuman(state, anchor, prayerTimes) {
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   const a = anchor || { type: 'fixed', time: '09:00' };
   if (a.type === 'prayer') {
-    const sign = a.offsetMins >= 0 ? `+${a.offsetMins} MENIT` : `${a.offsetMins} MENIT`;
-    const resolved = minutesToHHMM(toMinutes(prayerTimes[a.prayer] || '12:00') + (a.offsetMins || 0));
-    return `${String(a.prayer || 'dzuhur').toUpperCase()} ${sign} (${resolved})`;
+    const offVal = Number(a.offsetMins) || 0;
+    const durUnit = formatDurationMins(Math.abs(offVal), lang, 'upper');
+    const sign = offVal >= 0 ? `+${durUnit}` : `-${durUnit}`;
+    const resolved = minutesToHHMM(toMinutes(prayerTimes[a.prayer] || '12:00') + offVal);
+    const prayerName = isEn
+      ? getPrayerLabel(a.prayer || 'dzuhur', 'en', true)
+      : String(a.prayer || 'dzuhur').toUpperCase();
+    return `${prayerName} ${sign} (${resolved})`;
   }
   if (a.type === 'after_block') {
     // [FIX-ANCHOR-LABEL] Sesuaikan nama induk primary_hifz dengan mode program aktif (Mode Hafalan vs Mode Bacaan).
-    const names = {
-      primary_hifz: (state && state.hifzEnabled) ? 'Hafalan Subuh' : 'Bacaan Subuh',
-      hv_maghrib_manzil: 'Manzil Maghrib',
-      lv_maghrib_manzil: 'Manzil Maghrib'
-    };
+    const names = isEn
+      ? {
+          primary_hifz: (state && state.hifzEnabled) ? 'Fajr Memorization' : 'Fajr Reading',
+          hv_maghrib_manzil: 'Maghrib Manzil',
+          lv_maghrib_manzil: 'Maghrib Manzil'
+        }
+      : {
+          primary_hifz: (state && state.hifzEnabled) ? 'Hafalan Subuh' : 'Bacaan Subuh',
+          hv_maghrib_manzil: 'Manzil Maghrib',
+          lv_maghrib_manzil: 'Manzil Maghrib'
+        };
     const customParent = ((state && state.customRoutines) || []).find((r) => r.id === a.blockId);
     const targetName = names[a.blockId] || (customParent ? getEffectiveRoutineDisplay(state, customParent).title : a.blockId);
     const off = Number(a.offsetMins) || 0;
-    return `Setelah ${targetName}${off > 0 ? ` +${off}m` : ''}`;
+    return `${isEn ? 'After' : 'Setelah'} ${targetName}${off > 0 ? ` +${off}m` : ''}`;
   }
-  return `TETAP ${a.time || '09:00'}`;
+  return `${isEn ? 'FIXED' : 'TETAP'} ${a.time || '09:00'}`;
 }

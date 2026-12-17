@@ -2,6 +2,7 @@ import { QURAN_PREFS_KEY, QURAN_DEFAULT_BASMALA } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getJuzNumberForSurahAyah, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from '../data/mushaf.js';
 import { quranMushafData, getMushafPageLines, ensureQuranAssetsLoaded } from '../data/mushaf-loader.js';
 import { getStaticPageLineBounds, getStaticLineBoundaryAyah } from '../data/mushaf-line-map.js';
+import { normalizeLang } from '../i18n/index.js';
 import { store, uiState } from '../state/store.js';
 import { mergeCumRanges } from '../domain/interval-math.js';
 import { deriveActiveFrontier, resolveMushafLineRangeForPage, getSabaqHighlight, getSabaqCumRanges, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
@@ -31,6 +32,8 @@ export let quranLastRenderKey = '';
 export let quranLastFitWidth = 0;
 
 let quranPickersPopulated = false;
+
+let quranPickersPopulatedLang = null;
 
 let lastTargetPickerKey = '';
 
@@ -131,13 +134,19 @@ export function syncQuranHifzDock() {
 }
 
 export function syncQuranHifzUI() {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const isHiddenMode = Boolean(quranHifzState.enabled);
   const isBlank = quranHifzState.style === 'blank';
   const isMarkerOnly = quranHifzState.mode === 'marker_only';
 
   if (quranReaderDom.hifzToggle) {
     quranReaderDom.hifzToggle.setAttribute('aria-pressed', isHiddenMode ? 'true' : 'false');
-    quranReaderDom.hifzToggle.setAttribute('aria-label', isHiddenMode ? 'Keluar dari mode uji hafalan' : 'Mode uji hafalan');
+    quranReaderDom.hifzToggle.setAttribute(
+      'aria-label',
+      isEn
+        ? (isHiddenMode ? 'Exit memorization test mode' : 'Memorization test mode')
+        : (isHiddenMode ? 'Keluar dari mode uji hafalan' : 'Mode uji hafalan')
+    );
     quranReaderDom.hifzToggle.classList.toggle('is-active', isHiddenMode);
     const openIcon = quranReaderDom.hifzToggle.querySelector('.is-book-open');
     const closedIcon = quranReaderDom.hifzToggle.querySelector('.is-book-closed');
@@ -149,7 +158,9 @@ export function syncQuranHifzUI() {
     quranReaderDom.hifzStyle.setAttribute('aria-pressed', isBlank ? 'true' : 'false');
     quranReaderDom.hifzStyle.setAttribute(
       'aria-label',
-      isBlank ? 'Gaya sembunyi kosong (ganti ke kapsul)' : 'Gaya sembunyi kapsul (ganti ke kosong)'
+      isEn
+        ? (isBlank ? 'Blank hide style (switch to capsule)' : 'Capsule hide style (switch to blank)')
+        : (isBlank ? 'Gaya sembunyi kosong (ganti ke kapsul)' : 'Gaya sembunyi kapsul (ganti ke kosong)')
     );
     const capsuleIcon = quranReaderDom.hifzStyle.querySelector('.is-style-capsule');
     const blankIcon = quranReaderDom.hifzStyle.querySelector('.is-style-blank');
@@ -161,7 +172,9 @@ export function syncQuranHifzUI() {
     quranReaderDom.hifzMode.setAttribute('aria-pressed', isMarkerOnly ? 'true' : 'false');
     quranReaderDom.hifzMode.setAttribute(
       'aria-label',
-      isMarkerOnly ? 'Mode tampilkan nomor ayat saja (ganti ke dua kata awal)' : 'Mode tampilkan dua kata awal (ganti ke nomor ayat saja)'
+      isEn
+        ? (isMarkerOnly ? 'Ayah number only mode (switch to first two words)' : 'First two words mode (switch to ayah number only)')
+        : (isMarkerOnly ? 'Mode tampilkan nomor ayat saja (ganti ke dua kata awal)' : 'Mode tampilkan dua kata awal (ganti ke nomor ayat saja)')
     );
     quranReaderDom.hifzMode.classList.toggle('is-toggle-active', isMarkerOnly);
     const letterEl = quranReaderDom.hifzMode.querySelector('.quran-hifz-mode-letter');
@@ -339,20 +352,30 @@ export function invalidateQuranFitCache() {
   quranFitCache.clear();
 }
 
-export function ensureQuranPickersPopulated() {
-  if (quranPickersPopulated) return;
+export function ensureQuranPickersPopulated(langOverride = null) {
+  const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  const pgShort = lang === 'en' ? 'Pg.' : 'Hal.';
+  if (quranPickersPopulated && quranPickersPopulatedLang === lang) return;
   const pagePicker = quranReaderDom.pagePicker;
   const surahPicker = quranReaderDom.surahPicker;
-  if (pagePicker && pagePicker.options.length === 0) {
-    const frag = document.createDocumentFragment();
-    for (let pg = 1; pg <= 604; pg += 1) {
-      const edge = getPageEdgeAyah(pg, 'start');
-      const option = document.createElement('option');
-      option.value = String(pg);
-      option.textContent = `Hal. ${pg} · ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
-      frag.appendChild(option);
+  if (pagePicker) {
+    if (pagePicker.options.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let pg = 1; pg <= 604; pg += 1) {
+        const edge = getPageEdgeAyah(pg, 'start');
+        const option = document.createElement('option');
+        option.value = String(pg);
+        option.textContent = `${pgShort} ${pg} · ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
+        frag.appendChild(option);
+      }
+      pagePicker.appendChild(frag);
+    } else if (quranPickersPopulatedLang !== lang) {
+      const opts = pagePicker.options;
+      for (let pg = 1; pg <= 604 && pg - 1 < opts.length; pg += 1) {
+        const edge = getPageEdgeAyah(pg, 'start');
+        opts[pg - 1].textContent = `${pgShort} ${pg} · ${getSurahByNumber(edge.s).name} ${edge.s}:${edge.a}`;
+      }
     }
-    pagePicker.appendChild(frag);
   }
   if (surahPicker && surahPicker.options.length === 0) {
     const frag = document.createDocumentFragment();
@@ -368,6 +391,7 @@ export function ensureQuranPickersPopulated() {
     (!pagePicker || pagePicker.options.length > 0)
     && (!surahPicker || surahPicker.options.length > 0)
   );
+  if (quranPickersPopulated) quranPickersPopulatedLang = lang;
   if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')
       && typeof syncCustomSelectTriggers === 'function') {
     syncCustomSelectTriggers(quranReaderDom.searchModal || document);
@@ -430,6 +454,9 @@ export function getActiveLineSetForPage(pg, lines, lineRanges) {
 }
 
 export function getActiveQuranHifzTarget(now = new Date(), state = store.getState()) {
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
+  const pgShort = isEn ? 'Pg.' : 'Hal.';
   const schedule = buildDailySchedule(state, now);
   const selection = getCurrentOrNextBlock(state, now, schedule);
   const block = selection.block;
@@ -469,13 +496,15 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       const endPgTotal = getStaticPageLineBounds(sp.endPage).totalLines;
       let pagePart;
       if (sp.startPage === sp.endPage) {
+        const lineWord = isEn ? (sp.startLine === sp.endLine ? 'Line' : 'Lines') : 'Baris';
         pagePart = (sp.startLine <= startPgBounds.firstAyahLine && sp.endLine >= endPgTotal)
-          ? `Hal. ${sp.startPage}`
-          : `Hal. ${sp.startPage} (Baris ${sp.startLine}–${sp.endLine})`;
+          ? `${pgShort} ${sp.startPage}`
+          : `${pgShort} ${sp.startPage} (${lineWord} ${sp.startLine}–${sp.endLine})`;
       } else {
-        const p1Tail = sp.startLine > startPgBounds.firstAyahLine ? ` B.${sp.startLine}` : '';
-        const p2Tail = sp.endLine < endPgTotal ? ` B.${sp.endLine}` : '';
-        pagePart = `Hal. ${sp.startPage}${p1Tail}–${sp.endPage}${p2Tail}`;
+        const lnAbr = isEn ? 'L.' : 'B.';
+        const p1Tail = sp.startLine > startPgBounds.firstAyahLine ? ` ${lnAbr}${sp.startLine}` : '';
+        const p2Tail = sp.endLine < endPgTotal ? ` ${lnAbr}${sp.endLine}` : '';
+        pagePart = `${pgShort} ${sp.startPage}${p1Tail}–${sp.endPage}${p2Tail}`;
       }
       spans.push({
         page: sp.startPage,
@@ -495,7 +524,7 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       const ayText = sRef.s === eRef.s
         ? (sRef.a === eRef.a ? `${sName} ${sRef.s}:${sRef.a}` : `${sName} ${sRef.s}:${sRef.a}–${eRef.a}`)
         : `${sName} ${sRef.s}:${sRef.a} → ${eName} ${eRef.s}:${eRef.a}`;
-      const pgText = sPage === ePage ? `Hal. ${sPage}` : `Hal. ${sPage}–${ePage}`;
+      const pgText = sPage === ePage ? `${pgShort} ${sPage}` : `${pgShort} ${sPage}–${ePage}`;
       spans.push({
         page: sPage,
         ref: { surah: sRef.s, ayah: sRef.a },
@@ -513,7 +542,7 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
           page: sPage,
           ref: { surah: sRef.s, ayah: sRef.a },
           startCum: r.startCum,
-          label: `Hal. ${sPage} · ${sName} ${sRef.s}:${sRef.a}`
+          label: `${pgShort} ${sPage} · ${sName} ${sRef.s}:${sRef.a}`
         });
       });
     }
@@ -587,16 +616,24 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
     const hasMaghrib = Boolean(hifzCtx.maghribPart);
     const candidates = [];
     if (hifzCtx.steps && hifzCtx.steps[0]) {
-      candidates.push({ key: 'manzil', badge: hasMaghrib ? 'Manzil Subuh' : 'Manzil', obj: hifzCtx.steps[0] });
+      candidates.push({
+        key: 'manzil',
+        badge: hasMaghrib ? (isEn ? 'Fajr Manzil' : 'Manzil Subuh') : 'Manzil',
+        obj: hifzCtx.steps[0]
+      });
     }
     if (hifzCtx.maghribPart) {
-      candidates.push({ key: 'manzil_maghrib', badge: 'Manzil Maghrib', obj: hifzCtx.maghribPart });
+      candidates.push({
+        key: 'manzil_maghrib',
+        badge: isEn ? 'Maghrib Manzil' : 'Manzil Maghrib',
+        obj: hifzCtx.maghribPart
+      });
     }
     if (hifzCtx.steps && hifzCtx.steps[1]) {
       candidates.push({ key: 'sabqi', badge: 'Sabqi', obj: hifzCtx.steps[1] });
     }
     if (hifzCtx.steps && hifzCtx.steps.length >= 3 && hifzCtx.steps[2]) {
-      const isAudit = String(hifzCtx.steps[2].label || '').includes('AUDIT');
+      const isAudit = Boolean(hifzCtx.steps[2].isSundayAudit);
       if (!isAudit) {
         candidates.push({ key: 'sabaq', badge: 'Sabaq', obj: hifzCtx.steps[2] });
       }
@@ -625,17 +662,21 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
     return result;
   };
 
+  const readBadge = isEn ? 'Reading Target' : 'Target Bacaan';
+  const magManzilBadge = isEn ? 'Maghrib Manzil' : 'Manzil Maghrib';
+  const auditSabqiBadge = isEn ? 'Sabqi Audit' : 'Audit Sabqi';
+
   if (!state || !state.hifzEnabled) {
     const sabaqNorm = deriveActiveFrontier(state);
     const sabaqHl = getSabaqHighlight(sabaqNorm);
     const sabaqCum = getSabaqCumRanges(sabaqNorm);
-    const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, 'Target Bacaan', 'reading');
+    const resRead = buildTarget({ cumRanges: sabaqCum, lineRanges: sabaqHl.lineRanges, ayahCumRanges: sabaqHl.ayahCumRanges }, readBadge, 'reading');
     if (resRead) {
       resRead.blockId = block ? block.id : '';
       resRead.status = selection.status;
       return resRead;
     }
-    const approxPg = Math.max(1, Math.min(604, Number(describeCurrentSabaqUnit(sabaqNorm).approxPage) || 1));
+    const approxPg = Math.max(1, Math.min(604, Number(describeCurrentSabaqUnit(sabaqNorm, lang).approxPage) || 1));
     return {
       ranges: [],
       lineRanges: [],
@@ -644,7 +685,7 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       otherSpans: [],
       targetPage: approxPg,
       firstRef: getPageEdgeAyah(approxPg, 'start'),
-      badge: 'Target Bacaan',
+      badge: readBadge,
       sourceKey: 'reading',
       blockId: block ? block.id : '',
       status: selection.status
@@ -656,17 +697,18 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1)
       : (uiState.previewSubStep % activeHifz.totalSteps);
     const stepObj = activeHifz.steps[idx];
-    const isAuditStep = idx === 2 && String((stepObj && stepObj.label) || '').includes('AUDIT');
+    const isAuditStep = Boolean(idx === 2 && stepObj && stepObj.isSundayAudit);
     const names = [
       'Manzil',
       'Sabqi',
-      isAuditStep ? 'Audit Sabqi' : 'Sabaq'
+      isAuditStep ? auditSabqiBadge : 'Sabaq'
     ];
     const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
-    const res = buildTarget(stepObj, names[idx] || 'Hafalan', keys[idx] || 'manzil');
+    const fallbackName = isEn ? 'Hifz' : 'Hafalan';
+    const res = buildTarget(stepObj, names[idx] || fallbackName, keys[idx] || 'manzil');
     if (res) return attachOtherTodayTargets(res, activeHifz);
     const sabaqNorm = deriveActiveFrontier(state);
-    const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm).approxPage : sabaqNorm.currentPage;
+    const fbPage = idx === 2 ? describeCurrentSabaqUnit(sabaqNorm, lang).approxPage : sabaqNorm.currentPage;
     const clampedFb = Math.max(1, Math.min(604, Number(fbPage) || 1));
     // [FIX-READER-SABAQ-DONE-BADGE] Bedakan Langkah 3 yang sudah tuntas ('Sabaq (selesai)') dari Manzil/Sabqi yang kosong.
     return attachOtherTodayTargets({
@@ -678,14 +720,14 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       targetPage: clampedFb,
       firstRef: getPageEdgeAyah(clampedFb, 'start'),
       badge: (idx === 2 && !isAuditStep && (sabaqNorm.sabaqCompleted || sabaqNorm.targetCompleted))
-        ? `${names[idx]} (selesai)`
-        : `${names[idx] || 'Hafalan'} (kosong)`,
+        ? `${names[idx]} (${isEn ? 'completed' : 'selesai'})`
+        : `${names[idx] || fallbackName} (${isEn ? 'empty' : 'kosong'})`,
       sourceKey: keys[idx] || 'manzil'
     }, activeHifz);
   }
 
   if (block && (block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil') && activeHifz.maghribPart) {
-    const res = buildTarget(activeHifz.maghribPart, 'Manzil Maghrib', 'manzil_maghrib');
+    const res = buildTarget(activeHifz.maghribPart, magManzilBadge, 'manzil_maghrib');
     if (res) return attachOtherTodayTargets(res, activeHifz);
   }
 
@@ -727,8 +769,8 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
       }
     }
     if (!state.sabaqFrozen && activeHifz.steps.length >= 3) {
-      const isAudit = String(activeHifz.steps[2].label || '').includes('AUDIT');
-      const resSabaq = buildTarget(activeHifz.steps[2], isAudit ? 'Audit Sabqi' : 'Sabaq', isAudit ? 'audit_sabqi' : 'sabaq');
+      const isAudit = Boolean(activeHifz.steps[2].isSundayAudit);
+      const resSabaq = buildTarget(activeHifz.steps[2], isAudit ? auditSabqiBadge : 'Sabaq', isAudit ? 'audit_sabqi' : 'sabaq');
       if (resSabaq) return attachOtherTodayTargets(resSabaq, activeHifz);
     }
     const resSabqi = buildTarget(activeHifz.steps[1], 'Sabqi', 'sabqi');
@@ -739,13 +781,13 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
 
   if (block && block.id === 'presleep_gate' && isActiveNow) {
     const curGateSabaq = deriveActiveFrontier(state);
-    const curGateDesc = describeCurrentSabaqUnit(curGateSabaq);
+    const curGateDesc = describeCurrentSabaqUnit(curGateSabaq, lang);
     const sunAuditGate = now.getDay() === 0 && !curGateSabaq.sundayNewSabaq;
     const mGateStatus = getDailyManzilStatus(state, now);
     const sGateStatus = getDailySabqiStatus(state);
     const sabaqStoppedAtGate = Boolean(mGateStatus.manzilNotPassed || sGateStatus.sabqiNotPassed || state.sabaqFrozen);
     if (!sabaqStoppedAtGate && !curGateDesc.isCompleted && schedule.hifz.steps.length >= 3) {
-      const gateBadge = sunAuditGate ? 'Audit Sabqi' : 'Sabaq';
+      const gateBadge = sunAuditGate ? auditSabqiBadge : 'Sabaq';
       const gateKey = sunAuditGate ? 'audit_sabqi' : 'sabaq';
       const resGate = buildTarget(schedule.hifz.steps[2], gateBadge, gateKey);
       if (resGate) return attachOtherTodayTargets(resGate, schedule.hifz);
@@ -762,14 +804,14 @@ export function getActiveQuranHifzTarget(now = new Date(), state = store.getStat
   const completed = new Set(state.completedBlocksToday || []);
   if (!completed.has('primary_hifz')) {
     const idx = Math.min(state.primarySubStep, schedule.hifz.totalSteps - 1);
-    const isAuditStep = idx === 2 && String((schedule.hifz.steps[idx] && schedule.hifz.steps[idx].label) || '').includes('AUDIT');
-    const names = ['Manzil', 'Sabqi', isAuditStep ? 'Audit Sabqi' : 'Sabaq'];
+    const isAuditStep = Boolean(idx === 2 && schedule.hifz.steps[idx] && schedule.hifz.steps[idx].isSundayAudit);
+    const names = ['Manzil', 'Sabqi', isAuditStep ? auditSabqiBadge : 'Sabaq'];
     const keys = ['manzil', 'sabqi', isAuditStep ? 'audit_sabqi' : 'sabaq'];
-    const res = buildTarget(schedule.hifz.steps[idx], names[idx] || 'Hafalan', keys[idx] || 'manzil');
+    const res = buildTarget(schedule.hifz.steps[idx], names[idx] || (isEn ? 'Hifz' : 'Hafalan'), keys[idx] || 'manzil');
     if (res) return attachOtherTodayTargets(res, schedule.hifz);
   }
   if (schedule.hifz.maghribPart && !completed.has('lv_maghrib_manzil') && !completed.has('hv_maghrib_manzil')) {
-    const resMag = buildTarget(schedule.hifz.maghribPart, 'Manzil Maghrib', 'manzil_maghrib');
+    const resMag = buildTarget(schedule.hifz.maghribPart, magManzilBadge, 'manzil_maghrib');
     if (resMag) return attachOtherTodayTargets(resMag, schedule.hifz);
   }
   const resSabqi = buildTarget(schedule.hifz.steps[1], 'Sabqi', 'sabqi');
@@ -845,13 +887,15 @@ export function isRefInTargetHighlight(surahNum, ayahNum, page, hl) {
 export function syncQuranTargetPicker(isHighlighted = false) {
   const sel = quranReaderDom.targetPicker;
   if (!sel) return;
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const isEn = lang === 'en';
   const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
   const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
   const badge = (quranActiveHighlight && quranActiveHighlight.badge) ? quranActiveHighlight.badge : 'Target';
   const hasAnyOption = spans.length > 0 || otherSpans.length > 0;
   const spansKey = spans.map((sp) => sp.label).join('\x00');
   const otherKey = otherSpans.map((sp) => `${sp.badge}\x01${sp.label}`).join('\x00');
-  const nextPickerKey = `${badge}\x02${spansKey}\x02${otherKey}`;
+  const nextPickerKey = `${lang}\x02${badge}\x02${spansKey}\x02${otherKey}`;
 
   if (nextPickerKey !== lastTargetPickerKey || sel.options.length === 0) {
     lastTargetPickerKey = nextPickerKey;
@@ -861,17 +905,17 @@ export function syncQuranTargetPicker(isHighlighted = false) {
     if (placeholder.dataset) placeholder.dataset.placeholder = '1';
     else placeholder.setAttribute('data-placeholder', '1');
     if (!hasAnyOption) {
-      placeholder.textContent = 'Belum ada rentang target aktif';
+      placeholder.textContent = isEn ? 'No active target range yet' : 'Belum ada rentang target aktif';
       sel.appendChild(placeholder);
       sel.value = '';
       sel.disabled = true;
     } else {
       if (spans.length > 0) {
-        placeholder.textContent = spans.length > 1
-          ? `Loncat kepada target · ${badge} (${spans.length} bagian)`
-          : `Loncat kepada target · ${badge}`;
+        placeholder.textContent = isEn
+          ? (spans.length > 1 ? `Jump to target · ${badge} (${spans.length} parts)` : `Jump to target · ${badge}`)
+          : (spans.length > 1 ? `Loncat kepada target · ${badge} (${spans.length} bagian)` : `Loncat kepada target · ${badge}`);
       } else {
-        placeholder.textContent = 'Loncat kepada target hari ini';
+        placeholder.textContent = isEn ? "Jump to today's target" : 'Loncat kepada target hari ini';
       }
       sel.appendChild(placeholder);
       spans.forEach((sp, idx) => {
@@ -880,7 +924,7 @@ export function syncQuranTargetPicker(isHighlighted = false) {
         if (opt.dataset) opt.dataset.targetKind = 'active';
         else opt.setAttribute('data-target-kind', 'active');
         opt.textContent = otherSpans.length > 0
-          ? `${badge} (Disorot) · ${sp.label}`
+          ? `${badge} (${isEn ? 'Highlighted' : 'Disorot'}) · ${sp.label}`
           : sp.label;
         sel.appendChild(opt);
       });
@@ -889,7 +933,7 @@ export function syncQuranTargetPicker(isHighlighted = false) {
         opt.value = `other_${idx}`;
         if (opt.dataset) opt.dataset.targetKind = 'other';
         else opt.setAttribute('data-target-kind', 'other');
-        opt.textContent = `${sp.badge} (Tidak disorot) · ${sp.label}`;
+        opt.textContent = `${sp.badge} (${isEn ? 'Not highlighted' : 'Tidak disorot'}) · ${sp.label}`;
         sel.appendChild(opt);
       });
       sel.value = '';
@@ -908,6 +952,8 @@ export function syncQuranTargetPicker(isHighlighted = false) {
 }
 
 export function setQuranCurrentRef(ref, persist = true) {
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const isEn = lang === 'en';
   const surahNum = Math.max(1, Math.min(114, Number(ref.surah) || 1));
   const surah = SURAHS_114[surahNum - 1];
   const ayahNum = Math.max(1, Math.min(surah.ayahs, Number(ref.ayah) || 1));
@@ -929,11 +975,13 @@ export function setQuranCurrentRef(ref, persist = true) {
     saveQuranPrefs();
   }
   // [PAGE-SIDE] Konvensi mushaf Madinah (RTL): halaman ganjil berada di sisi Kanan, halaman genap di sisi Kiri.
-  const pageSide = page % 2 === 1 ? 'Kanan' : 'Kiri';
+  const pageSide = isEn ? (page % 2 === 1 ? 'Right' : 'Left') : (page % 2 === 1 ? 'Kanan' : 'Kiri');
   const juz = getJuzNumberForSurahAyah(surahNum, ayahNum);
-  const activeBadge = quranActiveHighlight && quranActiveHighlight.badge ? `Aktif: ${quranActiveHighlight.badge}` : '';
+  const activeBadge = quranActiveHighlight && quranActiveHighlight.badge
+    ? `${isEn ? 'Active' : 'Aktif'}: ${quranActiveHighlight.badge}`
+    : '';
   if (quranReaderDom.headerPrimary) {
-    quranReaderDom.headerPrimary.textContent = `Hal. ${page} · ${surah.name} ${surahNum}:${ayahNum}`;
+    quranReaderDom.headerPrimary.textContent = `${isEn ? 'Pg.' : 'Hal.'} ${page} · ${surah.name} ${surahNum}:${ayahNum}`;
   }
   quranReaderDom.location.textContent = activeBadge
     ? `Juz ${juz} · ${pageSide} · ${activeBadge}`
@@ -1191,6 +1239,7 @@ export function closeQuranSearchOverlay() {
 }
 
 function renderMushafLinesInto(containerEl, pg, lines, interactive = true) {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   while (containerEl.firstChild) containerEl.removeChild(containerEl.firstChild);
 
   const sortedLines = lines.slice().sort((a, b) => Number(a.n) - Number(b.n));
@@ -1221,7 +1270,9 @@ function renderMushafLinesInto(containerEl, pg, lines, interactive = true) {
         surahName.textContent = `${surahNum}. ${surah.name}`;
         const surahMeta = document.createElement('div');
         surahMeta.className = 'quran-surah-heading-meta';
-        surahMeta.textContent = `${surah.ayahs} ayat`;
+        surahMeta.textContent = isEn
+          ? `${surah.ayahs} ${surah.ayahs === 1 ? 'ayah' : 'ayahs'}`
+          : `${surah.ayahs} ayat`;
         surahHeading.appendChild(surahName);
         surahHeading.appendChild(surahMeta);
         lineEl.appendChild(surahHeading);
@@ -1265,7 +1316,12 @@ function renderMushafLinesInto(containerEl, pg, lines, interactive = true) {
         marker.textContent = wordText;
         if (interactive) {
           marker.disabled = !quranHifzState.enabled;
-          marker.setAttribute('aria-label', `Buka hafalan sampai Surah ${surahNum} ayat ${ayahNum}`);
+          marker.setAttribute(
+            'aria-label',
+            isEn
+              ? `Reveal up to Surah ${surahNum} ayah ${ayahNum}`
+              : `Buka hafalan sampai Surah ${surahNum} ayat ${ayahNum}`
+          );
           marker.addEventListener('click', () => {
             if (!quranHifzState.enabled) return;
             revealUpToQuranHifzMarker(surahNum, ayahNum);
@@ -1359,9 +1415,10 @@ export function renderQuranPage(page, focusRef = null) {
   quranReaderDom.message.classList.add('hidden');
   renderMushafLinesInto(quranReaderDom.ayahList, pg, lines, true);
 
+  const langKey = normalizeLang(store.getState() && store.getState().language);
   const fKey = focusRef ? `${Number(focusRef.surah || focusRef.s) || 0}:${Number(focusRef.ayah || focusRef.a) || 0}` : '';
   const bKey = (quranActiveHighlight && quranActiveHighlight.badge) || '';
-  quranLastRenderKey = `${pg}|${fKey}|${bKey}|${JSON.stringify((quranActiveHighlight && quranActiveHighlight.lineRanges) || [])}|${JSON.stringify((quranActiveHighlight && quranActiveHighlight.ayahCumRanges) || [])}`;
+  quranLastRenderKey = `${langKey}|${pg}|${fKey}|${bKey}|${JSON.stringify((quranActiveHighlight && quranActiveHighlight.lineRanges) || [])}|${JSON.stringify((quranActiveHighlight && quranActiveHighlight.ayahCumRanges) || [])}`;
   const scrollW = quranReaderDom.scroll ? Number(quranReaderDom.scroll.clientWidth) || 0 : 0;
   if (scrollW > 0) {
     fitQuranMushafLines();
@@ -1475,10 +1532,12 @@ export async function openQuranReader(opts = {}) {
     };
   };
 
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const isEn = lang === 'en';
   const initialDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === nextTargetKey));
   const fKey = initialDest.focusRef ? `${initialDest.focusRef.surah}:${initialDest.focusRef.ayah}` : '';
   const bKey = quranActiveHighlight.badge || '';
-  const nextRenderKey = `${initialDest.openPage}|${fKey}|${bKey}|${JSON.stringify(quranActiveHighlight.lineRanges || [])}|${JSON.stringify(quranActiveHighlight.ayahCumRanges || [])}`;
+  const nextRenderKey = `${lang}|${initialDest.openPage}|${fKey}|${bKey}|${JSON.stringify(quranActiveHighlight.lineRanges || [])}|${JSON.stringify(quranActiveHighlight.ayahCumRanges || [])}`;
 
   quranReaderDom.root.classList.remove('hidden');
   quranReaderDom.root.setAttribute('aria-hidden', 'false');
@@ -1515,6 +1574,9 @@ export async function openQuranReader(opts = {}) {
   }
 
   quranLastRenderKey = '';
+  if (quranReaderDom.location) {
+    quranReaderDom.location.textContent = isEn ? 'Preparing offline mushaf…' : 'Menyiapkan mushaf offline…';
+  }
   setQuranLoadProgressVisible(true);
   quranReaderDom.message.className = 'quran-load-message hidden';
   quranReaderDom.message.textContent = '';
@@ -1526,7 +1588,7 @@ export async function openQuranReader(opts = {}) {
         if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
       }).catch(() => {});
     }
-    await ensureQuranAssetsLoaded();
+    await ensureQuranAssetsLoaded(lang);
     setQuranLoadProgressVisible(false);
     quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
     const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
@@ -1537,15 +1599,16 @@ export async function openQuranReader(opts = {}) {
       renderQuranPage(loadedDest.openPage, loadedDest.focusRef);
     }
   } catch (error) {
+    const errIsEn = normalizeLang(store.getState() && store.getState().language) === 'en';
     setQuranLoadProgressVisible(false);
     quranLastRenderKey = '';
     quranReaderDom.message.className = 'quran-load-message is-error';
     quranReaderDom.message.textContent = error && error.message
-      ? error.message : 'Mushaf offline belum dapat dibuka.';
+      ? error.message : (errIsEn ? 'Offline mushaf could not be opened.' : 'Mushaf offline belum dapat dibuka.');
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'quran-retry-btn';
-    retry.textContent = 'Coba lagi';
+    retry.textContent = errIsEn ? 'Try again' : 'Coba lagi';
     retry.addEventListener('click', () => openQuranReader(opts));
     quranReaderDom.message.appendChild(document.createElement('br'));
     quranReaderDom.message.appendChild(retry);
@@ -1860,14 +1923,19 @@ export function parseQuranPageJump(rawValue) {
 }
 
 export function jumpToQuranPage() {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const raw = quranReaderDom.pageJumpInput ? quranReaderDom.pageJumpInput.value : '';
   const pg = parseQuranPageJump(raw);
   if (pg === null) {
-    showQuranSearchFeedback('Isi nomor halaman antara 1 sampai 604.');
+    showQuranSearchFeedback(isEn
+      ? 'Enter a page number between 1 and 604.'
+      : 'Isi nomor halaman antara 1 sampai 604.');
     return;
   }
   if (pg < 1 || pg > 604) {
-    showQuranSearchFeedback('Nomor halaman harus di antara 1 sampai 604.');
+    showQuranSearchFeedback(isEn
+      ? 'Page number must be between 1 and 604.'
+      : 'Nomor halaman harus di antara 1 sampai 604.');
     return;
   }
   renderQuranPage(pg, null);
@@ -1886,15 +1954,20 @@ export function parseQuranJumpReference(rawValue, selectedSurah = quranCurrentRe
 }
 
 export function jumpToQuranReference() {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const reference = parseQuranJumpReference(quranReaderDom.jumpInput.value);
   if (!reference) {
-    showQuranSearchFeedback('Isi nomor ayat atau surah dan ayat (contoh: 15 atau 19,1).');
+    showQuranSearchFeedback(isEn
+      ? 'Enter an ayah number or surah and ayah (e.g., 15 or 19,1).'
+      : 'Isi nomor ayat atau surah dan ayat (contoh: 15 atau 19,1).');
     return;
   }
   const surahNum = reference.surah;
   const ayahNum = reference.ayah;
   if (surahNum < 1 || surahNum > 114 || ayahNum < 1 || ayahNum > SURAHS_114[surahNum - 1].ayahs) {
-    showQuranSearchFeedback('Nomor surah atau ayat tidak tersedia.');
+    showQuranSearchFeedback(isEn
+      ? 'Surah or ayah number is not available.'
+      : 'Nomor surah atau ayat tidak tersedia.');
     return;
   }
   const targetPg = estimatePageForSurahAyah(surahNum, ayahNum);

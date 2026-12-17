@@ -1,3 +1,4 @@
+import { normalizeLang } from '../i18n/index.js';
 import { store } from '../state/store.js';
 import { dom } from '../ui/dom-refs.js';
 
@@ -33,10 +34,11 @@ export function clearActiveGpsHandles() {
 export function cancelPendingGpsRequest() {
   activeGpsRequestId += 1;
   clearActiveGpsHandles();
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   if (dom.detectGpsBtn) {
     dom.detectGpsBtn.disabled = false;
     dom.detectGpsBtn.removeAttribute('aria-busy');
-    dom.detectGpsBtn.textContent = 'DETEKSI GPS';
+    dom.detectGpsBtn.textContent = isEn ? 'DETECT GPS' : 'DETEKSI GPS';
   }
 }
 
@@ -53,12 +55,17 @@ export function applyGpsCoordinates(lat, lon, label, hasFix) {
 }
 
 export function requestGpsLocation({ silent = false } = {}) {
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   if (!navigator.geolocation) {
-    if (!silent) notifyGpsToast('GPS TIDAK DIDUKUNG PERANGKAT INI');
+    if (!silent) notifyGpsToast(isEn ? 'GPS NOT SUPPORTED ON THIS DEVICE' : 'GPS TIDAK DIDUKUNG PERANGKAT INI');
     return;
   }
   if (!window.isSecureContext) {
-    if (!silent) notifyGpsToast('DIBLOKIR FILE LOKAL · GUNAKAN HTTPS/LOCALHOST ATAU INPUT LINTANG/BUJUR');
+    if (!silent) {
+      notifyGpsToast(isEn
+        ? 'BLOCKED ON LOCAL FILE · USE HTTPS/LOCALHOST OR ENTER LATITUDE/LONGITUDE'
+        : 'DIBLOKIR FILE LOKAL · GUNAKAN HTTPS/LOCALHOST ATAU INPUT LINTANG/BUJUR');
+    }
     return;
   }
   if (dom.detectGpsBtn && dom.detectGpsBtn.disabled) return;
@@ -67,7 +74,7 @@ export function requestGpsLocation({ silent = false } = {}) {
   if (!silent && dom.detectGpsBtn) {
     dom.detectGpsBtn.disabled = true;
     dom.detectGpsBtn.setAttribute('aria-busy', 'true');
-    dom.detectGpsBtn.textContent = 'MENCARI...';
+    dom.detectGpsBtn.textContent = isEn ? 'SEARCHING...' : 'MENCARI...';
   }
   let settled = false;
   let bestFallbackPos = null;
@@ -75,9 +82,10 @@ export function requestGpsLocation({ silent = false } = {}) {
     if (reqId !== activeGpsRequestId) return;
     clearActiveGpsHandles();
     if (!silent && dom.detectGpsBtn) {
+      const curEn = normalizeLang(store.getState() && store.getState().language) === 'en';
       dom.detectGpsBtn.disabled = false;
       dom.detectGpsBtn.removeAttribute('aria-busy');
-      dom.detectGpsBtn.textContent = 'DETEKSI GPS';
+      dom.detectGpsBtn.textContent = curEn ? 'DETECT GPS' : 'DETEKSI GPS';
     }
   };
   const onError = (err) => {
@@ -89,10 +97,11 @@ export function requestGpsLocation({ silent = false } = {}) {
     settled = true;
     finishGpsSearch();
     if (silent) return;
-    if (err && err.code === 1) notifyGpsToast('IZIN GPS DITOLAK · BUKA IZIN LOKASI');
-    else if (err && err.code === 2) notifyGpsToast('LOKASI TIDAK TERSEDIA · NYALAKAN LOKASI PERANGKAT');
-    else if (err && err.code === 3) notifyGpsToast('PENCARIAN HABIS WAKTU · COBA LAGI ATAU ISI KOORDINAT');
-    else notifyGpsToast('GPS GAGAL · COBA LAGI ATAU ISI KOORDINAT MANUAL');
+    const curEn = normalizeLang(store.getState() && store.getState().language) === 'en';
+    if (err && err.code === 1) notifyGpsToast(curEn ? 'GPS PERMISSION DENIED · ENABLE LOCATION ACCESS' : 'IZIN GPS DITOLAK · BUKA IZIN LOKASI');
+    else if (err && err.code === 2) notifyGpsToast(curEn ? 'LOCATION UNAVAILABLE · TURN ON DEVICE LOCATION' : 'LOKASI TIDAK TERSEDIA · NYALAKAN LOKASI PERANGKAT');
+    else if (err && err.code === 3) notifyGpsToast(curEn ? 'GPS TIMED OUT · TRY AGAIN OR ENTER COORDINATES' : 'PENCARIAN HABIS WAKTU · COBA LAGI ATAU ISI KOORDINAT');
+    else notifyGpsToast(curEn ? 'GPS FAILED · TRY AGAIN OR ENTER COORDINATES MANUALLY' : 'GPS GAGAL · COBA LAGI ATAU ISI KOORDINAT MANUAL');
   };
   function commitPos(pos) {
     if (reqId !== activeGpsRequestId || settled) return;
@@ -110,7 +119,10 @@ export function requestGpsLocation({ silent = false } = {}) {
     const state = store.getState();
     if (silent && (!state || state.prayerSource !== 'gps' || !state.gpsLocation || state.gpsLocation.hasFix !== true)) return;
     applyGpsCoordinates(lat, lon, 'GPS Perangkat', true);
-    if (!silent) notifyGpsToast('KOORDINAT GPS TERKUNCI');
+    if (!silent) {
+      const curEn = normalizeLang(store.getState() && store.getState().language) === 'en';
+      notifyGpsToast(curEn ? 'GPS COORDINATES LOCKED' : 'KOORDINAT GPS TERKUNCI');
+    }
   }
   const onWatchSuccess = (pos) => {
     if (reqId !== activeGpsRequestId || settled) return;

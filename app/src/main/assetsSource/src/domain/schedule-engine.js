@@ -1,4 +1,5 @@
 import { toMinutes, minutesToHHMM, getLocalDateString } from '../lib/time.js';
+import { normalizeLang } from '../i18n/index.js';
 import {
   PRIMARY_HIFZ_WINDOW_KEY,
   DEFAULT_EVAL_START_TIME,
@@ -37,13 +38,16 @@ export function getDayBounds(state) {
     evalStartMins = sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS;
   }
 
+  const isEn = normalizeLang(ref.language) === 'en';
   const evalStartTime = minutesToHHMM(evalStartMins);
   const sleepStartTime = minutesToHHMM(sleepStartMins);
   const isHifzActive = Boolean(ref.hifzEnabled);
   const gateWindowMins = Math.max(MIN_EVAL_SLEEP_GAP_MINS, sleepStartMins - evalStartMins);
   const dayCeilingMins = isHifzActive ? evalStartMins : sleepStartMins;
   const dayCeilingClockLabel = isHifzActive ? evalStartTime : sleepStartTime;
-  const dayCeilingLabel = isHifzActive ? `Evaluasi ${evalStartTime}` : `Waktu Tidur ${sleepStartTime}`;
+  const dayCeilingLabel = isHifzActive
+    ? `${isEn ? 'Evaluation' : 'Evaluasi'} ${evalStartTime}`
+    : `${isEn ? 'Bedtime' : 'Waktu Tidur'} ${sleepStartTime}`;
 
   return {
     evalStartTime,
@@ -137,6 +141,7 @@ const dailyScheduleCache = [];
 
 function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
   const refState = state || {};
+  const isEn = normalizeLang(refState.language) === 'en';
   // [PURE-DOMAIN-DATE] Schedule evaluation depends strictly on (state, dateObj) without implicit wall-clock reads.
   const isLiveSchedule = !isPreview;
   const sameCompletedDate = !isPreview && getLocalDateString(dateObj) === refState.completedDate;
@@ -180,10 +185,16 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     isFlexible: true,
     startGated: true,
     conflictPolicy: 'strict',
-    title: isHifzActive ? 'Hafalan Al-Quran Subuh' : 'Bacaan Al-Quran Subuh',
+    title: isHifzActive
+      ? (isEn ? "Fajr Qur'an Memorization" : 'Hafalan Al-Quran Subuh')
+      : (isEn ? "Fajr Qur'an Reading" : 'Bacaan Al-Quran Subuh'),
     protocol: isHifzActive
-      ? `Selesaikan Manzil, Sabqi & Sabaq secara berurutan (${dawnDurMins} menit). Tanpa distraksi ponsel sebelum tuntas.`
-      : 'Baca target Al-Qur\'an hari ini dengan tartil dan fokus.',
+      ? (isEn
+          ? `Complete Manzil, Sabqi & Sabaq in order (${dawnDurMins} minutes). Keep phone distractions away until finished.`
+          : `Selesaikan Manzil, Sabqi & Sabaq secara berurutan (${dawnDurMins} menit). Tanpa distraksi ponsel sebelum tuntas.`)
+      : (isEn
+          ? "Read today's Qur'an target calmly with focus."
+          : 'Baca target Al-Qur\'an hari ini dengan tartil dan fokus.'),
     hifzTarget: isHifzActive ? null : hifz.targetShort,
     hifzTargetStart: isHifzActive ? null : (hifz.targetStart || null),
     hifzTargetStartSub: isHifzActive ? null : (hifz.targetStartSub || null),
@@ -222,8 +233,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       isFlexible: true,
       startGated: true,
       conflictPolicy: 'shift',
-      title: `Manzil Maghrib · ${hifz.maghribPart.label}`,
-      protocol: hifz.maghribPart.partialCue ? `Manzil Maghrib · ${hifz.maghribPart.partialCue}` : '',
+      title: `${isEn ? 'Maghrib Manzil' : 'Manzil Maghrib'} · ${hifz.maghribPart.label}`,
+      protocol: hifz.maghribPart.partialCue ? `${isEn ? 'Maghrib Manzil' : 'Manzil Maghrib'} · ${hifz.maghribPart.partialCue}` : '',
       hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
       hifzTargetStart: hifz.maghribPart.startText || null,
       hifzTargetStartSub: hifz.maghribPart.startSub || null,
@@ -302,17 +313,19 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       const refActive = resolvedMap[bid] || (bid === 'hv_maghrib_manzil' ? resolvedMap.lv_maghrib_manzil : null);
       if (!isBuiltInHifz && !refActive && !isInActiveCycle(blk.id, bid)) {
         const parentDef = allCustomNormMap[bid];
+        const parentTitle = parentDef ? getEffectiveRoutineDisplay(refState, parentDef).title : '';
         let reason;
-        if (!parentDef) reason = 'Aktivitas induk tidak ditemukan';
-        else if (!parentDef.enabled) reason = `Aktivitas induk "${parentDef.title}" nonaktif`;
-        else if (!parentDef.daysOfWeek.includes(dateObj.getDay())) reason = `Aktivitas induk "${parentDef.title}" tidak terjadwal hari ini`;
-        else if (skippedCustomReasons[bid]) reason = `Mengikuti "${parentDef.title}" yang dilewati`;
-        else reason = `Aktivitas induk "${parentDef.title}" tidak tersedia`;
+        if (!parentDef) reason = isEn ? 'Parent activity not found' : 'Aktivitas induk tidak ditemukan';
+        else if (!parentDef.enabled) reason = isEn ? `Parent activity "${parentTitle}" is disabled` : `Aktivitas induk "${parentTitle}" nonaktif`;
+        else if (!parentDef.daysOfWeek.includes(dateObj.getDay())) reason = isEn ? `Parent activity "${parentTitle}" is not scheduled today` : `Aktivitas induk "${parentTitle}" tidak terjadwal hari ini`;
+        else if (skippedCustomReasons[bid]) reason = isEn ? `Following skipped "${parentTitle}"` : `Mengikuti "${parentTitle}" yang dilewati`;
+        else reason = isEn ? `Parent activity "${parentTitle}" is unavailable` : `Aktivitas induk "${parentTitle}" tidak tersedia`;
         const previewStart = resolvePreviewStartForSkipped(blk);
+        const dispSkipped = getEffectiveRoutineDisplay(refState, blk);
         skippedCustomReasons[blk.id] = reason;
         skippedBlocks.push({
           id: blk.id,
-          title: blk.title,
+          title: dispSkipped.title,
           layer: blk.layer,
           origStart: minutesToHHMM(previewStart),
           origEnd: minutesToHHMM(previewStart + blk.windowMins),
@@ -399,7 +412,9 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
         const originalHits = strictBlocks.filter((o) =>
           blocksOverlap(originalHifzStartMins, originalHifzStartMins + hifzDur, o.startMins, o.endMins)
         );
-        conflicts.push(`${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
+        conflicts.push(isEn
+          ? `${primaryHifzBlock.title} conflicts with ${originalHits.length} fixed ${originalHits.length === 1 ? 'activity' : 'activities'}; not shifted past ${isHifzActive ? `evaluation ${bounds.evalStartTime}` : `bedtime ${bounds.sleepStartTime}`}`
+          : `${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
         sMins = originalHifzStartMins;
       }
       if (sMins !== primaryHifzBlock.startMins) {
@@ -427,7 +442,9 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     }
 
     if (!liveHifz.isCompleted && primaryHifzBlock.endMins > gateCeilingMins) {
-      conflicts.push(`${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}–${minutesToHHMM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
+      conflicts.push(isEn
+        ? `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}–${minutesToHHMM(primaryHifzBlock.endMins)}) passes ${ceilingLabel}`
+        : `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}–${minutesToHHMM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
     }
 
     const candidates = [...(maghribBlock ? [maghribBlock] : []), ...resolvedCustom];
@@ -449,10 +466,11 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     candidates.forEach((blk) => {
       if (blk.isCompleted) { completedPlaced.push(blk); return; }
       if (forcedSkippedById[blk.id]) {
-        skippedTitleById[blk.id] = blk.title;
+        const dispForced = getEffectiveRoutineDisplay(refState, blk);
+        skippedTitleById[blk.id] = dispForced.title;
         skippedBlocks.push({
           id: blk.id,
-          title: blk.title,
+          title: dispForced.title,
           layer: blk.layer,
           origStart: minutesToHHMM(blk.origStartMins),
           origEnd: minutesToHHMM(blk.origEndMins),
@@ -489,7 +507,11 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       const hit = fixedObstacles.find(
         (obs) => !(obs.id === 'primary_hifz' && !obs.isRunning) && blocksOverlap(blk.startMins, blk.endMins, obs.startMins, obs.endMins)
       );
-      if (hit) conflicts.push(`${blk.title} (${minutesToHHMM(blk.startMins)}–${minutesToHHMM(blk.endMins)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
+      if (hit) {
+        conflicts.push(isEn
+          ? `${blk.title} (${minutesToHHMM(blk.startMins)}–${minutesToHHMM(blk.endMins)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`
+          : `${blk.title} (${minutesToHHMM(blk.startMins)}–${minutesToHHMM(blk.endMins)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
+      }
       fixedObstacles.push({ id: blk.id, title: blk.title, startMins: blk.startMins, endMins: blk.endMins, isStrict: true });
       strictPlaced.push(blk);
     });
@@ -516,8 +538,16 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       const hit = fixedObstacles.find(
         (obs) => !(obs.id === 'primary_hifz' && !obs.isRunning) && blocksOverlap(s, e, obs.startMins, obs.endMins)
       );
-      if (hit) conflicts.push(`${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
-      if (e > gateCeilingMins) conflicts.push(`${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
+      if (hit) {
+        conflicts.push(isEn
+          ? `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`
+          : `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
+      }
+      if (e > gateCeilingMins) {
+        conflicts.push(isEn
+          ? `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) passes ${ceilingLabel} even after trimming`
+          : `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
+      }
       blk.startMins = s;
       blk.endMins = e;
       blk.windowMins = targetWin;
@@ -652,7 +682,9 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
           origStart: b.origStart || minutesToHHMM(b.origStartMins ?? b.startMins),
           origEnd: b.origEnd || minutesToHHMM(b.origEndMins ?? b.endMins)
         });
-        conflicts.push(`${b.title} (${minutesToHHMM(b.startMins)}–${minutesToHHMM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? ' meski sudah dipangkas' : ''}`);
+        conflicts.push(isEn
+          ? `${b.title} (${minutesToHHMM(b.startMins)}–${minutesToHHMM(b.endMins)}) exceeds bedtime (${ceilingClockLabel})${b.compressedFromMins ? ' even after trimming' : ''}`
+          : `${b.title} (${minutesToHHMM(b.startMins)}–${minutesToHHMM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? ' meski sudah dipangkas' : ''}`);
       }
     });
 
@@ -694,7 +726,9 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
             origStart: minutesToHHMM(blk.origStartMins),
             origEnd: minutesToHHMM(blk.origEndMins),
             isParentSkipped: true,
-            reason: `Mengikuti "${mappedSkippedTitle}" yang dilewati`
+            reason: isEn
+              ? `Following skipped "${mappedSkippedTitle}"`
+              : `Mengikuti "${mappedSkippedTitle}" yang dilewati`
           });
           return;
         }
@@ -714,7 +748,14 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
         const headHit = hits.find((placed) => placed.startMins < blk.origStartMins + minFloor);
         if (headHit) {
           skippedTitleById[blk.id] = blk.title;
-          skippedBlocks.push({ id: blk.id, title: blk.title, layer: blk.layer, origStart: minutesToHHMM(blk.origStartMins), origEnd: minutesToHHMM(blk.origEndMins), reason: `Sibuk dengan ${headHit.title}` });
+          skippedBlocks.push({
+            id: blk.id,
+            title: blk.title,
+            layer: blk.layer,
+            origStart: minutesToHHMM(blk.origStartMins),
+            origEnd: minutesToHHMM(blk.origEndMins),
+            reason: isEn ? `Busy with ${headHit.title}` : `Sibuk dengan ${headHit.title}`
+          });
         } else {
           const maxCap = Math.min(
             gateCeilingMins,
@@ -738,7 +779,14 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
             placedByIdForSkip[blk.id] = blk;
           } else {
             skippedTitleById[blk.id] = blk.title;
-            skippedBlocks.push({ id: blk.id, title: blk.title, layer: blk.layer, origStart: minutesToHHMM(blk.origStartMins), origEnd: minutesToHHMM(blk.origEndMins), reason: `Melewati ${ceilingLabel}` });
+            skippedBlocks.push({
+              id: blk.id,
+              title: blk.title,
+              layer: blk.layer,
+              origStart: minutesToHHMM(blk.origStartMins),
+              origEnd: minutesToHHMM(blk.origEndMins),
+              reason: isEn ? `Passes ${ceilingLabel}` : `Melewati ${ceilingLabel}`
+            });
           }
         }
       } else {
@@ -747,10 +795,24 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
         );
         if (overlapping) {
           skippedTitleById[blk.id] = blk.title;
-          skippedBlocks.push({ id: blk.id, title: blk.title, layer: blk.layer, origStart: minutesToHHMM(blk.origStartMins), origEnd: minutesToHHMM(blk.origEndMins), reason: `Sibuk dengan ${overlapping.title}` });
+          skippedBlocks.push({
+            id: blk.id,
+            title: blk.title,
+            layer: blk.layer,
+            origStart: minutesToHHMM(blk.origStartMins),
+            origEnd: minutesToHHMM(blk.origEndMins),
+            reason: isEn ? `Busy with ${overlapping.title}` : `Sibuk dengan ${overlapping.title}`
+          });
         } else if (blk.origEndMins > gateCeilingMins) {
           skippedTitleById[blk.id] = blk.title;
-          skippedBlocks.push({ id: blk.id, title: blk.title, layer: blk.layer, origStart: minutesToHHMM(blk.origStartMins), origEnd: minutesToHHMM(blk.origEndMins), reason: `Melewati ${ceilingLabel}` });
+          skippedBlocks.push({
+            id: blk.id,
+            title: blk.title,
+            layer: blk.layer,
+            origStart: minutesToHHMM(blk.origStartMins),
+            origEnd: minutesToHHMM(blk.origEndMins),
+            reason: isEn ? `Passes ${ceilingLabel}` : `Melewati ${ceilingLabel}`
+          });
         } else {
           keptSkipIfBusy.push(blk);
           placedByIdForSkip[blk.id] = blk;
@@ -774,7 +836,9 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
         const bid = blk.anchor.blockId;
         const mappedTitle = skippedTitleById[bid] || (bid === 'hv_maghrib_manzil' ? skippedTitleById.lv_maghrib_manzil : null);
         if (mappedTitle && !forcedSkippedById[blk.id]) {
-          forcedSkippedById[blk.id] = `Mengikuti "${mappedTitle}" yang dilewati`;
+          forcedSkippedById[blk.id] = isEn
+            ? `Following skipped "${mappedTitle}"`
+            : `Mengikuti "${mappedTitle}" yang dilewati`;
           addedOrphanSkip = true;
         }
       }
@@ -811,8 +875,10 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     isDeferred: false,
     isCompleted: sameCompletedDate && completedSet.has('presleep_gate'),
     isFlexible: false,
-    title: 'Evaluasi Sebelum Tidur',
-    protocol: `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
+    title: isEn ? 'Pre-Sleep Evaluation' : 'Evaluasi Sebelum Tidur',
+    protocol: isEn
+      ? `Check today's Memorization BEFORE ${bounds.sleepStartTime}.`
+      : `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
   };
 
   const earliestDayStartMins = dayBlocks.length
@@ -841,10 +907,10 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     isDeferred: false,
     isCompleted: false,
     isFlexible: false,
-    title: 'Pemulihan & Tidur Terjaga',
+    title: isEn ? 'Rest & Protected Sleep' : 'Pemulihan & Tidur Terjaga',
     protocol: isHifzActive
-      ? 'Tidur teratur menjaga memori hafalan Al-Quran.'
-      : 'Tidur teratur menjaga kebugaran dan fokus ibadah harian.'
+      ? (isEn ? "Consistent sleep protects Qur'an memorization." : 'Tidur teratur menjaga memori hafalan Al-Quran.')
+      : (isEn ? 'Consistent sleep sustains daily energy and worship focus.' : 'Tidur teratur menjaga kebugaran dan fokus ibadah harian.')
   };
 
   const nonDeferredEnds = dayBlocks.filter((b) => !b.isDeferred).map((b) => b.endMins);

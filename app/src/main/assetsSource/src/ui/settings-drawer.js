@@ -1,6 +1,7 @@
 import { escapeHtml } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getJuzNumberForSurahAyah, getPageEdgeAyah } from '../data/mushaf.js';
+import { normalizeLang, formatProfileDisplayName, formatGpsLabelDisplay } from '../i18n/index.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { parsePriorJuzList } from '../domain/interval-math.js';
 import { getActivePrayerTimes } from '../domain/prayer-calc.js';
@@ -35,13 +36,23 @@ import { getRenderMinuteKey } from './home-renderer.js';
 import { lastSyncedScheduleKey, unifiedEditorAnchorType, closeUnifiedBlockEditor, renderUnifiedScheduleTab } from './schedule-editor.js';
 
 const SETTINGS_TAB_TITLES = {
-  schedule: 'Jadwal Harian',
-  hifz: 'Pengaturan Hafalan',
-  prayer: 'Waktu Shalat',
-  system: 'Sistem & Tampilan'
+  id: {
+    schedule: 'Jadwal Harian',
+    hifz: 'Pengaturan Hafalan',
+    prayer: 'Waktu Shalat',
+    system: 'Sistem & Tampilan'
+  },
+  en: {
+    schedule: 'Daily Schedule',
+    hifz: 'Hifz Settings',
+    prayer: 'Prayer Times',
+    system: 'System & Display'
+  }
 };
 
 export let toastTimeout = null;
+
+let lastSurahDropdownLang = null;
 
 let settingsDrawerUiCallbacks = {
   onSyncBottomNavPill: () => {}
@@ -51,20 +62,33 @@ export function setSettingsDrawerUiCallbacks(cbs) {
   settingsDrawerUiCallbacks = { ...settingsDrawerUiCallbacks, ...(cbs || {}) };
 }
 
-export function populateSurahDropdown() {
+export function populateSurahDropdown(langOverride = null) {
+  const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  const isEn = lang === 'en';
+  const langChanged = lastSurahDropdownLang !== lang;
   [dom.selSabaqSurah, dom.selSabaqEndSurah].forEach((select) => {
     if (!select) return;
-    const existingCount = select.options
-      ? select.options.length
-      : (select.children ? select.children.length : 0);
-    if (existingCount > 0) return;
+    const existingOpts = select.options ? Array.from(select.options) : [];
+    if (existingOpts.length > 0 && !langChanged) return;
+    if (existingOpts.length === 114 && langChanged) {
+      SURAHS_114.forEach((s, idx) => {
+        existingOpts[idx].textContent = isEn
+          ? `${s.n}. ${s.name} (${s.ayahs} ${s.ayahs === 1 ? 'Ayah' : 'Ayahs'} · page ${s.page})`
+          : `${s.n}. ${s.name} (${s.ayahs} Ayat · halaman ${s.page})`;
+      });
+      return;
+    }
+    select.innerHTML = '';
     SURAHS_114.forEach((s) => {
       const opt = document.createElement('option');
       opt.value = String(s.n);
-      opt.textContent = `${s.n}. ${s.name} (${s.ayahs} Ayat · halaman ${s.page})`;
+      opt.textContent = isEn
+        ? `${s.n}. ${s.name} (${s.ayahs} ${s.ayahs === 1 ? 'Ayah' : 'Ayahs'} · page ${s.page})`
+        : `${s.n}. ${s.name} (${s.ayahs} Ayat · halaman ${s.page})`;
       select.appendChild(opt);
     });
   });
+  lastSurahDropdownLang = lang;
 }
 
 export function clearDrawerToast() {
@@ -100,7 +124,9 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   uiStore.patch({ activeSettingsCategory: nextCategory });
   if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
   if (dom.settingsModalTitle) {
-    dom.settingsModalTitle.textContent = SETTINGS_TAB_TITLES[uiState.activeSettingsCategory] || SETTINGS_TAB_TITLES.schedule;
+    const lang = normalizeLang(store.getState() && store.getState().language);
+    const titleDict = SETTINGS_TAB_TITLES[lang] || SETTINGS_TAB_TITLES.id;
+    dom.settingsModalTitle.textContent = titleDict[uiState.activeSettingsCategory] || titleDict.schedule;
   }
   document.querySelectorAll('.protocol-cat-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.dataset.catPanel !== uiState.activeSettingsCategory);
@@ -153,9 +179,22 @@ function formatManzilCardJuzHeader(juzNums) {
   return `JUZ ${list.slice(0, -1).join(', ')} & ${list[list.length - 1]}`;
 }
 
-function formatManzilCardPagesHeader(fullPages, partialSpans) {
+function formatManzilCardPagesHeader(fullPages, partialSpans, lang = 'id') {
+  const isEn = lang === 'en';
   const full = Array.from(new Set((fullPages || []).map(Number).filter((pg) => Number.isFinite(pg) && pg >= 1))).sort((a, b) => a - b);
   const partialPages = Array.from(new Set((partialSpans || []).map((ps) => Number(ps && ps.page)).filter((pg) => Number.isFinite(pg) && pg >= 1))).sort((a, b) => a - b);
+  if (isEn) {
+    if (full.length && partialPages.length) {
+      return `PAGES ${groupPageRuns(full)} + PARTIAL ${groupPageRuns(partialPages)} (${full.length} ${full.length === 1 ? 'PG.' : 'PGS.'} + ${partialPages.length} PARTIAL)`;
+    }
+    if (full.length) {
+      return `${full.length === 1 ? 'PAGE' : 'PAGES'} ${groupPageRuns(full)} (${full.length} ${full.length === 1 ? 'PAGE' : 'PAGES'})`;
+    }
+    if (partialPages.length) {
+      return `PARTIAL ${partialPages.length === 1 ? 'PAGE' : 'PAGES'} ${groupPageRuns(partialPages)} (${partialPages.length} PARTIAL)`;
+    }
+    return '—';
+  }
   if (full.length && partialPages.length) {
     return `HALAMAN ${groupPageRuns(full)} + PARSIAL ${groupPageRuns(partialPages)} (${full.length} HAL. + ${partialPages.length} PARSIAL)`;
   }
@@ -201,6 +240,8 @@ function buildManzilCardSpansHtml(spans, showJuzPrefix, overrideAyahText = null)
 export function renderHifzCorpusList(schedule) {
   if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return;
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   dom.btnShowSabqiList.classList.toggle('selected', uiState.activeHifzListTab === 'sabqi');
   dom.btnShowManzilList.classList.toggle('selected', uiState.activeHifzListTab === 'manzil');
   dom.hifzCorpusListBox.innerHTML = '';
@@ -209,13 +250,15 @@ export function renderHifzCorpusList(schedule) {
   const hintEl = dom.hifzCorpusHint;
 
   if (uiState.activeHifzListTab === 'sabqi') {
-    if (hintEl) hintEl.textContent = 'Sabqi hari ini: nomor 1-7.';
+    if (hintEl) hintEl.textContent = isEn ? "Today's Sabqi: items 1–7." : 'Sabqi hari ini: nomor 1-7.';
     const list = getSabqiUnits(state);
     if (list.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'field-hint';
       empty.style.marginTop = '0';
-      empty.textContent = 'Belum ada Sabqi 7 hari. Selesaikan Sabaq hari ini untuk mulai mengisi daftar 1–7.';
+      empty.textContent = isEn
+        ? 'No 7-day Sabqi yet. Complete Sabaq today to start filling items 1–7.'
+        : 'Belum ada Sabqi 7 hari. Selesaikan Sabaq hari ini untuk mulai mengisi daftar 1–7.';
       dom.hifzCorpusListBox.appendChild(empty);
       return;
     }
@@ -228,7 +271,10 @@ export function renderHifzCorpusList(schedule) {
       const ageDays = Math.max(0, Math.min(6, Math.round(Number(item.sabqiPasses) || 0)));
       const div = document.createElement('div');
       div.className = 'hv-row' + (idx === list.length - 1 ? ' is-current-hv' : '');
-      div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · HARI ${ageDays + 1}/7${idx === list.length - 1 ? ' · TERBARU' : ''}</span><span>JUZ ${juzNo} · HALAMAN ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item))}</div></div></div>`;
+      const dayLbl = isEn ? 'DAY' : 'HARI';
+      const latestTag = idx === list.length - 1 ? (isEn ? ' · LATEST' : ' · TERBARU') : '';
+      const pgLbl = isEn ? 'PAGE' : 'HALAMAN';
+      div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · ${dayLbl} ${ageDays + 1}/7${latestTag}</span><span>JUZ ${juzNo} · ${pgLbl} ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item, true, lang))}</div></div></div>`;
       sabqiFrag.appendChild(div);
     });
     dom.hifzCorpusListBox.appendChild(sabqiFrag);
@@ -238,30 +284,40 @@ export function renderHifzCorpusList(schedule) {
   // [FIX-MANZIL-CARD-SPANS] Bangun kartu Manzil memakai buildLineGroupSpans(...) agar halaman penuh + parsial
   // yang bersambung otomatis tergabung dan tiap segmen terpisah dirender pada sub-barisnya sendiri tanpa panah "→" lintas celah.
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(state);
+    const lvCtx = getLVManzilContext(state, lang);
     const pace = getActiveLVPace(state);
     if (lvCtx.pool.length === 0) {
-      if (hintEl) hintEl.textContent = 'Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.';
+      if (hintEl) {
+        hintEl.textContent = isEn
+          ? 'Manzil List (< 7 Juz): no pages yet. Pages enter Manzil after passing 7 days of Sabqi or after selecting Previously Memorized Juz.'
+          : 'Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.';
+      }
       const emptyPartials = (lvCtx.partials && lvCtx.partials.length) ? lvCtx.partials : (lvCtx.partial ? [lvCtx.partial] : []);
       if (emptyPartials.length) {
-        const spans = buildLineGroupSpans([], emptyPartials);
+        const spans = buildLineGroupSpans([], emptyPartials, lang);
         const juzList = collectDistinctJuzFromSpans(spans);
         const juzHeader = formatManzilCardJuzHeader(juzList);
-        const pagesHeader = formatManzilCardPagesHeader([], emptyPartials);
+        const pagesHeader = formatManzilCardPagesHeader([], emptyPartials, lang);
         const div = document.createElement('div');
         div.className = 'hv-row is-current-hv';
-        div.innerHTML = `<div class="hv-row-top"><span>HARI 1/1 · ${escapeHtml(juzHeader)} · PARSIAL</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
+        div.innerHTML = `<div class="hv-row-top"><span>${isEn ? 'DAY' : 'HARI'} 1/1 · ${escapeHtml(juzHeader)} · ${isEn ? 'PARTIAL' : 'PARSIAL'}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
         dom.hifzCorpusListBox.appendChild(div);
       } else {
         const empty = document.createElement('div');
         empty.className = 'field-hint';
         empty.style.marginTop = '0';
-        empty.textContent = 'Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.';
+        empty.textContent = isEn
+          ? 'No pages in Manzil (< 7 Juz) yet. Select Previously Memorized Juz above or complete 7 days of Sabqi.'
+          : 'Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.';
         dom.hifzCorpusListBox.appendChild(empty);
       }
       return;
     }
-    if (hintEl) hintEl.textContent = `Daftar Manzil < 7 Juz (${pace} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
+    if (hintEl) {
+      hintEl.textContent = isEn
+        ? `Manzil List < 7 Juz (${pace} pages/day): cycling ${lvCtx.pool.length} ${lvCtx.pool.length === 1 ? 'page' : 'pages'} graduated from 7-day Sabqi & Previously Memorized Juz.`
+        : `Daftar Manzil < 7 Juz (${pace} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
+    }
     const totalDays = Math.max(1, Math.ceil(lvCtx.pool.length / pace));
     const todayPages = new Set((schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages) || []);
     const unlistedPs = (lvCtx.partials || (lvCtx.partial ? [lvCtx.partial] : [])).filter((ps) => ps && !lvCtx.pool.includes(ps.page));
@@ -279,27 +335,33 @@ export function renderHifzCorpusList(schedule) {
       if (!chunk.length) continue;
       const isToday = chunk.some((pg) => todayPages.has(pg)) && (dIdx + 1 === schedule.hifz.displayDay);
       const chunkPartials = unlistedPs.filter((ps) => chunk.includes(attachOf(ps.page)));
-      const spans = buildLineGroupSpans(chunk, chunkPartials);
+      const spans = buildLineGroupSpans(chunk, chunkPartials, lang);
       const juzList = collectDistinctJuzFromSpans(spans);
       const juzSpan = formatManzilCardJuzHeader(juzList);
-      const pagesHeader = formatManzilCardPagesHeader(chunk, chunkPartials);
+      const pagesHeader = formatManzilCardPagesHeader(chunk, chunkPartials, lang);
       const div = document.createElement('div');
       div.className = `hv-row${isToday ? ' is-current-hv' : ''}`;
-      div.innerHTML = `<div class="hv-row-top"><span>HARI ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
+      div.innerHTML = `<div class="hv-row-top"><span>${isEn ? 'DAY' : 'HARI'} ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? (isEn ? ' · TODAY' : ' · HARI INI') : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
       lvFrag.appendChild(div);
     }
     dom.hifzCorpusListBox.appendChild(lvFrag);
     return;
   }
 
-  if (hintEl) hintEl.textContent = 'Daftar Manzil (> 7 Juz): mengulang juz yang sudah hafal.';
-  const hvc = getHVContext(state);
-  const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange);
+  if (hintEl) {
+    hintEl.textContent = isEn
+      ? 'Manzil List (> 7 Juz): cycling through memorized juz.'
+      : 'Daftar Manzil (> 7 Juz): mengulang juz yang sudah hafal.';
+  }
+  const hvc = getHVContext(state, lang);
+  const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange, lang);
   if (roster.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'field-hint';
     empty.style.marginTop = '0';
-    empty.textContent = 'Belum ada Juz yang lulus ke Manzil. Selesaikan Sabaq & Sabqi 7 hari atau isi Juz Hafalan Lama.';
+    empty.textContent = isEn
+      ? 'No Juz graduated to Manzil yet. Complete Sabaq & 7-day Sabqi or select Previously Memorized Juz.'
+      : 'Belum ada Juz yang lulus ke Manzil. Selesaikan Sabaq & Sabqi 7 hari atau isi Juz Hafalan Lama.';
     dom.hifzCorpusListBox.appendChild(empty);
     return;
   }
@@ -315,12 +377,12 @@ export function renderHifzCorpusList(schedule) {
     const isToday = activeSet.has(item.juz);
     const ps = (Array.isArray(item.partialSpans) && item.partialSpans.length) ? item.partialSpans : (item.partialSpan ? [item.partialSpan] : []);
     const fullPages = Array.isArray(item.fullPagesList) ? item.fullPagesList : [];
-    const spans = buildLineGroupSpans(fullPages, ps);
-    const pagesHeader = formatManzilCardPagesHeader(fullPages, ps);
+    const spans = buildLineGroupSpans(fullPages, ps, lang);
+    const pagesHeader = formatManzilCardPagesHeader(fullPages, ps, lang);
     const overrideAyahText = (!item.isPartial && spans.length === 1) ? `${item.start} → ${item.end}` : null;
     const div = document.createElement('div');
     div.className = `hv-row${isToday ? ' is-current-hv' : ''}`;
-    div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? ' · PARSIAL' : ''}${isToday ? ' · HARI INI' : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
+    div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? (isEn ? ' · PARTIAL' : ' · PARSIAL') : ''}${isToday ? (isEn ? ' · TODAY' : ' · HARI INI') : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
     hvFrag.appendChild(div);
   });
   dom.hifzCorpusListBox.appendChild(hvFrag);
@@ -333,12 +395,14 @@ export function syncSettingsDrawerUI(opts = {}) {
     return;
   }
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   const activeOnly = Boolean(opts && opts.activeOnly);
   const now = new Date();
   if (!activeOnly) uiStore.markSettingsPanelsDirty();
 
   const targetCat = uiState.activeSettingsCategory;
-  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}`;
+  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}|${lang}`;
   const needSchedule = (!activeOnly || targetCat === 'schedule') && (uiState.dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
   const needHifz = !activeOnly || (targetCat === 'hifz' && uiState.dirtySettingsPanels.hifz);
   const needPrayer = !activeOnly || (targetCat === 'prayer' && uiState.dirtySettingsPanels.prayer);
@@ -379,47 +443,83 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (hifzModeBtn) {
       hifzModeBtn.classList.toggle('selected', isHifzActive);
       hifzModeBtn.setAttribute('aria-pressed', isHifzActive ? 'true' : 'false');
-      hifzModeBtn.textContent = isHifzActive ? 'MODE HAFALAN' : 'MODE BACAAN';
+      hifzModeBtn.textContent = isEn
+        ? (isHifzActive ? 'HIFZ MODE' : 'READING MODE')
+        : (isHifzActive ? 'MODE HAFALAN' : 'MODE BACAAN');
     }
-    if (sabaqAccTitle) sabaqAccTitle.textContent = isHifzActive ? 'Hafalan Baru (Sabaq)' : 'Target Bacaan';
-    if (lblSabaqTargetJuz) lblSabaqTargetJuz.textContent = isHifzActive ? 'Cakupan hafalan' : 'Cakupan bacaan';
+    if (sabaqAccTitle) {
+      sabaqAccTitle.textContent = isEn
+        ? (isHifzActive ? 'New Memorization (Sabaq)' : 'Reading Target')
+        : (isHifzActive ? 'Hafalan Baru (Sabaq)' : 'Target Bacaan');
+    }
+    if (lblSabaqTargetJuz) {
+      lblSabaqTargetJuz.textContent = isEn
+        ? (isHifzActive ? 'Memorization scope' : 'Reading scope')
+        : (isHifzActive ? 'Cakupan hafalan' : 'Cakupan bacaan');
+    }
 
     if (dom.selSabaqTargetJuz) dom.selSabaqTargetJuz.value = String(tr.targetJuz);
     if (dom.inpSabaqRangeStart && document.activeElement !== dom.inpSabaqRangeStart) dom.inpSabaqRangeStart.value = String(tr.startPage);
     if (dom.inpSabaqRangeEnd && document.activeElement !== dom.inpSabaqRangeEnd) dom.inpSabaqRangeEnd.value = String(tr.endPage);
-    const lvCtx = getLVManzilContext(state);
+    const lvCtx = getLVManzilContext(state, lang);
     const memorizedPageCount = getMemorizedPageSet(tr, lvCtx.gradFullPages, lvCtx.priorList).size;
     const progPages = Math.min(141, memorizedPageCount);
 
-    if (dom.autoPhaseBadge) dom.autoPhaseBadge.textContent = p === 'high' ? 'OTOMATIS · HAFALAN > 7 JUZ' : 'OTOMATIS · HAFALAN < 7 JUZ';
-    if (dom.autoPhaseProgressText) dom.autoPhaseProgressText.textContent = p === 'high' ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`;
+    if (dom.autoPhaseBadge) {
+      dom.autoPhaseBadge.textContent = isEn
+        ? (p === 'high' ? 'AUTO · MEMORIZATION > 7 JUZ' : 'AUTO · MEMORIZATION < 7 JUZ')
+        : (p === 'high' ? 'OTOMATIS · HAFALAN > 7 JUZ' : 'OTOMATIS · HAFALAN < 7 JUZ');
+    }
+    if (dom.autoPhaseProgressText) {
+      dom.autoPhaseProgressText.textContent = isEn
+        ? (p === 'high' ? `${memorizedPageCount} PAGES MEMORIZED` : `${progPages} / 141 PAGES GRADUATED`)
+        : (p === 'high' ? `${memorizedPageCount} HALAMAN HAFALAN` : `${progPages} / 141 HALAMAN LULUS`);
+    }
     if (typeof syncPriorJuzCheckboxesUI === 'function') syncPriorJuzCheckboxesUI();
 
     if (dom.sabaqDropdownSummary) {
-      const modeLabels = {
-        quarter_page: '1/4 Hal.',
-        half_page: '1/2 Hal.',
-        one_page: '1 Hal.',
-        multi_page: `${s.pagesPerDay} Hal.`,
-        ayah: `${s.ayahsPerDay} Ayat`
-      };
+      const modeLabels = isEn
+        ? {
+            quarter_page: '1/4 Pg.',
+            half_page: '1/2 Pg.',
+            one_page: '1 Pg.',
+            multi_page: `${s.pagesPerDay} ${s.pagesPerDay === 1 ? 'Pg.' : 'Pgs.'}`,
+            ayah: `${s.ayahsPerDay} ${s.ayahsPerDay === 1 ? 'Ayah' : 'Ayahs'}`
+          }
+        : {
+            quarter_page: '1/4 Hal.',
+            half_page: '1/2 Hal.',
+            one_page: '1 Hal.',
+            multi_page: `${s.pagesPerDay} Hal.`,
+            ayah: `${s.ayahsPerDay} Ayat`
+          };
       const posLabel = s.sabaqCompleted
         ? 'Khatam'
-        : (s.targetCompleted ? 'Target selesai' : (s.mode === 'ayah' ? `${getSurahByNumber(s.surahNum).name} ${s.surahNum}:${s.startAyah}` : `Hal. ${s.currentPage}`));
+        : (s.targetCompleted
+            ? (isEn ? 'Target done' : 'Target selesai')
+            : (s.mode === 'ayah'
+                ? `${getSurahByNumber(s.surahNum).name} ${s.surahNum}:${s.startAyah}`
+                : `${isEn ? 'Pg.' : 'Hal.'} ${s.currentPage}`));
       const scopeLabel = tr.targetJuz > 0 ? `Juz ${tr.targetJuz} · ` : '';
-      const frozenTag = (isHifzActive && state.sabaqFrozen) ? ' · Ditahan' : '';
+      const frozenTag = (isHifzActive && state.sabaqFrozen) ? (isEn ? ' · Paused' : ' · Ditahan') : '';
       dom.sabaqDropdownSummary.textContent = `${scopeLabel}${modeLabels[s.mode] || 'Sabaq'} · ${posLabel}${frozenTag}`;
     }
     if (dom.manzilDropdownSummary) {
-      const paceLabel = p === 'high' ? `${hvPace(state)} Juz/Hari` : `${getActiveLVPace(state)} Hal/Hari`;
+      const paceLabel = p === 'high'
+        ? `${hvPace(state)} ${isEn ? 'Juz/Day' : 'Juz/Hari'}`
+        : `${getActiveLVPace(state)} ${isEn ? 'Pgs/Day' : 'Hal/Hari'}`;
       dom.manzilDropdownSummary.textContent = isHifzActive
-        ? `${catShort} · Hari ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} · ${paceLabel}`
-        : 'Nonaktif · Mode Bacaan';
+        ? `${catShort} · ${isEn ? 'Day' : 'Hari'} ${schedule.hifz.displayDay}/${schedule.hifz.maxDays} · ${paceLabel}`
+        : (isEn ? 'Disabled · Reading Mode' : 'Nonaktif · Mode Bacaan');
     }
 
-    dom.phaseDescHint.textContent = p === 'high'
-      ? 'Hafalan > 7 Juz: muraja\'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).'
-      : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace(state)} halaman/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).`;
+    dom.phaseDescHint.textContent = isEn
+      ? (p === 'high'
+          ? 'Memorization > 7 Juz: review old memorization (Manzil) 1 or 2 Juz/day + last 1–7 days (Sabqi) + new memorization (Sabaq).'
+          : `Memorization < 7 Juz: review old memorization (Manzil) ${getActiveLVPace(state)} pages/day + last 1–7 days (Sabqi) + new memorization (Sabaq).`)
+      : (p === 'high'
+          ? 'Hafalan > 7 Juz: muraja\'ah hafalan lama (Manzil) 1 atau 2 Juz/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).'
+          : `Hafalan < 7 Juz: muraja'ah hafalan lama (Manzil) ${getActiveLVPace(state)} halaman/hari + hafalan 1–7 hari terakhir (Sabqi) + hafalan baru (Sabaq).`);
 
     if (hifzCorpusSec) {
       hifzCorpusSec.classList.toggle('is-section-disabled', !isHifzActive);
@@ -430,21 +530,25 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (isHifzActive) {
       renderHifzCorpusList(schedule);
     } else {
-      dom.hifzCorpusListBox.innerHTML = '<div class="field-hint" style="margin-top:0;">Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.</div>';
-      if (dom.hifzCorpusHint) dom.hifzCorpusHint.textContent = 'Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.';
+      dom.hifzCorpusListBox.innerHTML = `<div class="field-hint" style="margin-top:0;">${isEn ? 'Sabqi &amp; Manzil lists are disabled in Reading Mode.' : 'Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.'}</div>`;
+      if (dom.hifzCorpusHint) {
+        dom.hifzCorpusHint.textContent = isEn
+          ? 'Enable Hifz Mode above to view Sabqi & Manzil lists.'
+          : 'Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.';
+      }
     }
 
     if (p === 'high') {
-      const hvc = getHVContext(state);
-      const r = getHighVolumeDailyRange(state.phaseDay, state.HighVolumeJuzPerDay, hvc.fullPages, getManzilJuzCursor(state), hvc.partial, 0, hvc.priorList, hvc.targetRange);
+      const hvc = getHVContext(state, lang);
+      const r = getHighVolumeDailyRange(state.phaseDay, state.HighVolumeJuzPerDay, hvc.fullPages, getManzilJuzCursor(state), hvc.partial, 0, hvc.priorList, hvc.targetRange, lang);
       if (document.activeElement !== dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.value = String(r.cycleDay);
-      dom.settingsPhaseDayMax.textContent = `/ ${r.cycleTotal} (putaran)`;
+      dom.settingsPhaseDayMax.textContent = isEn ? `/ ${r.cycleTotal} (cycle)` : `/ ${r.cycleTotal} (putaran)`;
     } else {
       if (document.activeElement !== dom.settingsPhaseDayInput) dom.settingsPhaseDayInput.value = String(schedule.hifz.displayDay);
       dom.settingsPhaseDayMax.textContent = `/ ${schedule.hifz.maxDays}`;
     }
 
-    populateSurahDropdown();
+    populateSurahDropdown(lang);
 
     if (s.mode === 'ayah') {
       dom.sabaqPageControls.classList.add('hidden');
@@ -469,7 +573,7 @@ export function syncSettingsDrawerUI(opts = {}) {
       if (qSelEl && qSelEl.options) {
         Array.from(qSelEl.options).forEach((opt, idx) => {
           const div = getPageDivisionLineRange(s.currentPage, 'quarter_page', idx);
-          opt.textContent = formatBarisSpanText(div.startLine, div.endLine);
+          opt.textContent = formatBarisSpanText(div.startLine, div.endLine, lang);
         });
       }
       dom.sabaqMultiPageRow.classList.toggle('hidden', s.mode !== 'multi_page');
@@ -481,9 +585,13 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (sundayRowEl) sundayRowEl.classList.toggle('hidden', !isHifzActive);
     dom.toggleSundaySabaqBtn.disabled = !isHifzActive;
     dom.toggleSundaySabaqBtn.classList.toggle('selected', isHifzActive && s.sundayNewSabaq);
-    dom.toggleSundaySabaqBtn.textContent = !isHifzActive
-      ? 'MINGGU: BACAAN HARIAN AKTIF'
-      : (s.sundayNewSabaq ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA');
+    dom.toggleSundaySabaqBtn.textContent = isEn
+      ? (!isHifzActive
+          ? 'SUNDAY: DAILY READING ON'
+          : (s.sundayNewSabaq ? 'SUNDAY: NEW SABAQ ON' : 'SUNDAY: AUDIT ONLY'))
+      : (!isHifzActive
+          ? 'MINGGU: BACAAN HARIAN AKTIF'
+          : (s.sundayNewSabaq ? 'MINGGU: SABAQ BARU AKTIF' : 'MINGGU: EVALUASI SAJA'));
 
     const isSabaqFrozen = Boolean(state.sabaqFrozen);
     const hasSetManzil = Boolean(schedule.hifz && schedule.hifz.steps && schedule.hifz.steps[0] && schedule.hifz.steps[0].hasManzilTarget);
@@ -498,18 +606,24 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.sabaqFreezeToggleBtn) {
       dom.sabaqFreezeToggleBtn.disabled = !isHifzActive || lockedByDawnFail;
       dom.sabaqFreezeToggleBtn.classList.toggle('selected', isHifzActive && !isSabaqFrozen);
-      dom.sabaqFreezeToggleBtn.textContent = !isHifzActive
-        ? 'STOP HAFALAN (NONAKTIF)'
-        : (isSabaqFrozen ? 'TAHAN HAFALAN BARU' : 'TAMBAH HAFALAN BARU');
+      dom.sabaqFreezeToggleBtn.textContent = isEn
+        ? (!isHifzActive
+            ? 'PAUSE MEMORIZATION (DISABLED)'
+            : (isSabaqFrozen ? 'NEW MEMORIZATION PAUSED' : 'ADD NEW MEMORIZATION'))
+        : (!isHifzActive
+            ? 'STOP HAFALAN (NONAKTIF)'
+            : (isSabaqFrozen ? 'TAHAN HAFALAN BARU' : 'TAMBAH HAFALAN BARU'));
       dom.sabaqFreezeToggleBtn.setAttribute('aria-pressed', (isHifzActive && !isSabaqFrozen) ? 'true' : 'false');
     }
     const failSubject = (effSetManzilFail && effSetSabqiFail)
-      ? 'Manzil dan Sabqi'
+      ? (isEn ? 'Manzil and Sabqi' : 'Manzil dan Sabqi')
       : (effSetManzilFail ? 'Manzil' : 'Sabqi');
     dom.sabaqProgressHint.textContent = !isHifzActive
-      ? 'Tidak tersedia pada Mode Bacaan.'
+      ? (isEn ? 'Not available in Reading Mode.' : 'Tidak tersedia pada Mode Bacaan.')
       : (lockedByDawnFail
-          ? `DIHENTIKAN HARI INI: ${failSubject} belum lancar (diulang besok). Gunakan Batalkan Aksi Terakhir di Beranda jika salah ketuk.`
+          ? (isEn
+              ? `PAUSED TODAY: ${failSubject} not fluent (repeats tomorrow). Use Undo Last Action on Home if tapped by mistake.`
+              : `DIHENTIKAN HARI INI: ${failSubject} belum lancar (diulang besok). Gunakan Batalkan Aksi Terakhir di Beranda jika salah ketuk.`)
           : '');
 
     if (!isHifzActive && manzilAccordionOpen) setHifzAccordion('manzil', false);
@@ -530,10 +644,10 @@ export function syncSettingsDrawerUI(opts = {}) {
       const lvMagOn = Boolean(state.lvMaghribEnabled);
       const lvPace = getActiveLVPace(state);
       dom.lvMaghribToggle.classList.toggle('selected', lvMagOn);
-      dom.lvMaghribToggle.textContent = 'MANZIL MAGHRIB';
-      dom.lvSlotHint.textContent = lvMagOn
-        ? `Membagi ${lvPace} halaman pada Subuh & Maghrib.`
-        : 'Subuh: Manzil 10 halaman.';
+      dom.lvMaghribToggle.textContent = isEn ? 'MAGHRIB MANZIL' : 'MANZIL MAGHRIB';
+      dom.lvSlotHint.textContent = isEn
+        ? (lvMagOn ? `Splits ${lvPace} pages across Fajr & Maghrib.` : 'Fajr: 10-page Manzil.')
+        : (lvMagOn ? `Membagi ${lvPace} halaman pada Subuh & Maghrib.` : 'Subuh: Manzil 10 halaman.');
       document.querySelectorAll('.lvpace-opt').forEach((btn) => {
         const val = Number(btn.getAttribute('data-lvpace'));
         btn.classList.toggle('selected', val === lvPace);
@@ -546,12 +660,14 @@ export function syncSettingsDrawerUI(opts = {}) {
       const pace = hvPace(state);
       const maghribOn = hvHasMaghribManzil(state);
       dom.hvMaghribToggle.classList.toggle('selected', maghribOn);
-      dom.hvMaghribToggle.textContent = 'MANZIL MAGHRIB';
-      dom.hvSlotHint.textContent = pace === 2
-        ? '2 Juz dibagi pada Subuh dan Maghrib.'
-        : (maghribOn
-          ? 'Membagi 1 Juz pada Subuh & Maghrib.'
-          : 'Subuh: 1 Juz.');
+      dom.hvMaghribToggle.textContent = isEn ? 'MAGHRIB MANZIL' : 'MANZIL MAGHRIB';
+      dom.hvSlotHint.textContent = isEn
+        ? (pace === 2
+            ? '2 Juz split across Fajr and Maghrib.'
+            : (maghribOn ? 'Splits 1 Juz across Fajr & Maghrib.' : 'Fajr: 1 Juz.'))
+        : (pace === 2
+            ? '2 Juz dibagi pada Subuh dan Maghrib.'
+            : (maghribOn ? 'Membagi 1 Juz pada Subuh & Maghrib.' : 'Subuh: 1 Juz.'));
       document.querySelectorAll('.hvpace-opt').forEach((btn) => {
         btn.classList.toggle('selected', Number(btn.getAttribute('data-hvpace')) === pace);
         btn.disabled = !isHifzActive;
@@ -590,16 +706,26 @@ export function syncSettingsDrawerUI(opts = {}) {
       if (dom.inpGpsLon && document.activeElement !== dom.inpGpsLon) dom.inpGpsLon.value = Number(loc.lon).toFixed(4);
       dom.gpsMethodSelect.value = state.gpsMethod || 'kemenag';
       const tzVal = loc.hasFix ? (-now.getTimezoneOffset() / 60) : (loc.tzOffsetHours ?? 7);
-      dom.gpsCoordsText.textContent = `Status: ${loc.label || 'Tersimpan'} · UTC${tzVal >= 0 ? '+' : ''}${tzVal} · Offline`;
+      const dispLocLabel = formatGpsLabelDisplay(loc.label || 'Tersimpan', lang);
+      dom.gpsCoordsText.textContent = `Status: ${dispLocLabel} · UTC${tzVal >= 0 ? '+' : ''}${tzVal} · Offline`;
     }
 
-    const dawnModeLabel = isHifzActive ? 'Hafalan Subuh' : 'Bacaan Subuh';
+    const dawnModeLabel = isEn
+      ? (isHifzActive ? 'Fajr Memorization' : 'Fajr Reading')
+      : (isHifzActive ? 'Hafalan Subuh' : 'Bacaan Subuh');
     const hasMaghribManzilHint = isHifzActive && Boolean(schedule.hifz.maghribPart);
     const rawOff = Number(state.subuhOffsetMins);
     const curOff = Number.isFinite(rawOff) ? rawOff : 15;
-    dom.prayerTimingHint.textContent = hasMaghribManzilHint
-      ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
-      : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
+    if (isEn) {
+      const minUnit = curOff === 1 ? 'min' : 'mins';
+      dom.prayerTimingHint.textContent = hasMaghribManzilHint
+        ? `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Dhuhr & Maghrib Manzil adjust automatically.`
+        : `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Prayer-anchored activities adjust automatically.`;
+    } else {
+      dom.prayerTimingHint.textContent = hasMaghribManzilHint
+        ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
+        : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
+    }
 
     uiState.dirtySettingsPanels.prayer = false;
   }
@@ -609,21 +735,24 @@ export function syncSettingsDrawerUI(opts = {}) {
   }
 
   if (needSystem) {
+    if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
     if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
     syncAndroidSurfacePreferences();
 
     const alarmOn = state.timerAlarmEnabled !== false;
     dom.toggleTimerAlarmBtn.classList.toggle('selected', alarmOn);
     dom.toggleTimerAlarmBtn.setAttribute('aria-pressed', alarmOn ? 'true' : 'false');
-    dom.toggleTimerAlarmBtn.textContent = alarmOn ? 'ALARM: AKTIF' : 'ALARM: NONAKTIF';
+    dom.toggleTimerAlarmBtn.textContent = isEn
+      ? (alarmOn ? 'ALARM: ON' : 'ALARM: OFF')
+      : (alarmOn ? 'ALARM: AKTIF' : 'ALARM: NONAKTIF');
 
     const bounds = getDayBounds(state);
     const hifzPreviewState = { ...state, hifzEnabled: true };
     const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
-    const hvcNow = phaseNow === 'high' ? getHVContext(hifzPreviewState) : null;
+    const hvcNow = phaseNow === 'high' ? getHVContext(hifzPreviewState, lang) : null;
     const hasMagNow = Boolean(
       phaseNow === 'high' && hvHasMaghribManzil(hifzPreviewState) && hvcNow
-      && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange).length > 0
+      && getHighVolumeMemorizedJuzList(hvcNow.fullPages, hvcNow.partial, hvcNow.priorList, hvcNow.targetRange, lang).length > 0
     );
     const stepDursNow = getDawnHifzStepDurations(hifzPreviewState, phaseNow, hasMagNow, false);
     const autoSubstepsOn = state.autoSubstepDurations !== false;
@@ -632,9 +761,13 @@ export function syncSettingsDrawerUI(opts = {}) {
     const effReadMins = getReadingDurationMins(state);
 
     if (dom.advancedSettingsSummary) {
-      dom.advancedSettingsSummary.textContent = isHifzActive
-        ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Subuh`
-        : `Tidur ${bounds.sleepStartTime} · Bacaan ${effReadMins}m`;
+      dom.advancedSettingsSummary.textContent = isEn
+        ? (isHifzActive
+            ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Fajr`
+            : `Sleep ${bounds.sleepStartTime} · Read ${effReadMins}m`)
+        : (isHifzActive
+            ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Subuh`
+            : `Tidur ${bounds.sleepStartTime} · Bacaan ${effReadMins}m`);
     }
     if (dom.inpAdvEvalStart && document.activeElement !== dom.inpAdvEvalStart) {
       dom.inpAdvEvalStart.value = bounds.evalStartTime;
@@ -645,9 +778,9 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.toggleAdvAutoSubstepsBtn) {
       dom.toggleAdvAutoSubstepsBtn.classList.toggle('selected', autoSubstepsOn);
       dom.toggleAdvAutoSubstepsBtn.setAttribute('aria-pressed', autoSubstepsOn ? 'true' : 'false');
-      dom.toggleAdvAutoSubstepsBtn.textContent = autoSubstepsOn
-        ? 'DURASI LANGKAH FAJAR: OTOMATIS'
-        : 'DURASI LANGKAH FAJAR: MANUAL';
+      dom.toggleAdvAutoSubstepsBtn.textContent = isEn
+        ? (autoSubstepsOn ? 'FAJR STEP DURATIONS: AUTO' : 'FAJR STEP DURATIONS: MANUAL')
+        : (autoSubstepsOn ? 'DURASI LANGKAH FAJAR: OTOMATIS' : 'DURASI LANGKAH FAJAR: MANUAL');
     }
     if (dom.inpAdvManzilMins) {
       dom.inpAdvManzilMins.disabled = autoSubstepsOn;
@@ -670,9 +803,9 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.toggleAdvHifzWindowAutoBtn) {
       dom.toggleAdvHifzWindowAutoBtn.classList.toggle('selected', hifzWinAutoOn);
       dom.toggleAdvHifzWindowAutoBtn.setAttribute('aria-pressed', hifzWinAutoOn ? 'true' : 'false');
-      dom.toggleAdvHifzWindowAutoBtn.textContent = hifzWinAutoOn
-        ? 'RENTANG TOTAL HAFALAN: OTOMATIS'
-        : 'RENTANG TOTAL HAFALAN: MANUAL';
+      dom.toggleAdvHifzWindowAutoBtn.textContent = isEn
+        ? (hifzWinAutoOn ? 'TOTAL HIFZ WINDOW: AUTO' : 'TOTAL HIFZ WINDOW: MANUAL')
+        : (hifzWinAutoOn ? 'RENTANG TOTAL HAFALAN: OTOMATIS' : 'RENTANG TOTAL HAFALAN: MANUAL');
     }
     if (dom.inpAdvHifzWindowMins) {
       dom.inpAdvHifzWindowMins.disabled = hifzWinAutoOn;
@@ -698,9 +831,13 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.storageEngineStatus) {
       const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
       if (isContentUri || uiState.storageWarning) {
-        dom.storageEngineStatus.textContent = 'Status Penyimpanan: TERBATAS (Viewer Sementara / Penuh) · BACKUP JADWAL secara berkala.';
+        dom.storageEngineStatus.textContent = isEn
+          ? 'Storage Status: LIMITED (Temporary Viewer / Full) · BACKUP SCHEDULE regularly.'
+          : 'Status Penyimpanan: TERBATAS (Viewer Sementara / Penuh) · BACKUP JADWAL secara berkala.';
       } else {
-        dom.storageEngineStatus.textContent = `Status Penyimpanan: AKTIF (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`;
+        dom.storageEngineStatus.textContent = isEn
+          ? `Storage Status: ACTIVE (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`
+          : `Status Penyimpanan: AKTIF (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`;
       }
     }
     uiState.dirtySettingsPanels.system = false;
@@ -715,6 +852,7 @@ export function syncSettingsDrawerUI(opts = {}) {
 
 export function applySabqiFreezeToggle(targetState) {
   const prevSt = store.getState();
+  const isEn = normalizeLang(prevSt && prevSt.language) === 'en';
   const nowFreeze = new Date();
   const curFreezeSched = buildDailySchedule(prevSt, nowFreeze);
   const hasManzilNow = Boolean(curFreezeSched.hifz && curFreezeSched.hifz.steps && curFreezeSched.hifz.steps[0] && curFreezeSched.hifz.steps[0].hasManzilTarget);
@@ -722,7 +860,9 @@ export function applySabqiFreezeToggle(targetState) {
   const effManzilFail = Boolean(prevSt.manzilFailedToday) && hasManzilNow;
   const effSabqiFail = Boolean(prevSt.sabqiFailedToday) && hasSabqiNow;
   if (effManzilFail || effSabqiFail) {
-    showDrawerToast('TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK');
+    showDrawerToast(isEn
+      ? 'LOCKED TODAY BECAUSE MANZIL/SABQI REPEATS TOMORROW'
+      : 'TERKUNCI HARI INI KARENA MANZIL/SABQI DIULANG BESOK');
     return;
   }
   ['primary_hifz_step_0', 'primary_hifz_step_1'].forEach((k) => {
@@ -737,7 +877,9 @@ export function applySabqiFreezeToggle(targetState) {
       firedAlarmKeys.delete(`${k}_${r.startedAtMs}`);
     }
   });
-  showDrawerToast(nextSt.sabaqFrozen ? 'SABAQ DITAHAN' : 'SABAQ DILANJUTKAN');
+  showDrawerToast(isEn
+    ? (nextSt.sabaqFrozen ? 'SABAQ PAUSED' : 'SABAQ RESUMED')
+    : (nextSt.sabaqFrozen ? 'SABAQ DITAHAN' : 'SABAQ DILANJUTKAN'));
 }
 
 export function commitPendingSettingsInputs() {
@@ -804,18 +946,29 @@ export function closeJuzSwitchConfirmModal(restoreDropdown = true) {
 
 export function openJuzSwitchConfirmModal(curFrontier, nextJuz, sabqiCount) {
   if (!dom.confirmJuzSwitchOverlay) return;
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const curJuz = curFrontier.targetRange.targetJuz;
   pendingJuzSwitch = { prevJuz: curJuz, nextJuz };
-  const nextLabel = nextJuz > 0 ? `Juz ${nextJuz}` : 'Seluruh mushaf';
+  const nextLabel = nextJuz > 0 ? `Juz ${nextJuz}` : (isEn ? 'Whole mushaf' : 'Seluruh mushaf');
   if (curFrontier.targetCompleted && !curFrontier.sabaqCompleted) {
-    if (dom.confirmJuzSwitchHeading) dom.confirmJuzSwitchHeading.textContent = `Juz ${curJuz} Belum Lulus ke Manzil`;
+    if (dom.confirmJuzSwitchHeading) {
+      dom.confirmJuzSwitchHeading.textContent = isEn
+        ? `Juz ${curJuz} Not Yet Graduated to Manzil`
+        : `Juz ${curJuz} Belum Lulus ke Manzil`;
+    }
     if (dom.confirmJuzSwitchBody) {
-      dom.confirmJuzSwitchBody.textContent = `Target Juz ${curJuz} sudah selesai, tetapi masih tersisa ${sabqiCount} hari Sabqi sebelum masuk ke Manzil secara otomatis. Jika pindah ke ${nextLabel} sekarang, antrean Sabqi Juz ${curJuz} akan dikosongkan.`;
+      dom.confirmJuzSwitchBody.textContent = isEn
+        ? `Target Juz ${curJuz} is finished, but ${sabqiCount} Sabqi ${sabqiCount === 1 ? 'day remains' : 'days remain'} before it enters Manzil automatically. Switching to ${nextLabel} now will clear Juz ${curJuz}'s Sabqi queue.`
+        : `Target Juz ${curJuz} sudah selesai, tetapi masih tersisa ${sabqiCount} hari Sabqi sebelum masuk ke Manzil secara otomatis. Jika pindah ke ${nextLabel} sekarang, antrean Sabqi Juz ${curJuz} akan dikosongkan.`;
     }
   } else {
-    if (dom.confirmJuzSwitchHeading) dom.confirmJuzSwitchHeading.textContent = `Pindah dari Juz ${curJuz}?`;
+    if (dom.confirmJuzSwitchHeading) {
+      dom.confirmJuzSwitchHeading.textContent = isEn ? `Switch from Juz ${curJuz}?` : `Pindah dari Juz ${curJuz}?`;
+    }
     if (dom.confirmJuzSwitchBody) {
-      dom.confirmJuzSwitchBody.textContent = `Masih ada ${sabqiCount} item Sabqi aktif pada Juz ${curJuz}. Pindah ke ${nextLabel} akan mengosongkan antrean Sabqi Juz ini.`;
+      dom.confirmJuzSwitchBody.textContent = isEn
+        ? `${sabqiCount} active Sabqi ${sabqiCount === 1 ? 'item remains' : 'items remain'} in Juz ${curJuz}. Switching to ${nextLabel} will clear this Juz's Sabqi queue.`
+        : `Masih ada ${sabqiCount} item Sabqi aktif pada Juz ${curJuz}. Pindah ke ${nextLabel} akan mengosongkan antrean Sabqi Juz ini.`;
     }
   }
   dom.confirmJuzSwitchOverlay.classList.remove('hidden');
@@ -869,10 +1022,11 @@ export function setHifzAccordion(which, open) {
   }
 }
 
-export function formatPriorJuzSummary(rawList) {
+export function formatPriorJuzSummary(rawList, lang = 'id') {
+  const isEn = lang === 'en';
   const list = parsePriorJuzList(rawList);
-  if (!list.length) return 'Belum dipilih';
-  if (list.length === 30) return 'Semua 30 Juz';
+  if (!list.length) return isEn ? 'None selected' : 'Belum dipilih';
+  if (list.length === 30) return isEn ? 'All 30 Juz' : 'Semua 30 Juz';
   const runs = [];
   list.forEach((j) => {
     if (runs.length && runs[runs.length - 1][1] + 1 === j) runs[runs.length - 1][1] = j;
@@ -887,6 +1041,7 @@ export function formatPriorJuzSummary(rawList) {
 
 export function syncPriorJuzCheckboxesUI() {
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
   const activeSet = new Set(parsePriorJuzList(state && state.priorJuzList));
   priorJuzCheckboxEls.forEach((cb) => {
     const jNum = Number(cb.value);
@@ -897,7 +1052,7 @@ export function syncPriorJuzCheckboxesUI() {
     }
   });
   if (dom.priorJuzDropdownText) {
-    dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(Array.from(activeSet).sort((a, b) => a - b));
+    dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(Array.from(activeSet).sort((a, b) => a - b), lang);
   }
 }
 
@@ -908,7 +1063,8 @@ export function applyPriorJuzList(rawList, silent = false) {
     syncPriorJuzCheckboxesUI();
     return;
   }
-  if (!silent) showDrawerToast('JUZ HAFALAN LAMA TERSIMPAN');
+  const isEn = normalizeLang(nextState && nextState.language) === 'en';
+  if (!silent) showDrawerToast(isEn ? 'PREVIOUSLY MEMORIZED JUZ SAVED' : 'JUZ HAFALAN LAMA TERSIMPAN');
 }
 
 export function applyPriorJuzInput(rawStr, silent = false) {
@@ -963,24 +1119,35 @@ export function openPriorJuzPopover() {
 
 export function setManzilDayDirect(rawVal) {
   const nextState = store.dispatch({ type: 'SET_MANZIL_CURSOR', mode: 'direct_day', day: rawVal });
+  const lang = normalizeLang(nextState && nextState.language);
+  const isEn = lang === 'en';
   const p = resolveAutoHifzPhase(nextState);
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(nextState);
+    const lvCtx = getLVManzilContext(nextState, lang);
     if (lvCtx.pool.length === 0) {
-      showDrawerToast('SIKLUS MANZIL 1 HARI (BELUM ADA HALAMAN LULUS SABQI)');
+      showDrawerToast(isEn
+        ? '1-DAY MANZIL CYCLE (NO PAGES GRADUATED FROM SABQI YET)'
+        : 'SIKLUS MANZIL 1 HARI (BELUM ADA HALAMAN LULUS SABQI)');
       return;
     }
     const pace = getActiveLVPace(nextState);
     const slice = getLVManzilSlice(lvCtx, getManzilPageCursor(nextState), 0, pace);
-    showDrawerToast(`MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${getManzilPageCursor(nextState)}`);
+    showDrawerToast(isEn
+      ? `MANZIL CYCLE ${slice.passNo}/${slice.cycleDays} · PAGE ${getManzilPageCursor(nextState)}`
+      : `MANZIL PUTARAN ${slice.passNo}/${slice.cycleDays} · HALAMAN ${getManzilPageCursor(nextState)}`);
     return;
   }
-  showDrawerToast(`MANZIL HARI ${nextState.phaseDay} DIATUR`);
+  showDrawerToast(isEn ? `MANZIL DAY ${nextState.phaseDay} SET` : `MANZIL HARI ${nextState.phaseDay} DIATUR`);
 }
 
 export function updateDetachedSabaq(patch, rebuildSabqi = true, toastText = null, clearReview = false) {
   const nextState = store.dispatch({ type: 'UPDATE_SABAQ', patch, rebuildSabqi, clearReview });
-  const resolvedToast = toastText === null ? (nextState.hifzEnabled ? 'SABAQ DIPERBARUI' : 'BACAAN DIPERBARUI') : toastText;
+  const isEn = normalizeLang(nextState && nextState.language) === 'en';
+  const resolvedToast = toastText === null
+    ? (isEn
+        ? (nextState.hifzEnabled ? 'SABAQ UPDATED' : 'READING UPDATED')
+        : (nextState.hifzEnabled ? 'SABAQ DIPERBARUI' : 'BACAAN DIPERBARUI'))
+    : toastText;
   if (resolvedToast) showDrawerToast(resolvedToast);
 }
 
@@ -1017,6 +1184,11 @@ export function syncCompactSelects(scopeEl = null) {
 
     const selSoff = document.getElementById('selSubuhOffset');
     if (selSoff && typeof state.subuhOffsetMins === 'number') selSoff.value = String(state.subuhOffsetMins);
+  }
+
+  if (!panelCat || panelCat === 'system') {
+    if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
+    if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
   }
 
   if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(scopeEl || document);

@@ -231,40 +231,51 @@ export function normalizeFromSchema(schema, raw, ctx = {}) {
 export function validateFromSchema(schema, val, path, errors, ctx = {}) {
   if (!schema || typeof schema !== 'object') return;
   const label = path || 'root';
+  const isEn = Boolean(ctx && ctx.lang === 'en');
   switch (schema.type) {
     case 'literal':
-      if (val !== schema.value) errors.push(`${label}: harus bernilai ${JSON.stringify(schema.value)}.`);
+      if (val !== schema.value) {
+        errors.push(isEn
+          ? `${label}: must be ${JSON.stringify(schema.value)}.`
+          : `${label}: harus bernilai ${JSON.stringify(schema.value)}.`);
+      }
       return;
     case 'boolean':
-      if (typeof val !== 'boolean') errors.push(`${label}: harus bertipe boolean.`);
+      if (typeof val !== 'boolean') {
+        errors.push(isEn ? `${label}: must be a boolean.` : `${label}: harus bertipe boolean.`);
+      }
       return;
     case 'string':
       if (typeof val !== 'string') {
-        errors.push(`${label}: harus bertipe string.`);
+        errors.push(isEn ? `${label}: must be a string.` : `${label}: harus bertipe string.`);
       } else if (schema.nonEmpty && !val.trim()) {
-        errors.push(`${label}: string tidak boleh kosong.`);
+        errors.push(isEn ? `${label}: string must not be empty.` : `${label}: string tidak boleh kosong.`);
       } else if (schema.pattern && !schema.pattern.test(val)) {
-        errors.push(`${label}: ${schema.patternMsg || 'format string tidak valid.'}`);
+        errors.push(isEn
+          ? `${label}: ${schema.patternMsgEn || 'invalid string format.'}`
+          : `${label}: ${schema.patternMsg || 'format string tidak valid.'}`);
       }
       return;
     case 'int':
     case 'float': {
       if (typeof val !== 'number' || !Number.isFinite(val)) {
-        errors.push(`${label}: harus berupa angka yang valid.`);
+        errors.push(isEn ? `${label}: must be a valid number.` : `${label}: harus berupa angka yang valid.`);
         return;
       }
       if (schema.type === 'int' && !Number.isInteger(val)) {
-        errors.push(`${label}: harus berupa bilangan bulat.`);
+        errors.push(isEn ? `${label}: must be an integer.` : `${label}: harus berupa bilangan bulat.`);
         return;
       }
       const lo = resolveSchemaProp(schema.min, ctx);
       const hi = resolveSchemaProp(schema.max, ctx);
       if ((lo !== undefined && val < lo) || (hi !== undefined && val > hi)) {
-        errors.push(`${label}: harus berada pada rentang ${lo}..${hi}.`);
+        errors.push(isEn ? `${label}: must be within ${lo}..${hi}.` : `${label}: harus berada pada rentang ${lo}..${hi}.`);
         return;
       }
       if (Array.isArray(schema.enum) && !schema.enum.includes(val)) {
-        errors.push(`${label}: harus bernilai ${schema.enum.join(' atau ')}.`);
+        errors.push(isEn
+          ? `${label}: must be ${schema.enum.join(' or ')}.`
+          : `${label}: harus bernilai ${schema.enum.join(' atau ')}.`);
       }
       return;
     }
@@ -273,7 +284,7 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
         ? [...schema.values, ...schema.acceptedAliases]
         : schema.values;
       if (!allowed.includes(val)) {
-        errors.push(`${label}: nilai tidak valid.`);
+        errors.push(isEn ? `${label}: invalid value.` : `${label}: nilai tidak valid.`);
       }
       return;
     }
@@ -283,28 +294,37 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
       return;
     case 'array': {
       if (!Array.isArray(val)) {
-        errors.push(`${label}: harus berupa array.`);
+        errors.push(isEn ? `${label}: must be an array.` : `${label}: harus berupa array.`);
         return;
       }
       if (schema.minLength !== undefined && val.length < schema.minLength) {
-        errors.push(`${label}: minimal harus memiliki ${schema.minLength} elemen.`);
+        errors.push(isEn
+          ? `${label}: must have at least ${schema.minLength} item(s).`
+          : `${label}: minimal harus memiliki ${schema.minLength} elemen.`);
       }
       if (schema.maxLength !== undefined && val.length > schema.maxLength) {
-        errors.push(`${label}: maksimal boleh memiliki ${schema.maxLength} elemen.`);
+        errors.push(isEn
+          ? `${label}: may have at most ${schema.maxLength} item(s).`
+          : `${label}: maksimal boleh memiliki ${schema.maxLength} elemen.`);
       }
       val.forEach((item, idx) => {
         validateFromSchema(schema.itemSchema, item, `${label}[${idx}]`, errors, ctx);
       });
       if (schema.unique && new Set(val).size !== val.length) {
-        errors.push(`${label}: elemen tidak boleh duplikat.`);
+        errors.push(isEn ? `${label}: items must not be duplicated.` : `${label}: elemen tidak boleh duplikat.`);
       }
       if (typeof schema.uniqueBy === 'function') {
         const seen = new Set();
         val.forEach((item) => {
           const key = schema.uniqueBy(item);
           if (key === undefined || key === null) return;
-          if (seen.has(key)) errors.push(`${label} (${key}): duplikasi ${schema.uniqueByLabel || 'id'}.`);
-          else seen.add(key);
+          if (seen.has(key)) {
+            errors.push(isEn
+              ? `${label} (${key}): duplicate ${schema.uniqueByLabelEn || 'id'}.`
+              : `${label} (${key}): duplikasi ${schema.uniqueByLabel || 'id'}.`);
+          } else {
+            seen.add(key);
+          }
         });
       }
       if (typeof schema.validate === 'function') {
@@ -314,18 +334,20 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
     }
     case 'record': {
       if (!isPlainObject(val)) {
-        errors.push(`${label}: harus berupa objek.`);
+        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
         return;
       }
       const keys = Object.keys(val);
       if (schema.nonEmpty && keys.length === 0) {
-        errors.push(`${label}: harus berupa objek tidak kosong.`);
+        errors.push(isEn ? `${label}: must be a non-empty object.` : `${label}: harus berupa objek tidak kosong.`);
         return;
       }
       const allowed = Array.isArray(schema.allowedKeys) ? schema.allowedKeys : schema.keys;
       if (Array.isArray(allowed)) {
         keys.forEach((k) => {
-          if (!allowed.includes(k)) errors.push(`${label}.${k}: kunci tidak dikenal.`);
+          if (!allowed.includes(k)) {
+            errors.push(isEn ? `${label}.${k}: unknown key.` : `${label}.${k}: kunci tidak dikenal.`);
+          }
         });
       }
       keys.forEach((k) => {
@@ -340,13 +362,15 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
     }
     case 'union': {
       if (!isPlainObject(val)) {
-        errors.push(`${label}: harus berupa objek.`);
+        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
         return;
       }
       const tag = val[schema.discriminator];
       const variant = (typeof tag === 'string' && schema.variants[tag]) ? schema.variants[tag] : null;
       if (!variant) {
-        errors.push(`${label}.${schema.discriminator}: nilai tidak valid.`);
+        errors.push(isEn
+          ? `${label}.${schema.discriminator}: invalid value.`
+          : `${label}.${schema.discriminator}: nilai tidak valid.`);
         return;
       }
       validateFromSchema(variant, val, path, errors, ctx);
@@ -354,18 +378,18 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
     }
     case 'object': {
       if (!isPlainObject(val)) {
-        errors.push(`${label}: harus berupa objek.`);
+        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
         return;
       }
       const keys = Object.keys(val);
       if (schema.nonEmpty && keys.length === 0) {
-        errors.push(`${label}: harus berupa objek tidak kosong.`);
+        errors.push(isEn ? `${label}: must be a non-empty object.` : `${label}: harus berupa objek tidak kosong.`);
         return;
       }
       if (schema.unknownKeys === 'reject') {
         keys.forEach((k) => {
           if (!Object.prototype.hasOwnProperty.call(schema.fields, k)) {
-            errors.push(`${label}: kunci tidak dikenal (${k}).`);
+            errors.push(isEn ? `${label}: unknown key (${k}).` : `${label}: kunci tidak dikenal (${k}).`);
           }
         });
       }
@@ -374,7 +398,7 @@ export function validateFromSchema(schema, val, path, errors, ctx = {}) {
         const fPath = path ? `${path}.${k}` : k;
         const isReq = fSchema.required === true || reqList.includes(k);
         if (val[k] === undefined) {
-          if (isReq) errors.push(`${fPath}: wajib diisi.`);
+          if (isReq) errors.push(isEn ? `${fPath}: is required.` : `${fPath}: wajib diisi.`);
         } else {
           validateFromSchema(fSchema, val[k], fPath, errors, { ...ctx, parent: val, rawParent: val });
         }
@@ -400,7 +424,7 @@ export const ANCHOR_SCHEMA = {
       required: ['type', 'time'],
       fields: {
         type: { type: 'literal', value: 'fixed', default: 'fixed' },
-        time: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'harus berformat HH:MM.', default: '09:00' }
+        time: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'harus berformat HH:MM.', patternMsgEn: 'must use HH:MM format.', default: '09:00' }
       }
     },
     prayer: {
@@ -519,6 +543,7 @@ export const ROUTINE_PROFILE_ENTRY_SCHEMA = {
       itemSchema: CUSTOM_ROUTINE_SCHEMA,
       uniqueBy: (r) => (r && typeof r.id === 'string' && r.id.trim() ? r.id.trim() : undefined),
       uniqueByLabel: 'id aktivitas',
+      uniqueByLabelEn: 'activity id',
       default: () => []
     }
   }
@@ -647,7 +672,8 @@ export const TARGET_RANGE_SCHEMA = {
     const targetJuz = Math.max(0, Math.min(30, Math.round(toFiniteNum(src.targetJuz) || 0)));
     return { targetJuz, startPage, endPage, startSurah, startAyah, endSurah, endAyah };
   },
-  validate: (val, path, errors) => {
+  validate: (val, path, errors, ctx) => {
+    const isEn = Boolean(ctx && ctx.lang === 'en');
     const validSurah = (s) => typeof s === 'number' && Number.isInteger(s) && s >= 1 && s <= 114;
     if (validSurah(val.startSurah) && validSurah(val.endSurah)) {
       const sA = typeof val.startAyah === 'number' && Number.isInteger(val.startAyah) ? val.startAyah : 1;
@@ -655,7 +681,9 @@ export const TARGET_RANGE_SCHEMA = {
       if (sA >= 1 && sA <= getSurahByNumber(val.startSurah).ayahs
           && eA >= 1 && eA <= getSurahByNumber(val.endSurah).ayahs
           && getCumulativeAyahIndex(val.startSurah, sA) > getCumulativeAyahIndex(val.endSurah, eA)) {
-        errors.push(`${path}: batas awal ayat melebihi batas akhir ayat.`);
+        errors.push(isEn
+          ? `${path}: start ayah exceeds end ayah.`
+          : `${path}: batas awal ayat melebihi batas akhir ayat.`);
       }
     }
   }
@@ -712,9 +740,12 @@ export const MEMORIZED_UNIT_SCHEMA = {
         },
         unitMode: { type: 'enum', values: LINE_UNIT_MODES }
       },
-      validate: (val, path, errors) => {
+      validate: (val, path, errors, ctx) => {
+        const isEn = Boolean(ctx && ctx.lang === 'en');
         if (!normalizeMemorizedUnit(val)) {
-          errors.push(`${path}: unit baris kanonik tidak valid.`);
+          errors.push(isEn
+            ? `${path}: invalid canonical line unit.`
+            : `${path}: unit baris kanonik tidak valid.`);
         }
       }
     },
@@ -828,11 +859,11 @@ export const MANUAL_PRAYER_TIMES_SCHEMA = {
   nonEmpty: true,
   unknownKeys: 'reject',
   fields: {
-    subuh: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', default: DEFAULT_MANUAL_PRAYER_TIMES.subuh },
-    dzuhur: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', default: DEFAULT_MANUAL_PRAYER_TIMES.dzuhur },
-    ashar: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', default: DEFAULT_MANUAL_PRAYER_TIMES.ashar },
-    maghrib: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', default: DEFAULT_MANUAL_PRAYER_TIMES.maghrib },
-    isya: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', default: DEFAULT_MANUAL_PRAYER_TIMES.isya }
+    subuh: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', patternMsgEn: 'time must use HH:MM format.', default: DEFAULT_MANUAL_PRAYER_TIMES.subuh },
+    dzuhur: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', patternMsgEn: 'time must use HH:MM format.', default: DEFAULT_MANUAL_PRAYER_TIMES.dzuhur },
+    ashar: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', patternMsgEn: 'time must use HH:MM format.', default: DEFAULT_MANUAL_PRAYER_TIMES.ashar },
+    maghrib: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', patternMsgEn: 'time must use HH:MM format.', default: DEFAULT_MANUAL_PRAYER_TIMES.maghrib },
+    isya: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'format jam harus HH:MM.', patternMsgEn: 'time must use HH:MM format.', default: DEFAULT_MANUAL_PRAYER_TIMES.isya }
   }
 };
 
@@ -905,6 +936,7 @@ export const STATE_FIELDS = {
     default: () => [],
     customNormalize: (raw) => normalizeMemorizedUnits(raw),
     validate: (val, path, errors, ctx) => {
+      const isEn = Boolean(ctx && ctx.lang === 'en');
       let sabqiCount = 0;
       const parsedUnits = [];
       val.forEach((item) => {
@@ -913,7 +945,9 @@ export const STATE_FIELDS = {
         if (normU) parsedUnits.push(normU);
       });
       if (sabqiCount > 7) {
-        errors.push(`${path} maksimal memuat 7 entri status sabqi.`);
+        errors.push(isEn
+          ? `${path} may contain at most 7 sabqi entries.`
+          : `${path} maksimal memuat 7 entri status sabqi.`);
       }
       if (errors.length === 0 && parsedUnits.length > 0) {
         let outOfOrder = false;
@@ -922,7 +956,9 @@ export const STATE_FIELDS = {
           const kb = getUnitSortKey(parsedUnits[i]);
           if (kb.lineIdx < ka.lineIdx
               || (kb.lineIdx === ka.lineIdx && (kb.kindRank < ka.kindRank || (kb.kindRank === ka.kindRank && kb.cum < ka.cum)))) {
-            errors.push(`${path} harus berurutan menaik.`);
+            errors.push(isEn
+              ? `${path} must be in ascending order.`
+              : `${path} harus berurutan menaik.`);
             outOfOrder = true;
             break;
           }
@@ -937,7 +973,9 @@ export const STATE_FIELDS = {
                 || nu.startCum !== pu.startCum || nu.endCum !== pu.endCum;
             });
           if (unitsModified) {
-            errors.push(`${path} tidak boleh tumpang tindih atau belum tergabung.`);
+            errors.push(isEn
+              ? `${path} must not overlap or remain unmerged.`
+              : `${path} tidak boleh tumpang tindih atau belum tergabung.`);
           }
         }
         const rawTr = ctx && ctx.parent && ctx.parent.targetRange;
@@ -951,7 +989,9 @@ export const STATE_FIELDS = {
             return getUnitCoveredAyahRanges(u, rStartC, rEndC).length > 0;
           }).length;
           if (inRangeSabqiCount !== sabqiCount) {
-            errors.push(`${path} (sabqi) berada di luar targetRange.`);
+            errors.push(isEn
+              ? `${path} (sabqi) is outside targetRange.`
+              : `${path} (sabqi) berada di luar targetRange.`);
           }
         }
       }
@@ -1004,8 +1044,10 @@ export const STATE_FIELDS = {
     itemSchema: CUSTOM_ROUTINE_SCHEMA,
     uniqueBy: (r) => (r && typeof r.id === 'string' && r.id.trim() ? r.id.trim() : undefined),
     uniqueByLabel: 'id aktivitas',
+    uniqueByLabelEn: 'activity id',
     default: () => DEFAULT_CUSTOM_ROUTINES.map((r) => normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, JSON.parse(JSON.stringify(r))))
   },
+
   prayerSource: {
     type: 'enum',
     values: ['manual', 'gps'],
@@ -1071,10 +1113,20 @@ export const STATE_FIELDS = {
     values: ['system', 'light', 'dark'],
     default: 'system'
   },
+  language: {
+    type: 'enum',
+    values: ['id', 'en'],
+    default: 'id'
+  },
+  languageSelected: {
+    type: 'boolean',
+    default: false
+  },
   evalStartTime: {
     type: 'string',
     pattern: SCHEMA_HHMM_RE,
     patternMsg: 'format jam harus HH:MM.',
+    patternMsgEn: 'time must use HH:MM format.',
     default: DEFAULT_EVAL_START_TIME,
     customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_EVAL_START_TIME, MIN_EVAL_START_MINS, MAX_EVAL_START_MINS)
   },
@@ -1082,6 +1134,7 @@ export const STATE_FIELDS = {
     type: 'string',
     pattern: SCHEMA_HHMM_RE,
     patternMsg: 'format jam harus HH:MM.',
+    patternMsgEn: 'time must use HH:MM format.',
     default: DEFAULT_SLEEP_START_TIME,
     customNormalize: (raw) => normalizeClockClamped(raw, DEFAULT_SLEEP_START_TIME, MIN_SLEEP_START_MINS, MAX_SLEEP_START_MINS)
   },
@@ -1153,6 +1206,8 @@ const ORDERED_STATE_KEYS = [
   'undoStack',
   'timerAlarmEnabled',
   'themePreference',
+  'language',
+  'languageSelected',
   'evalStartTime',
   'sleepStartTime',
   'autoSubstepDurations',
@@ -1266,7 +1321,8 @@ export const BUNDLE_SCHEMA = {
       nonEmpty: true,
       unknownKeys: 'reject',
       fields: {
-        themePreference: STATE_FIELDS.themePreference
+        themePreference: STATE_FIELDS.themePreference,
+        language: STATE_FIELDS.language
       }
     },
     activeRoutineProfileId: STATE_FIELDS.activeRoutineProfileId,
@@ -1328,17 +1384,22 @@ export const BUNDLE_SCHEMA = {
         hifzWindowMins: STATE_FIELDS.hifzWindowMins,
         readingDurationMins: STATE_FIELDS.readingDurationMins
       },
-      validate: (val, path, errors) => {
+      validate: (val, path, errors, ctx) => {
+        const isEn = Boolean(ctx && ctx.lang === 'en');
         if (typeof val.evalStartTime === 'string' && SCHEMA_HHMM_RE.test(val.evalStartTime)) {
           const eM = toMinutes(val.evalStartTime);
           if (eM < MIN_EVAL_START_MINS || eM > MAX_EVAL_START_MINS) {
-            errors.push(`${path}.evalStartTime: harus berada pada rentang 18:00..23:40.`);
+            errors.push(isEn
+              ? `${path}.evalStartTime: must be within 18:00..23:40.`
+              : `${path}.evalStartTime: harus berada pada rentang 18:00..23:40.`);
           }
         }
         if (typeof val.sleepStartTime === 'string' && SCHEMA_HHMM_RE.test(val.sleepStartTime)) {
           const sM = toMinutes(val.sleepStartTime);
           if (sM < MIN_SLEEP_START_MINS || sM > MAX_SLEEP_START_MINS) {
-            errors.push(`${path}.sleepStartTime: harus berada pada rentang 19:00..23:59.`);
+            errors.push(isEn
+              ? `${path}.sleepStartTime: must be within 19:00..23:59.`
+              : `${path}.sleepStartTime: harus berada pada rentang 19:00..23:59.`);
           }
         }
         const effEval = val.evalStartTime !== undefined ? val.evalStartTime : DEFAULT_EVAL_START_TIME;
@@ -1348,7 +1409,9 @@ export const BUNDLE_SCHEMA = {
           const eM = toMinutes(effEval);
           const sM = toMinutes(effSleep);
           if (eM > sM - MIN_EVAL_SLEEP_GAP_MINS) {
-            errors.push(`${path}: evalStartTime harus minimal 15 menit sebelum sleepStartTime.`);
+            errors.push(isEn
+              ? `${path}: evalStartTime must be at least 15 minutes before sleepStartTime.`
+              : `${path}: evalStartTime harus minimal 15 menit sebelum sleepStartTime.`);
           }
         }
 
@@ -1360,23 +1423,32 @@ export const BUNDLE_SCHEMA = {
         const effWin = Number.isInteger(val.hifzWindowMins) ? val.hifzWindowMins : DEFAULT_HIFZ_WINDOW_MINS;
         const subSum = effAutoSub ? DEFAULT_HIFZ_WINDOW_MINS : (effM + effS + effB);
         if (!effWinAuto && subSum > effWin) {
-          errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi rentang total Hafalan (${effWin}m).`);
+          errors.push(isEn
+            ? `${path}: Manzil + Sabqi + Sabaq total (${subSum}m) exceeds total Hifz window (${effWin}m).`
+            : `${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi rentang total Hafalan (${effWin}m).`);
         } else if (effWinAuto && subSum > 480) {
-          errors.push(`${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi batas maksimum 480 menit.`);
+          errors.push(isEn
+            ? `${path}: Manzil + Sabqi + Sabaq total (${subSum}m) exceeds the 480-minute limit.`
+            : `${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi batas maksimum 480 menit.`);
         }
       }
     }
   },
-  validate: (val, _path, errors) => {
+  validate: (val, _path, errors, ctx) => {
+    const isEn = Boolean(ctx && ctx.lang === 'en');
     if (val.customRoutines === undefined && val.routineProfiles === undefined
         && val.hifzProgress === undefined && val.prayerSettings === undefined
         && val.advancedSettings === undefined) {
-      errors.push('File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.');
+      errors.push(isEn
+        ? 'JSON file contains no activity profile, routine, or Hifz progress data.'
+        : 'File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.');
     }
     if (val.activeRoutineProfileId !== undefined && isPlainObject(val.routineProfiles)
         && ROUTINE_PROFILE_IDS.includes(val.activeRoutineProfileId)
         && !Object.prototype.hasOwnProperty.call(val.routineProfiles, val.activeRoutineProfileId)) {
-      errors.push(`routineProfiles harus memuat profil aktif ${val.activeRoutineProfileId}.`);
+      errors.push(isEn
+        ? `routineProfiles must include active profile ${val.activeRoutineProfileId}.`
+        : `routineProfiles harus memuat profil aktif ${val.activeRoutineProfileId}.`);
     }
   }
 };
@@ -1424,16 +1496,27 @@ export function buildExportBundle(state, activeLvPace) {
   return bundle;
 }
 
-export function validateAndParseBundle(bundle) {
+export function validateAndParseBundle(bundle, lang = 'id') {
+  const isEn = lang === 'en';
   if (!isPlainObject(bundle)) {
-    return { ok: false, errors: ['Bundel JSON tidak valid: diharapkan objek JSON.'], statePatch: null };
+    return {
+      ok: false,
+      errors: [isEn ? 'Invalid JSON bundle: expected a JSON object.' : 'Bundel JSON tidak valid: diharapkan objek JSON.'],
+      statePatch: null
+    };
   }
   if (typeof bundle.schemaVersion !== 'number' || bundle.schemaVersion !== SCHEMA_VERSION) {
-    return { ok: false, errors: [`Versi skema JSON tidak didukung (wajib v${SCHEMA_VERSION}).`], statePatch: null };
+    return {
+      ok: false,
+      errors: [isEn
+        ? `Unsupported JSON schema version (requires v${SCHEMA_VERSION}).`
+        : `Versi skema JSON tidak didukung (wajib v${SCHEMA_VERSION}).`],
+      statePatch: null
+    };
   }
 
   const errors = [];
-  validateFromSchema(BUNDLE_SCHEMA, bundle, '', errors);
+  validateFromSchema(BUNDLE_SCHEMA, bundle, '', errors, { lang: isEn ? 'en' : 'id' });
   if (errors.length > 0) {
     return { ok: false, errors, statePatch: null };
   }

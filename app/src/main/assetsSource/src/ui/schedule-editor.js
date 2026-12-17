@@ -1,4 +1,5 @@
 import { toMinutes, minutesToHHMM } from '../lib/time.js';
+import { t, normalizeLang, getDayName, formatDurationMins, formatProfileDisplayName } from '../i18n/index.js';
 import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
 import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
@@ -105,6 +106,8 @@ export function closeUnifiedBlockEditor() {
 
 export function syncUnifiedEditorSubUI() {
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   const afterSel = document.getElementById('selUnifiedAfterBlock');
   const hintEl = document.getElementById('unifiedAfterDaysHint');
 
@@ -118,13 +121,19 @@ export function syncUnifiedEditorSubUI() {
     }
     if (hintEl) {
       if (!pInfo.parentExists) {
-        hintEl.textContent = 'Aktivitas induk tidak ditemukan. Pilih aktivitas induk lain.';
+        hintEl.textContent = isEn
+          ? 'Parent activity not found. Choose another parent activity.'
+          : 'Aktivitas induk tidak ditemukan. Pilih aktivitas induk lain.';
         hintEl.classList.remove('hidden');
       } else if (pInfo.isCustom && !pInfo.parentEnabled) {
-        hintEl.textContent = `Induk "${pInfo.parentTitle}" sedang nonaktif. Hari dibatasi: ${formatDaysShortLabel(allowedDays)}.`;
+        hintEl.textContent = isEn
+          ? `Parent "${pInfo.parentTitle}" is disabled. Days restricted to: ${formatDaysShortLabel(allowedDays, lang)}.`
+          : `Induk "${pInfo.parentTitle}" sedang nonaktif. Hari dibatasi: ${formatDaysShortLabel(allowedDays, lang)}.`;
         hintEl.classList.remove('hidden');
       } else if (pInfo.isCustom && allowedDays.length < 7) {
-        hintEl.textContent = `Hari aktif dibatasi mengikuti "${pInfo.parentTitle}" (${formatDaysShortLabel(allowedDays)}).`;
+        hintEl.textContent = isEn
+          ? `Active days restricted to match "${pInfo.parentTitle}" (${formatDaysShortLabel(allowedDays, lang)}).`
+          : `Hari aktif dibatasi mengikuti "${pInfo.parentTitle}" (${formatDaysShortLabel(allowedDays, lang)}).`;
         hintEl.classList.remove('hidden');
       } else {
         hintEl.textContent = '';
@@ -172,13 +181,17 @@ export function syncUnifiedEditorSubUI() {
   flexBtn.disabled = unifiedEditorCommute;
   flexBtn.classList.toggle('selected', unifiedEditorFlexible);
   flexBtn.setAttribute('aria-pressed', unifiedEditorFlexible ? 'true' : 'false');
-  flexBtn.textContent = unifiedEditorFlexible ? 'FLEKSIBEL (BISA DIPANGKAS)' : 'TETAP (TIDAK DIPANGKAS)';
+  flexBtn.textContent = isEn
+    ? (unifiedEditorFlexible ? 'FLEXIBLE (CAN BE TRIMMED)' : 'FIXED (NOT TRIMMED)')
+    : (unifiedEditorFlexible ? 'FLEKSIBEL (BISA DIPANGKAS)' : 'TETAP (TIDAK DIPANGKAS)');
 
   if (startGatedBtn) {
     startGatedBtn.disabled = unifiedEditorCommute;
     startGatedBtn.classList.toggle('selected', unifiedEditorStartGated);
     startGatedBtn.setAttribute('aria-pressed', unifiedEditorStartGated ? 'true' : 'false');
-    startGatedBtn.textContent = unifiedEditorStartGated ? 'MULAI MANUAL (KETUK MULAI)' : 'OTOMATIS IKUT JAM';
+    startGatedBtn.textContent = isEn
+      ? (unifiedEditorStartGated ? 'MANUAL START (TAP START)' : 'AUTOMATIC BY SCHEDULE')
+      : (unifiedEditorStartGated ? 'MULAI MANUAL (KETUK MULAI)' : 'OTOMATIS IKUT JAM');
   }
   if (timerRow) {
     const showTimer = !unifiedEditorCommute && unifiedEditorStartGated;
@@ -189,15 +202,31 @@ export function syncUnifiedEditorSubUI() {
   hifzBtn.disabled = unifiedEditorCommute;
   hifzBtn.classList.toggle('selected', unifiedEditorHifz);
   hifzBtn.setAttribute('aria-pressed', unifiedEditorHifz ? 'true' : 'false');
-  hifzBtn.textContent = 'Hafalan';
+  hifzBtn.textContent = t(lang, 'editor.flagHifz');
 
   commBtn.classList.toggle('selected', unifiedEditorCommute);
   commBtn.setAttribute('aria-pressed', unifiedEditorCommute ? 'true' : 'false');
-  commBtn.textContent = 'Perjalanan';
+  commBtn.textContent = t(lang, 'editor.flagCommute');
 
   if (summaryEl) {
     if (unifiedEditorCommute) {
-      summaryEl.textContent = 'Perjalanan: untuk mengatur waktu perjalanan.';
+      summaryEl.textContent = isEn
+        ? 'Commute: used to block travel time.'
+        : 'Perjalanan: untuk mengatur waktu perjalanan.';
+    } else if (isEn) {
+      const durDesc = unifiedEditorFlexible
+        ? 'Flexible duration (can be trimmed when tight).'
+        : 'Fixed duration (never trimmed).';
+      const polDesc = policySel.value === 'shift'
+        ? 'Shifts to an open slot on conflict.'
+        : (policySel.value === 'skip_if_busy'
+          ? 'Skips that day if start time conflicts.'
+          : 'Keeps start time even if it conflicts.');
+      const timerDesc = unifiedEditorStartGated
+        ? 'Timer starts when you tap START.'
+        : 'Timer runs automatically on schedule.';
+      const hifzDesc = unifiedEditorHifz ? ' Shows memorization target.' : '';
+      summaryEl.textContent = `${durDesc} ${polDesc} ${timerDesc}${hifzDesc}`;
     } else {
       const durDesc = unifiedEditorFlexible
         ? 'Durasi fleksibel (dapat dipangkas jika padat/terbatas).'
@@ -219,6 +248,8 @@ export function syncUnifiedEditorSubUI() {
 
 export function openUnifiedBlockEditor(opts = null) {
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
   scheduleEditorUiCallbacks.onClosePriorJuzPopover();
   showUnifiedEditorFeedback('');
@@ -238,18 +269,25 @@ export function openUnifiedBlockEditor(opts = null) {
   if (afterSel) {
     const primaryOpt = afterSel.querySelector('option[value="primary_hifz"]');
     if (primaryOpt) {
-      primaryOpt.textContent = (state && state.hifzEnabled) ? 'SETELAH HAFALAN SUBUH' : 'SETELAH BACAAN SUBUH';
+      primaryOpt.textContent = isEn
+        ? ((state && state.hifzEnabled) ? 'AFTER FAJR MEMORIZATION' : 'AFTER FAJR READING')
+        : ((state && state.hifzEnabled) ? 'SETELAH HAFALAN SUBUH' : 'SETELAH BACAAN SUBUH');
+    }
+    const magOpt = afterSel.querySelector('option[value="hv_maghrib_manzil"]');
+    if (magOpt) {
+      magOpt.textContent = isEn ? 'AFTER MAGHRIB MANZIL' : 'SETELAH MANZIL MAGHRIB';
     }
     Array.from(afterSel.querySelectorAll('option[data-dynamic-after="1"]')).forEach((o) => { if (o.parentNode) o.parentNode.removeChild(o); });
     ((state && state.customRoutines) || []).forEach((cr) => {
       const normCr = normalizeCustomRoutine(cr);
       if (editingId && (normCr.id === editingId || excludedIds.has(normCr.id))) return;
+      const dispCr = getEffectiveRoutineDisplay(state, normCr);
       const opt = document.createElement('option');
       opt.value = normCr.id;
       opt.setAttribute('value', normCr.id);
-      const daysNote = formatDaysShortLabel(normCr.daysOfWeek);
-      const statusNote = normCr.enabled ? daysNote : `NONAKTIF · ${daysNote}`;
-      opt.textContent = `SETELAH ${String(normCr.title || normCr.id).toUpperCase()} (${statusNote.toUpperCase()})`;
+      const daysNote = formatDaysShortLabel(normCr.daysOfWeek, lang);
+      const statusNote = normCr.enabled ? daysNote : `${isEn ? 'DISABLED' : 'NONAKTIF'} · ${daysNote}`;
+      opt.textContent = `${isEn ? 'AFTER' : 'SETELAH'} ${String(dispCr.title || normCr.id).toUpperCase()} (${statusNote.toUpperCase()})`;
       if (opt.dataset) opt.dataset.dynamicAfter = '1';
       else opt.setAttribute('data-dynamic-after', '1');
       afterSel.appendChild(opt);
@@ -258,7 +296,7 @@ export function openUnifiedBlockEditor(opts = null) {
   if (opts && opts.routine) {
     const r = normalizeCustomRoutine(opts.routine);
     unifiedEditingBlockId = r.id;
-    document.getElementById('unifiedEditorHeading').textContent = 'UBAH AKTIVITAS';
+    document.getElementById('unifiedEditorHeading').textContent = isEn ? 'EDIT ACTIVITY' : 'UBAH AKTIVITAS';
     document.getElementById('inpUnifiedTitle').value = r.title;
     document.getElementById('inpUnifiedProtocol').value = r.protocol || '';
     unifiedEditorAnchorType = r.anchor.type || 'fixed';
@@ -283,7 +321,7 @@ export function openUnifiedBlockEditor(opts = null) {
     unifiedEditorDays = [...(r.daysOfWeek || [0, 1, 2, 3, 4, 5, 6])];
   } else {
     unifiedEditingBlockId = null;
-    document.getElementById('unifiedEditorHeading').textContent = 'TAMBAH AKTIVITAS BARU';
+    document.getElementById('unifiedEditorHeading').textContent = isEn ? 'ADD NEW ACTIVITY' : 'TAMBAH AKTIVITAS BARU';
     document.getElementById('inpUnifiedTitle').value = '';
     document.getElementById('inpUnifiedProtocol').value = '';
     unifiedEditorAnchorType = 'fixed';
@@ -306,9 +344,13 @@ export function openUnifiedBlockEditor(opts = null) {
 
 export function saveUnifiedBlockFromEditor() {
   const state = store.getState();
+  const isEn = normalizeLang(state && state.language) === 'en';
   showUnifiedEditorFeedback('');
   const title = document.getElementById('inpUnifiedTitle').value.trim();
-  if (!title) { showUnifiedEditorFeedback('Judul aktivitas wajib diisi.'); return; }
+  if (!title) {
+    showUnifiedEditorFeedback(isEn ? 'Activity title is required.' : 'Judul aktivitas wajib diisi.');
+    return;
+  }
 
   let anchor;
   if (unifiedEditorAnchorType === 'prayer') {
@@ -325,21 +367,26 @@ export function saveUnifiedBlockFromEditor() {
   if (anchor.type === 'after_block') {
     const pInfo = getAfterBlockParentInfo(state, anchor.blockId);
     if (!pInfo.parentExists || pInfo.allowedDays.length === 0) {
-      showUnifiedEditorFeedback('Aktivitas induk tidak tersedia. Pilih aktivitas induk lain.');
+      showUnifiedEditorFeedback(isEn
+        ? 'Parent activity unavailable. Choose another parent activity.'
+        : 'Aktivitas induk tidak tersedia. Pilih aktivitas induk lain.');
       return;
     }
     finalDays = finalDays.filter((d) => pInfo.allowedDays.includes(d));
   }
   if (finalDays.length === 0) {
     showUnifiedEditorFeedback(anchor.type === 'after_block'
-      ? 'Pilih minimal 1 hari aktif yang sama dengan aktivitas induk.'
-      : 'Pilih minimal 1 hari aktif.');
+      ? (isEn
+          ? 'Select at least 1 active day shared with the parent activity.'
+          : 'Pilih minimal 1 hari aktif yang sama dengan aktivitas induk.')
+      : (isEn ? 'Select at least 1 active day.' : 'Pilih minimal 1 hari aktif.'));
     return;
   }
 
   const winMins = Math.max(5, Math.min(480, Math.round(Number(document.getElementById('inpUnifiedWindowMins').value) || 60)));
   const timMins = Math.max(1, Math.min(winMins, Math.round(Number(document.getElementById('inpUnifiedTimerMins').value) || winMins)));
-  const protocol = document.getElementById('inpUnifiedProtocol').value.trim() || 'Kerjakan dengan fokus sesuai rentang jadwal.';
+  const protocol = document.getElementById('inpUnifiedProtocol').value.trim()
+    || (isEn ? 'Focus on completing within the scheduled window.' : 'Kerjakan dengan fokus sesuai rentang jadwal.');
   const conflictPolicy = unifiedEditorCommute
     ? 'strict'
     : document.getElementById('selUnifiedConflictPolicy').value;
@@ -370,18 +417,24 @@ export function saveUnifiedBlockFromEditor() {
   closeUnifiedBlockEditor();
   store.dispatch({ type: 'SAVE_ROUTINE', routine: builtCustom });
   if (cascadeRes.disabledCount > 0) {
-    scheduleEditorUiCallbacks.onToast(`TERSIMPAN · ${cascadeRes.disabledCount} AKTIVITAS TURUNAN DINONAKTIFKAN`);
+    scheduleEditorUiCallbacks.onToast(isEn
+      ? `SAVED · ${cascadeRes.disabledCount} CHILD ${cascadeRes.disabledCount === 1 ? 'ACTIVITY' : 'ACTIVITIES'} DISABLED`
+      : `TERSIMPAN · ${cascadeRes.disabledCount} AKTIVITAS TURUNAN DINONAKTIFKAN`);
   } else if (cascadeRes.narrowedCount > 0) {
-    scheduleEditorUiCallbacks.onToast(`TERSIMPAN · HARI ${cascadeRes.narrowedCount} AKTIVITAS TURUNAN DISESUAIKAN`);
+    scheduleEditorUiCallbacks.onToast(isEn
+      ? `SAVED · DAYS ADJUSTED FOR ${cascadeRes.narrowedCount} CHILD ${cascadeRes.narrowedCount === 1 ? 'ACTIVITY' : 'ACTIVITIES'}`
+      : `TERSIMPAN · HARI ${cascadeRes.narrowedCount} AKTIVITAS TURUNAN DISESUAIKAN`);
   } else {
-    scheduleEditorUiCallbacks.onToast('AKTIVITAS TERSIMPAN');
+    scheduleEditorUiCallbacks.onToast(isEn ? 'ACTIVITY SAVED' : 'AKTIVITAS TERSIMPAN');
   }
 }
 
 export function openDeleteConfirmModal(routineObj) {
   if (!routineObj || !dom.confirmDeleteOverlay) return;
   pendingDeleteRoutineId = routineObj.id;
-  if (dom.confirmDeleteName) dom.confirmDeleteName.textContent = `"${routineObj.title}"`;
+  const st = store.getState();
+  const displayTitle = getEffectiveRoutineDisplay(st, routineObj).title || routineObj.title;
+  if (dom.confirmDeleteName) dom.confirmDeleteName.textContent = `"${displayTitle}"`;
   dom.confirmDeleteOverlay.classList.remove('hidden');
 }
 
@@ -395,45 +448,53 @@ export function deleteCustomRoutineById(targetId) {
   if (String(unifiedEditingBlockId) === String(targetId)) {
     closeUnifiedBlockEditor();
   }
+  const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   store.dispatch({ type: 'DELETE_ROUTINE', id: targetId });
-  scheduleEditorUiCallbacks.onToast('AKTIVITAS DIHAPUS');
+  scheduleEditorUiCallbacks.onToast(isEn ? 'ACTIVITY DELETED' : 'AKTIVITAS DIHAPUS');
 }
 
 export function getRoutineScheduleClassification(state, b, rawRoutine, prayerTimes) {
+  const isEn = normalizeLang(state && state.language) === 'en';
   const srcObj = rawRoutine || b;
   const layer = b.layer || 'custom';
   const isGate = b.id === 'presleep_gate';
 
-  let scheduleType = 'Jadwal Jam';
+  let scheduleType = isEn ? 'Clock Time' : 'Jadwal Jam';
   let scheduleTypeKey = 'fixed';
   if (!isGate) {
     if (layer === 'hifz') {
-      scheduleType = 'Pada Waktu Shalat';
+      scheduleType = isEn ? 'At Prayer Time' : 'Pada Waktu Shalat';
       scheduleTypeKey = 'prayer';
     } else {
       const anchor = b.anchor || (srcObj && srcObj.anchor) || { type: 'fixed', time: '09:00' };
       if (anchor.type === 'after_block') {
-        scheduleType = 'Setelah Aktivitas';
+        scheduleType = isEn ? 'After Activity' : 'Setelah Aktivitas';
         scheduleTypeKey = 'after_block';
       } else if (anchor.type === 'prayer') {
-        scheduleType = 'Pada Waktu Shalat';
+        scheduleType = isEn ? 'At Prayer Time' : 'Pada Waktu Shalat';
         scheduleTypeKey = 'prayer';
       } else {
-        scheduleType = 'Jadwal Jam';
+        scheduleType = isEn ? 'Clock Time' : 'Jadwal Jam';
         scheduleTypeKey = 'fixed';
       }
     }
   }
 
   const policyKey = isGate ? 'strict' : (b.conflictPolicy || (srcObj && srcObj.conflictPolicy) || 'shift');
-  const policyMap = {
-    shift: 'Geser Jika Bentrok',
-    skip_if_busy: 'Lewati Jika Bentrok',
-    strict: 'Tetap Meski Bentrok'
-  };
+  const policyMap = isEn
+    ? {
+        shift: 'Shift on Conflict',
+        skip_if_busy: 'Skip on Conflict',
+        strict: 'Keep on Conflict'
+      }
+    : {
+        shift: 'Geser Jika Bentrok',
+        skip_if_busy: 'Lewati Jika Bentrok',
+        strict: 'Tetap Meski Bentrok'
+      };
   const conflictPolicyLabel = b.id === 'primary_hifz'
-    ? 'Prioritas'
-    : (policyMap[policyKey] || 'Tetap Meski Bentrok');
+    ? (isEn ? 'Priority' : 'Prioritas')
+    : (policyMap[policyKey] || (isEn ? 'Keep on Conflict' : 'Tetap Meski Bentrok'));
 
   let isTrimmable = false;
   if (b.id !== 'primary_hifz' && !b.isPrimaryHifz && !isGate) {
@@ -442,12 +503,16 @@ export function getRoutineScheduleClassification(state, b, rawRoutine, prayerTim
       : Boolean(srcObj && srcObj.isFlexible);
   }
   const isStartGated = !isGate && Boolean(b.startGated || (srcObj && srcObj.startGated));
-  const flexibilityLabel = isTrimmable ? 'Durasi Fleksibel (Bisa Dipangkas)' : 'Durasi Tetap';
+  const flexibilityLabel = isTrimmable
+    ? (isEn ? 'Flexible Duration (Trimmable)' : 'Durasi Fleksibel (Bisa Dipangkas)')
+    : (isEn ? 'Fixed Duration' : 'Durasi Tetap');
 
   const effAnchor = b.anchor || (srcObj && srcObj.anchor) || null;
   let leftSubNote = '';
   if (layer === 'hifz' && !isGate) {
-    leftSubNote = (state && state.hifzEnabled) ? 'Jadwal Hafalan' : 'Jadwal Bacaan';
+    leftSubNote = isEn
+      ? ((state && state.hifzEnabled) ? 'Hifz Schedule' : 'Reading Schedule')
+      : ((state && state.hifzEnabled) ? 'Jadwal Hafalan' : 'Jadwal Bacaan');
   } else if (scheduleTypeKey === 'after_block' && effAnchor) {
     leftSubNote = formatAnchorHuman(state, effAnchor, prayerTimes);
   }
@@ -458,7 +523,11 @@ export function getRoutineScheduleClassification(state, b, rawRoutine, prayerTim
     policyKey,
     conflictPolicyLabel,
     flexibilityLabel,
-    timerModeLabel: !isGate ? (isStartGated ? 'Timer Manual' : 'Timer Otomatis') : null,
+    timerModeLabel: !isGate
+      ? (isEn
+          ? (isStartGated ? 'Manual Timer' : 'Automatic Timer')
+          : (isStartGated ? 'Timer Manual' : 'Timer Otomatis'))
+      : null,
     leftSubNote,
     isCommute: Boolean(b.isCommute || (srcObj && srcObj.isCommute))
   };
@@ -484,13 +553,14 @@ export function buildRoutineTimePillEl(classes, kickerText, valText, subText, va
 
 export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}) {
   const state = store.getState();
+  const lang = normalizeLang(state && state.language);
+  const isEn = lang === 'en';
   const dow = uiState.selectedScheduleDay;
   const isToday = dow === new Date().getDay();
   const targetDate = getDateForScheduleDow(dow);
   const schedule = (isToday && prebuiltTodaySchedule)
     ? prebuiltTodaySchedule
     : buildDailySchedule(state, targetDate, 0, !isToday);
-  const dayNamesFull = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
 
   const selUnifiedDayEl = document.getElementById('selUnifiedDay');
   if (selUnifiedDayEl) selUnifiedDayEl.value = String(dow);
@@ -535,7 +605,8 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const vizBadgeEl = document.getElementById('vizLoadBadge');
   const vizBreakEl = document.getElementById('vizLoadBreakdown');
 
-  if (vizLabelEl) vizLabelEl.textContent = `${dayNamesFull[dow]}${isToday ? ' (HARI INI)' : ''} · 00:00–23:59`;
+  const dayFullLabel = getDayName(dow, lang, 'full');
+  if (vizLabelEl) vizLabelEl.textContent = `${dayFullLabel}${isToday ? (isEn ? ' (TODAY)' : ' (HARI INI)') : ''} · 00:00–23:59`;
 
   const isHifzLoadBlock = (b) => b.layer === 'hifz' || Boolean(b.includeHifzTarget);
   const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
@@ -547,9 +618,9 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     : (schedule.compressionRatio < 1 ? Math.max(1, Math.round((1 - schedule.compressionRatio) * 100)) : 0);
 
   const warnFlags = [];
-  if (schedule.conflicts.length > 0) warnFlags.push(`BENTROK ${schedule.conflicts.length}`);
-  if (cutPct > 0) warnFlags.push(`DIPANGKAS ${cutPct}%`);
-  if (schedule.deferredBlocks.length > 0) warnFlags.push(`MELEBIHI WAKTU TIDUR ${schedule.deferredBlocks.length}`);
+  if (schedule.conflicts.length > 0) warnFlags.push(`${isEn ? 'CONFLICTS' : 'BENTROK'} ${schedule.conflicts.length}`);
+  if (cutPct > 0) warnFlags.push(`${isEn ? 'TRIMMED' : 'DIPANGKAS'} ${cutPct}%`);
+  if (schedule.deferredBlocks.length > 0) warnFlags.push(`${isEn ? 'EXCEEDS BEDTIME' : 'MELEBIHI WAKTU TIDUR'} ${schedule.deferredBlocks.length}`);
 
   const hasBoxWarning = schedule.conflicts.length > 0 || schedule.deferredBlocks.length > 0;
   if (vizBadgeEl) {
@@ -558,16 +629,20 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       vizBadgeEl.textContent = '';
     } else {
       vizBadgeEl.classList.remove('hidden');
-      vizBadgeEl.textContent = cutPct > 0 ? `DIPANGKAS ${cutPct}%` : 'AMAN';
+      vizBadgeEl.textContent = cutPct > 0
+        ? `${isEn ? 'TRIMMED' : 'DIPANGKAS'} ${cutPct}%`
+        : (isEn ? 'SAFE' : 'AMAN');
     }
   }
 
   if (vizBreakEl) {
     vizBreakEl.textContent = '';
     const metricParts = [
-      `${isHifzActive ? 'HAFALAN' : 'BACAAN'} ${Math.round(totalHifz)} MENIT`,
-      `AKTIVITAS ${Math.round(totalCustom)} MENIT`,
-      `${isHifzActive ? `JEDA ${bounds.evalStartTime}` : `JEDA TIDUR ${bounds.sleepStartTime}`}: ${schedule.slackBeforeGateMins} MENIT`
+      `${isHifzActive ? (isEn ? 'HIFZ' : 'HAFALAN') : (isEn ? 'READING' : 'BACAAN')} ${formatDurationMins(totalHifz, lang, 'upper')}`,
+      `${isEn ? 'ACTIVITIES' : 'AKTIVITAS'} ${formatDurationMins(totalCustom, lang, 'upper')}`,
+      `${isHifzActive
+        ? `${isEn ? 'BUFFER' : 'JEDA'} ${bounds.evalStartTime}`
+        : `${isEn ? 'BEDTIME BUFFER' : 'JEDA TIDUR'} ${bounds.sleepStartTime}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, 'upper')}`
     ];
     metricParts.forEach((txt, idx) => {
       if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
@@ -599,7 +674,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ''}`;
       zone.style.left = `${leftPct.toFixed(2)}%`;
       zone.style.width = `${widthPct.toFixed(2)}%`;
-      zone.setAttribute('aria-label', 'Waktu Tidur');
+      zone.setAttribute('aria-label', isEn ? 'Bedtime' : 'Waktu Tidur');
       trackFrag.appendChild(zone);
     };
     addSleepZone(0, wakeMins, 'is-sleep-morning');
@@ -791,7 +866,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         ...(gateBlock || {}),
         id: 'presleep_gate',
         layer: 'hifz',
-        title: 'Evaluasi Sebelum Tidur & Kunci Tidur',
+        title: isEn ? 'Pre-Sleep Evaluation & Sleep Lock' : 'Evaluasi Sebelum Tidur & Kunci Tidur',
         origStart: bounds.evalStartTime,
         origEnd: bounds.sleepStartTime,
         start: bounds.evalStartTime,
@@ -865,46 +940,48 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     const durEl = document.createElement('span');
     durEl.className = 'routine-dur-text';
     if (isSkip || isMuted) {
-      durEl.textContent = `${origWin} MENIT`;
+      durEl.textContent = formatDurationMins(origWin, lang, 'upper');
     } else if (compFrom) {
-      durEl.textContent = `${compFrom} → ${actualWin} MENIT`;
+      durEl.textContent = `${compFrom} → ${formatDurationMins(actualWin, lang, 'upper')}`;
     } else if (b.isPrimaryHifz && actualWin !== origWin) {
-      durEl.textContent = `TARGET ${effDur}M · RENTANG ${actualWin}M`;
+      durEl.textContent = `TARGET ${effDur}M · ${isEn ? 'WINDOW' : 'RENTANG'} ${actualWin}M`;
     } else if (effDur !== actualWin) {
-      durEl.textContent = `${actualWin} MENIT · TIMER ${effDur}M`;
+      durEl.textContent = `${formatDurationMins(actualWin, lang, 'upper')} · TIMER ${effDur}M`;
     } else {
-      durEl.textContent = `${actualWin} MENIT`;
+      durEl.textContent = formatDurationMins(actualWin, lang, 'upper');
     }
     headRight.appendChild(durEl);
 
     if (isGate) {
       const gateTag = document.createElement('span');
       gateTag.className = 'layer-tag';
-      gateTag.textContent = 'EVALUASI';
+      gateTag.textContent = isEn ? 'EVALUATION' : 'EVALUASI';
       headRight.appendChild(gateTag);
     }
     if (isMuted) {
       const st = document.createElement('span');
       st.className = 'rcat-pill is-status-muted';
-      st.textContent = 'NONAKTIF';
+      st.textContent = isEn ? 'DISABLED' : 'NONAKTIF';
       headRight.appendChild(st);
     }
     if (isDef) {
       const st = document.createElement('span');
       st.className = 'rcat-pill is-status-warn';
-      st.textContent = 'Melebihi Waktu Tidur';
+      st.textContent = isEn ? 'Exceeds Bedtime' : 'Melebihi Waktu Tidur';
       headRight.appendChild(st);
     }
     if (isSkip) {
       const st = document.createElement('span');
       st.className = 'rcat-pill is-status-muted';
-      st.textContent = b.isParentSkipped ? 'DILEWATI (INDUK)' : 'DILEWATI (SIBUK)';
+      st.textContent = isEn
+        ? (b.isParentSkipped ? 'SKIPPED (PARENT)' : 'SKIPPED (BUSY)')
+        : (b.isParentSkipped ? 'DILEWATI (INDUK)' : 'DILEWATI (SIBUK)');
       headRight.appendChild(st);
     }
     if (!isDef && !isSkip && !isMuted && !isGate && !b.isCompleted && typeof b.endMins === 'number' && b.endMins > ceilingMins) {
       const st = document.createElement('span');
       st.className = 'rcat-pill is-status-warn';
-      st.textContent = 'Melebihi Waktu Tidur';
+      st.textContent = isEn ? 'Exceeds Bedtime' : 'Melebihi Waktu Tidur';
       headRight.appendChild(st);
     }
 
@@ -946,7 +1023,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     if (clsInfo.isCommute) {
       const commPill = document.createElement('span');
       commPill.className = 'rcat-pill';
-      commPill.textContent = 'Perjalanan';
+      commPill.textContent = isEn ? 'Commute' : 'Perjalanan';
       catRow.appendChild(commPill);
     }
     row.appendChild(catRow);
@@ -960,8 +1037,10 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     else leftClasses.push('is-ontime');
 
     const leftKicker = showRightCompare
-      ? 'JADWAL RENCANA'
-      : (b.isCompleted ? 'JADWAL · SELESAI' : 'JADWAL');
+      ? (isEn ? 'PLANNED SCHEDULE' : 'JADWAL RENCANA')
+      : (b.isCompleted
+          ? (isEn ? 'SCHEDULE · DONE' : 'JADWAL · SELESAI')
+          : (isEn ? 'SCHEDULE' : 'JADWAL'));
 
     timeGrid.appendChild(buildRoutineTimePillEl(
       leftClasses,
@@ -973,29 +1052,35 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
     if (showRightCompare) {
       const rightClasses = ['rt-pill', 'is-actual'];
-      let rightKicker = 'WAKTU BERJALAN';
+      let rightKicker = isEn ? 'RUNNING TIME' : 'WAKTU BERJALAN';
       let rightVal = `${actualStart}–${actualEnd}`;
       let rightSub = '';
 
       if (isSkip) {
         rightClasses.push('is-skipped');
-        rightKicker = isToday ? 'STATUS HARI INI' : 'STATUS JADWAL';
-        rightVal = 'Dilewati';
-        rightSub = b.reason || 'Bentrok dengan jadwal tetap';
+        rightKicker = isToday
+          ? (isEn ? "TODAY'S STATUS" : 'STATUS HARI INI')
+          : (isEn ? 'SCHEDULE STATUS' : 'STATUS JADWAL');
+        rightVal = isEn ? 'Skipped' : 'Dilewati';
+        rightSub = b.reason || (isEn ? 'Conflicts with fixed schedule' : 'Bentrok dengan jadwal tetap');
       } else if (isMuted) {
         rightClasses.push('is-muted');
-        rightKicker = 'STATUS AKTIVITAS';
-        rightVal = 'Nonaktif';
-        rightSub = 'Tidak aktif pada jadwal';
+        rightKicker = isEn ? 'ACTIVITY STATUS' : 'STATUS AKTIVITAS';
+        rightVal = isEn ? 'Disabled' : 'Nonaktif';
+        rightSub = isEn ? 'Inactive in schedule' : 'Tidak aktif pada jadwal';
       } else {
         rightClasses.push(isDef ? 'is-deferred' : 'is-shifted');
-        if (shiftMins > 0 && compFrom) rightKicker = 'WAKTU BERGESER & DIPANGKAS';
-        else if (shiftMins > 0) rightKicker = 'WAKTU BERGESER';
-        else if (compFrom) rightKicker = 'DURASI DIPANGKAS';
-        else rightKicker = isDef ? 'WAKTU BERJALAN' : 'WAKTU AKTUAL';
+        if (shiftMins > 0 && compFrom) rightKicker = isEn ? 'TIME SHIFTED & TRIMMED' : 'WAKTU BERGESER & DIPANGKAS';
+        else if (shiftMins > 0) rightKicker = isEn ? 'TIME SHIFTED' : 'WAKTU BERGESER';
+        else if (compFrom) rightKicker = isEn ? 'DURATION TRIMMED' : 'DURASI DIPANGKAS';
+        else rightKicker = isDef
+          ? (isEn ? 'RUNNING TIME' : 'WAKTU BERJALAN')
+          : (isEn ? 'ACTUAL TIME' : 'WAKTU AKTUAL');
 
         if (shiftMins > 0) {
-          rightSub = `Geser ${shiftMins} menit`;
+          rightSub = isEn
+            ? `Shifted ${formatDurationMins(shiftMins, lang, 'lower')}`
+            : `Geser ${shiftMins} menit`;
         }
       }
 
@@ -1016,7 +1101,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         const jumpBtn = document.createElement('button');
         jumpBtn.type = 'button';
         jumpBtn.className = 'mini-chip-btn';
-        jumpBtn.textContent = 'ATUR';
+        jumpBtn.textContent = isEn ? 'EDIT' : 'ATUR';
         jumpBtn.classList.add('has-arrow');
         jumpBtn.addEventListener('click', () => scheduleEditorUiCallbacks.onOpenHifzSettings());
         actions.appendChild(jumpBtn);
@@ -1024,19 +1109,21 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = `mini-chip-btn${rawRoutine.enabled ? ' is-on' : ''}`;
-        toggleBtn.textContent = rawRoutine.enabled ? 'AKTIF' : 'AKTIFKAN';
+        toggleBtn.textContent = isEn
+          ? (rawRoutine.enabled ? 'ACTIVE' : 'ENABLE')
+          : (rawRoutine.enabled ? 'AKTIF' : 'AKTIFKAN');
         toggleBtn.addEventListener('click', () => store.dispatch({ type: 'TOGGLE_ROUTINE', id: rawRoutine.id }));
 
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'mini-chip-btn';
-        editBtn.textContent = 'UBAH';
+        editBtn.textContent = isEn ? 'EDIT' : 'UBAH';
         editBtn.addEventListener('click', () => openUnifiedBlockEditor({ routine: rawRoutine }));
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'mini-chip-btn';
-        delBtn.textContent = 'HAPUS';
+        delBtn.textContent = isEn ? 'DELETE' : 'HAPUS';
         delBtn.addEventListener('click', () => openDeleteConfirmModal(rawRoutine));
 
         actions.appendChild(toggleBtn);
@@ -1057,10 +1144,13 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     selProf.value = synced.activeRoutineProfileId;
     if (hintProf) {
       const cnt = (synced.customRoutines || []).length;
-      const label = (synced.routineProfiles[synced.activeRoutineProfileId] && synced.routineProfiles[synced.activeRoutineProfileId].name) || 'Profil 1';
-      hintProf.textContent = `${label} aktif (${cnt} aktivitas). Pergantian profil hanya mengubah daftar aktivitas; hafalan dan shalat tetap sama.`;
+      const rawName = (synced.routineProfiles[synced.activeRoutineProfileId] && synced.routineProfiles[synced.activeRoutineProfileId].name) || 'Profil 1';
+      const label = formatProfileDisplayName(rawName, lang);
+      hintProf.textContent = isEn
+        ? `${label} active (${cnt} ${cnt === 1 ? 'activity' : 'activities'}). Switching profiles only changes the activity list; memorization and prayer times stay the same.`
+        : `${label} aktif (${cnt} aktivitas). Pergantian profil hanya mengubah daftar aktivitas; hafalan dan shalat tetap sama.`;
     }
   }
   uiState.dirtySettingsPanels.schedule = false;
-  lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}`;
+  lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}|${lang}`;
 }

@@ -953,6 +953,7 @@ function reduceImportState(state, action) {
   }
 
   next.completedDate = getLocalDateString(now);
+  next.languageSelected = true;
   next.completedBlocksToday = [];
   next.blockTimers = {};
   next.primarySubStep = 0;
@@ -1211,6 +1212,12 @@ export function reduce(state, action) {
       return { ...baseState, themePreference: pref };
     }
 
+    case 'SET_LANGUAGE': {
+      const lang = action.language === 'en' ? 'en' : 'id';
+      if (baseState.language === lang && baseState.languageSelected === true) return baseState;
+      return { ...baseState, language: lang, languageSelected: true };
+    }
+
     case 'TOGGLE_TIMER_ALARM': {
       return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
     }
@@ -1326,6 +1333,7 @@ export function reduce(state, action) {
 
     case 'RESTORE_IDB_STATE': {
       const hydrated = action.hydratedState ? { ...action.hydratedState } : getDefaultState();
+      if (Number(hydrated.updatedAt) > 0) hydrated.languageSelected = true;
       return rolloverIfNewDay(hydrated, action.now || new Date());
     }
 

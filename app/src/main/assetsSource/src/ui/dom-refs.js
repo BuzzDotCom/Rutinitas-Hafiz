@@ -84,6 +84,10 @@ export const dom = {
   helpBookTabs: document.getElementById('helpBookTabs'),
   helpManualScroll: document.getElementById('helpManualScroll'),
   helpChaptersList: document.getElementById('helpChaptersList'),
+  languageSelect: document.getElementById('languageSelect'),
+  languageOnboardingOverlay: document.getElementById('languageOnboardingOverlay'),
+  pickLangIdBtn: document.getElementById('pickLangIdBtn'),
+  pickLangEnBtn: document.getElementById('pickLangEnBtn'),
   themePreferenceSelect: document.getElementById('themePreferenceSelect'),
   openDeviceDateTimeSettingsBtn: document.getElementById('openDeviceDateTimeSettingsBtn'),
 
