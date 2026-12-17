@@ -1438,7 +1438,7 @@ export const BUNDLE_SCHEMA = {
     const isEn = Boolean(ctx && ctx.lang === 'en');
     if (val.customRoutines === undefined && val.routineProfiles === undefined
         && val.hifzProgress === undefined && val.prayerSettings === undefined
-        && val.advancedSettings === undefined) {
+        && val.advancedSettings === undefined && val.appearanceSettings === undefined) {
       errors.push(isEn
         ? 'JSON file contains no activity profile, routine, or Hifz progress data.'
         : 'File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.');

@@ -13177,12 +13177,11 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
     canPostNotifications: () => true,
     isTimerAlarmChannelBlocked: () => false,
     canScheduleExactAlarms: () => true,
-    isAlarmVolumeZero: () => true,
-    getAlarmAudioWarning: () => ''
+    isAlarmVolumeZero: () => true
   };
 
   const h = createAppHarness({
-    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    fixedNowIso: '2026-11-16T04:45:00+07:00',
     androidBridge: mockBridge,
     fetchBehavior: async (url) => {
       if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
@@ -13196,10 +13195,12 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   assert.strictEqual(h.getState().language, 'en');
   assert.strictEqual(h.document.title, 'Hafiz Routine');
 
-  // 1. Beranda Mode Bacaan (Reading Mode): Active -> Running -> Completed (Next block)
+  // 1. Beranda Mode Bacaan (Reading Mode): Active -> Shifted -> Running -> Completed (Next block)
   assert.strictEqual(h.el('topPrevPrayer').textContent, 'FAJR 04:30');
   assert.strictEqual(h.el('topNextPrayer').textContent, 'DHUHR 11:50');
-  assert.strictEqual(h.el('stateLabel').textContent, 'ACTIVE · 05:00 → 05:30');
+  assert.strictEqual(h.el('stateLabel').textContent, 'ACTIVE · 04:45 → 05:15');
+  h.setNow('2026-11-16T05:00:00+07:00');
+  assert.strictEqual(h.el('stateLabel').textContent, 'SHIFTED · 05:00 → 05:30');
   assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Reading");
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'READING TARGET');
   assert.strictEqual(h.el('rxStartVal').textContent, 'Pg. 1 Line 2');
@@ -13253,6 +13254,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   });
 
   // Beranda 05:00 -> Fajar Hafalan Aktif + scheduleWarnBanner + LockScreen
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.setNow('2026-11-16T05:00:00+07:00');
   assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Memorization");
   assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW');
@@ -13273,7 +13275,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.click('dawnStepRepeatBtn');
   assert.strictEqual(h.el('freezeReasonText').textContent, 'REPEAT MANZIL TOMORROW');
   assert.strictEqual(h.el('freezeDayText').textContent, 'SABAQ PAUSED');
-  assert.strictEqual(h.el('undoBtn').textContent, 'UNDO LAST ACTION · REPEAT MANZIL TOMORROW');
+  assert.strictEqual(h.el('undoBtn').textContent, 'UNDO ACTION (2) · REPEAT MANZIL TOMORROW');
   h.click('undoBtn');
   h.click('dawnStepPassBtn');
   assert.strictEqual(h.el('subStepLabel').textContent, '2. SABQI (LAST 7 DAYS)');
@@ -13298,6 +13300,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
 
   // Gate 21:20 (Active Sabaq, Stopped, Sunday Audit)
   h.setNow('2026-11-16T21:20:00+07:00');
+  passManzilAndSabqiForTest(h, true);
   assert.strictEqual(h.el('blockTitle').textContent, 'Pre-Sleep Evaluation');
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'NEW MEMORIZATION EVALUATION (SABAQ)');
   assert.strictEqual(h.el('gatePassBtn').textContent, 'SABAQ PASSED');

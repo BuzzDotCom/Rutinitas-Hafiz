@@ -1319,6 +1319,7 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getHighVolumePrevCursor,
     getSabaqPaceWarning,
     getHifzPrescription,
+    formatReadingTargetForDisplay,
     getPrimaryHifzWindowMins,
     getDawnHifzStepDurations,
     getReadingDurationMins,
