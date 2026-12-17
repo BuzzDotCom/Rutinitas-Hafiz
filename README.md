@@ -5,10 +5,23 @@
 **Tracker Rutinitas dan Tracker Hafalan & Muraja'ah Harian Otomatis**  
 *Automated Daily Routine, Quran Memorization (Hifz), and Revision (Muraja'ah) Tracker*
 
-[![Live App](https://shields.io🌐_Buka_Aplikasi_/_Open_Live_App-2ea44f?style=for-the-badge)](https://buzzdotcom.github.io/Rutinitas-Hafiz/)
+<p>
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz/">
+    <img src="https://shields.io" alt="Open Live App" />
+  </a>
+</p>
 
-[![PWA Ready](https://shields.io)](https://buzzdotcom.github.io/Rutinitas-Hafiz/)
-[![Language](https://shields.io)](https://buzzdotcom.github.io/Rutinitas-Hafiz/)
+<p>
+  <a href="https://github.com">
+    <img src="https://shields.io" alt="Android Dedicated APK" />
+  </a>
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz/">
+    <img src="https://shields.io" alt="iOS Safari PWA Ready" />
+  </a>
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz/">
+    <img src="https://shields.io" alt="Language Indonesia and English" />
+  </a>
+</p>
 
 </div>
 
