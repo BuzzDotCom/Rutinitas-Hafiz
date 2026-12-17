@@ -2,7 +2,7 @@
 
 # 📖 Rutinitas Hafiz
 
-**Tracker Rutinitas dan Tracker Hafalan & Muraja'ah Harian Otomatis**  
+**Tracker Rutinitas, Tracker Hafalan & Muraja'ah Harian Otomatis**  
 *Automated Daily Routine, Quran Memorization (Hifz), and Revision (Muraja'ah) Tracker*
 
 <p>
