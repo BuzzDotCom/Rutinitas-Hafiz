@@ -943,3 +943,12 @@
       box-shadow: inset 0 0 0 1px var(--accent-soft);
     }
 
+    .quran-verse-marker:disabled {
+      cursor: default;
+    }
+
+    .quran-ayah-list.is-hifz-masked .quran-word,
+    .quran-ayah-list.is-hifz-masked .quran-verse-marker {
+      cursor: pointer;
+    }
+

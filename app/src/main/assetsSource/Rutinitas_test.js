@@ -12726,10 +12726,26 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(hifzDock.classList.contains('hidden'), true);
   assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'false');
 
-  // 2. Uji pelacakan data-ayah-word-idx, mode A (two_words), marker visibility, & sorotan target di Hal. 23
+  // 2. Uji Open-Book default ke ayat pertama halaman tanpa kemampuan tekan marker, header Closed-Book dinamis, & tap-to-override
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  // Buka Hal. 23 penuh via pemilih halaman agar defaultnya ayat pertama (2:146)
+  h.click('quranHeaderSearchBtn');
+  h.pickCustomSelect('quranPagePicker', '23');
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:146');
+
+  // Di mode Open-Book: seluruh .quran-verse-marker nonaktif, dan menekan marker/kata tidak mengubah header
+  const openMarkers23 = listEl.querySelectorAll('.quran-verse-marker');
+  assert.strictEqual(openMarkers23.every((m) => m.disabled === true), true);
+  openMarkers23[3].click();
+  openMarkers23[3].dispatchEvent({ type: 'click', target: openMarkers23[3] });
+  listEl.querySelectorAll('.quran-word')[6].click();
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:146');
+
+  // Aktifkan Closed-Book (mode A): marker aktif, header menampilkan ayat pertama yg masih tersembunyi (2:148 karena 2:146 & 2:147 hanya 2 kata)
   h.click('quranHifzToggleBtn');
+  assert.strictEqual(openMarkers23.every((m) => m.disabled === false), true);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:148');
 
   const getAyahWords = (s, a) => listEl.querySelectorAll(`.quran-word[data-surah="${s}"][data-ayah="${a}"]`)
     .sort((x, y) => Number(x.dataset.ayahWordIdx) - Number(y.dataset.ayahWordIdx));
@@ -12763,22 +12779,26 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(nextAyahBtn.disabled, false);
   assert.strictEqual(revealWordBtn.disabled, false);
 
-  // 3. Stepping +1, < (Advance 1 Ayah), > (Rewind 1 Ayah)
-  h.click('quranHifzRevealWordBtn'); // +1 melewati 2:146 & 2:147, membuka 2:148 sepenuhnya
+  // 3. Stepping +1, < (Advance 1 Ayah), > (Rewind 1 Ayah) + ambang header
+  h.click('quranHifzRevealWordBtn'); // +1 melewati 2:146 & 2:147, membuka 2:148 sepenuhnya -> header maju ke 2:149
   assert.strictEqual(countHiddenWords(2, 148), 0);
   assert.strictEqual(countHiddenWords(2, 149), 3);
   assert.strictEqual(prevAyahBtn.disabled, false);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:149');
 
-  h.click('quranHifzRevealWordBtn'); // +1 membuka kata ke-3 pada 2:149 (sisa 2 tersembunyi)
+  h.click('quranHifzRevealWordBtn'); // +1 membuka kata ke-3 pada 2:149 (sisa 2 tersembunyi) -> header TETAP 2:149
   assert.strictEqual(countHiddenWords(2, 149), 2);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:149');
 
-  h.click('quranHifzNextAyahBtn'); // < menuntaskan sisa kata 2:149 tanpa menyentuh 2:150
+  h.click('quranHifzNextAyahBtn'); // < menuntaskan sisa kata 2:149 -> header maju ke 2:150
   assert.strictEqual(countHiddenWords(2, 149), 0);
   assert.strictEqual(countHiddenWords(2, 150), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:150');
 
-  h.click('quranHifzRevealWordBtn'); // +1 menuntaskan kata terbelah 2:150 di Baris 9
+  h.click('quranHifzRevealWordBtn'); // +1 menuntaskan kata terbelah 2:150 di Baris 9 -> header maju ke 2:151
   assert.strictEqual(countHiddenWords(2, 150), 0);
   assert.strictEqual(countHiddenWords(2, 151), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:151');
 
   // Beralih ke Mode ۝ (marker_only): ayat yang sudah dibuka penuh (2:148, 2:149, 2:150) tetap terbuka; ayat dasar berubah 2 -> 0
   h.click('quranHifzModeBtn');
@@ -12842,13 +12862,52 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(countHiddenWords(2, 148), 0);
   assert.strictEqual(countHiddenWords(2, 149), 2);
 
-  // Selesaikan seluruh sisa ayat pada Hal. 23 -> tombol < dan +1 otomatis disabled
+  // 4b. Tap-to-override pada marker, kapsul tersembunyi, kata terlihat (mundur/maju), & gaya Blank
+  // Ketuk marker 2:152 -> buka semua hingga 2:152 penuh, tutup 2:153 ke dasar, header = 2:153
+  markers23[6].click();
+  assert.strictEqual(countHiddenWords(2, 151), 0);
+  assert.strictEqual(countHiddenWords(2, 152), 0);
+  assert.strictEqual(countHiddenWords(2, 153), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:153');
+
+  // Ketuk mundur pada kata ke-4 (idx 3, sudah terbuka!) pada 2:149 -> 2:149 menyisakan 1 tersembunyi, 2:150..2:153 tertutup kembali, header = 2:149
+  getAyahWords(2, 149)[3].click();
+  assert.strictEqual(countHiddenWords(2, 148), 0);
+  assert.strictEqual(countHiddenWords(2, 149), 1);
+  assert.strictEqual(countHiddenWords(2, 150), 1);
+  assert.strictEqual(countHiddenWords(2, 152), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:149');
+
+  // Ketuk area kata tersembunyi (Blank) pada kata ke-3 (idx 2) pada 2:151 -> buka semua hingga 2:151 penuh, header maju ke 2:152
+  getAyahWords(2, 151)[2].click();
+  assert.strictEqual(countHiddenWords(2, 149), 0);
+  assert.strictEqual(countHiddenWords(2, 150), 0);
+  assert.strictEqual(countHiddenWords(2, 151), 0);
+  assert.strictEqual(countHiddenWords(2, 152), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:152');
+
+  // Ketuk mundur ke kata dasar (idx 1) pada 2:148 -> seluruh 2:148..2:153 kembali ke dasar, header = 2:148, > disabled
+  getAyahWords(2, 148)[1].click();
+  assert.strictEqual(countHiddenWords(2, 148), 1);
+  assert.strictEqual(countHiddenWords(2, 149), 3);
+  assert.strictEqual(prevAyahBtn.disabled, true);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:148');
+
+  // Selesaikan seluruh sisa ayat pada Hal. 23 -> tombol < dan +1 otomatis disabled, header berhenti di ayat terakhir (2:153)
   for (let guard = 0; guard < 10 && !nextAyahBtn.disabled; guard += 1) {
     h.click('quranHifzNextAyahBtn');
   }
   assert.strictEqual(nextAyahBtn.disabled, true);
   assert.strictEqual(revealWordBtn.disabled, true);
   assert.strictEqual(prevAyahBtn.disabled, false);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:153');
+
+  // Keluar ke Open-Book pada halaman sama -> header kembali ke ayat pertama halaman (2:146), dan lastRead tetap 2:146
+  h.click('quranHifzToggleBtn');
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:146');
+  assert.deepStrictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).lastRead, { surah: 2, ayah: 146 });
+  h.click('quranHifzToggleBtn');
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:153');
 
   // 5. Geser (Swipe) Hal. 23 -> Hal. 22 (prev RTL): #quranSwipePeek harus ikut tersembunyi dengan gaya aktif (Blank), lalu Hal. 22 mulai bersih dari 0 ekstra
   const scrollEl = h.el('quranReaderScroll');
@@ -12867,6 +12926,7 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(prevAyahBtn.disabled, true);
   assert.strictEqual(nextAyahBtn.disabled, false);
   assert.strictEqual(countHiddenWords(2, 142), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 22 · Al-Baqarah 2:142');
 
   // 6. Halaman dengan surah_name + basmallah (Hal. 2 dan Hal. 604) tidak menyembunyikan judul surah, basmalah, atau marker ayat;
   //    dan pada ayat 1 kata di mode ۝ yang sudah dibuka penuh tetap terlihat setelah bolak-balik ۝ -> A -> ۝.
@@ -12878,13 +12938,27 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(countHiddenWords(2, 1), 1);
   assert.strictEqual(countHiddenWords(2, 2), 1);
 
-  h.click('quranHifzRevealWordBtn'); // buka 2:1 (1 kata) penuh di mode ۝
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:1');
+  h.click('quranHifzRevealWordBtn'); // buka 2:1 (1 kata) penuh di mode ۝ -> header maju ke 2:2
   assert.strictEqual(countHiddenWords(2, 1), 0);
-  h.click('quranHifzModeBtn'); // ke A -> semua ayat 1-kata tampil; 2:2..2:5 belum dibuka oleh user
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:2');
+  h.click('quranHifzModeBtn'); // ke A -> semua ayat 1-kata tampil; header berhenti di ayat terakhir (2:5)
   assert.strictEqual(nextAyahBtn.disabled, true);
-  h.click('quranHifzModeBtn'); // kembali ke ۝ -> 2:1 yang sudah tuntas tetap terlihat, 2:2..2:5 kembali tersembunyi
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:5');
+  h.click('quranHifzModeBtn'); // kembali ke ۝ -> 2:1 yang sudah tuntas tetap terlihat, 2:2..2:5 kembali tersembunyi, header = 2:2
   assert.strictEqual(countHiddenWords(2, 1), 0);
   assert.strictEqual(countHiddenWords(2, 2), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:2');
+  // Ketuk marker 2:3 di mode ۝ -> buka 2:1..2:3, sembunyikan 2:4..2:5, header = 2:4; lalu ketuk kata 0 pada 2:1 -> mundur ke 2:2
+  const markersPg2 = listEl.querySelectorAll('.quran-verse-marker');
+  markersPg2[2].click();
+  assert.strictEqual(countHiddenWords(2, 3), 0);
+  assert.strictEqual(countHiddenWords(2, 4), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:4');
+  getAyahWords(2, 1)[0].click();
+  assert.strictEqual(countHiddenWords(2, 1), 0);
+  assert.strictEqual(countHiddenWords(2, 2), 1);
+  assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:2');
 
   h.click('quranHeaderSearchBtn');
   h.pickCustomSelect('quranPagePicker', '604');
