@@ -6,19 +6,19 @@
 *Automated Daily Routine, Quran Memorization (Hifz), and Revision (Muraja'ah) Tracker*
 
 <p>
-  <a href="https://github.io">
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz">
     <img src="https://shields.io/badge/Buka_Aplikasi_%7C_Open_Live_App-2ea44f?style=for-the-badge" alt="Open Live App" />
   </a>
 </p>
 
 <p>
-  <a href="https://github.com">
+  <a href="https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases">
     <img src="https://shields.io/badge/Android-Dedicated_APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Dedicated APK" />
   </a>
-  <a href="https://github.io">
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz">
     <img src="https://shields.io/badge/iOS-Safari_PWA_Ready-000000?style=flat-square&logo=apple&logoColor=white" alt="iOS Safari PWA Ready" />
   </a>
-  <a href="https://github.io">
+  <a href="https://github.com/BuzzDotCom/Rutinitas-Hafiz#-tentang-aplikasi-bahasa-indonesia">
     <img src="https://shields.io/badge/Bahasa-Indonesia_%7C_English-0969da?style=flat-square" alt="Language Indonesia and English" />
   </a>
 </p>
