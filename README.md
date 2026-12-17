@@ -21,14 +21,14 @@
 ### 📱 Cara Instalasi / Installation Guide
 
 * **🤖 Android (Dedicated APK):**
-  * Tersedia aplikasi **APK khusus Android** (mendukung layar kunci, notifikasi penuh, dan alarm tepat waktu) — cek bagian **[Releases](https://github.com)** di repositori ini.
-  * *A **dedicated Android APK** is available (with lock-screen overlay, full notifications, and exact alarms) — check the **[Releases](https://github.com)** section of this repository.*
+  * Tersedia aplikasi **APK khusus Android** (mendukung layar kunci, notifikasi penuh, dan alarm tepat waktu) — cek bagian **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)** di repositori ini.
+  * *A **dedicated Android APK** is available (with lock-screen overlay, full notifications, and exact alarms) — check the **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)** section of this repository.*
 
 * **🍎 iOS / iPhone & iPad (Safari PWA):**
-  1. Buka **[https://github.io](https://github.io)** di browser **Safari** dan tunggu ~2 detik hingga halaman & ikon termuat penuh.
+  1. Buka **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** di browser **Safari** dan tunggu ~2 detik hingga halaman & ikon termuat penuh.
   2. Ketuk tombol **Share** (ikon kotak dengan panah ke atas — pada iOS terbaru, ketuk ikon **`⋯` (Lainnya)** terlebih dahulu lalu pilih **Share**).
   3. Gulir ke bawah dan pilih **Add to Home Screen** (*Tambah ke Layar Utama*), pastikan opsi **Open as Web App** aktif, lalu ketuk **Add**.
-  * *Open the link in **Safari**, wait ~2 seconds for the page and app icon to load, tap **Share** (or **`⋯` → Share** on newer iOS), select **Add to Home Screen**, ensure **Open as Web App** is enabled, and tap **Add**.*
+  * *Open **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** in **Safari**, wait ~2 seconds for the page and app icon to load, tap **Share** (or **`⋯` → Share** on newer iOS), select **Add to Home Screen**, ensure **Open as Web App** is enabled, and tap **Add**.*
 
 ---
 
