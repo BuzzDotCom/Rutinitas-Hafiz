@@ -1,4 +1,4 @@
-import { toMinutes, minutesToHHMM } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, formatDisplayTime } from '../lib/time.js';
 import { normalizeLang, getDayName, getPrayerLabel, formatDurationMins } from '../i18n/index.js';
 import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import {
@@ -239,6 +239,7 @@ export function getEffectiveRoutineDisplay(state, b) {
 export function formatAnchorHuman(state, anchor, prayerTimes) {
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
+  const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
   const a = anchor || { type: 'fixed', time: '09:00' };
   if (a.type === 'prayer') {
     const offVal = Number(a.offsetMins) || 0;
@@ -248,7 +249,7 @@ export function formatAnchorHuman(state, anchor, prayerTimes) {
     const prayerName = isEn
       ? getPrayerLabel(a.prayer || 'dzuhur', 'en', true)
       : String(a.prayer || 'dzuhur').toUpperCase();
-    return `${prayerName} ${sign} (${resolved})`;
+    return `${prayerName} ${sign} (${formatDisplayTime(resolved, tf)})`;
   }
   if (a.type === 'after_block') {
     // [FIX-ANCHOR-LABEL] Sesuaikan nama induk primary_hifz dengan mode program aktif (Mode Hafalan vs Mode Bacaan).
@@ -268,5 +269,5 @@ export function formatAnchorHuman(state, anchor, prayerTimes) {
     const off = Number(a.offsetMins) || 0;
     return `${isEn ? 'After' : 'Setelah'} ${targetName}${off > 0 ? ` +${off}m` : ''}`;
   }
-  return `${isEn ? 'FIXED' : 'TETAP'} ${a.time || '09:00'}`;
+  return `${isEn ? 'FIXED' : 'TETAP'} ${formatDisplayTime(a.time || '09:00', tf)}`;
 }

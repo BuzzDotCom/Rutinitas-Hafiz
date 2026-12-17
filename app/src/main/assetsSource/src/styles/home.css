@@ -21,7 +21,7 @@
     .top-clock-prayer {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.66rem, 2.95vw, 0.75rem);
+      font-size: clamp(0.58rem, 2.55vw, 0.75rem);
       font-weight: 500;
       letter-spacing: -0.015em;
       line-height: 1.4;
@@ -29,23 +29,35 @@
       display: flex;
       flex-wrap: nowrap;
       align-items: baseline;
-      gap: 0.25rem 0.35rem;
+      gap: 0.18rem 0.26rem;
       white-space: nowrap;
       overflow: hidden;
     }
 
     .top-clock-val {
       font-family: var(--font-mono);
-      font-size: 1rem;
+      font-size: clamp(0.86rem, 3.8vw, 1rem);
       color: var(--text-primary);
       font-weight: 700;
       letter-spacing: -0.02em;
       flex-shrink: 0;
     }
 
+    #topPrevPrayer,
+    .top-prayer-next {
+      white-space: nowrap;
+    }
+
     .top-prayer-next {
       color: var(--accent-text);
       font-weight: 600;
+    }
+
+    @media (max-width: 359px) {
+      .top-clock-prayer {
+        flex-wrap: wrap;
+        white-space: normal;
+      }
     }
 
     /* [UI-HOME-FIXED-BLOCK] Susunan zona atas tetap (status -> garis langkah -> slot judul -> grid timer -> block)

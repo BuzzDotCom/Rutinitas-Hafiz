@@ -1,4 +1,4 @@
-import { escapeHtml } from '../lib/time.js';
+import { escapeHtml, formatDisplayTime } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getJuzNumberForSurahAyah, getPageEdgeAyah } from '../data/mushaf.js';
 import { normalizeLang, formatProfileDisplayName, formatGpsLabelDisplay } from '../i18n/index.js';
@@ -397,12 +397,13 @@ export function syncSettingsDrawerUI(opts = {}) {
   const state = store.getState();
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
+  const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
   const activeOnly = Boolean(opts && opts.activeOnly);
   const now = new Date();
   if (!activeOnly) uiStore.markSettingsPanelsDirty();
 
   const targetCat = uiState.activeSettingsCategory;
-  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}|${lang}`;
+  const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}|${lang}|${tf}`;
   const needSchedule = (!activeOnly || targetCat === 'schedule') && (uiState.dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
   const needHifz = !activeOnly || (targetCat === 'hifz' && uiState.dirtySettingsPanels.hifz);
   const needPrayer = !activeOnly || (targetCat === 'prayer' && uiState.dirtySettingsPanels.prayer);
@@ -683,11 +684,11 @@ export function syncSettingsDrawerUI(opts = {}) {
     const pSrc = state.prayerSource === 'gps' ? 'gps' : 'manual';
     const activePT = schedule.prayerTimes;
     if (dom.prayerReadOnlyPills) dom.prayerReadOnlyPills.classList.toggle('hidden', pSrc === 'manual');
-    dom.dispSubuh.textContent = activePT.subuh;
-    dom.dispDzuhur.textContent = activePT.dzuhur;
-    dom.dispAshar.textContent = activePT.ashar;
-    dom.dispMaghrib.textContent = activePT.maghrib;
-    dom.dispIsya.textContent = activePT.isya;
+    dom.dispSubuh.textContent = formatDisplayTime(activePT.subuh, tf);
+    dom.dispDzuhur.textContent = formatDisplayTime(activePT.dzuhur, tf);
+    dom.dispAshar.textContent = formatDisplayTime(activePT.ashar, tf);
+    dom.dispMaghrib.textContent = formatDisplayTime(activePT.maghrib, tf);
+    dom.dispIsya.textContent = formatDisplayTime(activePT.isya, tf);
 
     dom.manualPrayerPanel.classList.toggle('hidden', pSrc !== 'manual');
     dom.gpsPrayerPanel.classList.toggle('hidden', pSrc !== 'gps');
@@ -716,15 +717,16 @@ export function syncSettingsDrawerUI(opts = {}) {
     const hasMaghribManzilHint = isHifzActive && Boolean(schedule.hifz.maghribPart);
     const rawOff = Number(state.subuhOffsetMins);
     const curOff = Number.isFinite(rawOff) ? rawOff : 15;
+    const dispDawnStart = formatDisplayTime(schedule.hifz.windowStart, tf);
     if (isEn) {
       const minUnit = curOff === 1 ? 'min' : 'mins';
       dom.prayerTimingHint.textContent = hasMaghribManzilHint
-        ? `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Dhuhr & Maghrib Manzil adjust automatically.`
-        : `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Prayer-anchored activities adjust automatically.`;
+        ? `${dawnModeLabel} starts at ${dispDawnStart} (Fajr +${curOff} ${minUnit}). Dhuhr & Maghrib Manzil adjust automatically.`
+        : `${dawnModeLabel} starts at ${dispDawnStart} (Fajr +${curOff} ${minUnit}). Prayer-anchored activities adjust automatically.`;
     } else {
       dom.prayerTimingHint.textContent = hasMaghribManzilHint
-        ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
-        : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
+        ? `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
+        : `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
     }
 
     uiState.dirtySettingsPanels.prayer = false;
@@ -736,6 +738,7 @@ export function syncSettingsDrawerUI(opts = {}) {
 
   if (needSystem) {
     if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
+    if (dom.timeFormatSelect) dom.timeFormatSelect.value = tf;
     if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
     syncAndroidSurfacePreferences();
 
@@ -761,13 +764,15 @@ export function syncSettingsDrawerUI(opts = {}) {
     const effReadMins = getReadingDurationMins(state);
 
     if (dom.advancedSettingsSummary) {
+      const evalDisp = formatDisplayTime(bounds.evalStartTime, tf);
+      const sleepDisp = formatDisplayTime(bounds.sleepStartTime, tf);
       dom.advancedSettingsSummary.textContent = isEn
         ? (isHifzActive
-            ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Fajr`
-            : `Sleep ${bounds.sleepStartTime} · Read ${effReadMins}m`)
+            ? `${evalDisp}–${sleepDisp} · ${effHifzWinMins}m Fajr`
+            : `Sleep ${sleepDisp} · Read ${effReadMins}m`)
         : (isHifzActive
-            ? `${bounds.evalStartTime}–${bounds.sleepStartTime} · ${effHifzWinMins}m Subuh`
-            : `Tidur ${bounds.sleepStartTime} · Bacaan ${effReadMins}m`);
+            ? `${evalDisp}–${sleepDisp} · ${effHifzWinMins}m Subuh`
+            : `Tidur ${sleepDisp} · Bacaan ${effReadMins}m`);
     }
     if (dom.inpAdvEvalStart && document.activeElement !== dom.inpAdvEvalStart) {
       dom.inpAdvEvalStart.value = bounds.evalStartTime;
@@ -1188,6 +1193,7 @@ export function syncCompactSelects(scopeEl = null) {
 
   if (!panelCat || panelCat === 'system') {
     if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
+    if (dom.timeFormatSelect) dom.timeFormatSelect.value = state.timeFormat === '24h' ? '24h' : '12h';
     if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
   }
 

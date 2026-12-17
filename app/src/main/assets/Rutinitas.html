@@ -277,7 +277,7 @@
     .top-clock-prayer {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.66rem, 2.95vw, 0.75rem);
+      font-size: clamp(0.58rem, 2.55vw, 0.75rem);
       font-weight: 500;
       letter-spacing: -0.015em;
       line-height: 1.4;
@@ -285,23 +285,35 @@
       display: flex;
       flex-wrap: nowrap;
       align-items: baseline;
-      gap: 0.25rem 0.35rem;
+      gap: 0.18rem 0.26rem;
       white-space: nowrap;
       overflow: hidden;
     }
 
     .top-clock-val {
       font-family: var(--font-mono);
-      font-size: 1rem;
+      font-size: clamp(0.86rem, 3.8vw, 1rem);
       color: var(--text-primary);
       font-weight: 700;
       letter-spacing: -0.02em;
       flex-shrink: 0;
     }
 
+    #topPrevPrayer,
+    .top-prayer-next {
+      white-space: nowrap;
+    }
+
     .top-prayer-next {
       color: var(--accent-text);
       font-weight: 600;
+    }
+
+    @media (max-width: 359px) {
+      .top-clock-prayer {
+        flex-wrap: wrap;
+        white-space: normal;
+      }
     }
 
     /* [UI-HOME-FIXED-BLOCK] Susunan zona atas tetap (status -> garis langkah -> slot judul -> grid timer -> block)
@@ -1770,9 +1782,10 @@
       margin-top: -0.5rem;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.65rem;
+      font-size: clamp(0.54rem, 2.5vw, 0.65rem);
       line-height: 1.1;
       color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .day-block-axis > span {
@@ -2106,7 +2119,7 @@
     }
 
     .rt-pill {
-      padding: 0.62rem 0.78rem;
+      padding: 0.58rem 0.64rem;
       border-radius: 10px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-subtle);
@@ -2186,11 +2199,19 @@
     .rt-pill-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.94rem;
+      font-size: clamp(0.75rem, 3.2vw, 0.9rem);
       font-weight: 700;
       line-height: 1.25;
       color: var(--text-primary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 0.06rem;
       overflow-wrap: anywhere;
+    }
+
+    .rt-time-tok {
+      white-space: nowrap;
     }
 
     .rt-pill-sub {
@@ -2359,7 +2380,7 @@
     }
 
     .prayer-pill {
-      padding: 0.55rem 0.35rem;
+      padding: 0.55rem 0.25rem;
       border-radius: var(--radius-sm);
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
@@ -2370,10 +2391,11 @@
     .prayer-pill-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 0.8rem;
+      font-size: clamp(0.72rem, 3.1vw, 0.8rem);
       font-weight: 600;
       color: var(--text-primary);
       margin-top: 0.15rem;
+      white-space: nowrap;
     }
 
     .dark-select {
@@ -4421,7 +4443,7 @@
   <header class="shell-header">
     <div class="header-left">
       <div class="top-clock-prayer">
-        <span id="topLiveClock" class="top-clock-val">00:00</span> · <span id="topPrevPrayer">ISYA 19:15</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 04:45</span>
+        <span id="topLiveClock" class="top-clock-val">12 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
       </div>
     </div>
   </header>
@@ -4431,7 +4453,7 @@
     <div class="shell-status-strip">
       <div id="stateBadge" class="state-badge">
         <span id="stateDot" class="state-dot"></span>
-        <span id="stateLabel">AKTIF · 05:00 → 05:30</span>
+        <span id="stateLabel">AKTIF · 5 AM → 5:30 AM</span>
       </div>
     </div>
 
@@ -4614,14 +4636,14 @@
             </div>
             <div id="dayBlockTrack" class="day-block-track"></div>
             <div class="day-block-axis">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
-              <span>23:59</span>
+              <span>12 AM</span>
+              <span>6 AM</span>
+              <span>12 PM</span>
+              <span>6 PM</span>
+              <span>11:59 PM</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
-              BEBAN AKTIF 0 MENIT · JEDA 21:15: 0 MENIT
+              BEBAN AKTIF 0 MENIT · JEDA 9:15 PM: 0 MENIT
             </div>
           </div>
 
@@ -4869,11 +4891,11 @@
             </select>
 
             <div id="prayerReadOnlyPills" class="grid-5 hidden" style="margin-top:0.5rem;">
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:30</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:10</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">17:55</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:08</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">4:30 AM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50 AM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</div><div id="dispAshar" class="prayer-pill-val">3:10 PM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">5:55 PM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</div><div id="dispIsya" class="prayer-pill-val">7:08 PM</div></div>
             </div>
 
             <div id="manualPrayerPanel" class="prayer-subbox">
@@ -4942,6 +4964,14 @@
             </div>
 
             <div class="settings-section-block">
+              <label for="timeFormatSelect" class="field-label" data-i18n="sys.timeFormat">Format Waktu</label>
+              <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+              </select>
+            </div>
+
+            <div class="settings-section-block">
               <label for="themePreferenceSelect" class="field-label" data-i18n="sys.theme">Tema aplikasi</label>
               <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
                 <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
@@ -4999,7 +5029,7 @@
               <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
                 <span class="hifz-accordion-head">
                   <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
-                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">21:15–22:00 · 90m Subuh</span>
+                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
                 </span>
                 <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
@@ -5397,6 +5427,33 @@
     const h = String(Math.floor(wrapped / 60)).padStart(2, "0");
     const m = String(wrapped % 60).padStart(2, "0");
     return `${h}:${m}`;
+  }
+  function formatDisplayTime(hhmmOrDate, timeFormat = "24h") {
+    let h = null;
+    let m = null;
+    if (hhmmOrDate && typeof hhmmOrDate === "object" && typeof hhmmOrDate.getHours === "function" && typeof hhmmOrDate.getMinutes === "function") {
+      if (typeof hhmmOrDate.getTime === "function" && Number.isNaN(hhmmOrDate.getTime())) return "";
+      h = hhmmOrDate.getHours();
+      m = hhmmOrDate.getMinutes();
+    } else if (typeof hhmmOrDate === "string") {
+      const match = hhmmOrDate.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+      if (!match) return hhmmOrDate;
+      h = Number(match[1]);
+      m = Number(match[2]);
+      if (h === 24 && m === 0) h = 0;
+      if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+        return hhmmOrDate;
+      }
+    } else {
+      return hhmmOrDate == null ? "" : String(hhmmOrDate);
+    }
+    if (timeFormat !== "12h") {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 || 12;
+    if (m === 0) return `${h12} ${ampm}`;
+    return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
   }
   function formatStepDur(mins, lang = "id") {
     const n = Math.round(mins);
@@ -8213,6 +8270,11 @@
           type: "boolean",
           default: false
         },
+        timeFormat: {
+          type: "enum",
+          values: ["24h", "12h"],
+          default: "12h"
+        },
         evalStartTime: {
           type: "string",
           pattern: SCHEMA_HHMM_RE,
@@ -8297,6 +8359,7 @@
         "themePreference",
         "language",
         "languageSelected",
+        "timeFormat",
         "evalStartTime",
         "sleepStartTime",
         "autoSubstepDurations",
@@ -8393,7 +8456,8 @@
             unknownKeys: "reject",
             fields: {
               themePreference: STATE_FIELDS.themePreference,
-              language: STATE_FIELDS.language
+              language: STATE_FIELDS.language,
+              timeFormat: STATE_FIELDS.timeFormat
             }
           },
           activeRoutineProfileId: STATE_FIELDS.activeRoutineProfileId,
@@ -8495,7 +8559,7 @@
         },
         validate: (val, _path, errors, ctx) => {
           const isEn = Boolean(ctx && ctx.lang === "en");
-          if (val.customRoutines === void 0 && val.routineProfiles === void 0 && val.hifzProgress === void 0 && val.prayerSettings === void 0 && val.advancedSettings === void 0) {
+          if (val.customRoutines === void 0 && val.routineProfiles === void 0 && val.hifzProgress === void 0 && val.prayerSettings === void 0 && val.advancedSettings === void 0 && val.appearanceSettings === void 0) {
             errors.push(isEn ? "JSON file contains no activity profile, routine, or Hifz progress data." : "File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.");
           }
           if (val.activeRoutineProfileId !== void 0 && isPlainObject(val.routineProfiles) && ROUTINE_PROFILE_IDS.includes(val.activeRoutineProfileId) && !Object.prototype.hasOwnProperty.call(val.routineProfiles, val.activeRoutineProfileId)) {
@@ -8620,6 +8684,9 @@
         "sys.deviceTime": "Device Time",
         "sys.openDateTime": "OPEN DEVICE TIME SETTINGS",
         "sys.language": "Language",
+        "sys.timeFormat": "Time Format",
+        "sys.timeFormat24": "24-hour (19:15)",
+        "sys.timeFormat12": "12-hour (7:15 PM)",
         "sys.theme": "App Theme",
         "sys.themeSystem": "Follow device",
         "sys.themeLight": "Light",
@@ -8994,6 +9061,9 @@
         "sys.deviceTime": "Waktu perangkat",
         "sys.openDateTime": "BUKA SETELAN WAKTU HP",
         "sys.language": "Bahasa",
+        "sys.timeFormat": "Format Waktu",
+        "sys.timeFormat24": "24 Jam (19:15)",
+        "sys.timeFormat12": "12 Jam (7:15 PM)",
         "sys.theme": "Tema aplikasi",
         "sys.themeSystem": "Ikuti perangkat",
         "sys.themeLight": "Terang",
@@ -9338,6 +9408,7 @@
   function formatAnchorHuman(state, anchor, prayerTimes) {
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
+    const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     const a = anchor || { type: "fixed", time: "09:00" };
     if (a.type === "prayer") {
       const offVal = Number(a.offsetMins) || 0;
@@ -9345,7 +9416,7 @@
       const sign = offVal >= 0 ? `+${durUnit}` : `-${durUnit}`;
       const resolved = minutesToHHMM(toMinutes(prayerTimes[a.prayer] || "12:00") + offVal);
       const prayerName = isEn ? getPrayerLabel(a.prayer || "dzuhur", "en", true) : String(a.prayer || "dzuhur").toUpperCase();
-      return `${prayerName} ${sign} (${resolved})`;
+      return `${prayerName} ${sign} (${formatDisplayTime(resolved, tf)})`;
     }
     if (a.type === "after_block") {
       const names = isEn ? {
@@ -9362,7 +9433,7 @@
       const off = Number(a.offsetMins) || 0;
       return `${isEn ? "After" : "Setelah"} ${targetName}${off > 0 ? ` +${off}m` : ""}`;
     }
-    return `${isEn ? "FIXED" : "TETAP"} ${a.time || "09:00"}`;
+    return `${isEn ? "FIXED" : "TETAP"} ${formatDisplayTime(a.time || "09:00", tf)}`;
   }
   var init_routine_model = __esm({
     "src/domain/routine-model.js"() {
@@ -13270,13 +13341,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       evalStartMins = sleepStartMins - MIN_EVAL_SLEEP_GAP_MINS;
     }
     const isEn = normalizeLang(ref.language) === "en";
+    const tf = ref.timeFormat === "24h" ? "24h" : "12h";
     const evalStartTime = minutesToHHMM(evalStartMins);
     const sleepStartTime = minutesToHHMM(sleepStartMins);
+    const evalStartDisplay = formatDisplayTime(evalStartTime, tf);
+    const sleepStartDisplay = formatDisplayTime(sleepStartTime, tf);
     const isHifzActive = Boolean(ref.hifzEnabled);
     const gateWindowMins = Math.max(MIN_EVAL_SLEEP_GAP_MINS, sleepStartMins - evalStartMins);
     const dayCeilingMins = isHifzActive ? evalStartMins : sleepStartMins;
-    const dayCeilingClockLabel = isHifzActive ? evalStartTime : sleepStartTime;
-    const dayCeilingLabel = isHifzActive ? `${isEn ? "Evaluation" : "Evaluasi"} ${evalStartTime}` : `${isEn ? "Bedtime" : "Waktu Tidur"} ${sleepStartTime}`;
+    const dayCeilingClockLabel = isHifzActive ? evalStartDisplay : sleepStartDisplay;
+    const dayCeilingLabel = isHifzActive ? `${isEn ? "Evaluation" : "Evaluasi"} ${evalStartDisplay}` : `${isEn ? "Bedtime" : "Waktu Tidur"} ${sleepStartDisplay}`;
     return {
       evalStartTime,
       sleepStartTime,
@@ -13352,6 +13426,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function buildDailyScheduleUncached(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
     const refState = state || {};
     const isEn = normalizeLang(refState.language) === "en";
+    const tf = refState.timeFormat === "24h" ? "24h" : "12h";
+    const fmtM = (mins) => formatDisplayTime(minutesToHHMM(mins), tf);
     const isLiveSchedule = !isPreview;
     const sameCompletedDate = !isPreview && getLocalDateString(dateObj) === refState.completedDate;
     const nowMins = isPreview ? 0 : dateObj.getHours() * 60 + dateObj.getMinutes();
@@ -13688,7 +13764,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const originalHits = strictBlocks.filter(
             (o) => blocksOverlap(originalHifzStartMins, originalHifzStartMins + hifzDur, o.startMins, o.endMins)
           );
-          conflicts.push(isEn ? `${primaryHifzBlock.title} conflicts with ${originalHits.length} fixed ${originalHits.length === 1 ? "activity" : "activities"}; not shifted past ${isHifzActive ? `evaluation ${bounds.evalStartTime}` : `bedtime ${bounds.sleepStartTime}`}` : `${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
+          conflicts.push(isEn ? `${primaryHifzBlock.title} conflicts with ${originalHits.length} fixed ${originalHits.length === 1 ? "activity" : "activities"}; not shifted past ${isHifzActive ? `evaluation ${formatDisplayTime(bounds.evalStartTime, tf)}` : `bedtime ${formatDisplayTime(bounds.sleepStartTime, tf)}`}` : `${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${formatDisplayTime(bounds.evalStartTime, tf)}` : `waktu tidur ${formatDisplayTime(bounds.sleepStartTime, tf)}`}`);
           sMins = originalHifzStartMins;
         }
         if (sMins !== primaryHifzBlock.startMins) {
@@ -13715,7 +13791,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
       }
       if (!liveHifz.isCompleted && primaryHifzBlock.endMins > gateCeilingMins) {
-        conflicts.push(isEn ? `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}\u2013${minutesToHHMM(primaryHifzBlock.endMins)}) passes ${ceilingLabel}` : `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}\u2013${minutesToHHMM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
+        conflicts.push(isEn ? `${primaryHifzBlock.title} (${fmtM(primaryHifzBlock.startMins)}\u2013${fmtM(primaryHifzBlock.endMins)}) passes ${ceilingLabel}` : `${primaryHifzBlock.title} (${fmtM(primaryHifzBlock.startMins)}\u2013${fmtM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
       }
       const candidates = [...maghribBlock ? [maghribBlock] : [], ...resolvedCustom];
       const fixedObstacles = [];
@@ -13782,7 +13858,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           (obs) => !(obs.id === "primary_hifz" && !obs.isRunning) && blocksOverlap(blk.startMins, blk.endMins, obs.startMins, obs.endMins)
         );
         if (hit) {
-          conflicts.push(isEn ? `${blk.title} (${minutesToHHMM(blk.startMins)}\u2013${minutesToHHMM(blk.endMins)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}\u2013${minutesToHHMM(hit.endMins)})` : `${blk.title} (${minutesToHHMM(blk.startMins)}\u2013${minutesToHHMM(blk.endMins)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}\u2013${minutesToHHMM(hit.endMins)})`);
+          conflicts.push(isEn ? `${blk.title} (${fmtM(blk.startMins)}\u2013${fmtM(blk.endMins)}) overlaps with ${hit.title} (${fmtM(hit.startMins)}\u2013${fmtM(hit.endMins)})` : `${blk.title} (${fmtM(blk.startMins)}\u2013${fmtM(blk.endMins)}) bertabrakan dengan ${hit.title} (${fmtM(hit.startMins)}\u2013${fmtM(hit.endMins)})`);
         }
         fixedObstacles.push({ id: blk.id, title: blk.title, startMins: blk.startMins, endMins: blk.endMins, isStrict: true });
         strictPlaced.push(blk);
@@ -13806,10 +13882,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           (obs) => !(obs.id === "primary_hifz" && !obs.isRunning) && blocksOverlap(s, e, obs.startMins, obs.endMins)
         );
         if (hit) {
-          conflicts.push(isEn ? `${blk.title} (${minutesToHHMM(s)}\u2013${minutesToHHMM(e)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}\u2013${minutesToHHMM(hit.endMins)})` : `${blk.title} (${minutesToHHMM(s)}\u2013${minutesToHHMM(e)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}\u2013${minutesToHHMM(hit.endMins)})`);
+          conflicts.push(isEn ? `${blk.title} (${fmtM(s)}\u2013${fmtM(e)}) overlaps with ${hit.title} (${fmtM(hit.startMins)}\u2013${fmtM(hit.endMins)})` : `${blk.title} (${fmtM(s)}\u2013${fmtM(e)}) bertabrakan dengan ${hit.title} (${fmtM(hit.startMins)}\u2013${fmtM(hit.endMins)})`);
         }
         if (e > gateCeilingMins) {
-          conflicts.push(isEn ? `${blk.title} (${minutesToHHMM(s)}\u2013${minutesToHHMM(e)}) passes ${ceilingLabel} even after trimming` : `${blk.title} (${minutesToHHMM(s)}\u2013${minutesToHHMM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
+          conflicts.push(isEn ? `${blk.title} (${fmtM(s)}\u2013${fmtM(e)}) passes ${ceilingLabel} even after trimming` : `${blk.title} (${fmtM(s)}\u2013${fmtM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
         }
         blk.startMins = s;
         blk.endMins = e;
@@ -13848,7 +13924,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             origStart: b.origStart || minutesToHHMM(b.origStartMins ?? b.startMins),
             origEnd: b.origEnd || minutesToHHMM(b.origEndMins ?? b.endMins)
           });
-          conflicts.push(isEn ? `${b.title} (${minutesToHHMM(b.startMins)}\u2013${minutesToHHMM(b.endMins)}) exceeds bedtime (${ceilingClockLabel})${b.compressedFromMins ? " even after trimming" : ""}` : `${b.title} (${minutesToHHMM(b.startMins)}\u2013${minutesToHHMM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? " meski sudah dipangkas" : ""}`);
+          conflicts.push(isEn ? `${b.title} (${fmtM(b.startMins)}\u2013${fmtM(b.endMins)}) exceeds bedtime (${ceilingClockLabel})${b.compressedFromMins ? " even after trimming" : ""}` : `${b.title} (${fmtM(b.startMins)}\u2013${fmtM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? " meski sudah dipangkas" : ""}`);
         }
       });
       activeDayBlocks = [
@@ -14029,7 +14105,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       isCompleted: sameCompletedDate && completedSet.has("presleep_gate"),
       isFlexible: false,
       title: isEn ? "Pre-Sleep Evaluation" : "Evaluasi Sebelum Tidur",
-      protocol: isEn ? `Check today's Memorization BEFORE ${bounds.sleepStartTime}.` : `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
+      protocol: isEn ? `Check today's Memorization BEFORE ${formatDisplayTime(bounds.sleepStartTime, tf)}.` : `Cek Hafalan hari ini SEBELUM ${formatDisplayTime(bounds.sleepStartTime, tf)}.`
     };
     const earliestDayStartMins = dayBlocks.length ? Math.min(...dayBlocks.map((b) => typeof b.origStartMins === "number" ? b.origStartMins : b.startMins)) : toMinutes("04:30");
     const wakeMins = Math.min(toMinutes("04:30"), earliestDayStartMins);
@@ -14070,9 +14146,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const dateStr = getLocalDateString(dateObj);
     const minuteOfDay = dateObj.getHours() * 60 + dateObj.getMinutes();
     const previewKey = Boolean(isPreview);
+    const tfKey = state.timeFormat === "24h" ? "24h" : "12h";
     for (let i = dailyScheduleCache.length - 1; i >= 0; i -= 1) {
       const entry = dailyScheduleCache[i];
-      if (entry.state === state && entry.dateStr === dateStr && entry.minuteOfDay === minuteOfDay && entry.manzilAhead === manzilAhead && entry.isPreview === previewKey) {
+      if (entry.state === state && entry.dateStr === dateStr && entry.minuteOfDay === minuteOfDay && entry.manzilAhead === manzilAhead && entry.isPreview === previewKey && entry.timeFormat === tfKey) {
         if (i !== dailyScheduleCache.length - 1) {
           dailyScheduleCache.splice(i, 1);
           dailyScheduleCache.push(entry);
@@ -14081,7 +14158,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
     }
     const value = buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
-    dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, value });
+    dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, timeFormat: tfKey, value });
     if (dailyScheduleCache.length > DAILY_SCHEDULE_CACHE_LIMIT) {
       dailyScheduleCache.shift();
     }
@@ -15484,6 +15561,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         if (baseState.language === lang && baseState.languageSelected === true) return baseState;
         return { ...baseState, language: lang, languageSelected: true };
       }
+      case "SET_TIME_FORMAT": {
+        const timeFormat = action.timeFormat === "24h" ? "24h" : "12h";
+        if (baseState.timeFormat === timeFormat) return baseState;
+        return { ...baseState, timeFormat };
+      }
       case "TOGGLE_TIMER_ALARM": {
         return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
       }
@@ -16044,6 +16126,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         helpManualScroll: document.getElementById("helpManualScroll"),
         helpChaptersList: document.getElementById("helpChaptersList"),
         languageSelect: document.getElementById("languageSelect"),
+        timeFormatSelect: document.getElementById("timeFormatSelect"),
         languageOnboardingOverlay: document.getElementById("languageOnboardingOverlay"),
         pickLangIdBtn: document.getElementById("pickLangIdBtn"),
         pickLangEnBtn: document.getElementById("pickLangEnBtn"),
@@ -17123,6 +17206,524 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
   });
 
+  // src/i18n/help-en.js
+  var HELP_BOOKS_EN;
+  var init_help_en = __esm({
+    "src/i18n/help-en.js"() {
+      /*! === src/i18n/help-en.js === */
+      HELP_BOOKS_EN = [
+        {
+          id: "hafalan",
+          tabLabel: "Hifz",
+          title: "Hifz Guide",
+          chapters: [
+            {
+              id: "hafalan_konsep",
+              title: "What Are Sabaq, Sabqi, and Manzil?",
+              subtitle: "Introduction to the three pillars of memorization and daily flow",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "To help new memorization stick quickly while keeping older memorization solid, the Hifz program divides daily reading into three connected parts:"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Sabaq (New Memorization):"], " the new verses or pages you memorize today according to your daily target."],
+                    [["b", "Sabqi (Last 1\u20137 Days):"], " daily reinforcement of the new portions you memorized over the past week. The Sabqi list holds up to ", ["b", "7 recent items"], " (ordered from #1 oldest to #7 latest)."],
+                    [["b", "Manzil (Old Memorization):"], " long-term retention of well-established portions \u2014 coming from Sabqi items that have graduated after 7 days, plus any Juz you select under ", ["b", "Previously Memorized Juz"], "."]
+                  ]
+                },
+                {
+                  type: "p",
+                  parts: [
+                    ["b", "How they connect every day: "],
+                    "Every morning after Fajr, you review from oldest to newest \u2014 first ",
+                    ["b", "Manzil"],
+                    ", then the past week's ",
+                    ["b", "Sabqi"],
+                    ", and finally add your new ",
+                    ["b", "Sabaq"],
+                    "."
+                  ]
+                },
+                {
+                  type: "example",
+                  title: "Example Journey of Page 1 (1 Page/Day Target)",
+                  items: [
+                    [["b", "Day 1:"], " Manzil and Sabqi are still empty. You memorize ", ["b", "Sabaq: Page 1"], ". At night during evaluation you tap ", ["b", "SABAQ PASSED"], " \u2192 Page 1 enters Sabqi (Day 1/7)."],
+                    [["b", "Day 2:"], " In the morning you review ", ["b", "Sabqi: Page 1"], ", then memorize ", ["b", "Sabaq: Page 2"], ". At night you tap ", ["b", "SABAQ PASSED"], " \u2192 Page 1 moves to Day 2/7, and Page 2 enters as Day 1/7."],
+                    [["b", "Days 3\u20138:"], " Sabqi keeps holding your latest 7 pages. On the morning of Day 8, Page 1 is at Day 7/7 alongside Pages 2\u20137, with Page 8 as Sabaq."],
+                    [["b", "Starting Day 9:"], " After completing 7 fluent Sabqi days, Page 1 automatically ", ["b", "graduates into Manzil"], "! Manzil now cycles Page 1, Sabqi holds Pages 2\u20138, and Sabaq moves to Page 9."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_mode",
+              title: "Reading Mode vs. Hifz Mode",
+              subtitle: "Choosing a daily Qur'an reading routine or full memorization program",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "When first installed, the app starts in ",
+                    ["b", "Reading Mode"],
+                    ". You can switch between Reading Mode and Hifz Mode anytime using the toggle at the top of the Hifz tab."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Reading Mode:"], " the morning session is titled ", ["b", "Fajr Qur'an Reading"], ", lasts ", ["b", "30 minutes"], " with 1 step (Reading Target). There is no Manzil, no Sabqi, no 90-minute window, and no Pre-Sleep Evaluation. Daily activities run until ", ["b", "Bedtime"], ", Sunday continues normally, and your reading position advances as soon as the Fajr session is marked done."],
+                    [["b", "Hifz Mode:"], " the morning session is titled ", ["b", "Fajr Qur'an Memorization"], ", spans a ", ["b", "90-minute"], " window with 3 steps (Manzil \u2192 Sabqi \u2192 Sabaq), optional Maghrib Manzil sessions, Pre-Sleep Evaluation, and Sunday audit rules."]
+                  ]
+                },
+                {
+                  type: "note",
+                  parts: [
+                    ["b", "Important note: "],
+                    "Switching modes never erases your memorization records or your reading position because both are saved separately. If you already completed Fajr Reading today and switch to Hifz Mode on the same day (before logging Manzil/Sabqi), the Fajr Hifz session reopens automatically so you can still complete today's review."
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_subuh",
+              title: "The 3-Step Fajr Routine",
+              subtitle: "Order of Manzil, Sabqi, Sabaq, the 90-minute window, and preview",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "In Hifz Mode, the main Fajr block starts after Fajr plus your preparation delay (default +15 min) and is structured to fit inside a ",
+                    ["b", "90-minute"],
+                    " window."
+                  ]
+                },
+                {
+                  type: "ol",
+                  items: [
+                    [["b", "Step 1 \xB7 Manzil:"], " reviewing older memorization (30 min when < 7 Juz; when > 7 Juz it is 45 min, or 40 min with Maghrib Manzil enabled). While the timer is running, tap ", ["b", "MANZIL PASSED"], " if fluent or ", ["b", "REPEAT MANZIL TOMORROW"], " if it needs more work."],
+                    [["b", "Step 2 \xB7 Sabqi:"], " reviewing the last 7 days of memorization (30 min when < 7 Juz; 20 min when > 7 Juz). While the timer is running, tap ", ["b", "SABQI PASSED"], " or ", ["b", "REPEAT SABQI TOMORROW"], "."],
+                    [["b", "Step 3 \xB7 Sabaq:"], " memorizing today's new portion (30 min when < 7 Juz; when > 7 Juz it is 25 min, or 30 min with Maghrib Manzil enabled)."]
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "90-minute window & overrun counter:"], " the second timer box starts counting down from ", ["b", "01:30:00"], " when you tap ", ["b", "START STEP 1"], ". If you pass 90 minutes, its label switches to ", ["b", "90-MIN WINDOW \xB7 OVERRUN"], " (e.g., ", ["b", "+00:01"], ") and flexible activities after it shift automatically to avoid overlap."],
+                    [["b", "Multi-part targets:"], " when Manzil or Sabqi spans multiple separate ranges, ", ["b", "<"], " and ", ["b", ">"], " buttons appear once the timer starts so you can step through each part up to the final one. Tapping the ", ["b", "START"], " box jumps directly to that page in the Qur'an Reader."],
+                    [["b", "Checking upcoming targets (Preview):"], " before Fajr or after bedtime, tap the step card or ", ["b", "<"], " / ", ["b", ">"], " / ", ["b", "SABQI"], " / ", ["b", "SABAQ"], " to preview tomorrow's portions."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_sabaq",
+              title: "New Memorization Target (Sabaq)",
+              subtitle: "Five daily target sizes, Juz scope, and Sunday rules",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Inside ",
+                    ["b", "New Memorization (Sabaq)"],
+                    " (or ",
+                    ["b", "Reading Target"],
+                    " in Reading Mode), you can configure your daily portion size and mushaf boundaries:"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "1/4 Page per Day:"], " splits standard 15-line pages into Lines 1\u20134, 5\u20138, 9\u201312, and 13\u201315 (on the 8-line opening pages 1 and 2, the quarters adapt automatically)."],
+                    [["b", "1/2 Page per Day:"], " splits each page into ", ["b", "TOP"], " and ", ["b", "BOTTOM"], " halves."],
+                    [["b", "1 Page per Day:"], " one full page every day."],
+                    [["b", "Multiple Pages (N Pages):"], " 1 to 20 pages per day. Above 1 page in a single 30-minute step, the app shows a reminder that retention may suffer."],
+                    [["b", "Ayah Target (N Ayahs):"], " 1 to 150 ayahs per day. Above 15 ayahs in 30 minutes, a reminder suggests considering a lighter pace."]
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Memorization / Reading scope:"], " choose ", ["b", "Whole mushaf"], " (Pages 1\u2013604), pick any single ", ["b", "Juz 1\u201330"], ", or set custom ", ["b", "Start page"], " and ", ["b", "End page"], " limits (or start/end Surah and Ayah in Ayah Target mode)."],
+                    [["b", "Juz switch confirmation:"], " in Hifz Mode, if you are currently targeting a specific Juz and still have active Sabqi items in it, switching to another Juz asks for confirmation because changing Juz clears that Juz's remaining Sabqi queue."],
+                    [["b", "Sunday rule:"], " by default (", ["b", "SUNDAY: AUDIT ONLY"], "), Sunday is reserved for reviewing the past 7 days of Sabqi without new Sabaq. Tap the toggle to ", ["b", "SUNDAY: NEW SABAQ ON"], " if you prefer memorizing new ayahs on Sundays too."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_sabqi",
+              title: "7-Day Sabqi & Graduating to Manzil",
+              subtitle: "How Sabqi ages, holds on repeat, and graduates a full Juz",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Each item in the ",
+                    ["b", "Sabqi List"],
+                    " shows its queue position (#1 to #7) and its age (",
+                    ["b", "DAY 1/7"],
+                    " through ",
+                    ["b", "DAY 7/7"],
+                    ")."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "When Sabqi ages by 1 day:"], " every item in Sabqi advances by 1 day when you complete Sabqi fluently (tapping ", ["b", "SABQI PASSED"], " or finishing the Fajr block without repeating) and close the day at ", ["b", "Pre-Sleep Evaluation"], ". An item completing Day 7/7 automatically graduates into ", ["b", "Manzil"], "."],
+                    [["b", "When Sabqi holds steady:"], " if you tap ", ["b", "REPEAT SABQI TOMORROW"], " or leave Sabqi unfinished, every Sabqi item keeps its current day count and nothing graduates to Manzil."],
+                    [["b", "Partial pages:"], " in 1/4-page, 1/2-page, or Ayah Target modes, a page counts as a full Manzil page only after every line or ayah on that page has graduated to Manzil. Earlier parts that graduate first are preserved accurately as partial spans so nothing is lost or miscounted."],
+                    [["b", "Auto-graduating a full Juz to Manzil:"], " when targeting a single Juz preset (such as Juz 30), once every page in that Juz is memorized and its entire Sabqi queue finishes graduating (0 Sabqi remaining), that Juz is automatically checked in ", ["b", "Previously Memorized Juz"], "."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_manzil",
+              title: "Manzil (< 7 Juz vs. > 7 Juz)",
+              subtitle: "Automatic tier switching, Maghrib splits, and cycle rotation",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "The memorization tier switches automatically based on the total pages in Manzil (graduated full pages plus pages from ",
+                    ["b", "Previously Memorized Juz"],
+                    "):"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Memorization < 7 Juz (up to 141 pages):"], " the default pace is ", ["b", "10 pages/day"], " at Fajr. Enabling ", ["b", "MAGHRIB MANZIL"], " lets you stay at 10 pages (split across Fajr and Maghrib) or step up to ", ["b", "20 pages/day"], " (half at Fajr, half after Maghrib)."],
+                    [["b", "Memorization > 7 Juz (over 141 pages):"], " activates automatically once total Manzil pages exceed ", ["b", "141 pages"], " (or once Sabaq passes page 141 on a Whole mushaf target). Daily pace switches to ", ["b", "1 Juz/day"], " (optionally split across Fajr & Maghrib) or ", ["b", "2 Juz/day"], " (1 Juz at Fajr and 1 Juz at Maghrib, which requires Maghrib Manzil)."],
+                    [["b", "Previously Memorized Juz:"], " check any Juz 1\u201330 you memorized before using this app so it immediately rotates in your daily Manzil schedule."],
+                    [["b", "Cycles & Manzil Cycle Day:"], " ", ["b", "DAY x/y"], " tracks today's turn in the rotation. Every day your Manzil passes fluently (both Fajr and Maghrib if enabled), the turn advances to the next portion and wraps back to the beginning after a full cycle. You can also adjust the cycle day manually with ", ["b", "\u2212"], " / ", ["b", "+"], " under Old Memorization (Manzil)."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_tahan",
+              title: "When Not Fluent & Pausing New Memorization",
+              subtitle: "Today-only auto-pause vs. long-term manual pause in Settings",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "REPEAT MANZIL TOMORROW / REPEAT SABQI TOMORROW:"], " whenever Manzil (Fajr or Maghrib) or Sabqi is not yet solid, tap the repeat button. New memorization (", ["b", "Sabaq"], ") is paused ", ["b", "for today only"], ", the weak portion does not advance, and at midnight the pause ", ["b", "clears automatically"], ". While an automatic repeat is active today, the manual toggle in Hifz Settings stays locked (use ", ["b", "UNDO LAST ACTION"], " on Home if tapped by mistake)."],
+                    [["b", "Pause New Memorization (Manual toggle in Settings):"], " if you want to take a break from adding new Sabaq for several days while keeping Manzil and Sabqi active, tap ", ["b", "ADD NEW MEMORIZATION"], " until it switches to ", ["b", "NEW MEMORIZATION PAUSED"], ". This manual pause ", ["b", "stays active across days"], " until you turn it back on in Settings."],
+                    [["b", "Afternoon or evening Hifz activities:"], " activities with the special ", ["b", "Memorization"], " flag (like the default Dhuhr block) normally show today's Sabaq target. If Sabaq is paused because Manzil or Sabqi needed repetition, that block automatically displays the repeat target (", ["b", "REPEAT MANZIL"], ", ", ["b", "REPEAT SABQI"], ", or ", ["b", "1. REPEAT MANZIL"], " then ", ["b", "2. REPEAT SABQI"], "). If paused manually with no failed portion, it displays ", ["b", "Sabaq Paused"], "."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "hafalan_evaluasi",
+              title: "Pre-Sleep Evaluation, Undo, Daily Reset, & Day Rollover",
+              subtitle: "Closing the day cleanly, undoing mistakes, and midnight transitions",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Pre-Sleep Evaluation:"], " if today's Manzil and Sabqi passed and Sabaq ran, tap ", ["b", "SABAQ PASSED"], " (adds today's Sabaq to Sabqi, ages Sabqi, and advances Manzil) or ", ["b", "REPEAT SABAQ TOMORROW"], " (keeps Sabaq for tomorrow with a morning reminder while fluent Sabqi and Manzil advance). If Sabaq was paused, today is a Sunday audit, or your target is finished, tap ", ["b", "MARK DONE"], " (or ", ["b", "COMPLETE SUNDAY AUDIT"], ") to close the day."],
+                    [["b", "Undo Last Action:"], " the Undo button at the bottom of Home keeps up to ", ["b", "30 recent actions"], " from today so you can step backward if you tapped something by mistake."],
+                    [["b", "Reset Today's Activity (in System tab):"], " clears today's completed marks, running timers, and daily repeat flags, and rolls back any Sabaq/Sabqi/Manzil progress recorded today (while keeping any manual Sabaq pause set in Settings)."],
+                    [["b", "Midnight day rollover:"], " if you finished the Fajr session yesterday with Sabaq stopped (due to Manzil/Sabqi repeat or manual pause) and forgot to tap Pre-Sleep Evaluation, the app automatically finalizes yesterday's Manzil/Sabqi update when the date changes. However, if you started yesterday without a pause and forgot to log Evaluation (or missed Maghrib Manzil), this morning shows ", ["b", "YESTERDAY UNLOGGED \xB7 DAY HELD \xB7 LOG EVALUATION!"], "."]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "jadwal",
+          tabLabel: "Schedule",
+          title: "Schedule Guide",
+          chapters: [
+            {
+              id: "jadwal_Linimasa",
+              title: "How Daily Scheduling & the Timeline Work",
+              subtitle: "Reading the 24-hour timeline, day selector, and warning banners",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "The Schedule tab arranges your entire day from ",
+                    ["b", "wake-up until sleep"],
+                    ". You can pick any day from ",
+                    ["b", "Sunday\u2013Saturday"],
+                    " at the top to inspect today's schedule or plan other days of the week."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "24-hour timeline bar:"], " solid dark-green blocks mark Fajr Memorization/Reading and Maghrib Manzil; soft-green blocks mark custom activities carrying a Hifz target; light neutral blocks mark regular activities; dashed blocks mark disabled ones; and the dark block at the end marks Pre-Sleep Evaluation (in Hifz Mode). The thin vertical line marks the current clock time."],
+                    [["b", "Schedule warning banner on Home:"], " if you see a banner such as ", ["b", "CONFLICT"], ", ", ["b", "TRIMMED"], ", or ", ["b", "EXCEEDS BEDTIME"], ", tap it to jump straight to the Schedule tab. On each schedule card, shifted or trimmed items show both ", ["b", "PLANNED SCHEDULE"], " and ", ["b", "TIME SHIFTED / TRIMMED"], " or ", ["b", "STATUS"], "."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "jadwal_waktu",
+              title: "3 Activity Time Types",
+              subtitle: "Fixed clock times, prayer-linked times, or chained after another activity",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "When creating or editing an activity via ",
+                    ["b", "+ Add Activity"],
+                    ", you can anchor its start time in three ways:"
+                  ]
+                },
+                {
+                  type: "ol",
+                  items: [
+                    [["b", "Clock Time:"], " starts at a specific clock time you choose (for example, ", ["b", "09:00"], ")."],
+                    [["b", "Prayer +/\u2212 Minutes:"], " adjusts automatically relative to any of the five daily prayers from ", ["b", "\u2212120"], " to ", ["b", "+240 minutes"], " (for example, ", ["b", "Dhuhr +15 min"], ")."],
+                    [["b", "After Activity:"], " scheduled right after another activity finishes plus a gap of ", ["b", "0"], " to ", ["b", "240 minutes"], " \u2014 can follow Fajr Memorization/Reading, Maghrib Manzil, or another custom activity in a chain."]
+                  ]
+                },
+                {
+                  type: "note",
+                  parts: [
+                    ["b", "Inherited active days: "],
+                    "An activity set to run ",
+                    ["b", "After Activity"],
+                    " can only be active on days when its parent activity is also scheduled. If the parent's active days shrink, or the parent is disabled or skipped because of a conflict on a given day, dependent activities automatically adjust or are skipped with a clear note."
+                  ]
+                }
+              ]
+            },
+            {
+              id: "jadwal_bentrok",
+              title: "Conflict Rules (Keep, Shift, Skip) & Flexible vs. Fixed Duration",
+              subtitle: "Handling overlapping times and automatic trimming on busy days",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Each activity has two scheduling behaviors so your day stays realistic even when plans get crowded:"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "If Conflict \u2014 Keep:"], " keeps the activity at its planned clock time even when it overlaps another item (displays a conflict notice, and while its window is active it can take priority on Home over flexible blocks)."],
+                    [["b", "If Conflict \u2014 Shift:"], " if its start time overlaps another item (or has already passed before starting), it automatically shifts to the next free slot with a 5-minute transition gap."],
+                    [["b", "If Conflict \u2014 Skip:"], " if another block occupies its start time or it cannot finish before the nightly cutoff, the activity is skipped for that day only."]
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Flexible Duration (Trimmable):"], " when the day is overloaded past the nightly cutoff, the scheduler proportionally trims flexible activities (down to a minimum floor of 25% of original duration or 10 minutes) so everything still fits before bedtime."],
+                    [["b", "Fixed Duration:"], " never trimmed under any condition. If it still runs past the cutoff, it is flagged as ", ["b", "Exceeds Bedtime"], "."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "jadwal_timer",
+              title: "Manual vs. Automatic Timers & Special Activities",
+              subtitle: "Timer start behavior plus Memorization and Commute options",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Manual Timer (Tap Start):"], " when the activity window arrives, the timer waits for you to tap ", ["b", "START TIMER"], ". Its focus timer can be shorter than the scheduled window (e.g., a 60-minute window with a 30-minute timer). While running, the projected end time updates live so chained items stay aligned."],
+                    [["b", "Automatic Timer:"], " counts down automatically according to the clock across the scheduled window without requiring a start tap."],
+                    [["b", "Special Activity \u2014 Memorization:"], " embeds today's active memorization or reading target card inside that activity on Home (such as the default Dhuhr activity)."],
+                    [["b", "Special Activity \u2014 Commute:"], " built for travel blocks; automatically locks the activity to ", ["b", "Keep"], ", ", ["b", "Fixed Duration"], ", automatic clock timer, and no memorization target."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "jadwal_batas",
+              title: "End-of-Day Cutoffs & Schedule Profiles 1\u20133",
+              subtitle: "Nighttime schedule limits and switching between three activity presets",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "End-of-Day Cutoffs:"], " in ", ["b", "Hifz Mode"], ", daily activities end by ", ["b", "Evaluation Time"], " so the ", ["b", "Pre-Sleep"], " window stays dedicated to ", ["b", "Evaluation"], ", followed by ", ["b", "Rest & Protected Sleep"], " until wake-up. In ", ["b", "Reading Mode"], ", daily activities run up to ", ["b", "Bedtime"], "."],
+                    [["b", "Activity Schedule Profiles (Profile 1\u20133):"], " you can save up to 3 separate activity presets \u2014 for example, Profile 1 for workdays, Profile 2 for weekends, and Profile 3 for special weeks. Switching profiles swaps only the activity list; your memorization progress and prayer settings stay unchanged."]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "quran",
+          tabLabel: "Qur'an",
+          title: "Qur'an Guide",
+          chapters: [
+            {
+              id: "quran_navigasi",
+              title: "Turning Pages (\u2039 / \u203A & Swipe), Right/Left Mushaf Sides, & Quick Search",
+              subtitle: "Offline mushaf navigation, horizontal swipes, and ayah jump syntax",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "The Qur'an Reader works completely ",
+                    ["b", "offline"],
+                    " following the standard Madani mushaf layout (15 lines on general pages and 8 lines on pages 1\u20132) with automatic text fitting so every line stays whole without horizontal clipping."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Page buttons & swipe gesture:"], " tap ", ["b", "\u2039"], " on the left of the top bar \u2014 or swipe from left to right \u2014 to turn to the next page (matching an Arabic mushaf), and tap ", ["b", "\u203A"], " on the right \u2014 or swipe from right to left \u2014 to return to the previous page."],
+                    [["b", "Right / Left Side & Location Info:"], " the top line displays the current page, surah, and ayah; the second line shows the Juz number, printed mushaf page side (", ["b", "Right"], " for odd pages, ", ["b", "Left"], " for even pages), and the name of the currently highlighted target."],
+                    [["b", "Quick Search:"], " tap the center area of the top bar to open search & navigation. You can pick any page (1\u2013604), pick a surah (1\u2013114), or type a page or ayah directly."],
+                    [["b", "Input examples:"], " type ", ["b", "15"], " (jumps to ayah 15 in the current surah), ", ["b", "19,1"], " or ", ["b", "2:255"], " (jumps to a specific Surah and Ayah)."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "quran_sorotan",
+              title: "Green Highlights (Highlighted vs. Not Highlighted) & Jump to Target",
+              subtitle: "Distinguishing the active target from today's other targets",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Green highlights:"], " the exact lines or ayahs belonging to your current target on Home (Manzil, Sabqi, Sabaq, Maghrib Manzil, or Reading Target) are shaded in soft green down to exact line and split-ayah boundaries. During a regular non-Hifz activity, the reader highlights today's ", ["b", "Sabaq"], " target when available."],
+                    [["b", "Jump to target dropdown:"], " inside the search modal, tap ", ["b", "Jump to target"], " to see all of today's active targets:"],
+                    [["b", "(Highlighted):"], " the portion currently highlighted as your primary target \u2014 opening it displays the green shading on its ayahs or lines."],
+                    [["b", "(Not highlighted):"], " today's other targets (for instance, during Sabaq time you can quickly check today's Manzil or Sabqi pages without changing the primary green highlight)."]
+                  ]
+                },
+                {
+                  type: "note",
+                  parts: [
+                    ["b", "Shortcut from Home: "],
+                    "You can also tap the ",
+                    ["b", "START"],
+                    " box directly on any target card on Home to open the Qur'an Reader straight to the start of that exact portion."
+                  ]
+                }
+              ]
+            },
+            {
+              id: "quran_resume",
+              title: "Remembering Your Last-Read Target Page",
+              subtitle: "Saving your reading spot inside the target without overwriting it elsewhere",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "As you turn pages within the currently highlighted target range (or scroll inside it), the app automatically remembers ",
+                    ["b", "the last page and ayah"],
+                    " you read within that target."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Safe when browsing other pages:"], " if you search for another surah or visit pages outside the target highlight (including items labeled ", ["b", "Not highlighted"], "), your saved target spot is never overwritten."],
+                    [["b", "Automatic resume:"], " when returning to Home and reopening the Qur'an tab from the bottom bar, the reader takes you right back to your last target page as long as the active target has not changed."],
+                    [["b", "When it returns to the start:"], " the reader opens at the beginning of the new portion whenever the target advances to the next step or day, when you switch parts via ", ["b", "<"], " / ", ["b", ">"], " on Home, or when you tap the ", ["b", "START"], " box directly."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "quran_uji_hafalan",
+              title: "Memorization Test Mode (Hide & Reveal Ayahs)",
+              subtitle: "Testing memorization directly on the mushaf page word by word or ayah by ayah",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Tap the book icon in the reader's top bar to switch between normal reading (open book) and ",
+                    ["b", "Memorization Test Mode"],
+                    " (closed book). All green target highlights remain intact while the bottom navigation bar is replaced by a 5-button test bar."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Initial hint mode (far-right button):"], " choose ", ["b", "A"], " to keep the first ", ["b", "2 words"], " of each ayah visible as a memory prompt, or tap to switch to the ", ["b", "ayah marker (\u06DD)"], " icon to hide all words so only the ayah-end numbers remain visible."],
+                    [["b", "Hide style (far-left button):"], " toggle between ", ["b", "Capsule"], " (soft shaded pills covering hidden words) and ", ["b", "Blank"], " (empty space keeping exact mushaf line alignment)."],
+                    [["b", "Step buttons (+1, <, >):"], " tap ", ["b", "+1"], " to reveal one hidden word at a time, tap ", ["b", "<"], " to reveal the entire next ayah, or tap ", ["b", ">"], " to hide the last revealed ayah back to its initial hint."],
+                    [["b", "Tap directly on the page:"], " tap any hidden word or blank space to reveal everything up to that word (or tap an already revealed word to step backward), or tap an ayah marker number to reveal completely up to that ayah."],
+                    [["b", "Turning pages & exiting:"], " turning to a new page starts fresh on that page, while switching hide styles or peeking at the open-book view on the same page keeps your current reveal progress. Tap the book icon again or press Back to return to normal reading."]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "cadangan",
+          tabLabel: "Backup",
+          title: "Backup Guide",
+          chapters: [
+            {
+              id: "cadangan_lokal",
+              title: "Local Device Storage & Full-Storage Warnings",
+              subtitle: "Keeping data private on your device and handling storage warnings",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "All of your daily schedules, activity lists in Profiles 1\u20133, memorization and reading progress, and daily logs are stored ",
+                    ["b", "locally on your device"],
+                    ". The app requires no account and never sends your data to any external server."
+                  ]
+                },
+                {
+                  type: "p",
+                  parts: [
+                    "To guard against accidental loss from routine device cleanup, the app also keeps an automatic backup copy inside local device storage."
+                  ]
+                },
+                {
+                  type: "note",
+                  parts: [
+                    ["b", "If a warning appears: "],
+                    "If Home displays ",
+                    ["b", "STORAGE FULL \xB7 BACKUP SCHEDULE"],
+                    " or a limited file-viewer notice, open the System tab and tap ",
+                    ["b", "Download Schedule & Settings"],
+                    " right away to save a safe backup file to your device folder."
+                  ]
+                }
+              ]
+            },
+            {
+              id: "cadangan_file",
+              title: "Download & Upload Schedule & Settings",
+              subtitle: "What the backup file holds, safety checks, and condition after restore",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "What is saved in the backup file?"], " Language and theme appearance, all activity lists across ", ["b", "Profiles 1\u20133"], " plus which profile is active, full Qur'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, and Advanced Settings."],
+                    [["b", "Why might an uploaded backup file be rejected?"], " Before applying a file, the app validates its full structure and consistency. If the file comes from an unknown source, is corrupted/incomplete, or contains invalid rules (such as reversed page bounds, empty active days, duplicate activity IDs, or more than 7 Sabqi items), the upload is rejected automatically and your current schedule ", ["b", "remains safely untouched"], "."],
+                    [["b", "Today's status after a successful Upload:"], " your activity lists and long-term progress are restored immediately from the backup file. Today's completion checkmarks, running timers, temporary repeat flags, and Undo history start clean for today's date so your schedule is ready to run."]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ];
+    }
+  });
+
   // src/ui/help-manual.js
   function setHelpManualUiCallbacks(cbs) {
     helpManualCallbacks = { ...helpManualCallbacks, ...cbs || {} };
@@ -17195,14 +17796,24 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return null;
   }
+  function getActiveHelpBooks(langOverride = null) {
+    const lang = normalizeLang(langOverride || store.getState() && store.getState().language);
+    return lang === "en" ? HELP_BOOKS_EN : HELP_BOOKS;
+  }
   function renderHelpManual() {
-    const book = HELP_BOOKS.find((b) => b.id === activeHelpBookId) || HELP_BOOKS[0];
+    const lang = normalizeLang(store.getState() && store.getState().language);
+    const books = getActiveHelpBooks(lang);
+    const book = books.find((b) => b.id === activeHelpBookId) || books[0];
     if (!book) return;
+    const headingEl = typeof document !== "undefined" ? document.getElementById("helpManualHeading") : null;
+    if (headingEl) {
+      headingEl.textContent = lang === "en" ? "App Guide" : "Panduan Aplikasi";
+    }
     if (dom.helpBookTabs) {
       dom.helpBookTabs.querySelectorAll(".help-book-tab").forEach((btn) => {
         const bookId = btn.dataset && btn.dataset.helpBook;
-        const matched = HELP_BOOKS.find((b) => b.id === bookId);
-        if (matched && !btn.textContent) btn.textContent = matched.tabLabel;
+        const matched = books.find((b) => b.id === bookId);
+        if (matched) btn.textContent = matched.tabLabel;
         const isSelected = bookId === book.id;
         btn.classList.toggle("is-active", isSelected);
         btn.setAttribute("aria-selected", isSelected ? "true" : "false");
@@ -17271,8 +17882,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (body) body.classList.toggle("hidden", !isOpen);
   }
   function selectHelpBook(bookId) {
-    const matched = HELP_BOOKS.find((b) => b.id === bookId);
-    activeHelpBookId = matched ? matched.id : HELP_BOOKS[0].id;
+    const books = getActiveHelpBooks();
+    const matched = books.find((b) => b.id === bookId);
+    activeHelpBookId = matched ? matched.id : books[0].id;
     expandedChapterIndices = /* @__PURE__ */ new Set([0]);
     renderHelpManual();
     if (dom.helpManualScroll) dom.helpManualScroll.scrollTop = 0;
@@ -17323,6 +17935,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     "src/ui/help-manual.js"() {
       init_dom_refs();
       init_custom_select();
+      init_store();
+      init_i18n();
+      init_help_en();
       /*! === src/ui/help-manual.js === */
       HELP_BOOKS = [
         {
@@ -17391,7 +18006,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "ul",
                   items: [
                     [["b", "Mode Bacaan:"], " sesi pagi berjudul ", ["b", "Bacaan Al-Quran Subuh"], " berdurasi ", ["b", "30 menit"], " dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur. Jadwal malam berlangsung hingga ", ["b", "Waktu Tidur"], ", hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai."],
-                    [["b", "Mode Hafalan:"], " sesi pagi berjudul ", ["b", "Hafalan Al-Quran Subuh"], " berdurasi ", ["b", "90 menit"], " dengan alur 3 langkah (Manzil \u2192 Sabqi \u2192 Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada serta aturan hari Minggu."]
+                    [["b", "Mode Hafalan:"], " sesi pagi berjudul ", ["b", "Hafalan Al-Quran Subuh"], " berdurasi ", ["b", "90 menit"], " dengan alur 3 langkah (Manzil \u2192 Sabqi \u2192 Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur serta aturan hari Minggu."]
                   ]
                 },
                 {
@@ -17682,8 +18297,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           chapters: [
             {
               id: "quran_navigasi",
-              title: "Pindah Halaman (\u2039 / \u203A), Sisi Kanan/Kiri Mushaf, & Pencarian Cepat",
-              subtitle: "Navigasi halaman offline dan format pencarian cepat ayat",
+              title: "Pindah Halaman (\u2039 / \u203A & Geser), Sisi Kanan/Kiri Mushaf, & Pencarian Cepat",
+              subtitle: "Navigasi halaman offline, gestur geser, dan format pencarian cepat ayat",
               blocks: [
                 {
                   type: "p",
@@ -17696,7 +18311,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Tombol pindah halaman:"], " ketuk ", ["b", "\u2039"], " di sisi kiri bilah atas untuk maju ke halaman berikutnya (arah buka mushaf Arab), atau ketuk ", ["b", "\u203A"], " di sisi kanan untuk mundur ke halaman sebelumnya."],
+                    [["b", "Tombol & geser pindah halaman:"], " ketuk ", ["b", "\u2039"], " di sisi kiri bilah atas \u2014 atau geser layar dari kiri ke kanan \u2014 untuk maju ke halaman berikutnya (arah buka mushaf Arab), dan ketuk ", ["b", "\u203A"], " di sisi kanan \u2014 atau geser dari kanan ke kiri \u2014 untuk mundur ke halaman sebelumnya."],
                     [["b", "Sisi Kanan / Kiri & Info Lokasi:"], " baris atas menampilkan halaman, surah, dan ayat yang sedang dilihat; baris bawahnya menampilkan nomor Juz, sisi halaman pada mushaf cetak (", ["b", "Kanan"], " untuk halaman ganjil, ", ["b", "Kiri"], " untuk halaman genap), serta nama target yang sedang disorot."],
                     [["b", "Pencarian Cepat:"], " ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1\u2013604), memilih surah (1\u2013114), ataupun mengetikkan Halaman / ayat yang ingin dituju."],
                     [["b", "Contoh penulisan:"], " ketik ", ["b", "15"], " (lompat ke ayat 15 pada surah saat ini), ", ["b", "19,1"], " atau ", ["b", "2:255"], " (lompat ke Surah dan Ayat tertentu)."]
@@ -17748,6 +18363,31 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                     [["b", "Aman saat melihat halaman lain:"], " jika Anda mencari surah lain atau membuka halaman di luar sorotan target (termasuk item berlabel ", ["b", "Tidak disorot"], "), posisi target terakhir Anda tidak akan tertimpa."],
                     [["b", "Lanjut otomatis saat dibuka lagi:"], " ketika kembali ke Beranda lalu membuka Al-Qur'an lagi lewat bilah bawah, pembaca langsung membawa Anda ke halaman target terakhir tadi selama targetnya belum berubah."],
                     [["b", "Kapan kembali ke awal bagian?"], " Pembaca otomatis membuka dari awal bagian baru saat target berganti ke langkah atau hari berikutnya, atau ketika Anda memilih bagian berbeda lewat tombol ", ["b", "<"], " / ", ["b", ">"], " maupun mengetuk kotak ", ["b", "MULAI"], " di Beranda."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "quran_uji_hafalan",
+              title: "Mode Uji Hafalan (Sembunyikan & Buka Ayat)",
+              subtitle: "Menguji hafalan langsung di halaman mushaf dengan kontrol per kata dan per ayat",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Ketuk ikon buku di bilah atas pembaca untuk beralih antara mode baca normal (buku terbuka) dan ",
+                    ["b", "Mode Uji Hafalan"],
+                    " (buku tertutup). Sorotan hijau target aktif tetap terlihat, sedangkan bilah navigasi bawah diganti sementara dengan 5 tombol kendali uji hafalan."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Mode petunjuk awal (tombol paling kanan):"], " pilih huruf ", ["b", "A"], " untuk tetap menampilkan ", ["b", "2 kata awal"], " tiap ayat sebagai pancingan, atau ketuk ke ikon nomor ayat (", ["b", "\u06DD"], ") untuk menyembunyikan seluruh kata sehingga hanya penanda nomor ayat yang tampak."],
+                    [["b", "Gaya sembunyi (tombol paling kiri):"], " beralih antara gaya ", ["b", "Kapsul"], " (pil lembut yang menutupi kata tersembunyi) dan gaya ", ["b", "Kosong"], " (ruang kosong agar tata letak baris mushaf tetap utuh)."],
+                    [["b", "Tombol langkah (+1, <, >):"], " ketuk ", ["b", "+1"], " untuk membuka satu kata berikutnya, ketuk ", ["b", "<"], " untuk membuka satu ayat penuh berikutnya, atau ketuk ", ["b", ">"], " untuk menutup kembali ayat yang baru saja dibuka."],
+                    [["b", "Ketuk langsung pada halaman:"], " sentuh kata tersembunyi atau ruang kosong mana saja untuk membuka hafalan sampai kata tersebut (atau ketuk kata yang sudah terbuka untuk mundur kembali), maupun ketuk penanda nomor ayat untuk membuka penuh hingga ayat tersebut."],
+                    [["b", "Pindah halaman & keluar:"], " membalik halaman akan memulai ujian halaman baru dari awal; mengganti gaya sembunyi atau mengintip mode buku terbuka di halaman yang sama menjaga progres terbuka Anda. Ketuk ikon buku lagi atau tekan Kembali untuk pulang ke mode baca normal."]
                   ]
                 }
               ]
@@ -18126,6 +18766,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function render(state = store.getState(), now = /* @__PURE__ */ new Date(), precomputedPlan = null) {
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
+    const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     if (applyStaticDomTranslations(lang)) {
       syncCustomSelectTriggers(document);
     }
@@ -18152,7 +18793,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       previewStepNavMeta,
       customHifzNavMeta
     } = plan;
-    dom.topLiveClock.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    dom.topLiveClock.textContent = formatDisplayTime(now, tf);
     const pt = schedule.prayerTimes;
     const prayerOrder = [
       { name: getPrayerLabel("subuh", lang, true), time: pt.subuh, mins: toMinutes(pt.subuh) },
@@ -18171,10 +18812,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         break;
       }
     }
-    dom.topPrevPrayer.textContent = `${prevPrayer.name} ${prevPrayer.time}`;
-    dom.topNextPrayer.textContent = `${nextPrayer.name} ${nextPrayer.time}`;
+    dom.topPrevPrayer.textContent = `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`;
+    dom.topNextPrayer.textContent = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
     const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
-    const timeSpanText = `${block.start} \u2192 ${block.end}`;
+    const timeSpanText = `${formatDisplayTime(block.start, tf)} \u2192 ${formatDisplayTime(block.end, tf)}`;
     if (isSleepLock) {
       dom.stateBadge.classList.add("is-next");
       dom.stateDot.classList.add("hidden");
@@ -18767,11 +19408,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const androidBridge = window.RutinitasAndroid;
     if (androidBridge && typeof androidBridge.updateLockScreen === "function") {
       const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
-      const nextPrayerLabel = `${nextPrayer.name} ${nextPrayer.time}`;
+      const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
       const startWord = isEn ? "Start" : "Mulai";
       const finishWord = isEn ? "Finish" : "Selesai";
       const hifzTargetText = isHifzActive && (block.isPrimaryHifz || isSleepLock && activeHifz) ? dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains("hidden") ? `${startWord} ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ""} \u2192 ${finishWord} ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ""}` : String(dom.subStepNote && dom.subStepNote.textContent || "").replace(/\s*\n\s*/gu, " \xB7 ").trim() : (!isHifzActive && (block.id === "primary_hifz" || isSleepLock && activeHifz) || isHifzActive && isMaghribManzilBlock) && dom.rxStartFinish && !dom.rxStartFinish.classList.contains("hidden") ? `${startWord} ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ""} \u2192 ${finishWord} ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ""}` : "";
-      const lockScreenText = hifzTargetText ? hifzTargetText : selection.timerRunning ? selection.targetSecs > 0 ? `${isEn ? "Timer running" : "Timer berjalan"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Timer finished" : "Timer selesai"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Until" : "Sampai"} ${block.end} \xB7 ${nextPrayerLabel}`;
+      const lockScreenText = hifzTargetText ? hifzTargetText : selection.timerRunning ? selection.targetSecs > 0 ? `${isEn ? "Timer running" : "Timer berjalan"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Timer finished" : "Timer selesai"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Until" : "Sampai"} ${formatDisplayTime(block.end, tf)} \xB7 ${nextPrayerLabel}`;
       const lockScreenTitle = isSleepLock && activeHifz ? isHifzActive ? isEn ? "Fajr Memorization" : "Hafalan Subuh" : isEn ? "Fajr Reading" : "Bacaan Subuh" : String(dom.blockTitle.textContent || (isEn ? "Routine" : "Rutinitas")).trim();
       const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
       const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
@@ -19311,7 +19952,21 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     kicker.textContent = kickerText;
     const val = document.createElement("span");
     val.className = `rt-pill-val${valExtraClass ? ` ${valExtraClass}` : ""}`;
-    val.textContent = valText;
+    if (valText && typeof valText === "object" && valText.start !== void 0) {
+      const startTok = document.createElement("span");
+      startTok.className = "rt-time-tok";
+      startTok.textContent = String(valText.start);
+      const sepTok = document.createElement("span");
+      sepTok.textContent = "\u2013";
+      const endTok = document.createElement("span");
+      endTok.className = "rt-time-tok";
+      endTok.textContent = String(valText.end);
+      val.appendChild(startTok);
+      val.appendChild(sepTok);
+      val.appendChild(endTok);
+    } else {
+      val.textContent = valText;
+    }
     const sub = document.createElement("span");
     sub.className = "rt-pill-sub";
     sub.textContent = subText;
@@ -19324,6 +19979,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const state = store.getState();
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
+    const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     const dow = uiState.selectedScheduleDay;
     const isToday = dow === (/* @__PURE__ */ new Date()).getDay();
     const targetDate = getDateForScheduleDow(dow);
@@ -19368,7 +20024,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const vizBadgeEl = document.getElementById("vizLoadBadge");
     const vizBreakEl = document.getElementById("vizLoadBreakdown");
     const dayFullLabel = getDayName(dow, lang, "full");
-    if (vizLabelEl) vizLabelEl.textContent = `${dayFullLabel}${isToday ? isEn ? " (TODAY)" : " (HARI INI)" : ""} \xB7 00:00\u201323:59`;
+    if (vizLabelEl) vizLabelEl.textContent = `${dayFullLabel}${isToday ? isEn ? " (TODAY)" : " (HARI INI)" : ""} \xB7 ${formatDisplayTime("00:00", tf)}\u2013${formatDisplayTime("23:59", tf)}`;
     const isHifzLoadBlock = (b) => b.layer === "hifz" || Boolean(b.includeHifzTarget);
     const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
     const totalHifz = activePreGateBlocks.filter(isHifzLoadBlock).reduce((s, b) => s + (b.effectiveDurationMins || 0), 0);
@@ -19393,7 +20049,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const metricParts = [
         `${isHifzActive ? isEn ? "HIFZ" : "HAFALAN" : isEn ? "READING" : "BACAAN"} ${formatDurationMins(totalHifz, lang, "upper")}`,
         `${isEn ? "ACTIVITIES" : "AKTIVITAS"} ${formatDurationMins(totalCustom, lang, "upper")}`,
-        `${isHifzActive ? `${isEn ? "BUFFER" : "JEDA"} ${bounds.evalStartTime}` : `${isEn ? "BEDTIME BUFFER" : "JEDA TIDUR"} ${bounds.sleepStartTime}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, "upper")}`
+        `${isHifzActive ? `${isEn ? "BUFFER" : "JEDA"} ${formatDisplayTime(bounds.evalStartTime, tf)}` : `${isEn ? "BEDTIME BUFFER" : "JEDA TIDUR"} ${formatDisplayTime(bounds.sleepStartTime, tf)}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, "upper")}`
       ];
       metricParts.forEach((txt, idx) => {
         if (idx > 0) vizBreakEl.appendChild(document.createTextNode(" \xB7 "));
@@ -19401,6 +20057,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         span.className = "viz-metric-item";
         span.textContent = txt;
         vizBreakEl.appendChild(span);
+      });
+    }
+    const axisEl = document.querySelector(".day-block-axis");
+    if (axisEl) {
+      const axisTimes = ["00:00", "06:00", "12:00", "18:00", "23:59"];
+      const axisSpans = axisEl.querySelectorAll("span");
+      axisTimes.forEach((tm, idx) => {
+        if (axisSpans[idx]) {
+          const txt = formatDisplayTime(tm, tf);
+          if (axisSpans[idx].textContent !== txt) axisSpans[idx].textContent = txt;
+        }
       });
     }
     if (trackEl) {
@@ -19742,14 +20409,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       timeGrid.appendChild(buildRoutineTimePillEl(
         leftClasses,
         leftKicker,
-        `${origStart}\u2013${origEnd}`,
+        { start: formatDisplayTime(origStart, tf), end: formatDisplayTime(origEnd, tf) },
         clsInfo.leftSubNote,
         isGate ? "timeline-time" : ""
       ));
       if (showRightCompare) {
         const rightClasses = ["rt-pill", "is-actual"];
         let rightKicker = isEn ? "RUNNING TIME" : "WAKTU BERJALAN";
-        let rightVal = `${actualStart}\u2013${actualEnd}`;
+        let rightVal = { start: formatDisplayTime(actualStart, tf), end: formatDisplayTime(actualEnd, tf) };
         let rightSub = "";
         if (isSkip) {
           rightClasses.push("is-skipped");
@@ -19828,7 +20495,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
     }
     uiState.dirtySettingsPanels.schedule = false;
-    lastSyncedScheduleKey = `${getRenderMinuteKey(/* @__PURE__ */ new Date())}|${dow}|${lang}`;
+    lastSyncedScheduleKey = `${getRenderMinuteKey(/* @__PURE__ */ new Date())}|${dow}|${lang}|${tf}`;
   }
   var timelineFlashTimeout, lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
   var init_schedule_editor = __esm({
@@ -20163,11 +20830,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const state = store.getState();
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
+    const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     const activeOnly = Boolean(opts && opts.activeOnly);
     const now = /* @__PURE__ */ new Date();
     if (!activeOnly) uiStore.markSettingsPanelsDirty();
     const targetCat = uiState.activeSettingsCategory;
-    const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}|${lang}`;
+    const scheduleKeyNow = `${getRenderMinuteKey(now)}|${uiState.selectedScheduleDay}|${lang}|${tf}`;
     const needSchedule = (!activeOnly || targetCat === "schedule") && (uiState.dirtySettingsPanels.schedule || lastSyncedScheduleKey !== scheduleKeyNow);
     const needHifz = !activeOnly || targetCat === "hifz" && uiState.dirtySettingsPanels.hifz;
     const needPrayer = !activeOnly || targetCat === "prayer" && uiState.dirtySettingsPanels.prayer;
@@ -20370,11 +21038,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const pSrc = state.prayerSource === "gps" ? "gps" : "manual";
       const activePT = schedule.prayerTimes;
       if (dom.prayerReadOnlyPills) dom.prayerReadOnlyPills.classList.toggle("hidden", pSrc === "manual");
-      dom.dispSubuh.textContent = activePT.subuh;
-      dom.dispDzuhur.textContent = activePT.dzuhur;
-      dom.dispAshar.textContent = activePT.ashar;
-      dom.dispMaghrib.textContent = activePT.maghrib;
-      dom.dispIsya.textContent = activePT.isya;
+      dom.dispSubuh.textContent = formatDisplayTime(activePT.subuh, tf);
+      dom.dispDzuhur.textContent = formatDisplayTime(activePT.dzuhur, tf);
+      dom.dispAshar.textContent = formatDisplayTime(activePT.ashar, tf);
+      dom.dispMaghrib.textContent = formatDisplayTime(activePT.maghrib, tf);
+      dom.dispIsya.textContent = formatDisplayTime(activePT.isya, tf);
       dom.manualPrayerPanel.classList.toggle("hidden", pSrc !== "manual");
       dom.gpsPrayerPanel.classList.toggle("hidden", pSrc !== "gps");
       dom.subuhOffsetSection.classList.remove("hidden");
@@ -20398,11 +21066,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const hasMaghribManzilHint = isHifzActive && Boolean(schedule.hifz.maghribPart);
       const rawOff = Number(state.subuhOffsetMins);
       const curOff = Number.isFinite(rawOff) ? rawOff : 15;
+      const dispDawnStart = formatDisplayTime(schedule.hifz.windowStart, tf);
       if (isEn) {
         const minUnit = curOff === 1 ? "min" : "mins";
-        dom.prayerTimingHint.textContent = hasMaghribManzilHint ? `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Dhuhr & Maghrib Manzil adjust automatically.` : `${dawnModeLabel} starts at ${schedule.hifz.windowStart} (Fajr +${curOff} ${minUnit}). Prayer-anchored activities adjust automatically.`;
+        dom.prayerTimingHint.textContent = hasMaghribManzilHint ? `${dawnModeLabel} starts at ${dispDawnStart} (Fajr +${curOff} ${minUnit}). Dhuhr & Maghrib Manzil adjust automatically.` : `${dawnModeLabel} starts at ${dispDawnStart} (Fajr +${curOff} ${minUnit}). Prayer-anchored activities adjust automatically.`;
       } else {
-        dom.prayerTimingHint.textContent = hasMaghribManzilHint ? `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.` : `${dawnModeLabel} mulai pukul ${schedule.hifz.windowStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
+        dom.prayerTimingHint.textContent = hasMaghribManzilHint ? `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.` : `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
       }
       uiState.dirtySettingsPanels.prayer = false;
     }
@@ -20411,6 +21080,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     if (needSystem) {
       if (dom.languageSelect) dom.languageSelect.value = state.language === "en" ? "en" : "id";
+      if (dom.timeFormatSelect) dom.timeFormatSelect.value = tf;
       if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || "system";
       syncAndroidSurfacePreferences();
       const alarmOn = state.timerAlarmEnabled !== false;
@@ -20430,7 +21100,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const effHifzWinMins = getPrimaryHifzWindowMins(hifzPreviewState);
       const effReadMins = getReadingDurationMins(state);
       if (dom.advancedSettingsSummary) {
-        dom.advancedSettingsSummary.textContent = isEn ? isHifzActive ? `${bounds.evalStartTime}\u2013${bounds.sleepStartTime} \xB7 ${effHifzWinMins}m Fajr` : `Sleep ${bounds.sleepStartTime} \xB7 Read ${effReadMins}m` : isHifzActive ? `${bounds.evalStartTime}\u2013${bounds.sleepStartTime} \xB7 ${effHifzWinMins}m Subuh` : `Tidur ${bounds.sleepStartTime} \xB7 Bacaan ${effReadMins}m`;
+        const evalDisp = formatDisplayTime(bounds.evalStartTime, tf);
+        const sleepDisp = formatDisplayTime(bounds.sleepStartTime, tf);
+        dom.advancedSettingsSummary.textContent = isEn ? isHifzActive ? `${evalDisp}\u2013${sleepDisp} \xB7 ${effHifzWinMins}m Fajr` : `Sleep ${sleepDisp} \xB7 Read ${effReadMins}m` : isHifzActive ? `${evalDisp}\u2013${sleepDisp} \xB7 ${effHifzWinMins}m Subuh` : `Tidur ${sleepDisp} \xB7 Bacaan ${effReadMins}m`;
       }
       if (dom.inpAdvEvalStart && document.activeElement !== dom.inpAdvEvalStart) {
         dom.inpAdvEvalStart.value = bounds.evalStartTime;
@@ -20788,6 +21460,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     if (!panelCat || panelCat === "system") {
       if (dom.languageSelect) dom.languageSelect.value = state.language === "en" ? "en" : "id";
+      if (dom.timeFormatSelect) dom.timeFormatSelect.value = state.timeFormat === "24h" ? "24h" : "12h";
       if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || "system";
     }
     if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(scopeEl || document);
@@ -22786,10 +23459,20 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const changed = applyStaticDomTranslations(lang);
         if (dom.languageSelect) dom.languageSelect.value = lang;
         if (changed) syncCustomSelectTriggers(document);
+        if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
+          renderHelpManual();
+        }
         if (dom.languageOnboardingOverlay) {
           const showOnboarding = !Boolean(state && state.languageSelected);
           dom.languageOnboardingOverlay.classList.toggle("hidden", !showOnboarding);
           dom.languageOnboardingOverlay.setAttribute("aria-hidden", showOnboarding ? "false" : "true");
+        }
+      }
+      function applyTimeFormatPreference(state = store.getState()) {
+        const fmt = state && state.timeFormat === "24h" ? "24h" : "12h";
+        if (dom.timeFormatSelect) {
+          dom.timeFormatSelect.value = fmt;
+          syncCustomSelectTriggers(dom.timeFormatSelect.parentNode || document);
         }
       }
       store.subscribe((nextState, prevState, action) => {
@@ -22801,6 +23484,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
         if (type === "SET_LANGUAGE" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE" || type === "RESET_ENGINE_STATE" || langChanged || langSelChanged) {
           applyLanguagePreference(nextState);
+        }
+        const tfChanged = (nextState && nextState.timeFormat) !== (prevState && prevState.timeFormat);
+        if (type === "SET_TIME_FORMAT" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE" || type === "RESET_ENGINE_STATE" || tfChanged) {
+          applyTimeFormatPreference(nextState);
         }
         //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
         if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
@@ -23183,7 +23870,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             meta: { activeOnlySettings: true }
           });
           const lang = normalizeLang(nextState && nextState.language);
-          showDrawerToast(lang === "en" ? `${getPrayerLabel(key, "en", true)} SET TO ${el.value}` : `${key.toUpperCase()} DIATUR KE ${el.value}`);
+          const dispTime = formatDisplayTime(el.value, nextState && nextState.timeFormat);
+          showDrawerToast(lang === "en" ? `${getPrayerLabel(key, "en", true)} SET TO ${dispTime}` : `${key.toUpperCase()} DIATUR KE ${dispTime}`);
         });
       }
       bindPrayerTimeInput(dom.inpSubuh, "subuh");
@@ -23387,6 +24075,14 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           store.dispatch({ type: "SET_LANGUAGE", language: dom.languageSelect.value === "en" ? "en" : "id" });
         });
       }
+      if (dom.timeFormatSelect) {
+        dom.timeFormatSelect.addEventListener("change", () => {
+          const nextFmt = dom.timeFormatSelect.value === "24h" ? "24h" : "12h";
+          const nextState = store.dispatch({ type: "SET_TIME_FORMAT", timeFormat: nextFmt });
+          const isEn = normalizeLang(nextState && nextState.language) === "en";
+          showDrawerToast(isEn ? `TIME FORMAT: ${nextState.timeFormat === "24h" ? "24-HOUR" : "12-HOUR (AM/PM)"}` : `FORMAT WAKTU: ${nextState.timeFormat === "24h" ? "24 JAM" : "12 JAM (AM/PM)"}`);
+        });
+      }
       dom.themePreferenceSelect.addEventListener("change", () => {
         store.dispatch({ type: "SET_THEME", themePreference: dom.themePreferenceSelect.value });
       });
@@ -23504,7 +24200,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           }
           const nextState = applyAdvancedPatchAndSyncInput({ evalStartTime: rawVal }, dom.inpAdvEvalStart, "evalStartTime", null);
           const isEn = normalizeLang(nextState && nextState.language) === "en";
-          showDrawerToast(isEn ? nextState.evalStartTime !== rawVal ? `EVALUATION ADJUSTED TO ${nextState.evalStartTime} (AT LEAST 15M BEFORE BEDTIME)` : `EVALUATION START: ${nextState.evalStartTime}` : nextState.evalStartTime !== rawVal ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)` : `MULAI EVALUASI: ${nextState.evalStartTime}`);
+          const dispEval = formatDisplayTime(nextState.evalStartTime, nextState && nextState.timeFormat);
+          showDrawerToast(isEn ? nextState.evalStartTime !== rawVal ? `EVALUATION ADJUSTED TO ${dispEval} (AT LEAST 15M BEFORE BEDTIME)` : `EVALUATION START: ${dispEval}` : nextState.evalStartTime !== rawVal ? `EVALUASI DISESUAIKAN KE ${dispEval} (MAKS 15M SEBELUM TIDUR)` : `MULAI EVALUASI: ${dispEval}`);
         });
       }
       if (dom.inpAdvSleepStart) {
@@ -23516,7 +24213,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           }
           const nextState = applyAdvancedPatchAndSyncInput({ sleepStartTime: rawVal }, dom.inpAdvSleepStart, "sleepStartTime", null);
           const isEn = normalizeLang(nextState && nextState.language) === "en";
-          showDrawerToast(isEn ? `BEDTIME START: ${nextState.sleepStartTime}` : `MULAI TIDUR: ${nextState.sleepStartTime}`);
+          const dispSleep = formatDisplayTime(nextState.sleepStartTime, nextState && nextState.timeFormat);
+          showDrawerToast(isEn ? `BEDTIME START: ${dispSleep}` : `MULAI TIDUR: ${dispSleep}`);
         });
       }
       if (dom.toggleAdvAutoSubstepsBtn) {
@@ -23665,9 +24363,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       uiStore.patch({ selectedScheduleDay: (/* @__PURE__ */ new Date()).getDay() });
       applyThemePreference();
       applyLanguagePreference(store.getState());
+      applyTimeFormatPreference(store.getState());
       restoreFromIndexedDBIfNeeded(() => {
         applyThemePreference();
         applyLanguagePreference(store.getState());
+        applyTimeFormatPreference(store.getState());
         const now = /* @__PURE__ */ new Date();
         consumeAndroidFiredAlarms();
         syncTime(now);
@@ -23747,6 +24447,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           buildExportBundle,
           validateAndParseBundle,
           hydrateCanonicalState,
+          formatDisplayTime,
           t,
           applyStaticDomTranslations,
           inferLineUnitMode,
@@ -23815,6 +24516,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getHighVolumePrevCursor,
           getSabaqPaceWarning,
           getHifzPrescription,
+          formatReadingTargetForDisplay,
           getPrimaryHifzWindowMins,
           getDawnHifzStepDurations,
           getReadingDurationMins,

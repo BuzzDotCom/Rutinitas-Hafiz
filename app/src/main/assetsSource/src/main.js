@@ -1,4 +1,4 @@
-import { getLocalDateString, toMinutes, minutesToHHMM, escapeHtml } from './lib/time.js';
+import { getLocalDateString, toMinutes, minutesToHHMM, escapeHtml, formatDisplayTime } from './lib/time.js';
 import { ROUTINE_PROFILE_IDS } from './state/constants.js';
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, getSurahAyahFromCumIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
 import { quranMushafData, parseQuranMushafAsset } from './data/mushaf-loader.js';
@@ -41,7 +41,7 @@ import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm,
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
-import { bindHelpManualEvents, openHelpManual, closeHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
+import { bindHelpManualEvents, openHelpManual, closeHelpManual, renderHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
@@ -119,10 +119,21 @@ function applyLanguagePreference(state = store.getState()) {
   const changed = applyStaticDomTranslations(lang);
   if (dom.languageSelect) dom.languageSelect.value = lang;
   if (changed) syncCustomSelectTriggers(document);
+  if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) {
+    renderHelpManual();
+  }
   if (dom.languageOnboardingOverlay) {
     const showOnboarding = !Boolean(state && state.languageSelected);
     dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
     dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
+  }
+}
+
+function applyTimeFormatPreference(state = store.getState()) {
+  const fmt = state && state.timeFormat === '24h' ? '24h' : '12h';
+  if (dom.timeFormatSelect) {
+    dom.timeFormatSelect.value = fmt;
+    syncCustomSelectTriggers(dom.timeFormatSelect.parentNode || document);
   }
 }
 
@@ -135,6 +146,10 @@ store.subscribe((nextState, prevState, action) => {
   const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
   if (type === 'SET_LANGUAGE' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || langChanged || langSelChanged) {
     applyLanguagePreference(nextState);
+  }
+  const tfChanged = (nextState && nextState.timeFormat) !== (prevState && prevState.timeFormat);
+  if (type === 'SET_TIME_FORMAT' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || tfChanged) {
+    applyTimeFormatPreference(nextState);
   }
   //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
@@ -568,9 +583,10 @@ function bindPrayerTimeInput(el, key) {
       meta: { activeOnlySettings: true }
     });
     const lang = normalizeLang(nextState && nextState.language);
+    const dispTime = formatDisplayTime(el.value, nextState && nextState.timeFormat);
     showDrawerToast(lang === 'en'
-      ? `${getPrayerLabel(key, 'en', true)} SET TO ${el.value}`
-      : `${key.toUpperCase()} DIATUR KE ${el.value}`);
+      ? `${getPrayerLabel(key, 'en', true)} SET TO ${dispTime}`
+      : `${key.toUpperCase()} DIATUR KE ${dispTime}`);
   });
 }
 
@@ -825,6 +841,17 @@ if (dom.languageSelect) {
   });
 }
 
+if (dom.timeFormatSelect) {
+  dom.timeFormatSelect.addEventListener('change', () => {
+    const nextFmt = dom.timeFormatSelect.value === '24h' ? '24h' : '12h';
+    const nextState = store.dispatch({ type: 'SET_TIME_FORMAT', timeFormat: nextFmt });
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(isEn
+      ? `TIME FORMAT: ${nextState.timeFormat === '24h' ? '24-HOUR' : '12-HOUR (AM/PM)'}`
+      : `FORMAT WAKTU: ${nextState.timeFormat === '24h' ? '24 JAM' : '12 JAM (AM/PM)'}`);
+  });
+}
+
 dom.themePreferenceSelect.addEventListener('change', () => {
   store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
 });
@@ -960,13 +987,14 @@ if (dom.inpAdvEvalStart) {
     if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
     const nextState = applyAdvancedPatchAndSyncInput({ evalStartTime: rawVal }, dom.inpAdvEvalStart, 'evalStartTime', null);
     const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    const dispEval = formatDisplayTime(nextState.evalStartTime, nextState && nextState.timeFormat);
     showDrawerToast(isEn
       ? (nextState.evalStartTime !== rawVal
-          ? `EVALUATION ADJUSTED TO ${nextState.evalStartTime} (AT LEAST 15M BEFORE BEDTIME)`
-          : `EVALUATION START: ${nextState.evalStartTime}`)
+          ? `EVALUATION ADJUSTED TO ${dispEval} (AT LEAST 15M BEFORE BEDTIME)`
+          : `EVALUATION START: ${dispEval}`)
       : (nextState.evalStartTime !== rawVal
-          ? `EVALUASI DISESUAIKAN KE ${nextState.evalStartTime} (MAKS 15M SEBELUM TIDUR)`
-          : `MULAI EVALUASI: ${nextState.evalStartTime}`));
+          ? `EVALUASI DISESUAIKAN KE ${dispEval} (MAKS 15M SEBELUM TIDUR)`
+          : `MULAI EVALUASI: ${dispEval}`));
   });
 }
 
@@ -976,9 +1004,10 @@ if (dom.inpAdvSleepStart) {
     if (!rawVal) { syncSettingsDrawerUI({ activeOnly: true }); return; }
     const nextState = applyAdvancedPatchAndSyncInput({ sleepStartTime: rawVal }, dom.inpAdvSleepStart, 'sleepStartTime', null);
     const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    const dispSleep = formatDisplayTime(nextState.sleepStartTime, nextState && nextState.timeFormat);
     showDrawerToast(isEn
-      ? `BEDTIME START: ${nextState.sleepStartTime}`
-      : `MULAI TIDUR: ${nextState.sleepStartTime}`);
+      ? `BEDTIME START: ${dispSleep}`
+      : `MULAI TIDUR: ${dispSleep}`);
   });
 }
 
@@ -1156,10 +1185,12 @@ document.addEventListener('visibilitychange', () => {
 uiStore.patch({ selectedScheduleDay: new Date().getDay() });
 applyThemePreference();
 applyLanguagePreference(store.getState());
+applyTimeFormatPreference(store.getState());
 
 restoreFromIndexedDBIfNeeded(() => {
   applyThemePreference();
   applyLanguagePreference(store.getState());
+  applyTimeFormatPreference(store.getState());
   const now = new Date();
   consumeAndroidFiredAlarms();
   syncTime(now);
@@ -1251,6 +1282,7 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     buildExportBundle,
     validateAndParseBundle,
     hydrateCanonicalState,
+    formatDisplayTime,
     t,
     applyStaticDomTranslations,
     inferLineUnitMode,

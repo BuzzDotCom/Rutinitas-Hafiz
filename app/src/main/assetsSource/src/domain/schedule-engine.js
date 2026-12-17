@@ -1,4 +1,4 @@
-import { toMinutes, minutesToHHMM, getLocalDateString } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, getLocalDateString, formatDisplayTime } from '../lib/time.js';
 import { normalizeLang } from '../i18n/index.js';
 import {
   PRIMARY_HIFZ_WINDOW_KEY,
@@ -39,15 +39,18 @@ export function getDayBounds(state) {
   }
 
   const isEn = normalizeLang(ref.language) === 'en';
+  const tf = ref.timeFormat === '24h' ? '24h' : '12h';
   const evalStartTime = minutesToHHMM(evalStartMins);
   const sleepStartTime = minutesToHHMM(sleepStartMins);
+  const evalStartDisplay = formatDisplayTime(evalStartTime, tf);
+  const sleepStartDisplay = formatDisplayTime(sleepStartTime, tf);
   const isHifzActive = Boolean(ref.hifzEnabled);
   const gateWindowMins = Math.max(MIN_EVAL_SLEEP_GAP_MINS, sleepStartMins - evalStartMins);
   const dayCeilingMins = isHifzActive ? evalStartMins : sleepStartMins;
-  const dayCeilingClockLabel = isHifzActive ? evalStartTime : sleepStartTime;
+  const dayCeilingClockLabel = isHifzActive ? evalStartDisplay : sleepStartDisplay;
   const dayCeilingLabel = isHifzActive
-    ? `${isEn ? 'Evaluation' : 'Evaluasi'} ${evalStartTime}`
-    : `${isEn ? 'Bedtime' : 'Waktu Tidur'} ${sleepStartTime}`;
+    ? `${isEn ? 'Evaluation' : 'Evaluasi'} ${evalStartDisplay}`
+    : `${isEn ? 'Bedtime' : 'Waktu Tidur'} ${sleepStartDisplay}`;
 
   return {
     evalStartTime,
@@ -142,6 +145,8 @@ const dailyScheduleCache = [];
 function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
   const refState = state || {};
   const isEn = normalizeLang(refState.language) === 'en';
+  const tf = refState.timeFormat === '24h' ? '24h' : '12h';
+  const fmtM = (mins) => formatDisplayTime(minutesToHHMM(mins), tf);
   // [PURE-DOMAIN-DATE] Schedule evaluation depends strictly on (state, dateObj) without implicit wall-clock reads.
   const isLiveSchedule = !isPreview;
   const sameCompletedDate = !isPreview && getLocalDateString(dateObj) === refState.completedDate;
@@ -413,8 +418,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
           blocksOverlap(originalHifzStartMins, originalHifzStartMins + hifzDur, o.startMins, o.endMins)
         );
         conflicts.push(isEn
-          ? `${primaryHifzBlock.title} conflicts with ${originalHits.length} fixed ${originalHits.length === 1 ? 'activity' : 'activities'}; not shifted past ${isHifzActive ? `evaluation ${bounds.evalStartTime}` : `bedtime ${bounds.sleepStartTime}`}`
-          : `${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${bounds.evalStartTime}` : `waktu tidur ${bounds.sleepStartTime}`}`);
+          ? `${primaryHifzBlock.title} conflicts with ${originalHits.length} fixed ${originalHits.length === 1 ? 'activity' : 'activities'}; not shifted past ${isHifzActive ? `evaluation ${formatDisplayTime(bounds.evalStartTime, tf)}` : `bedtime ${formatDisplayTime(bounds.sleepStartTime, tf)}`}`
+          : `${primaryHifzBlock.title} berbenturan dengan ${originalHits.length} aktivitas tetap; jadwal tidak digeser melewati ${isHifzActive ? `evaluasi ${formatDisplayTime(bounds.evalStartTime, tf)}` : `waktu tidur ${formatDisplayTime(bounds.sleepStartTime, tf)}`}`);
         sMins = originalHifzStartMins;
       }
       if (sMins !== primaryHifzBlock.startMins) {
@@ -443,8 +448,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
 
     if (!liveHifz.isCompleted && primaryHifzBlock.endMins > gateCeilingMins) {
       conflicts.push(isEn
-        ? `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}–${minutesToHHMM(primaryHifzBlock.endMins)}) passes ${ceilingLabel}`
-        : `${primaryHifzBlock.title} (${minutesToHHMM(primaryHifzBlock.startMins)}–${minutesToHHMM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
+        ? `${primaryHifzBlock.title} (${fmtM(primaryHifzBlock.startMins)}–${fmtM(primaryHifzBlock.endMins)}) passes ${ceilingLabel}`
+        : `${primaryHifzBlock.title} (${fmtM(primaryHifzBlock.startMins)}–${fmtM(primaryHifzBlock.endMins)}) melewati ${ceilingLabel}`);
     }
 
     const candidates = [...(maghribBlock ? [maghribBlock] : []), ...resolvedCustom];
@@ -509,8 +514,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       );
       if (hit) {
         conflicts.push(isEn
-          ? `${blk.title} (${minutesToHHMM(blk.startMins)}–${minutesToHHMM(blk.endMins)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`
-          : `${blk.title} (${minutesToHHMM(blk.startMins)}–${minutesToHHMM(blk.endMins)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
+          ? `${blk.title} (${fmtM(blk.startMins)}–${fmtM(blk.endMins)}) overlaps with ${hit.title} (${fmtM(hit.startMins)}–${fmtM(hit.endMins)})`
+          : `${blk.title} (${fmtM(blk.startMins)}–${fmtM(blk.endMins)}) bertabrakan dengan ${hit.title} (${fmtM(hit.startMins)}–${fmtM(hit.endMins)})`);
       }
       fixedObstacles.push({ id: blk.id, title: blk.title, startMins: blk.startMins, endMins: blk.endMins, isStrict: true });
       strictPlaced.push(blk);
@@ -540,13 +545,13 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       );
       if (hit) {
         conflicts.push(isEn
-          ? `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) overlaps with ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`
-          : `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) bertabrakan dengan ${hit.title} (${minutesToHHMM(hit.startMins)}–${minutesToHHMM(hit.endMins)})`);
+          ? `${blk.title} (${fmtM(s)}–${fmtM(e)}) overlaps with ${hit.title} (${fmtM(hit.startMins)}–${fmtM(hit.endMins)})`
+          : `${blk.title} (${fmtM(s)}–${fmtM(e)}) bertabrakan dengan ${hit.title} (${fmtM(hit.startMins)}–${fmtM(hit.endMins)})`);
       }
       if (e > gateCeilingMins) {
         conflicts.push(isEn
-          ? `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) passes ${ceilingLabel} even after trimming`
-          : `${blk.title} (${minutesToHHMM(s)}–${minutesToHHMM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
+          ? `${blk.title} (${fmtM(s)}–${fmtM(e)}) passes ${ceilingLabel} even after trimming`
+          : `${blk.title} (${fmtM(s)}–${fmtM(e)}) melewati ${ceilingLabel} meski sudah dipangkas`);
       }
       blk.startMins = s;
       blk.endMins = e;
@@ -683,8 +688,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
           origEnd: b.origEnd || minutesToHHMM(b.origEndMins ?? b.endMins)
         });
         conflicts.push(isEn
-          ? `${b.title} (${minutesToHHMM(b.startMins)}–${minutesToHHMM(b.endMins)}) exceeds bedtime (${ceilingClockLabel})${b.compressedFromMins ? ' even after trimming' : ''}`
-          : `${b.title} (${minutesToHHMM(b.startMins)}–${minutesToHHMM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? ' meski sudah dipangkas' : ''}`);
+          ? `${b.title} (${fmtM(b.startMins)}–${fmtM(b.endMins)}) exceeds bedtime (${ceilingClockLabel})${b.compressedFromMins ? ' even after trimming' : ''}`
+          : `${b.title} (${fmtM(b.startMins)}–${fmtM(b.endMins)}) melebihi waktu tidur (${ceilingClockLabel})${b.compressedFromMins ? ' meski sudah dipangkas' : ''}`);
       }
     });
 
@@ -877,8 +882,8 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
     isFlexible: false,
     title: isEn ? 'Pre-Sleep Evaluation' : 'Evaluasi Sebelum Tidur',
     protocol: isEn
-      ? `Check today's Memorization BEFORE ${bounds.sleepStartTime}.`
-      : `Cek Hafalan hari ini SEBELUM ${bounds.sleepStartTime}.`
+      ? `Check today's Memorization BEFORE ${formatDisplayTime(bounds.sleepStartTime, tf)}.`
+      : `Cek Hafalan hari ini SEBELUM ${formatDisplayTime(bounds.sleepStartTime, tf)}.`
   };
 
   const earliestDayStartMins = dayBlocks.length
@@ -928,6 +933,7 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
   const dateStr = getLocalDateString(dateObj);
   const minuteOfDay = (dateObj.getHours() * 60) + dateObj.getMinutes();
   const previewKey = Boolean(isPreview);
+  const tfKey = state.timeFormat === '24h' ? '24h' : '12h';
 
   for (let i = dailyScheduleCache.length - 1; i >= 0; i -= 1) {
     const entry = dailyScheduleCache[i];
@@ -935,7 +941,8 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
         && entry.dateStr === dateStr
         && entry.minuteOfDay === minuteOfDay
         && entry.manzilAhead === manzilAhead
-        && entry.isPreview === previewKey) {
+        && entry.isPreview === previewKey
+        && entry.timeFormat === tfKey) {
       if (i !== dailyScheduleCache.length - 1) {
         dailyScheduleCache.splice(i, 1);
         dailyScheduleCache.push(entry);
@@ -945,7 +952,7 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
   }
 
   const value = buildDailyScheduleUncached(state, dateObj, manzilAhead, isPreview);
-  dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, value });
+  dailyScheduleCache.push({ state, dateStr, minuteOfDay, manzilAhead, isPreview: previewKey, timeFormat: tfKey, value });
   if (dailyScheduleCache.length > DAILY_SCHEDULE_CACHE_LIMIT) {
     dailyScheduleCache.shift();
   }

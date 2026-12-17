@@ -11189,7 +11189,7 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   const expectedChapterCounts = {
     hafalan: 8,
     jadwal: 5,
-    quran: 3,
+    quran: 4,
     cadangan: 2
   };
   const forbiddenWordsRe = /\b(JSON|schema|state|localStorage|IndexedDB|DOM|timerKey|reducer|cursor|interval|payload|parse|string|array|fallback|snapshot|sync|WebView|overlay|token|hifzEnabled|manzilCursor|gatePassBtn|primary_hifz|after_block|skip_if_busy|startGated|sabqiPasses|quarter_page|lastTargetPage|undoStack)\b/i;
@@ -11255,6 +11255,64 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
     'Disorot', 'Tidak disorot', 'Loncat kepada target', 'file cadangan'
   ]) {
     assert.ok(combinedText.includes(requiredPhrase), `Frasa wajib "${requiredPhrase}" tidak ditemukan di buku panduan`);
+  }
+
+  // 5b. Pastikan Bab 4 Al-Qur'an (Mode Uji Hafalan) hadir dalam bahasa Indonesia & bebas istilah teknis
+  h.el('helpBookTabs').querySelector('.help-book-tab[data-help-book="quran"]').click();
+  const idQuranCards = h.el('helpChaptersList').querySelectorAll('.help-chapter-card');
+  assert.strictEqual(idQuranCards.length, 4);
+  assert.ok(idQuranCards[3].querySelector('.help-chapter-title').textContent.includes('Mode Uji Hafalan'));
+  h.click('closeHelpManualBtn');
+
+  // 5c. Verifikasi Panduan Aplikasi dalam bahasa Inggris ("en"): judul, 4 tab, jumlah bab, anti-jargon & bebas kata Indonesia
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('languageSelect', 'en');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('openHelpManualBtn');
+  assert.strictEqual(h.document.getElementById('helpManualHeading').textContent, 'App Guide');
+
+  const enTabs = h.el('helpBookTabs').querySelectorAll('.help-book-tab');
+  assert.deepStrictEqual(enTabs.map((b) => b.textContent), ['Hifz', 'Schedule', "Qur'an", 'Backup']);
+
+  const skippedEnTopicsRe = /(Test Alarm Sound|Show on Lock Screen|Calculation Method|Manual Coordinates|Follow device|Notification Settings)/i;
+  const leakedManualIdRe = /\b(Panduan|Hafalan|Jadwal|Cadangan|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Tidak disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Mode Bacaan|Mode Hafalan|Batalkan|Ayat)\b/i;
+  const allEnManualText = [];
+
+  for (const [bookId, expCount] of Object.entries(expectedChapterCounts)) {
+    const tabBtn = h.el('helpBookTabs').querySelector(`.help-book-tab[data-help-book="${bookId}"]`);
+    tabBtn.click();
+    const cards = h.el('helpChaptersList').querySelectorAll('.help-chapter-card');
+    assert.strictEqual(cards.length, expCount, `Jumlah bab EN salah pada buku ${bookId}`);
+
+    cards.forEach((card, idx) => {
+      const trig = card.querySelector('.help-chapter-trigger');
+      const body = card.querySelector('.help-chapter-body');
+      const title = card.querySelector('.help-chapter-title').textContent.trim();
+      const sub = card.querySelector('.help-chapter-sub').textContent.trim();
+
+      assert.ok(title.length > 5 && sub.length > 5);
+      assert.strictEqual(trig.getAttribute('aria-expanded'), idx === 0 ? 'true' : 'false');
+      assert.strictEqual(body.classList.contains('hidden'), idx !== 0);
+
+      const fullCardText = `${title} ${sub} ${body.textContent}`;
+      assert.strictEqual(forbiddenWordsRe.test(fullCardText), false, `Istilah teknis ditemukan di EN ${bookId}: ${fullCardText.match(forbiddenWordsRe)}`);
+      assert.strictEqual(skippedEnTopicsRe.test(fullCardText), false, `Topik terlarang ditemukan di EN ${bookId}: ${fullCardText.match(skippedEnTopicsRe)}`);
+      const idLeak = fullCardText.match(leakedManualIdRe);
+      assert.strictEqual(idLeak, null, `Kata Indonesia ditemukan di EN ${bookId}: "${idLeak && idLeak[0]}" dalam "${fullCardText}"`);
+      allEnManualText.push(fullCardText);
+    });
+  }
+
+  const combinedEnText = allEnManualText.join('\n');
+  for (const reqEn of [
+    'What Are Sabaq, Sabqi, and Manzil?',
+    '90-minute', '141 pages',
+    'Evaluation Time', 'Bedtime', 'Right', 'Left',
+    'Highlighted', 'Not highlighted', 'Jump to target',
+    'Memorization Test Mode', 'Capsule', 'Blank',
+    'backup file'
+  ]) {
+    assert.ok(combinedEnText.includes(reqEn), `Frasa wajib EN "${reqEn}" tidak ditemukan di buku panduan`);
   }
 
   // 6. Penutupan pengaturan via bottom nav (home) juga memastikan #helpManualOverlay tertutup
@@ -13182,6 +13240,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
 
   const h = createAppHarness({
     fixedNowIso: '2026-11-16T04:45:00+07:00',
+    geolocationBehavior: () => {},
     androidBridge: mockBridge,
     fetchBehavior: async (url) => {
       if (String(url).includes('quran-mushaf.json')) return { ok: true, status: 200, async text() { return mushafJson; } };
@@ -13369,11 +13428,25 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   assert.strictEqual(h.el('settingsModalTitle').textContent, 'Prayer Times');
   h.setInput('selPrayerSource', 'gps');
   assert.strictEqual(h.el('drawerFeedback').textContent, 'PRAYER SOURCE: GPS');
+  assert.strictEqual(h.el('detectGpsBtn').textContent, 'SEARCHING...');
   assertNoIndonesianLeak(h.el('gpsCoordsText').textContent, 'gpsCoordsText');
   assertNoIndonesianLeak(h.el('prayerTimingHint').textContent, 'prayerTimingHint');
   h.el('inpGpsLat').value = '999';
   h.click('applyManualCoordsBtn');
+  assert.strictEqual(h.el('detectGpsBtn').textContent, 'DETECT GPS');
   assert.strictEqual(h.el('drawerFeedback').textContent, 'INVALID COORDINATES (-90..90 / -180..180)');
+
+  const hNoGpsEn = createAppHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    geolocationBehavior: null,
+    initialStorage: {
+      [STORAGE_KEY]: { schemaVersion: 10, completedDate: '2026-11-16', language: 'en', languageSelected: true }
+    }
+  });
+  hNoGpsEn.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  hNoGpsEn.setInput('selPrayerSource', 'gps');
+  hNoGpsEn.click('detectGpsBtn');
+  assert.strictEqual(hNoGpsEn.el('drawerFeedback').textContent, 'GPS NOT SUPPORTED ON THIS DEVICE');
 
   // 6. Tab Sistem (System) & Upload JSON Error
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');

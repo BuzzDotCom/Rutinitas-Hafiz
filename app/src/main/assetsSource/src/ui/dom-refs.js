@@ -85,6 +85,7 @@ export const dom = {
   helpManualScroll: document.getElementById('helpManualScroll'),
   helpChaptersList: document.getElementById('helpChaptersList'),
   languageSelect: document.getElementById('languageSelect'),
+  timeFormatSelect: document.getElementById('timeFormatSelect'),
   languageOnboardingOverlay: document.getElementById('languageOnboardingOverlay'),
   pickLangIdBtn: document.getElementById('pickLangIdBtn'),
   pickLangEnBtn: document.getElementById('pickLangEnBtn'),

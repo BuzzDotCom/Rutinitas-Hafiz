@@ -30,7 +30,7 @@
   <header class="shell-header">
     <div class="header-left">
       <div class="top-clock-prayer">
-        <span id="topLiveClock" class="top-clock-val">00:00</span> · <span id="topPrevPrayer">ISYA 19:15</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 04:45</span>
+        <span id="topLiveClock" class="top-clock-val">12 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
       </div>
     </div>
   </header>
@@ -40,7 +40,7 @@
     <div class="shell-status-strip">
       <div id="stateBadge" class="state-badge">
         <span id="stateDot" class="state-dot"></span>
-        <span id="stateLabel">AKTIF · 05:00 → 05:30</span>
+        <span id="stateLabel">AKTIF · 5 AM → 5:30 AM</span>
       </div>
     </div>
 
@@ -223,14 +223,14 @@
             </div>
             <div id="dayBlockTrack" class="day-block-track"></div>
             <div class="day-block-axis">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
-              <span>23:59</span>
+              <span>12 AM</span>
+              <span>6 AM</span>
+              <span>12 PM</span>
+              <span>6 PM</span>
+              <span>11:59 PM</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
-              BEBAN AKTIF 0 MENIT · JEDA 21:15: 0 MENIT
+              BEBAN AKTIF 0 MENIT · JEDA 9:15 PM: 0 MENIT
             </div>
           </div>
 
@@ -478,11 +478,11 @@
             </select>
 
             <div id="prayerReadOnlyPills" class="grid-5 hidden" style="margin-top:0.5rem;">
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">04:30</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</div><div id="dispAshar" class="prayer-pill-val">15:10</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">17:55</div></div>
-              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</div><div id="dispIsya" class="prayer-pill-val">19:08</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.subuh">SUBUH</div><div id="dispSubuh" class="prayer-pill-val">4:30 AM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.dzuhur">DZUHUR</div><div id="dispDzuhur" class="prayer-pill-val">11:50 AM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.ashar">ASHAR</div><div id="dispAshar" class="prayer-pill-val">3:10 PM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.maghrib">MAGHRIB</div><div id="dispMaghrib" class="prayer-pill-val">5:55 PM</div></div>
+              <div class="prayer-pill"><div class="prayer-cell-lbl" data-i18n="prayer.isya">ISYA</div><div id="dispIsya" class="prayer-pill-val">7:08 PM</div></div>
             </div>
 
             <div id="manualPrayerPanel" class="prayer-subbox">
@@ -551,6 +551,14 @@
             </div>
 
             <div class="settings-section-block">
+              <label for="timeFormatSelect" class="field-label" data-i18n="sys.timeFormat">Format Waktu</label>
+              <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+              </select>
+            </div>
+
+            <div class="settings-section-block">
               <label for="themePreferenceSelect" class="field-label" data-i18n="sys.theme">Tema aplikasi</label>
               <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
                 <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
@@ -608,7 +616,7 @@
               <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
                 <span class="hifz-accordion-head">
                   <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
-                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">21:15–22:00 · 90m Subuh</span>
+                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
                 </span>
                 <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>

@@ -1,4 +1,4 @@
-import { toMinutes, minutesToHHMM } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, formatDisplayTime } from '../lib/time.js';
 import { t, normalizeLang, getDayName, formatDurationMins, formatProfileDisplayName } from '../i18n/index.js';
 import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
@@ -541,7 +541,21 @@ export function buildRoutineTimePillEl(classes, kickerText, valText, subText, va
   kicker.textContent = kickerText;
   const val = document.createElement('span');
   val.className = `rt-pill-val${valExtraClass ? ` ${valExtraClass}` : ''}`;
-  val.textContent = valText;
+  if (valText && typeof valText === 'object' && valText.start !== undefined) {
+    const startTok = document.createElement('span');
+    startTok.className = 'rt-time-tok';
+    startTok.textContent = String(valText.start);
+    const sepTok = document.createElement('span');
+    sepTok.textContent = '–';
+    const endTok = document.createElement('span');
+    endTok.className = 'rt-time-tok';
+    endTok.textContent = String(valText.end);
+    val.appendChild(startTok);
+    val.appendChild(sepTok);
+    val.appendChild(endTok);
+  } else {
+    val.textContent = valText;
+  }
   const sub = document.createElement('span');
   sub.className = 'rt-pill-sub';
   sub.textContent = subText;
@@ -555,6 +569,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const state = store.getState();
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
+  const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
   const dow = uiState.selectedScheduleDay;
   const isToday = dow === new Date().getDay();
   const targetDate = getDateForScheduleDow(dow);
@@ -606,7 +621,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const vizBreakEl = document.getElementById('vizLoadBreakdown');
 
   const dayFullLabel = getDayName(dow, lang, 'full');
-  if (vizLabelEl) vizLabelEl.textContent = `${dayFullLabel}${isToday ? (isEn ? ' (TODAY)' : ' (HARI INI)') : ''} · 00:00–23:59`;
+  if (vizLabelEl) vizLabelEl.textContent = `${dayFullLabel}${isToday ? (isEn ? ' (TODAY)' : ' (HARI INI)') : ''} · ${formatDisplayTime('00:00', tf)}–${formatDisplayTime('23:59', tf)}`;
 
   const isHifzLoadBlock = (b) => b.layer === 'hifz' || Boolean(b.includeHifzTarget);
   const activePreGateBlocks = dayActiveBlocks.filter((b) => b.startMins < ceilingMins);
@@ -641,8 +656,8 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       `${isHifzActive ? (isEn ? 'HIFZ' : 'HAFALAN') : (isEn ? 'READING' : 'BACAAN')} ${formatDurationMins(totalHifz, lang, 'upper')}`,
       `${isEn ? 'ACTIVITIES' : 'AKTIVITAS'} ${formatDurationMins(totalCustom, lang, 'upper')}`,
       `${isHifzActive
-        ? `${isEn ? 'BUFFER' : 'JEDA'} ${bounds.evalStartTime}`
-        : `${isEn ? 'BEDTIME BUFFER' : 'JEDA TIDUR'} ${bounds.sleepStartTime}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, 'upper')}`
+        ? `${isEn ? 'BUFFER' : 'JEDA'} ${formatDisplayTime(bounds.evalStartTime, tf)}`
+        : `${isEn ? 'BEDTIME BUFFER' : 'JEDA TIDUR'} ${formatDisplayTime(bounds.sleepStartTime, tf)}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, 'upper')}`
     ];
     metricParts.forEach((txt, idx) => {
       if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
@@ -650,6 +665,18 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       span.className = 'viz-metric-item';
       span.textContent = txt;
       vizBreakEl.appendChild(span);
+    });
+  }
+
+  const axisEl = document.querySelector('.day-block-axis');
+  if (axisEl) {
+    const axisTimes = ['00:00', '06:00', '12:00', '18:00', '23:59'];
+    const axisSpans = axisEl.querySelectorAll('span');
+    axisTimes.forEach((tm, idx) => {
+      if (axisSpans[idx]) {
+        const txt = formatDisplayTime(tm, tf);
+        if (axisSpans[idx].textContent !== txt) axisSpans[idx].textContent = txt;
+      }
     });
   }
 
@@ -1045,7 +1072,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     timeGrid.appendChild(buildRoutineTimePillEl(
       leftClasses,
       leftKicker,
-      `${origStart}–${origEnd}`,
+      { start: formatDisplayTime(origStart, tf), end: formatDisplayTime(origEnd, tf) },
       clsInfo.leftSubNote,
       isGate ? 'timeline-time' : ''
     ));
@@ -1053,7 +1080,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     if (showRightCompare) {
       const rightClasses = ['rt-pill', 'is-actual'];
       let rightKicker = isEn ? 'RUNNING TIME' : 'WAKTU BERJALAN';
-      let rightVal = `${actualStart}–${actualEnd}`;
+      let rightVal = { start: formatDisplayTime(actualStart, tf), end: formatDisplayTime(actualEnd, tf) };
       let rightSub = '';
 
       if (isSkip) {
@@ -1152,5 +1179,5 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     }
   }
   uiState.dirtySettingsPanels.schedule = false;
-  lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}|${lang}`;
+  lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}|${lang}|${tf}`;
 }

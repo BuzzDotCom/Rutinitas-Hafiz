@@ -1122,6 +1122,11 @@ export const STATE_FIELDS = {
     type: 'boolean',
     default: false
   },
+  timeFormat: {
+    type: 'enum',
+    values: ['24h', '12h'],
+    default: '12h'
+  },
   evalStartTime: {
     type: 'string',
     pattern: SCHEMA_HHMM_RE,
@@ -1208,6 +1213,7 @@ const ORDERED_STATE_KEYS = [
   'themePreference',
   'language',
   'languageSelected',
+  'timeFormat',
   'evalStartTime',
   'sleepStartTime',
   'autoSubstepDurations',
@@ -1322,7 +1328,8 @@ export const BUNDLE_SCHEMA = {
       unknownKeys: 'reject',
       fields: {
         themePreference: STATE_FIELDS.themePreference,
-        language: STATE_FIELDS.language
+        language: STATE_FIELDS.language,
+        timeFormat: STATE_FIELDS.timeFormat
       }
     },
     activeRoutineProfileId: STATE_FIELDS.activeRoutineProfileId,

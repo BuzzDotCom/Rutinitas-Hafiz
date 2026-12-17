@@ -1218,6 +1218,12 @@ export function reduce(state, action) {
       return { ...baseState, language: lang, languageSelected: true };
     }
 
+    case 'SET_TIME_FORMAT': {
+      const timeFormat = action.timeFormat === '24h' ? '24h' : '12h';
+      if (baseState.timeFormat === timeFormat) return baseState;
+      return { ...baseState, timeFormat };
+    }
+
     case 'TOGGLE_TIMER_ALARM': {
       return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
     }

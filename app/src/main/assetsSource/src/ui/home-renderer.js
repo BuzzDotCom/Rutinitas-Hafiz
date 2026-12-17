@@ -1,4 +1,4 @@
-import { toMinutes, formatHMS } from '../lib/time.js';
+import { toMinutes, formatHMS, formatDisplayTime } from '../lib/time.js';
 import { SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '../i18n/index.js';
@@ -358,6 +358,7 @@ function resolveUndoActionLabel(act, lang) {
 export function render(state = store.getState(), now = new Date(), precomputedPlan = null) {
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
+  const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
   if (applyStaticDomTranslations(lang)) {
     syncCustomSelectTriggers(document);
   }
@@ -386,7 +387,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     customHifzNavMeta
   } = plan;
 
-  dom.topLiveClock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  dom.topLiveClock.textContent = formatDisplayTime(now, tf);
   const pt = schedule.prayerTimes;
   const prayerOrder = [
     { name: getPrayerLabel('subuh', lang, true),   time: pt.subuh,   mins: toMinutes(pt.subuh) },
@@ -405,12 +406,12 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       break;
     }
   }
-  dom.topPrevPrayer.textContent = `${prevPrayer.name} ${prevPrayer.time}`;
-  dom.topNextPrayer.textContent = `${nextPrayer.name} ${nextPrayer.time}`;
+  dom.topPrevPrayer.textContent = `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`;
+  dom.topNextPrayer.textContent = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
 
   const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 
-  const timeSpanText = `${block.start} → ${block.end}`;
+  const timeSpanText = `${formatDisplayTime(block.start, tf)} → ${formatDisplayTime(block.end, tf)}`;
   if (isSleepLock) {
     dom.stateBadge.classList.add('is-next');
     dom.stateDot.classList.add('hidden');
@@ -1126,7 +1127,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   const androidBridge = window.RutinitasAndroid;
   if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
     const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
-    const nextPrayerLabel = `${nextPrayer.name} ${nextPrayer.time}`;
+    const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
     const startWord = isEn ? 'Start' : 'Mulai';
     const finishWord = isEn ? 'Finish' : 'Selesai';
     const hifzTargetText = isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))
@@ -1143,7 +1144,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       ? (selection.targetSecs > 0
           ? `${isEn ? 'Timer running' : 'Timer berjalan'} · ${nextPrayerLabel}`
           : `${isEn ? 'Timer finished' : 'Timer selesai'} · ${nextPrayerLabel}`)
-      : `${isEn ? 'Until' : 'Sampai'} ${block.end} · ${nextPrayerLabel}`;
+      : `${isEn ? 'Until' : 'Sampai'} ${formatDisplayTime(block.end, tf)} · ${nextPrayerLabel}`;
     const lockScreenTitle = isSleepLock && activeHifz
       ? (isHifzActive
           ? (isEn ? 'Fajr Memorization' : 'Hafalan Subuh')

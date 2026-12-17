@@ -1,5 +1,8 @@
 import { dom } from './dom-refs.js';
 import { closeCustomSelectPopover } from './custom-select.js';
+import { store } from '../state/store.js';
+import { normalizeLang } from '../i18n/index.js';
+import { HELP_BOOKS_EN } from '../i18n/help-en.js';
 
 export const HELP_BOOKS = [
   {
@@ -68,7 +71,7 @@ export const HELP_BOOKS = [
             type: 'ul',
             items: [
               [['b', 'Mode Bacaan:'], ' sesi pagi berjudul ', ['b', 'Bacaan Al-Quran Subuh'], ' berdurasi ', ['b', '30 menit'], ' dengan 1 langkah saja (Target Bacaan). Tidak ada Manzil, tidak ada Sabqi, tidak ada rentang 90 menit, dan tidak ada Evaluasi Sebelum Tidur. Jadwal malam berlangsung hingga ', ['b', 'Waktu Tidur'], ', hari Minggu tetap berjalan seperti biasa, dan posisi bacaan langsung maju setiap kali sesi Subuh ditandai selesai.'],
-              [['b', 'Mode Hafalan:'], ' sesi pagi berjudul ', ['b', 'Hafalan Al-Quran Subuh'], ' berdurasi ', ['b', '90 menit'], ' dengan alur 3 langkah (Manzil → Sabqi → Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur pada serta aturan hari Minggu.']
+              [['b', 'Mode Hafalan:'], ' sesi pagi berjudul ', ['b', 'Hafalan Al-Quran Subuh'], ' berdurasi ', ['b', '90 menit'], ' dengan alur 3 langkah (Manzil → Sabqi → Sabaq), pilihan sesi Manzil Maghrib, Evaluasi Sebelum Tidur serta aturan hari Minggu.']
             ]
           },
           {
@@ -359,8 +362,8 @@ export const HELP_BOOKS = [
     chapters: [
       {
         id: 'quran_navigasi',
-        title: 'Pindah Halaman (‹ / ›), Sisi Kanan/Kiri Mushaf, & Pencarian Cepat',
-        subtitle: 'Navigasi halaman offline dan format pencarian cepat ayat',
+        title: 'Pindah Halaman (‹ / › & Geser), Sisi Kanan/Kiri Mushaf, & Pencarian Cepat',
+        subtitle: 'Navigasi halaman offline, gestur geser, dan format pencarian cepat ayat',
         blocks: [
           {
             type: 'p',
@@ -373,7 +376,7 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Tombol pindah halaman:'], ' ketuk ', ['b', '‹'], ' di sisi kiri bilah atas untuk maju ke halaman berikutnya (arah buka mushaf Arab), atau ketuk ', ['b', '›'], ' di sisi kanan untuk mundur ke halaman sebelumnya.'],
+              [['b', 'Tombol & geser pindah halaman:'], ' ketuk ', ['b', '‹'], ' di sisi kiri bilah atas — atau geser layar dari kiri ke kanan — untuk maju ke halaman berikutnya (arah buka mushaf Arab), dan ketuk ', ['b', '›'], ' di sisi kanan — atau geser dari kanan ke kiri — untuk mundur ke halaman sebelumnya.'],
               [['b', 'Sisi Kanan / Kiri & Info Lokasi:'], ' baris atas menampilkan halaman, surah, dan ayat yang sedang dilihat; baris bawahnya menampilkan nomor Juz, sisi halaman pada mushaf cetak (', ['b', 'Kanan'], ' untuk halaman ganjil, ', ['b', 'Kiri'], ' untuk halaman genap), serta nama target yang sedang disorot.'],
               [['b', 'Pencarian Cepat:'], ' ketuk bagian tengah bilah atas untuk membuka jendela pencarian. Anda dapat memilih halaman (1–604), memilih surah (1–114), ataupun mengetikkan Halaman / ayat yang ingin dituju.'],
               [['b', 'Contoh penulisan:'], ' ketik ', ['b', '15'], ' (lompat ke ayat 15 pada surah saat ini), ', ['b', '19,1'], ' atau ', ['b', '2:255'], ' (lompat ke Surah dan Ayat tertentu).']
@@ -425,6 +428,31 @@ export const HELP_BOOKS = [
               [['b', 'Aman saat melihat halaman lain:'], ' jika Anda mencari surah lain atau membuka halaman di luar sorotan target (termasuk item berlabel ', ['b', 'Tidak disorot'], '), posisi target terakhir Anda tidak akan tertimpa.'],
               [['b', 'Lanjut otomatis saat dibuka lagi:'], ' ketika kembali ke Beranda lalu membuka Al-Qur\'an lagi lewat bilah bawah, pembaca langsung membawa Anda ke halaman target terakhir tadi selama targetnya belum berubah.'],
               [['b', 'Kapan kembali ke awal bagian?'], ' Pembaca otomatis membuka dari awal bagian baru saat target berganti ke langkah atau hari berikutnya, atau ketika Anda memilih bagian berbeda lewat tombol ', ['b', '<'], ' / ', ['b', '>'], ' maupun mengetuk kotak ', ['b', 'MULAI'], ' di Beranda.']
+            ]
+          }
+        ]
+      },
+      {
+        id: 'quran_uji_hafalan',
+        title: 'Mode Uji Hafalan (Sembunyikan & Buka Ayat)',
+        subtitle: 'Menguji hafalan langsung di halaman mushaf dengan kontrol per kata dan per ayat',
+        blocks: [
+          {
+            type: 'p',
+            parts: [
+              'Ketuk ikon buku di bilah atas pembaca untuk beralih antara mode baca normal (buku terbuka) dan ',
+              ['b', 'Mode Uji Hafalan'],
+              ' (buku tertutup). Sorotan hijau target aktif tetap terlihat, sedangkan bilah navigasi bawah diganti sementara dengan 5 tombol kendali uji hafalan.'
+            ]
+          },
+          {
+            type: 'ul',
+            items: [
+              [['b', 'Mode petunjuk awal (tombol paling kanan):'], ' pilih huruf ', ['b', 'A'], ' untuk tetap menampilkan ', ['b', '2 kata awal'], ' tiap ayat sebagai pancingan, atau ketuk ke ikon nomor ayat (', ['b', '۝'], ') untuk menyembunyikan seluruh kata sehingga hanya penanda nomor ayat yang tampak.'],
+              [['b', 'Gaya sembunyi (tombol paling kiri):'], ' beralih antara gaya ', ['b', 'Kapsul'], ' (pil lembut yang menutupi kata tersembunyi) dan gaya ', ['b', 'Kosong'], ' (ruang kosong agar tata letak baris mushaf tetap utuh).'],
+              [['b', 'Tombol langkah (+1, <, >):'], ' ketuk ', ['b', '+1'], ' untuk membuka satu kata berikutnya, ketuk ', ['b', '<'], ' untuk membuka satu ayat penuh berikutnya, atau ketuk ', ['b', '>'], ' untuk menutup kembali ayat yang baru saja dibuka.'],
+              [['b', 'Ketuk langsung pada halaman:'], ' sentuh kata tersembunyi atau ruang kosong mana saja untuk membuka hafalan sampai kata tersebut (atau ketuk kata yang sudah terbuka untuk mundur kembali), maupun ketuk penanda nomor ayat untuk membuka penuh hingga ayat tersebut.'],
+              [['b', 'Pindah halaman & keluar:'], ' membalik halaman akan memulai ujian halaman baru dari awal; mengganti gaya sembunyi atau mengintip mode buku terbuka di halaman yang sama menjaga progres terbuka Anda. Ketuk ikon buku lagi atau tekan Kembali untuk pulang ke mode baca normal.']
             ]
           }
         ]
@@ -576,15 +604,27 @@ function renderHelpChapterBlock(block) {
   return null;
 }
 
+export function getActiveHelpBooks(langOverride = null) {
+  const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  return lang === 'en' ? HELP_BOOKS_EN : HELP_BOOKS;
+}
+
 export function renderHelpManual() {
-  const book = HELP_BOOKS.find((b) => b.id === activeHelpBookId) || HELP_BOOKS[0];
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const books = getActiveHelpBooks(lang);
+  const book = books.find((b) => b.id === activeHelpBookId) || books[0];
   if (!book) return;
+
+  const headingEl = typeof document !== 'undefined' ? document.getElementById('helpManualHeading') : null;
+  if (headingEl) {
+    headingEl.textContent = lang === 'en' ? 'App Guide' : 'Panduan Aplikasi';
+  }
 
   if (dom.helpBookTabs) {
     dom.helpBookTabs.querySelectorAll('.help-book-tab').forEach((btn) => {
       const bookId = btn.dataset && btn.dataset.helpBook;
-      const matched = HELP_BOOKS.find((b) => b.id === bookId);
-      if (matched && !btn.textContent) btn.textContent = matched.tabLabel;
+      const matched = books.find((b) => b.id === bookId);
+      if (matched) btn.textContent = matched.tabLabel;
       const isSelected = bookId === book.id;
       btn.classList.toggle('is-active', isSelected);
       btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
@@ -667,8 +707,9 @@ export function toggleHelpChapter(chapterIdx) {
 }
 
 export function selectHelpBook(bookId) {
-  const matched = HELP_BOOKS.find((b) => b.id === bookId);
-  activeHelpBookId = matched ? matched.id : HELP_BOOKS[0].id;
+  const books = getActiveHelpBooks();
+  const matched = books.find((b) => b.id === bookId);
+  activeHelpBookId = matched ? matched.id : books[0].id;
   expandedChapterIndices = new Set([0]);
   renderHelpManual();
   if (dom.helpManualScroll) dom.helpManualScroll.scrollTop = 0;
