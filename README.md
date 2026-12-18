@@ -1,17 +1,29 @@
+<a id="top"></a>
 <div align="center">
 
-# Rutinitas Hafiz
+# 📖 Rutinitas Hafiz
 
-**Quran memorization, revision, and daily routine planner**
-
-An offline-first Android and PWA app for planning Quran memorization, organizing Sabaq/Sabqi/Manzil sessions, and synchronizing daily routines with prayer times.
+**Tracker Rutinitas, Hafalan & Muraja'ah Al-Qur'an Harian Otomatis**  
+*Offline-first daily routine, Quran memorization (Hifz), and revision (Muraja'ah) tracker*
 
 <p>
-  <a href="#android-apk">
-    <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK" />
+  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz/">
+    <img src="https://img.shields.io/badge/Buka_Aplikasi_%7C_Open_Live_App-2ea44f?style=for-the-badge" alt="Open Live App" />
   </a>
-  <a href="#ios-iphone--ipad-pwa">
-    <img src="https://img.shields.io/badge/iOS-Safari_PWA-000000?style=for-the-badge&logo=safari&logoColor=white" alt="iOS Safari PWA" />
+</p>
+
+<p>
+  <a href="#android">
+    <img src="https://img.shields.io/badge/Android-Dedicated_APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Dedicated APK" />
+  </a>
+  <a href="#ios">
+    <img src="https://img.shields.io/badge/iOS-Safari_PWA_Ready-000000?style=flat-square&logo=safari&logoColor=white" alt="iOS Safari PWA Ready" />
+  </a>
+  <a href="#id">
+    <img src="https://img.shields.io/badge/Bahasa-Indonesia-0969da?style=flat-square" alt="Bahasa Indonesia" />
+  </a>
+  <a href="#en">
+    <img src="https://img.shields.io/badge/Language-English-0969da?style=flat-square" alt="English" />
   </a>
 </p>
 
@@ -19,81 +31,68 @@ An offline-first Android and PWA app for planning Quran memorization, organizing
 
 ---
 
-## Bahasa Indonesia
+## 🌐 Kunjungi & Instal Aplikasi / Visit & Install
 
-**Rutinitas Hafiz** membantu Anda menjaga target hafalan Al-Qur'an dan rutinitas harian. Jadwal aktivitas dapat dijalankan secara tetap, berdasarkan waktu shalat, atau berantai setelah aktivitas lain. Aplikasi mendukung Mode Hafalan dan Mode Bacaan dengan penyimpanan data lokal.
+👉 **[https://buzzdotcom.github.io/Rutinitas-Hafiz/](https://buzzdotcom.github.io/Rutinitas-Hafiz/)**
 
-### Instalasi
+<a id="android"></a>
+### 🤖 Android (Dedicated APK)
+- Untuk pengalaman Android paling lengkap (mendukung **layar kunci**, **notifikasi penuh**, dan **alarm tepat waktu**), unduh APK dari halaman **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)**.
+- *For the most complete Android experience (with **lock-screen overlay**, **full notifications**, and **exact alarms**), download the APK from the **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)** page.*
 
-#### Android APK
+<a id="ios"></a>
+### 🍎 iOS / iPhone & iPad (Safari PWA)
+1. Buka **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** di **Safari** dan tunggu ~2 detik hingga halaman & ikon aplikasi termuat penuh.
+2. Ketuk tombol **Share** (pada iOS terbaru, ketuk **`⋯` (Lainnya)** terlebih dahulu lalu pilih **Share**).
+3. Gulir ke bawah dan pilih **Add to Home Screen** (*Tambah ke Layar Utama*), pastikan opsi **Open as Web App** aktif bila tersedia, lalu ketuk **Add**.
+- *Open **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** in **Safari**, wait ~2 seconds for the page and app icon to load, tap **Share** (or **`⋯` → Share** on newer iOS), select **Add to Home Screen**, enable **Open as Web App** if available, and tap **Add**.*
 
-Untuk penggunaan Android yang paling lengkap, unduh APK dari halaman **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)**. Versi APK mendukung fitur Android seperti aplikasi layar depan, alarm, dan notifikasi tepat waktu.
+> **Web / PWA:** Aplikasi juga bisa langsung dibuka di browser modern dan ditambahkan ke layar utama pada Android maupun iOS agar terasa seperti aplikasi asli.  
+> *The app also runs directly in modern browsers and can be added to your home screen on Android or iOS for an app-like experience.*
 
-#### iOS / iPhone / iPad (PWA)
+---
 
-1. Buka aplikasi melalui **Safari**.
-2. Ketuk tombol **Share**.
-3. Pilih **Add to Home Screen** / **Tambah ke Layar Utama**.
-4. Aktifkan **Open as Web App** apabila tersedia.
-5. Ketuk **Add**.
+<a id="id"></a>
+## 🇮🇩 Bahasa Indonesia
 
-#### Jalankan sebagai PWA
+**Rutinitas Hafiz** adalah tracker rutinitas dan hafalan/muraja'ah Al-Qur'an otomatis dengan penyimpanan lokal (*offline-first*). Jadwal harian dapat diatur secara tetap, menyesuaikan waktu shalat, atau berantai setelah aktivitas lain — lengkap dengan **Mode Hafalan** dan **Mode Bacaan**.
 
-Aplikasi web dapat dibuka langsung di browser modern. Untuk pengalaman lebih mirip aplikasi asli, tambahkan halaman ke layar utama pada perangkat Android atau iOS.
+### ✨ Fitur Utama
+- **Metode Hafalan Terstruktur (Sabaq, Sabqi, Manzil):** Pengaturan otomatis untuk hafalan baru (*Sabaq*), pengulangan 7 hari terakhir (*Sabqi*), dan muraja'ah jangka panjang (*Manzil*).
+- **Mode Program Fleksibel:** Beralih antara **Mode Hafalan** dan **Mode Bacaan** (target per 1/4 halaman, 1/2 halaman, 1 halaman, beberapa halaman, atau jumlah ayat).
+- **Sinkronisasi Waktu Shalat:** Terkait otomatis dengan Subuh, Zuhur, Asar, Maghrib, dan Isya menggunakan GPS atau koordinat manual (Kemenag RI, MWL, ISNA, Umm Al-Qura, Egyptian).
+- **Multi-Profil Jadwal:** 3 preset profil untuk mengganti susunan rutinitas tanpa mengubah progres hafalan maupun konfigurasi waktu shalat.
+- **Mushaf, Uji Hafalan & Timer Offline:** Mushaf 604 halaman terintegrasi (QUL · KFGQPC V2) dengan mode sembunyikan/buka ayat, timer sesi dengan alarm, tema terang/gelap, serta cadangan & pemulihan JSON.
 
-### Ringkasan fitur
+<details>
+<summary><strong>📖 Panduan Sistem Hafalan (Sabaq, Sabqi, Manzil)</strong></summary>
 
-- Jadwal harian otomatis yang dapat dikaitkan dengan waktu Subuh, Zuhur, Asar, Maghrib, dan Isya.
-- Program hafalan **Sabaq, Sabqi, dan Manzil**.
-- Mode Hafalan atau Mode Bacaan.
-- Target harian per 1/4 halaman, 1/2 halaman, satu halaman, beberapa halaman, atau jumlah ayat.
-- Mushaf Al-Qur'an terintegrasi dengan navigasi halaman, surah, ayat, dan target aktif.
-- Mode uji hafalan untuk menyembunyikan, membuka, dan mundur kata atau ayat.
-- Timer sesi dengan alarm, tampilan tema terang/gelap, dan opsi data cadangan dalam format JSON.
-- Cadangan dan pemulihan data lokal.
+#### Sabaq — Hafalan Baru
+Target hafalan baru harian dapat diatur berdasarkan:
+- **1/4 halaman**, **1/2 halaman**, **1 halaman**, atau **beberapa halaman** per hari
+- **Jumlah ayat tertentu** per hari (pilih surah & ayat awal, surah & ayat akhir, serta target ayat/hari)
 
-## Sistem hafalan Sabaq, Sabqi, dan Manzil
+Target dapat dibatasi ke seluruh mushaf atau rentang halaman tertentu. Hari Minggu juga dapat diatur sebagai **evaluasi saja** tanpa penambahan hafalan baru.
 
-### Sabaq — hafalan baru
+#### Sabqi — Pengulangan Dekat
+Menjaga daftar pengulangan aktif dari hafalan baru **7 hari terakhir** dan menandai item yang telah melewati siklus pengulangan. Gunakan **Daftar Sabqi** untuk memeriksa rentang yang masih aktif.
 
-Sabaq adalah bagian hafalan baru yang ditargetkan setiap hari. Target dapat dikonfigurasi berdasarkan:
+#### Manzil — Muraja'ah Hafalan Lama
+Disesuaikan dengan volume hafalan:
+- **Di bawah 7 juz:** target diatur dalam satuan halaman (misalnya 10 atau 20 halaman/hari), dengan opsi sesi Maghrib.
+- **7 juz atau lebih:** target diatur per juz (1–2 juz/hari), dengan opsi sesi Maghrib.
 
-- **1/4 halaman per hari**
-- **1/2 halaman per hari**
-- **1 halaman per hari**
-- **Beberapa halaman per hari**
-- **Jumlah ayat tertentu per hari**
+Aplikasi dapat menyusun jadwal Subuh berisi **Manzil → Sabqi → Sabaq** secara berurutan sesuai durasi dan rentang yang dikonfigurasi.
 
-Target dapat dibatasi pada seluruh mushaf atau rentang halaman tertentu. Pada mode ayat, Anda dapat memilih surah awal, ayat awal, surah akhir, ayat akhir, dan jumlah ayat per hari. Minggu dapat diatur sebagai evaluasi saja agar tidak ada penambahan hafalan baru.
+</details>
 
-### Sabqi — pengulangan dekat
+<details>
+<summary><strong>🕌 Panduan Mushaf & Mode Uji Hafalan</strong></summary>
 
-Sabqi adalah pengulangan hafalan baru dari tujuh hari terakhir. Aplikasi memelihara daftar Sabqi aktif dan menandai item setelah melewati siklus pengulangan yang ditentukan. Gunakan Daftar Sabqi untuk memeriksa rentang yang masih aktif.
+Buka tab **Al-Qur'an** untuk mengakses Mushaf 604 halaman (mendukung *swipe*, panah halaman, dan pencarian berdasarkan target aktif, nomor halaman, nama/nomor surah, rujukan ayat, atau format `Surah,Ayat`). Ketuk **kembali ke beranda** untuk menutup reader.
 
-### Manzil — muraja'ah hafalan lama
-
-Manzil adalah muraja'ah hafalan yang sudah berpindah ke tahap jangka panjang. Pengaturannya dibagi berdasarkan volume hafalan:
-
-- **Di bawah 7 juz:** target Manzil dapat diatur dalam halaman, misalnya 10 atau 20 halaman per hari, serta sesi Maghrib.
-- **7 juz atau lebih:** target dapat diatur per juz atau satu/dua juz per hari, serta sesi Maghrib.
-
-Aplikasi dapat membangun jadwal Subuh yang berisi Manzil, Sabqi, dan Sabaq secara berurutan sesuai durasi dan rentang yang dikonfigurasi.
-
-## Mushaf dan alat uji hafalan
-
-Buka tab **Al-Qur'an** pada bilah navigasi untuk membuka Mushaf. Reader mendukung tampilan 604 halaman, swipe untuk berpindah halaman, serta pencarian berdasarkan:
-
-- Target hafalan aktif
-- Nomor halaman
-- Nama atau nomor surah
-- Rujukan ayat
-- Format pencarian seperti `Surah,Ayat`
-
-### Mode uji hafalan
-
-Ketuk ikon buku terbuka pada bagian atas Mushaf untuk mengaktifkan Mode Uji Hafalan. Dalam mode ini, teks halaman disembunyikan sehingga Anda dapat mengingat dan mengoreksi hafalan secara bertahap.
-
-Kontrol yang tersedia:
+#### Mode Uji Hafalan
+Ketuk ikon **buku terbuka** di header Mushaf untuk menyembunyikan teks halaman dan menguji hafalan secara bertahap (progres pengungkapan disetel ulang saat berpindah halaman).
 
 | Kontrol | Fungsi |
 | --- | --- |
@@ -101,182 +100,127 @@ Kontrol yang tersedia:
 | `<` | Membuka ayat berikutnya yang belum lengkap. |
 | `+1` | Membuka satu kata berikutnya. |
 | `>` | Menutup kembali ayat atau rangkaian terakhir yang sudah dibuka. |
-| `A` / mode ayat | Beralih antara dua kata pertama yang tetap terlihat dan hanya nomor ayat yang tetap terlihat. |
+| `A` / mode ayat | Beralih antara dua kata pertama terlihat dan nomor ayat saja. |
 
-Anda juga dapat mengetuk kata tersembunyi untuk membuka teks hingga kata tersebut, atau mengetuk penanda ayat untuk membuka hafalan sampai ayat yang dipilih. Progres pengungkapan disetel ulang saat berpindah halaman.
+Anda juga dapat mengetuk kata tersembunyi untuk membuka teks hingga kata tersebut, atau mengetuk penanda ayat untuk membuka hafalan sampai ayat yang dipilih.
 
-### Navigasi Mushaf
+*Catatan: Mushaf menggunakan sumber **QUL · KFGQPC V2**. Tautan atribusi tersedia di menu pengaturan aplikasi.*
 
-- Ketuk pencarian di header untuk membuka panel navigasi.
-- Gunakan panah kiri dan kanan untuk berpindah halaman.
-- Pilih target aktif untuk langsung melompat ke awal atau rentang target hafalan.
-- Ketuk kembali ke beranda untuk menutup reader.
+</details>
 
-Catatan: Mushaf menggunakan sumber Al-Qur'an **QUL · KFGQPC V2**. Buka tautan sumber dari pengaturan jika Anda memerlukan atribusi atau informasi pembuat Mushaf.
+<details>
+<summary><strong>🗓️ Pengaturan Jadwal & Cadangan Data (JSON)</strong></summary>
 
-## Pengaturan jadwal
+#### Pengaturan Jadwal (**Jadwal / Jadwal Harian**)
+- Preset profil jadwal 1–3
+- Waktu tetap, relatif terhadap waktu shalat (+/- menit), atau berantai setelah aktivitas lain
+- Hari aktif rutinitas, durasi, fleksibilitas, timer, dan kebijakan bentrok
+- Lokasi GPS atau koordinat manual & metode kalkulasi waktu shalat
 
-Di halaman **Jadwal / Jadwal Harian**, Anda dapat mengatur:
+#### Cadangan & Pemulihan
+Buka menu **Sistem / Pengaturan** untuk mengekspor atau mengimpor seluruh konfigurasi dan progres dalam format **JSON**. Simpan berkas cadangan di tempat aman sebelum berpindah perangkat atau memasang ulang aplikasi.
 
-- Profil jadwal 1-3
-- Waktu tetap
-- Waktu relatif terhadap shalat dengan penyesuaian menit
-- Aktivitas berantai setelah aktivitas lain
-- Hari aktif rutinitas
-- Durasi, fleksibilitas, timer, dan kebijakan bentrok
-- Lokasi GPS atau koordinat manual
-- Metode kalkulasi waktu shalat
+</details>
 
-Tiga preset profil memungkinkan Anda mengubah susunan aktivitas tanpa mengubah progres hafalan dan konfigurasi waktu shalat.
-
-## Cadangan dan pemulihan
-
-Buka menu sistem/pengaturan untuk mengekspor atau mengimpor data aplikasi dalam format JSON. Cadangan dapat digunakan untuk memindahkan konfigurasi dan progres antara perangkat atau memulihkan data setelah pemasangan ulang.
-
-Sebelum memindahkan perangkat, cadangkan data dan simpan berkas JSON di lokasi yang aman.
+<p align="right"><a href="#top">⬆️ Kembali ke atas</a></p>
 
 ---
 
-## English
+<a id="en"></a>
+## 🇺🇸 English
 
-**Rutinitas Hafiz** helps you maintain a consistent Quran memorization (*Hifz*) and revision (*Muraja'ah*) routine. Activities can be scheduled at fixed times, relative to prayer times, or after other activities. The app supports separate memorization and reading modes and stores its data locally.
+**Rutinitas Hafiz** is an offline-first daily routine and Quran memorization (*Hifz*) & revision (*Muraja'ah*) tracker with local data storage. Activities can run at fixed times, relative to daily prayer times, or chained after other tasks — with separate **Memorization** and **Reading** modes.
 
-### Installation
+### ✨ Key Features
+- **Structured Hifz System (Sabaq, Sabqi, Manzil):** Automatically organizes new memorization (*Sabaq*), 7-day recent revision (*Sabqi*), and long-term revision (*Manzil*).
+- **Flexible Daily Modes:** Switch between **Memorization Mode** and **Reading Mode** (targets by 1/4 page, 1/2 page, full page, multiple pages, or verse count).
+- **Prayer-Time Synced Scheduling:** Syncs with Fajr (Subuh), Dhuhr, Asr, Maghrib, and Isha via GPS or manual coordinates (Kemenag RI, MWL, ISNA, Umm Al-Qura, Egyptian).
+- **Routine Planner & Profile Presets:** Switch across 3 schedule profiles without altering memorization progress or prayer-time configuration.
+- **Offline Mushaf, Test Mode & Timers:** Built-in 604-page Mushaf (QUL · KFGQPC V2) with hide-and-reveal testing, session timers with alarms, light/dark themes, and JSON backup/restore.
 
-#### Android APK
+<details>
+<summary><strong>📖 Memorization System Guide (Sabaq, Sabqi, Manzil)</strong></summary>
 
-Download the Android APK from the **[Releases](https://github.com/BuzzDotCom/Rutinitas-Hafiz/releases)** page for the most complete Android experience, including lock-screen overlays, alarms, and exact notifications.
+#### Sabaq — New Memorization
+Daily new memorization targets support:
+- **1/4 page**, **1/2 page**, **1 page**, or a **custom number of pages** per day
+- A **custom verse range and verse count** per day (choose start surah/verse, end surah/verse, and verses/day)
 
-#### iOS / iPhone / iPad (PWA)
+Targets can span the full Mushaf or a custom page range. Sunday can be set as **evaluation-only** without adding new material.
 
-1. Open the app in **Safari**.
-2. Tap **Share**.
-3. Select **Add to Home Screen**.
-4. Enable **Open as Web App** if available.
-5. Tap **Add**.
+#### Sabqi — Recent Revision
+Maintains an active list covering the previous **7 days** of new memorization and tracks each item's review status. Open the **Sabqi list** to see which ranges are still due.
 
-#### PWA
+#### Manzil — Long-Term Revision
+Configured based on total memorized volume:
+- **Below 7 juz:** set daily targets in pages (e.g., 10 or 20 pages/day), with an optional Maghrib session.
+- **7 juz or more:** set daily targets in juz (1–2 juz/day), with an optional Maghrib session.
 
-The app can also run directly in a modern browser. Adding it to the home screen provides a more app-like experience on Android and iOS.
+The Fajr plan can chain **Manzil → Sabqi → Sabaq** sequentially according to configured durations and available window.
 
-### Key features
+</details>
 
-- Daily schedules synchronized with Subuh, Dhuhr, Asr, Maghrib, and Isha.
-- Structured **Sabaq, Sabqi, and Manzil** memorization.
-- Separate **Memorization** and **Reading** modes.
-- Daily targets by quarter page, half page, full page, multiple pages, or verse count.
-- Built-in Mushaf navigation for pages, surahs, verses, and active targets.
-- Hide-and-reveal memorization testing in the Mushaf reader.
-- Session timers with alarms, light/dark themes, and JSON backup/restore.
-- Offline-first local storage.
+<details>
+<summary><strong>🕌 Mushaf Reader & Memorization Test Mode</strong></summary>
 
-## Memorization system
+Open the **Quran** tab for the 604-page Mushaf reader (supports swipe gestures, page arrows, and navigation by active target, page number, surah, verse, or `Surah,Verse`). Tap **Back to Home** to close the reader.
 
-### Sabaq — new memorization
-
-Sabaq is the new memorization target for the day. It supports:
-
-- Quarter page per day
-- Half page per day
-- One page per day
-- A custom number of pages per day
-- A custom verse range and verse count per day
-
-For verse targets, choose the starting surah and verse, ending surah and verse, and number of verses per day. Sunday can be configured as evaluation-only, without adding new material.
-
-### Sabqi — recent revision
-
-Sabqi reviews recent new memorization. The app maintains an active Sabqi list for the previous seven days and tracks each item's review status. Use the Sabqi list to see which ranges are still due.
-
-### Manzil — long-term revision
-
-Manzil covers older memorization that has moved into long-term revision:
-
-- **Below 7 juz:** configure daily Manzil targets in pages, such as 10 or 20 pages, and optionally add a Maghrib Manzil session.
-- **At least 7 juz:** configure one or two juz per day and optionally add a Maghrib Manzil session.
-
-The Fajr plan can combine Manzil, Sabqi, and Sabaq in sequence according to the configured session durations and available memorization window.
-
-## Mushaf and memorization testing
-
-Open the **Quran** tab to use the integrated Mushaf reader. It includes a 604-page navigation experience and can jump to:
-
-- An active memorization or reading target
-- A page number
-- A surah
-- A verse
-- A formatted reference such as `Surah,Verse`
-
-### Memorization test mode
-
-Tap the open-book icon in the Mushaf header to enter Memorization Test Mode. The reader masks the text so you can recall it incrementally.
-
-The bottom dock provides five controls:
+#### Memorization Test Mode
+Tap the **open-book icon** in the Mushaf header to mask the text for incremental recall (reveal progress resets when you switch pages).
 
 | Control | Action |
 | --- | --- |
-| Hide style | Switch hidden words between capsule placeholders and blank space. |
+| Hide style | Toggle hidden words between capsule placeholders and blank space. |
 | `<` | Reveal the next ayah that is not fully shown. |
 | `+1` | Reveal one more word. |
 | `>` | Hide the last ayah or sequence that was revealed. |
 | `A` | Switch between two visible starting words and verse-number-only mode. |
 
-You can also tap an individual hidden word to reveal everything through that word, or tap a verse marker to reveal all ayahs through that marker. Reveal progress resets when you change pages.
+You can also tap any hidden word to reveal text through that word, or tap a verse marker to reveal all ayahs through that marker.
 
-### Mushaf navigation
+*Note: Mushaf text is sourced from **QUL · KFGQPC V2**. The attribution link is available in app settings.*
 
-- Tap the search title in the header to open navigation.
-- Use the page arrows to move between pages.
-- Select an active target to jump directly to it.
-- Swipe or use the page search to move across the 604-page Mushaf.
-- Tap **Back to Home** to close the reader.
+</details>
 
-The Mushaf text is sourced from **QUL · KFGQPC V2**. The source attribution link is available in the app settings.
+<details>
+<summary><strong>🗓️ Schedule Setup & Backup / Restore (JSON)</strong></summary>
 
-## Schedule setup
+#### Schedule Setup (**Schedule / Daily Schedule**)
+- Schedule profiles 1–3
+- Fixed start times, prayer-relative offsets (+/- minutes), or chained activities
+- Active weekdays, duration, flexibility, timer, and conflict policy
+- GPS or manual coordinates and prayer-time calculation method
 
-In **Schedule / Daily Schedule**, configure:
+#### Backup & Restore
+Open the **System / Settings** menu to export or import app configuration and progress as **JSON**. Keep a backup before switching devices or reinstalling.
 
-- Schedule profiles 1-3
-- Fixed start times
-- Prayer-relative times with minute offsets
-- Activities chained after another activity
-- Active weekdays
-- Duration, flexibility, timer, and conflict behavior
-- GPS or manual coordinates
-- Prayer-time calculation method
+</details>
 
-Schedule profiles let you switch activity arrangements without changing memorization progress or prayer-time configuration.
-
-## Backup and restore
-
-Open the system/settings menu to export or import app data as JSON. Backups preserve local configuration and memorization progress. Keep a backup before changing devices or reinstalling.
+<p align="right"><a href="#top">⬆️ Back to top</a></p>
 
 ---
 
-## Build from source
+<a id="developer"></a>
+## 🛠️ Build from Source
 
-Requirements:
-
+**Requirements:**
 - Android Studio or Android SDK
 - JDK 17 or newer
-- Gradle Wrapper included in this repository
-
-Build the debug APK:
+- Gradle Wrapper (included in this repository)
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-The APK is written to:
+Output path:
 
 ```text
 app/build/outputs/apk/debug/
 ```
 
-You can also open the project in Android Studio and use **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
+Alternatively, open the project in Android Studio and select **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
 
-## Repository structure
+### 📂 Repository Structure
 
 ```text
 app/src/main/
@@ -290,10 +234,10 @@ app/src/main/
 └── res/                     # Android resources
 ```
 
-## Contributing
+### 🤝 Contributing
+1. Fork the repository and create a focused feature branch.
+2. Keep Quran, scheduling, and storage behavior consistent across Indonesian and English interfaces.
+3. Test both the Android WebView build and responsive PWA layout.
+4. Open a pull request describing the user-facing behavior and affected files.
 
-1. Fork the repository.
-2. Create a focused feature branch.
-3. Keep Quran, scheduling, and storage behavior consistent between the English and Indonesian interfaces.
-4. Test both the Android WebView build and responsive PWA layout.
-5. Open a pull request describing the user-facing behavior and affected files.
+<p align="right"><a href="#top">⬆️ Back to top</a></p>
