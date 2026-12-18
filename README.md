@@ -7,12 +7,6 @@
 *Offline-first daily routine, Quran memorization (Hifz), and revision (Muraja'ah) tracker*
 
 <p>
-  <a href="https://buzzdotcom.github.io/Rutinitas-Hafiz/">
-    <img src="https://img.shields.io/badge/Buka_Aplikasi_%7C_Open_Live_App-2ea44f?style=for-the-badge" alt="Open Live App" />
-  </a>
-</p>
-
-<p>
   <a href="#android">
     <img src="https://img.shields.io/badge/Android-Dedicated_APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Dedicated APK" />
   </a>
@@ -46,7 +40,7 @@
 2. Ketuk tombol **Share** (pada iOS terbaru, ketuk **`⋯` (Lainnya)** terlebih dahulu lalu pilih **Share**).
 3. Gulir ke bawah dan pilih **Add to Home Screen** (*Tambah ke Layar Utama*), pastikan opsi **Open as Web App** aktif bila tersedia, lalu ketuk **Add**.
 
-*English:*
+<!-- -->
 
 1. *Open **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** in **Safari** and wait ~2 seconds for the page and app icon to load.*
 2. *Tap **Share** (on newer iOS, tap **`⋯` (More)** first, then select **Share**).*
