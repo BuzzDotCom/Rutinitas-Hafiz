@@ -27,7 +27,7 @@
 
 ## 🌐 Kunjungi & Instal Aplikasi / Visit & Install
 
-👉 **[https://buzzdotcom.github.io/Rutinitas-Hafiz/](https://buzzdotcom.github.io/Rutinitas-Hafiz/)**
+
 
 <a id="android"></a>
 ### 🤖 Android (Dedicated APK)
@@ -36,13 +36,13 @@
 
 <a id="ios"></a>
 ### 🍎 iOS / iPhone & iPad (Safari PWA)
-1. Buka **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** di **Safari** dan tunggu ~2 detik hingga halaman & ikon aplikasi termuat penuh.
+1. Buka **[https://buzzdotcom.github.io/Rutinitas-Hafiz/](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** di **Safari** dan tunggu ~2 detik hingga halaman & ikon aplikasi termuat penuh.
 2. Ketuk tombol **Share** (pada iOS terbaru, ketuk **`⋯` (Lainnya)** terlebih dahulu lalu pilih **Share**).
 3. Gulir ke bawah dan pilih **Add to Home Screen** (*Tambah ke Layar Utama*), pastikan opsi **Open as Web App** aktif bila tersedia, lalu ketuk **Add**.
 
 <!-- -->
 
-1. *Open **[Rutinitas Hafiz](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** in **Safari** and wait ~2 seconds for the page and app icon to load.*
+1. *Open **[https://buzzdotcom.github.io/Rutinitas-Hafiz/](https://buzzdotcom.github.io/Rutinitas-Hafiz/)** in **Safari** and wait ~2 seconds for the page and app icon to load.*
 2. *Tap **Share** (on newer iOS, tap **`⋯` (More)** first, then select **Share**).*
 3. *Scroll down and select **Add to Home Screen**, ensure **Open as Web App** is enabled if available, and tap **Add**.*
 
