@@ -18,6 +18,42 @@
 
   <title>Rutinitas Hafiz</title>
 
+  <script data-boot-theme="1">
+    (function () {
+      try {
+        var pref = 'system';
+        var raw = null;
+        try { raw = window.localStorage && window.localStorage.getItem('rutin_hifz_state_v10'); } catch (_) {}
+        if (!raw && typeof window.name === 'string' && window.name.indexOf('RUTIN_V10:') === 0) {
+          raw = window.name.slice(10);
+        }
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            if (parsed.themePreference === 'dark' || parsed.themePreference === 'light' || parsed.themePreference === 'system') {
+              pref = parsed.themePreference;
+            }
+          }
+        }
+        var bridge = window.RutinitasAndroid;
+        var isDark = pref === 'dark'
+          ? true
+          : (pref === 'light'
+              ? false
+              : ((bridge && typeof bridge.isSystemDarkMode === 'function')
+                  ? Boolean(bridge.isSystemDarkMode())
+                  : (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches)));
+        var theme = isDark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.backgroundColor = isDark ? '#0F1612' : '#F5F7F3';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#0F1612' : '#F5F7F3');
+        if (bridge && typeof bridge.setThemePreference === 'function') bridge.setThemePreference(pref);
+        if (bridge && typeof bridge.setSystemTheme === 'function') bridge.setSystemTheme(isDark);
+      } catch (_) {}
+    })();
+  </script>
+
   <style>
 /*! === src/styles/tokens.css === */
     @font-face {
@@ -277,7 +313,7 @@
     .top-clock-prayer {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.58rem, 2.55vw, 0.75rem);
+      font-size: clamp(0.56rem, 2.4vw, 0.74rem);
       font-weight: 500;
       letter-spacing: -0.015em;
       line-height: 1.4;
@@ -285,14 +321,15 @@
       display: flex;
       flex-wrap: nowrap;
       align-items: baseline;
-      gap: 0.18rem 0.26rem;
+      gap: 0.16rem 0.24rem;
       white-space: nowrap;
       overflow: hidden;
     }
 
     .top-clock-val {
       font-family: var(--font-mono);
-      font-size: clamp(0.86rem, 3.8vw, 1rem);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.84rem, 3.6vw, 1rem);
       color: var(--text-primary);
       font-weight: 700;
       letter-spacing: -0.02em;
@@ -4443,7 +4480,7 @@
   <header class="shell-header">
     <div class="header-left">
       <div class="top-clock-prayer">
-        <span id="topLiveClock" class="top-clock-val">12 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
+        <span id="topLiveClock" class="top-clock-val">12:00:00 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
       </div>
     </div>
   </header>
@@ -4640,7 +4677,7 @@
               <span>6 AM</span>
               <span>12 PM</span>
               <span>6 PM</span>
-              <span>11:59 PM</span>
+              <span>12 AM</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
               BEBAN AKTIF 0 MENIT · JEDA 9:15 PM: 0 MENIT
@@ -4978,7 +5015,6 @@
                 <option value="light" data-i18n="sys.themeLight">Terang</option>
                 <option value="dark" data-i18n="sys.themeDark">Gelap</option>
               </select>
-              <p class="field-hint" data-i18n="sys.themeHint">Pilihan tema tersimpan hanya di perangkat ini.</p>
             </div>
 
             <div class="surface-setting-card">
@@ -5428,32 +5464,39 @@
     const m = String(wrapped % 60).padStart(2, "0");
     return `${h}:${m}`;
   }
-  function formatDisplayTime(hhmmOrDate, timeFormat = "24h") {
+  function formatDisplayTime(hhmmOrDate, timeFormat = "24h", includeSeconds = false) {
     let h = null;
     let m = null;
+    let s = 0;
     if (hhmmOrDate && typeof hhmmOrDate === "object" && typeof hhmmOrDate.getHours === "function" && typeof hhmmOrDate.getMinutes === "function") {
       if (typeof hhmmOrDate.getTime === "function" && Number.isNaN(hhmmOrDate.getTime())) return "";
       h = hhmmOrDate.getHours();
       m = hhmmOrDate.getMinutes();
+      s = typeof hhmmOrDate.getSeconds === "function" ? hhmmOrDate.getSeconds() : 0;
     } else if (typeof hhmmOrDate === "string") {
-      const match = hhmmOrDate.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+      const match = hhmmOrDate.trim().match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
       if (!match) return hhmmOrDate;
       h = Number(match[1]);
       m = Number(match[2]);
-      if (h === 24 && m === 0) h = 0;
-      if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      s = match[3] !== void 0 ? Number(match[3]) : 0;
+      if (h === 24 && m === 0 && s === 0) h = 0;
+      if (!Number.isInteger(h) || !Number.isInteger(m) || !Number.isInteger(s) || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) {
         return hhmmOrDate;
       }
     } else {
       return hhmmOrDate == null ? "" : String(hhmmOrDate);
     }
+    const pad = (n) => String(n).padStart(2, "0");
     if (timeFormat !== "12h") {
-      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      return includeSeconds ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}`;
     }
     const ampm = h >= 12 ? "PM" : "AM";
     const h12 = h % 12 || 12;
+    if (includeSeconds) {
+      return `${h12}:${pad(m)}:${pad(s)} ${ampm}`;
+    }
     if (m === 0) return `${h12} ${ampm}`;
-    return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+    return `${h12}:${pad(m)} ${ampm}`;
   }
   function formatStepDur(mins, lang = "id") {
     const n = Math.round(mins);
@@ -8691,7 +8734,6 @@
         "sys.themeSystem": "Follow device",
         "sys.themeLight": "Light",
         "sys.themeDark": "Dark",
-        "sys.themeHint": "Theme preference is saved only on this device.",
         "sys.lockScreen": "Lock Screen",
         "sys.lockHintPrefix": "When active: shows directly when the lock screen wakes. Requires ",
         "sys.lockHintStrong": "Display over other apps",
@@ -9068,7 +9110,6 @@
         "sys.themeSystem": "Ikuti perangkat",
         "sys.themeLight": "Terang",
         "sys.themeDark": "Gelap",
-        "sys.themeHint": "Pilihan tema tersimpan hanya di perangkat ini.",
         "sys.lockScreen": "Layar kunci",
         "sys.lockHintPrefix": "Aktif: tampil langsung saat layar kunci menyala. Butuh izin ",
         "sys.lockHintStrong": "Tampilkan di atas aplikasi lain",
@@ -16695,6 +16736,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
       dom.themePreferenceSelect.value = preference;
     }
+    if (androidBridge && typeof androidBridge.setThemePreference === "function") {
+      androidBridge.setThemePreference(preference);
+    }
     if (androidBridge && typeof androidBridge.setSystemTheme === "function") {
       androidBridge.setSystemTheme(isDark);
     }
@@ -18793,7 +18837,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       previewStepNavMeta,
       customHifzNavMeta
     } = plan;
-    dom.topLiveClock.textContent = formatDisplayTime(now, tf);
+    dom.topLiveClock.textContent = formatDisplayTime(now, tf, true);
     const pt = schedule.prayerTimes;
     const prayerOrder = [
       { name: getPrayerLabel("subuh", lang, true), time: pt.subuh, mins: toMinutes(pt.subuh) },
@@ -19477,6 +19521,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       else renderHome(now);
       return;
     }
+    const stNow = store.getState();
+    if (dom.topLiveClock) {
+      const tfNow = stNow && stNow.timeFormat === "24h" ? "24h" : "12h";
+      const liveClockText = formatDisplayTime(now, tfNow, true);
+      if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
+    }
     if (!context.isReadyFlex) {
       dom.liveTimer.textContent = formatHMS(targetSecs);
     }
@@ -19498,7 +19548,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.timerModeLabel.textContent = "";
     }
     if (context.block.isPrimaryHifz && !context.isTomorrow) {
-      const stNow = store.getState();
       const isHbEn = normalizeLang(stNow && stNow.language) === "en";
       const winStatus = getPrimaryHifzWindowStatus(stNow, now);
       const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
@@ -20061,7 +20110,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     const axisEl = document.querySelector(".day-block-axis");
     if (axisEl) {
-      const axisTimes = ["00:00", "06:00", "12:00", "18:00", "23:59"];
+      const axisTimes = ["00:00", "06:00", "12:00", "18:00", "00:00"];
       const axisSpans = axisEl.querySelectorAll("span");
       axisTimes.forEach((tm, idx) => {
         if (axisSpans[idx]) {
@@ -23475,10 +23524,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncCustomSelectTriggers(dom.timeFormatSelect.parentNode || document);
         }
       }
+      function applyThemeAndClearBootBg() {
+        applyThemePreference();
+        if (typeof document !== "undefined" && document.documentElement && document.documentElement.style) {
+          document.documentElement.style.backgroundColor = "";
+        }
+      }
       store.subscribe((nextState, prevState, action) => {
         const type = action && action.type;
         if (type === "SET_THEME" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE") {
-          applyThemePreference();
+          applyThemeAndClearBootBg();
         }
         const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
         const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
@@ -23889,6 +23944,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         showDrawerToast(isEn ? "CALCULATION METHOD UPDATED" : "METODE HISAB DIPERBARUI");
       });
       dom.applyManualCoordsBtn.addEventListener("click", () => {
+        cancelPendingGpsRequest();
         const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
         const lat = parseFloat(dom.inpGpsLat.value);
         const lon = parseFloat(dom.inpGpsLon.value);
@@ -23896,7 +23952,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           showDrawerToast(isEn ? "INVALID COORDINATES (-90..90 / -180..180)" : "KOORDINAT TIDAK VALID (-90..90 / -180..180)");
           return;
         }
-        cancelPendingGpsRequest();
         applyGpsCoordinates(lat, lon, "Koordinat Manual", false);
         showDrawerToast(isEn ? "MANUAL COORDINATES APPLIED" : "KOORDINAT MANUAL DITERAPKAN");
       });
@@ -24328,6 +24383,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
+          applyThemeAndClearBootBg();
           uiStore.markSettingsPanelsDirty();
           consumeAndroidFiredAlarms();
           syncTime(now);
@@ -24339,6 +24395,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           const now = /* @__PURE__ */ new Date();
+          applyThemeAndClearBootBg();
           uiStore.markSettingsPanelsDirty();
           consumeAndroidFiredAlarms();
           syncTime(now);
@@ -24361,11 +24418,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
       })();
       uiStore.patch({ selectedScheduleDay: (/* @__PURE__ */ new Date()).getDay() });
-      applyThemePreference();
+      applyThemeAndClearBootBg();
       applyLanguagePreference(store.getState());
       applyTimeFormatPreference(store.getState());
       restoreFromIndexedDBIfNeeded(() => {
-        applyThemePreference();
+        applyThemeAndClearBootBg();
         applyLanguagePreference(store.getState());
         applyTimeFormatPreference(store.getState());
         const now = /* @__PURE__ */ new Date();
@@ -24385,7 +24442,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (typeof window.matchMedia === "function") {
         const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
         const onSystemThemeChange = () => {
-          if (store.getState().themePreference === "system") applyThemePreference();
+          if (store.getState().themePreference === "system") applyThemeAndClearBootBg();
         };
         if (typeof systemThemeQuery.addEventListener === "function") systemThemeQuery.addEventListener("change", onSystemThemeChange);
         else if (typeof systemThemeQuery.addListener === "function") systemThemeQuery.addListener(onSystemThemeChange);
@@ -24524,6 +24581,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           getDailySabqiStatus,
           buildDailySchedule,
           syncAlarmAudioWarningOnly,
+          formatAnchorHuman,
           syncAndroidSurfacePreferences,
           getActiveQuranHifzTarget,
           fitQuranMushafLines,

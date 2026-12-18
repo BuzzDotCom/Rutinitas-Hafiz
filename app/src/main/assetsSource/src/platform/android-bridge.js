@@ -246,6 +246,9 @@ export function applyThemePreference() {
   if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
     dom.themePreferenceSelect.value = preference;
   }
+  if (androidBridge && typeof androidBridge.setThemePreference === 'function') {
+    androidBridge.setThemePreference(preference);
+  }
   if (androidBridge && typeof androidBridge.setSystemTheme === 'function') {
     androidBridge.setSystemTheme(isDark);
   }

@@ -670,7 +670,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   const axisEl = document.querySelector('.day-block-axis');
   if (axisEl) {
-    const axisTimes = ['00:00', '06:00', '12:00', '18:00', '23:59'];
+    const axisTimes = ['00:00', '06:00', '12:00', '18:00', '00:00'];
     const axisSpans = axisEl.querySelectorAll('span');
     axisTimes.forEach((tm, idx) => {
       if (axisSpans[idx]) {

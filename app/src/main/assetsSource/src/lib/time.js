@@ -13,33 +13,41 @@ export function minutesToHHMM(totalMins) {
   return `${h}:${m}`;
 }
 
-export function formatDisplayTime(hhmmOrDate, timeFormat = '24h') {
+export function formatDisplayTime(hhmmOrDate, timeFormat = '24h', includeSeconds = false) {
   let h = null;
   let m = null;
+  let s = 0;
   if (hhmmOrDate && typeof hhmmOrDate === 'object' && typeof hhmmOrDate.getHours === 'function' && typeof hhmmOrDate.getMinutes === 'function') {
     if (typeof hhmmOrDate.getTime === 'function' && Number.isNaN(hhmmOrDate.getTime())) return '';
     h = hhmmOrDate.getHours();
     m = hhmmOrDate.getMinutes();
+    s = typeof hhmmOrDate.getSeconds === 'function' ? hhmmOrDate.getSeconds() : 0;
   } else if (typeof hhmmOrDate === 'string') {
-    const match = hhmmOrDate.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+    const match = hhmmOrDate.trim().match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
     if (!match) return hhmmOrDate;
     h = Number(match[1]);
     m = Number(match[2]);
-    if (h === 24 && m === 0) h = 0;
-    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    s = match[3] !== undefined ? Number(match[3]) : 0;
+    if (h === 24 && m === 0 && s === 0) h = 0;
+    if (!Number.isInteger(h) || !Number.isInteger(m) || !Number.isInteger(s)
+        || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) {
       return hhmmOrDate;
     }
   } else {
     return hhmmOrDate == null ? '' : String(hhmmOrDate);
   }
 
+  const pad = (n) => String(n).padStart(2, '0');
   if (timeFormat !== '12h') {
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    return includeSeconds ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}`;
   }
   const ampm = h >= 12 ? 'PM' : 'AM';
   const h12 = (h % 12) || 12;
+  if (includeSeconds) {
+    return `${h12}:${pad(m)}:${pad(s)} ${ampm}`;
+  }
   if (m === 0) return `${h12} ${ampm}`;
-  return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+  return `${h12}:${pad(m)} ${ampm}`;
 }
 
 export function formatStepDur(mins, lang = 'id') {

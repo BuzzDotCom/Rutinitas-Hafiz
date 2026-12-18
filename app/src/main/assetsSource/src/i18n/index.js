@@ -125,7 +125,6 @@ const ID_MESSAGES = {
   'sys.themeSystem': 'Ikuti perangkat',
   'sys.themeLight': 'Terang',
   'sys.themeDark': 'Gelap',
-  'sys.themeHint': 'Pilihan tema tersimpan hanya di perangkat ini.',
   'sys.lockScreen': 'Layar kunci',
   'sys.lockHintPrefix': 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin ',
   'sys.lockHintStrong': 'Tampilkan di atas aplikasi lain',

@@ -121,7 +121,6 @@ export const EN_MESSAGES = {
   'sys.themeSystem': 'Follow device',
   'sys.themeLight': 'Light',
   'sys.themeDark': 'Dark',
-  'sys.themeHint': 'Theme preference is saved only on this device.',
   'sys.lockScreen': 'Lock Screen',
   'sys.lockHintPrefix': 'When active: shows directly when the lock screen wakes. Requires ',
   'sys.lockHintStrong': 'Display over other apps',

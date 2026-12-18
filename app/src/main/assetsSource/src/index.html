@@ -18,6 +18,42 @@
 
   <title>Rutinitas Hafiz</title>
 
+  <script data-boot-theme="1">
+    (function () {
+      try {
+        var pref = 'system';
+        var raw = null;
+        try { raw = window.localStorage && window.localStorage.getItem('rutin_hifz_state_v10'); } catch (_) {}
+        if (!raw && typeof window.name === 'string' && window.name.indexOf('RUTIN_V10:') === 0) {
+          raw = window.name.slice(10);
+        }
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            if (parsed.themePreference === 'dark' || parsed.themePreference === 'light' || parsed.themePreference === 'system') {
+              pref = parsed.themePreference;
+            }
+          }
+        }
+        var bridge = window.RutinitasAndroid;
+        var isDark = pref === 'dark'
+          ? true
+          : (pref === 'light'
+              ? false
+              : ((bridge && typeof bridge.isSystemDarkMode === 'function')
+                  ? Boolean(bridge.isSystemDarkMode())
+                  : (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches)));
+        var theme = isDark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.backgroundColor = isDark ? '#0F1612' : '#F5F7F3';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#0F1612' : '#F5F7F3');
+        if (bridge && typeof bridge.setThemePreference === 'function') bridge.setThemePreference(pref);
+        if (bridge && typeof bridge.setSystemTheme === 'function') bridge.setSystemTheme(isDark);
+      } catch (_) {}
+    })();
+  </script>
+
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/home.css">
   <link rel="stylesheet" href="styles/settings.css">
@@ -30,7 +66,7 @@
   <header class="shell-header">
     <div class="header-left">
       <div class="top-clock-prayer">
-        <span id="topLiveClock" class="top-clock-val">12 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
+        <span id="topLiveClock" class="top-clock-val">12:00:00 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
       </div>
     </div>
   </header>
@@ -227,7 +263,7 @@
               <span>6 AM</span>
               <span>12 PM</span>
               <span>6 PM</span>
-              <span>11:59 PM</span>
+              <span>12 AM</span>
             </div>
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
               BEBAN AKTIF 0 MENIT · JEDA 9:15 PM: 0 MENIT
@@ -565,7 +601,6 @@
                 <option value="light" data-i18n="sys.themeLight">Terang</option>
                 <option value="dark" data-i18n="sys.themeDark">Gelap</option>
               </select>
-              <p class="field-hint" data-i18n="sys.themeHint">Pilihan tema tersimpan hanya di perangkat ini.</p>
             </div>
 
             <div class="surface-setting-card">

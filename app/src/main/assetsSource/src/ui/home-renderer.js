@@ -387,7 +387,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     customHifzNavMeta
   } = plan;
 
-  dom.topLiveClock.textContent = formatDisplayTime(now, tf);
+  dom.topLiveClock.textContent = formatDisplayTime(now, tf, true);
   const pt = schedule.prayerTimes;
   const prayerOrder = [
     { name: getPrayerLabel('subuh', lang, true),   time: pt.subuh,   mins: toMinutes(pt.subuh) },
@@ -1221,6 +1221,13 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     return;
   }
 
+  const stNow = store.getState();
+  if (dom.topLiveClock) {
+    const tfNow = (stNow && stNow.timeFormat === '24h') ? '24h' : '12h';
+    const liveClockText = formatDisplayTime(now, tfNow, true);
+    if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
+  }
+
   if (!context.isReadyFlex) {
     dom.liveTimer.textContent = formatHMS(targetSecs);
   }
@@ -1247,7 +1254,6 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
   }
 
   if (context.block.isPrimaryHifz && !context.isTomorrow) {
-    const stNow = store.getState();
     const isHbEn = normalizeLang(stNow && stNow.language) === 'en';
     const winStatus = getPrimaryHifzWindowStatus(stNow, now);
     const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);

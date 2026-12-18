@@ -5,7 +5,7 @@ import { quranMushafData, parseQuranMushafAsset } from './data/mushaf-loader.js'
 import { toGlobalLineIndex, fromGlobalLineIndex, getRealPageAyahLineBounds, areLinesContiguousOnPage, setMushafLineMapFromPagesForTest } from './data/mushaf-line-map.js';
 import { store, uiState, uiStore } from './state/store.js';
 import { pushUndo } from './state/reducer.js';
-import { syncActiveRoutineProfileStore } from './domain/routine-model.js';
+import { syncActiveRoutineProfileStore, formatAnchorHuman } from './domain/routine-model.js';
 import { computeAstronomicalPrayerTimes } from './domain/prayer-calc.js';
 import { parsePriorJuzList, areGlobalLinesContiguous, inferLineUnitMode, getUnitCoveredLineRanges, getUnitCoveredAyahRanges, getMergedCoveredLineRangesForUnits, getMergedCoveredAyahRangesForUnits, normalizeMemorizedUnit, normalizeMemorizedUnits, insertMemorizedUnit } from './domain/interval-math.js';
 import { getDefaultTargetRange, normalizeTargetRange, normalizeTargetConfig, getTargetRangeFromJuzPreset, getCustomPageRangePatch, getPageLineBounds, getPageDivisionLineRange, resolveMushafLineRangeForPage, getMushafLineBoundaryAyah, findMushafAyahLine, getBoundaryRefForPageLine, formatPageLineBoundary, formatSurahAyahBoundary, buildLineGroupSpans, getPartialSpanCumRanges, getPagesAndPartialsHighlight, stepAyahBack, getPartialStartLine, getPartialEndLine, formatMemorizedUnitShort, deriveActiveFrontier, getSabaqHighlight, describeCurrentSabaqUnit, synthesizePreviousSabaqUnit, buildBackfilledMemorizedUnits, computeModeSwitchFrontier, clipMemorizedUnitsSabqiToRange, planSabaqTargetJuzChange, planSabaqRangeStartChange, planSabaqRangeEndChange, planSabaqPageChange, planSabaqSlotChange, planSabaqPagesPerDayChange, planSabaqSurahChange, planSabaqStartAyahChange, planSabaqEndSurahChange, planSabaqEndAyahChange, planSabaqAyahsPerDayChange, planSabaqApproxPageChange, planSabaqModeChange, planSundaySabaqToggle } from './domain/sabaq-engine.js';
@@ -137,10 +137,17 @@ function applyTimeFormatPreference(state = store.getState()) {
   }
 }
 
+function applyThemeAndClearBootBg() {
+  applyThemePreference();
+  if (typeof document !== 'undefined' && document.documentElement && document.documentElement.style) {
+    document.documentElement.style.backgroundColor = '';
+  }
+}
+
 store.subscribe((nextState, prevState, action) => {
   const type = action && action.type;
   if (type === 'SET_THEME' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE') {
-    applyThemePreference();
+    applyThemeAndClearBootBg();
   }
   const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
   const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
@@ -607,6 +614,7 @@ dom.gpsMethodSelect.addEventListener('change', () => {
 });
 
 dom.applyManualCoordsBtn.addEventListener('click', () => {
+  cancelPendingGpsRequest();
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const lat = parseFloat(dom.inpGpsLat.value);
   const lon = parseFloat(dom.inpGpsLon.value);
@@ -616,7 +624,6 @@ dom.applyManualCoordsBtn.addEventListener('click', () => {
       : 'KOORDINAT TIDAK VALID (-90..90 / -180..180)');
     return;
   }
-  cancelPendingGpsRequest();
   applyGpsCoordinates(lat, lon, 'Koordinat Manual', false);
   showDrawerToast(isEn ? 'MANUAL COORDINATES APPLIED' : 'KOORDINAT MANUAL DITERAPKAN');
 });
@@ -1147,6 +1154,7 @@ if (typeof window !== 'undefined') {
   };
   window.__onAndroidAppResume = () => {
     const now = new Date();
+    applyThemeAndClearBootBg();
     uiStore.markSettingsPanelsDirty();
     consumeAndroidFiredAlarms();
     syncTime(now);
@@ -1159,6 +1167,7 @@ if (typeof window !== 'undefined') {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     const now = new Date();
+    applyThemeAndClearBootBg();
     uiStore.markSettingsPanelsDirty();
     consumeAndroidFiredAlarms();
     syncTime(now);
@@ -1183,12 +1192,12 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 uiStore.patch({ selectedScheduleDay: new Date().getDay() });
-applyThemePreference();
+applyThemeAndClearBootBg();
 applyLanguagePreference(store.getState());
 applyTimeFormatPreference(store.getState());
 
 restoreFromIndexedDBIfNeeded(() => {
-  applyThemePreference();
+  applyThemeAndClearBootBg();
   applyLanguagePreference(store.getState());
   applyTimeFormatPreference(store.getState());
   const now = new Date();
@@ -1210,7 +1219,7 @@ renderHome(bootNow);
 if (typeof window.matchMedia === 'function') {
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemThemeChange = () => {
-    if (store.getState().themePreference === 'system') applyThemePreference();
+    if (store.getState().themePreference === 'system') applyThemeAndClearBootBg();
   };
   if (typeof systemThemeQuery.addEventListener === 'function') systemThemeQuery.addEventListener('change', onSystemThemeChange);
   else if (typeof systemThemeQuery.addListener === 'function') systemThemeQuery.addListener(onSystemThemeChange);
@@ -1359,6 +1368,7 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getDailySabqiStatus,
     buildDailySchedule,
     syncAlarmAudioWarningOnly,
+    formatAnchorHuman,
     syncAndroidSurfacePreferences,
     getActiveQuranHifzTarget,
     fitQuranMushafLines,

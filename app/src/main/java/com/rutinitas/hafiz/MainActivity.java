@@ -10,6 +10,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -272,24 +274,71 @@ public final class MainActivity extends Activity {
         handleBackNavigation();
     }
 
+    public final boolean resolveInitialDarkTheme() {
+        String pref = getSurfacePrefs().getString("theme_preference", "system");
+        if ("dark".equals(pref)) {
+            return true;
+        }
+        if ("light".equals(pref)) {
+            return false;
+        }
+        return (getResources().getConfiguration().uiMode & 48) == 32;
+    }
+
+    public final void applyNativeTheme(boolean isDark) {
+        this.isDarkTheme = isDark;
+        int color = isDark ? -15788526 : -657421;
+        getWindow().setBackgroundDrawable(new ColorDrawable(color));
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        if (this.rootContainer != null) {
+            this.rootContainer.setBackgroundColor(color);
+        }
+        if (this.webView != null) {
+            this.webView.setBackgroundColor(color);
+        }
+        View decorView = getWindow().getDecorView();
+        int systemUiVisibility = decorView.getSystemUiVisibility();
+        int flags;
+        if (isDark) {
+            flags = systemUiVisibility & (-8193);
+            if (Build.VERSION.SDK_INT >= 26) {
+                flags = systemUiVisibility & (-8209);
+            }
+        } else {
+            flags = systemUiVisibility | 8192;
+            if (Build.VERSION.SDK_INT >= 26) {
+                flags = systemUiVisibility | 8208;
+            }
+        }
+        decorView.setSystemUiVisibility(flags);
+    }
+
+    @Override // android.app.Activity, android.content.ComponentCallbacks
+    public final void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if ("system".equals(getSurfacePrefs().getString("theme_preference", "system"))) {
+            applyNativeTheme((newConfig.uiMode & 48) == 32);
+        }
+        if (this.webView != null) {
+            this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
+        }
+    }
+
     @Override // android.app.Activity
     public final void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         initLockScreenWake();
-        getWindow().setStatusBarColor(-657421);
+        boolean initialDark = resolveInitialDarkTheme();
         int i = Build.VERSION.SDK_INT;
-        int i2 = i >= 26 ? 8208 : 8192;
-        getWindow().setNavigationBarColor(-657421);
-        getWindow().getDecorView().setSystemUiVisibility(i2);
         FrameLayout frameLayout = new FrameLayout(this);
         this.rootContainer = frameLayout;
-        frameLayout.setBackgroundColor(-657421);
         WebView webView = new WebView(this);
         this.webView = webView;
-        webView.setBackgroundColor(-657421);
         this.webView.setOverScrollMode(2);
         this.webView.setScrollBarStyle(0);
         frameLayout.addView(this.webView, new FrameLayout.LayoutParams(-1, -1));
+        applyNativeTheme(initialDark);
         frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { // from class: t
             @Override // android.view.View.OnApplyWindowInsetsListener
             public final WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {

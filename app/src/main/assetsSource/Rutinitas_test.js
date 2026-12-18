@@ -1136,7 +1136,7 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'timerNotifPermissionHint', 'openTimerNotifPermissionBtn',
     'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn',
     'alarmVolumeZeroHint',
-    'languageOnboardingOverlay', 'pickLangIdBtn', 'pickLangEnBtn', 'languageSelect'
+    'languageOnboardingOverlay', 'pickLangIdBtn', 'pickLangEnBtn', 'languageSelect', 'timeFormatSelect'
   ]) {
     assert.ok(htmlIds.includes(reqId), `Elemen wajib #${reqId} tidak ada di HTML`);
   }
@@ -1182,6 +1182,12 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     assert.strictEqual(h.el('settingsModalTitle').textContent, expectedTabTitles[cat]);
     assert.strictEqual(h.el('openHelpManualBtn').textContent.trim(), '?');
   }
+
+  assert.strictEqual(h.getState().timeFormat, '12h');
+  h.setInput('timeFormatSelect', '24h');
+  assert.strictEqual(h.getState().timeFormat, '24h');
+  h.setInput('timeFormatSelect', '12h');
+  assert.strictEqual(h.getState().timeFormat, '12h');
 
   h.setInput('themePreferenceSelect', 'dark');
   assert.strictEqual(h.document.documentElement.getAttribute('data-theme'), 'dark');
@@ -1287,7 +1293,7 @@ test('03. Kompresor binary-search 24 iterasi, rantai & sirkular after_block, def
   });
   const strictSched = h.engine.getSchedule(new Date('2026-11-16T04:45:00+07:00'));
   const strictPrimary = strictSched.blocks.find((b) => b.id === 'primary_hifz');
-  assert.ok(strictSched.conflicts.some((c) => c.includes('tidak digeser melewati evaluasi 21:15')));
+  assert.ok(strictSched.conflicts.some((c) => c.includes('tidak digeser melewati evaluasi 9:15 PM')));
   assert.strictEqual(strictPrimary.start, '04:45');
   assert.strictEqual(strictPrimary.end, '06:15');
 });
@@ -2562,7 +2568,7 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
   assert.strictEqual(hUp.el('primaryActionBtn').textContent, 'TERKUNCI');
   assert.strictEqual(hUp.el('scheduleHandleSummary'), undefined);
   assert.strictEqual(hUp.engine.getSelection(hUp.now()).block.id, 'sore_test');
-  assert.strictEqual(hUp.el('stateLabel').textContent, 'BERIKUTNYA · 16:00 → 17:00');
+  assert.strictEqual(hUp.el('stateLabel').textContent, 'BERIKUTNYA · 4 PM → 5 PM');
 
   hUp.engine.setState({ completedBlocksToday: ['primary_hifz', 'sore_test'] });
   hUp.setNow('2026-11-16T21:00:00+07:00');
@@ -3813,7 +3819,7 @@ test('32. [REGRESI BUG-01, BUG-02] Custom Select Popover (#customSelectPopover),
     .map((t) => t.attrs.id);
   const domSelects = h.document.querySelectorAll('select');
   assert.strictEqual(domSelects.length, htmlSelectIds.length);
-  assert.strictEqual(htmlSelectIds.length, 19);
+  assert.strictEqual(htmlSelectIds.length, 20);
   for (const selId of htmlSelectIds) {
     assert.ok(selId, 'Setiap <select> harus memiliki id');
     const sel = h.el(selId);
@@ -7624,9 +7630,9 @@ test('57. [AUDIT KARTU JADWAL & TIMER MANUAL] Matriks Klasifikasi Pil 2 Sumber S
     ]
   });
   const readSched = h.engine.getSchedule(new Date('2026-11-16T05:00:00+07:00'));
-  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 22:00');
-  assert.ok(readSched.conflicts.some((c) => c.includes('melebihi waktu tidur (22:00)')));
-  assert.strictEqual(readSched.conflicts.some((c) => c.includes('21:15')), false);
+  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 10 PM');
+  assert.ok(readSched.conflicts.some((c) => c.includes('melebihi waktu tidur (10 PM)')));
+  assert.strictEqual(readSched.conflicts.some((c) => c.includes('9:15 PM') || c.includes('21:15')), false);
 });
 
 test('58. [DROPDOWN NAMA PANJANG & ANTI-TUMPANG-TINDIH] Jaminan CSS Flexbox, 15 Aktivitas Panjang pada #selUnifiedAfterBlock & #quranTargetPicker, Matriks Geometri 48 Viewport & Cascade', async () => {
@@ -8532,7 +8538,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
     assert.strictEqual(shiftBlk.start, '05:35');
     assert.strictEqual(afterBlk.start, '06:00');
     assert.strictEqual(h.el('blockWindow'), undefined);
-    assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 05:00 → 05:30');
+    assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 5 AM → 5:30 AM');
     assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
     assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
     assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, (30 - m) * 60);
@@ -8544,7 +8550,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   const schedOver = h.engine.getSchedule(h.now());
   assert.strictEqual(schedOver.blocks.find((b) => b.id === 'primary_hifz').end, '05:40');
   assert.strictEqual(schedOver.blocks.find((b) => b.id === 'shift_pagi').start, '05:40');
-  assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 05:00 → 05:40');
+  assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 5 AM → 5:40 AM');
 
   h.engine.setState({
     customRoutines: [
@@ -8572,7 +8578,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
       }
     }
   });
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERGESER · 20:38 → 22:08');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERGESER · 8:38 PM → 10:08 PM');
   assert.strictEqual(hBanner.el('timerModeLabel').classList.contains('hidden'), true);
   assert.strictEqual(hBanner.el('timerModeLabel').textContent, '');
   assert.strictEqual(hBanner.el('windowSubtimerKicker').textContent, 'RENTANG 90 MENIT');
@@ -8618,21 +8624,21 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   hBanner.setInput('selPrayerSource', 'manual');
   assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), true);
   hBanner.setNow('2026-11-16T04:44:00+07:00');
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 04:45 → 06:15');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 4:45 AM → 6:15 AM');
   hBanner.setInput('inpSubuh', '04:45');
   hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Cek status TERKUNCI (22:05), BERIKUTNYA (04:45 saat Subuh 04:45), BESOK (21:30 setelah gate), & presleep_gate tanpa #blockProtocol berulang
   hBanner.setNow('2026-11-16T22:05:00+07:00');
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'TERKUNCI · 22:00 → 04:30');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'TERKUNCI · 10 PM → 4:30 AM');
   hBanner.setNow('2026-11-16T04:45:00+07:00');
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 05:00 → 06:30');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 5 AM → 6:30 AM');
   hBanner.engine.setState({ completedBlocksToday: ['primary_hifz'], sabaqFrozen: false, sabaqManualFrozen: false, manzilDawnPassedToday: true, sabqiDawnPassedToday: true, customRoutines: [] });
   hBanner.setNow('2026-11-16T21:20:00+07:00');
   assert.strictEqual(hBanner.el('blockProtocol').classList.contains('hidden'), true);
   hBanner.click('gatePassBtn');
   hBanner.setNow('2026-11-16T21:30:00+07:00');
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BESOK · 05:00 → 06:30');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'BESOK · 5 AM → 6:30 AM');
   assert.strictEqual(hBanner.el('scheduleWarnBanner').classList.contains('hidden'), true);
 
   // Sapuan 5 mode target x 2 sumber shalat pada Mode Bacaan saat timer aktif +15 menit
@@ -11387,7 +11393,7 @@ test('77. [PENGATURAN LANJUTAN: WAKTU EVALUASI & TIDUR] Clamping 18:00..23:40 & 
   assert.strictEqual(schedCustom.deferredBlocks.some((d) => d.id === 'flex_late'), true);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA 20:30'));
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA 8:30 PM'));
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   h.setNow('2026-11-16T20:29:00+07:00');
@@ -11404,7 +11410,7 @@ test('77. [PENGATURAN LANJUTAN: WAKTU EVALUASI & TIDUR] Clamping 18:00..23:40 & 
   h.setNow('2026-11-16T23:30:00+07:00');
   assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'sleep_block');
   assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, 5 * 3600);
-  assert.strictEqual(h.el('stateLabel').textContent, 'TERKUNCI · 23:30 → 04:30');
+  assert.strictEqual(h.el('stateLabel').textContent, 'TERKUNCI · 11:30 PM → 4:30 AM');
   assert.strictEqual(h.el('stepBarFill').style.width, '0.00%');
 
   h.setNow('2026-11-17T02:00:00+07:00');
@@ -11422,9 +11428,9 @@ test('77. [PENGATURAN LANJUTAN: WAKTU EVALUASI & TIDUR] Clamping 18:00..23:40 & 
     ]
   });
   const readSched = h.engine.getSchedule(h.now());
-  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 23:30');
+  assert.strictEqual(readSched.skippedBlocks[0].reason, 'Melewati Waktu Tidur 11:30 PM');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
-  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA TIDUR 23:30'));
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA TIDUR 11:30 PM'));
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // 6. Penolakan upload JSON bila rentang waktu salah atau eval > sleep - 15m, serta round-trip backup valid
@@ -11646,13 +11652,13 @@ test('79. [MINI-TIMELINE 24 JAM #dayBlockTrack: 2 JALUR, ZONA TIDUR, SPLIT-LANE,
   const axisMatch = htmlSource.match(/<div class="day-block-axis">([\s\S]*?)<\/div>/);
   assert.ok(axisMatch);
   const axisHtmlTexts = Array.from(axisMatch[1].matchAll(/<span>([^<]+)<\/span>/g), (m) => m[1].trim());
-  assert.deepStrictEqual(axisHtmlTexts, ['00:00', '06:00', '12:00', '18:00', '23:59'], 'Sumbu 24h harus 00:00..23:59');
+  assert.deepStrictEqual(axisHtmlTexts, ['12 AM', '6 AM', '12 PM', '6 PM', '12 AM'], 'Sumbu default 12h harus 12 AM..12 AM');
   assert.strictEqual(h.document.querySelectorAll('.day-block-axis span').length, 5);
   assert.ok(/\.day-block-axis\s*>\s*span::before\s*\{[^}]*width:\s*1px/i.test(htmlSource));
   assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(2\)\s*\{[^}]*left:\s*25%/i.test(htmlSource));
   assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(3\)\s*\{[^}]*left:\s*50%/i.test(htmlSource));
   assert.ok(/\.day-block-axis\s*>\s*span:nth-child\(4\)\s*\{[^}]*left:\s*75%/i.test(htmlSource));
-  assert.ok(h.el('vizDayLabel').textContent.includes('00:00–23:59'));
+  assert.ok(h.el('vizDayLabel').textContent.includes('12 AM–11:59 PM'));
 
   // 2. Zona Tidur bereaksi terhadap Tahajjud 03:00 (0..180m = 12.50%) dan sleepStartTime 22:30 (1350..1440m = 6.25%)
   const sleepZones = h.el('dayBlockTrack').children.filter((el) => el.classList.contains('day-block-sleep-zone'));
@@ -13255,11 +13261,11 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   assert.strictEqual(h.document.title, 'Hafiz Routine');
 
   // 1. Beranda Mode Bacaan (Reading Mode): Active -> Shifted -> Running -> Completed (Next block)
-  assert.strictEqual(h.el('topPrevPrayer').textContent, 'FAJR 04:30');
-  assert.strictEqual(h.el('topNextPrayer').textContent, 'DHUHR 11:50');
-  assert.strictEqual(h.el('stateLabel').textContent, 'ACTIVE · 04:45 → 05:15');
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'FAJR 4:30 AM');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'DHUHR 11:50 AM');
+  assert.strictEqual(h.el('stateLabel').textContent, 'ACTIVE · 4:45 AM → 5:15 AM');
   h.setNow('2026-11-16T05:00:00+07:00');
-  assert.strictEqual(h.el('stateLabel').textContent, 'SHIFTED · 05:00 → 05:30');
+  assert.strictEqual(h.el('stateLabel').textContent, 'SHIFTED · 5 AM → 5:30 AM');
   assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Reading");
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'READING TARGET');
   assert.strictEqual(h.el('rxStartVal').textContent, 'Pg. 1 Line 2');
@@ -13373,7 +13379,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
 
   // Sleep Lock (22:05)
   h.setNow('2026-11-16T22:05:00+07:00');
-  assert.ok(h.el('stateLabel').textContent.startsWith('LOCKED · 22:00 →'));
+  assert.ok(h.el('stateLabel').textContent.startsWith('LOCKED · 10 PM →'));
   assert.strictEqual(h.el('timerModeLabel').textContent, 'NEXT WAKE IN');
   assert.strictEqual(h.el('blockTitle').textContent, 'Rest & Protected Sleep');
   assertNoIndonesianLeak(h.el('blockProtocol').textContent, 'sleep protocol');
@@ -13390,7 +13396,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.setNow('2026-11-16T08:00:00+07:00');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(h.el('settingsModalTitle').textContent, 'Daily Schedule');
-  assert.ok(h.el('vizDayLabel').textContent.includes('MONDAY (TODAY) · 00:00–23:59'));
+  assert.ok(h.el('vizDayLabel').textContent.includes('MONDAY (TODAY) · 12 AM–11:59 PM'));
   assertNoIndonesianLeak(h.el('vizLoadBreakdown').textContent, 'vizLoadBreakdown');
   assertNoIndonesianLeak(h.el('unifiedConflictBox').textContent, 'unifiedConflictBox');
   assertNoIndonesianLeak(h.el('routineProfileHint').textContent, 'routineProfileHint');
@@ -13500,6 +13506,226 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
   h.pickCustomSelect('languageSelect', 'id');
   assert.strictEqual(h.el('settingsModalTitle').textContent, 'Sistem & Tampilan');
+});
+
+test('89. [FORMAT WAKTU 12 JAM AM/PM & 24 JAM] Penghilangan :00 saat Tepat Jam, Default 12h, Switch #timeFormatSelect (ID & EN), Seluruh Tampilan & Round-Trip JSON', () => {
+  const lockCalls = [];
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    androidBridge: {
+      isSystemDarkMode: () => false,
+      setSystemTheme: () => {},
+      updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running })
+    }
+  });
+
+  // 1. Unit test formatDisplayTime (string & Date, ':00' omission in 12h, leading zero & 24h mode)
+  const fdt = h.ctx.formatDisplayTime;
+  assert.strictEqual(typeof fdt, 'function');
+  const expected12 = [
+    ['00:00', '12 AM'],
+    ['01:00', '1 AM'],
+    ['06:00', '6 AM'],
+    ['09:00', '9 AM'],
+    ['12:00', '12 PM'],
+    ['13:00', '1 PM'],
+    ['18:00', '6 PM'],
+    ['22:00', '10 PM'],
+    ['00:05', '12:05 AM'],
+    ['04:30', '4:30 AM'],
+    ['12:30', '12:30 PM'],
+    ['19:15', '7:15 PM'],
+    ['21:15', '9:15 PM'],
+    ['23:59', '11:59 PM'],
+    ['9:05', '9:05 AM']
+  ];
+  for (const [inp, exp12] of expected12) {
+    assert.strictEqual(fdt(inp, '12h'), exp12, `12h gagal untuk ${inp}`);
+    const [hh, mm] = inp.split(':').map((n) => String(Number(n)).padStart(2, '0'));
+    assert.strictEqual(fdt(inp, '24h'), `${hh}:${mm}`, `24h gagal untuk ${inp}`);
+    assert.strictEqual(fdt(inp), `${hh}:${mm}`, `Default arg formatDisplayTime harus 24h untuk ${inp}`);
+  }
+  assert.strictEqual(fdt(new Date('2026-11-16T00:00:00+07:00'), '12h'), '12 AM');
+  assert.strictEqual(fdt(new Date('2026-11-16T06:00:00+07:00'), '12h'), '6 AM');
+  assert.strictEqual(fdt(new Date('2026-11-16T12:00:00+07:00'), '12h'), '12 PM');
+  assert.strictEqual(fdt(new Date('2026-11-16T21:15:00+07:00'), '12h'), '9:15 PM');
+  assert.strictEqual(fdt(new Date('2026-11-16T23:59:00+07:00'), '24h'), '23:59');
+  assert.strictEqual(fdt(new Date('2026-11-16T00:00:05+07:00'), '12h', true), '12:00:05 AM');
+  assert.strictEqual(fdt(new Date('2026-11-16T12:00:00+07:00'), '12h', true), '12:00:00 PM');
+  assert.strictEqual(fdt(new Date('2026-11-16T21:15:09+07:00'), '12h', true), '9:15:09 PM');
+  assert.strictEqual(fdt(new Date('2026-11-16T08:05:09+07:00'), '24h', true), '08:05:09');
+
+  // 2. Verifikasi default schema, early boot-theme script, penghapusan themeHint, urutan Sistem & CSS responsif
+  assert.strictEqual(h.ctx.createDefaultState().timeFormat, '12h');
+  assert.strictEqual(h.getState().timeFormat, '12h');
+  assert.ok(/<script data-boot-theme="1">[\s\S]*data-theme[\s\S]*<\/script>/.test(htmlSource));
+  const sysHtml = htmlSource.match(/data-cat-panel="system"[\s\S]*?<\/section>/)[0];
+  assert.strictEqual(sysHtml.includes('sys.themeHint'), false);
+  assert.strictEqual(sysHtml.includes('Pilihan tema tersimpan hanya di perangkat ini'), false);
+  assert.ok(
+    sysHtml.indexOf('languageSelect') < sysHtml.indexOf('timeFormatSelect')
+    && sysHtml.indexOf('timeFormatSelect') < sysHtml.indexOf('themePreferenceSelect'),
+    '#timeFormatSelect harus tepat di bawah #languageSelect dan di atas #themePreferenceSelect'
+  );
+  assert.ok(/\.rt-time-tok\s*\{[^}]*white-space:\s*nowrap/i.test(htmlSource));
+  assert.ok(/\.prayer-pill-val\s*\{[^}]*white-space:\s*nowrap/i.test(htmlSource));
+
+  // 3. Siapkan skenario jadwal beragam (fixed o'clock, prayer+offset, strict, skipped, deferred) pada 12h default
+  h.engine.setState({
+    completedBlocksToday: ['primary_hifz'],
+    manualPrayerTimes: { subuh: '04:30', dzuhur: '11:50', ashar: '15:10', maghrib: '17:55', isya: '19:08' },
+    subuhOffsetMins: 15,
+    customRoutines: [
+      { id: 'fixed_oclock', title: 'Belajar Pagi', anchor: { type: 'fixed', time: '09:00' }, windowMins: 60, durationMins: 60, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+      { id: 'prayer_ashar', title: 'Murajaah Ashar', anchor: { type: 'prayer', prayer: 'ashar', offsetMins: 15 }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true },
+      { id: 'strict_wall', title: 'Kuliah Ketat', anchor: { type: 'fixed', time: '18:00' }, windowMins: 60, durationMins: 60, isFlexible: false, conflictPolicy: 'strict', daysOfWeek: [1], enabled: true },
+      { id: 'skip_busy', title: 'Agenda Lewati', anchor: { type: 'fixed', time: '18:15' }, windowMins: 30, durationMins: 30, isFlexible: false, conflictPolicy: 'skip_if_busy', daysOfWeek: [1], enabled: true },
+      { id: 'after_late', title: 'Agenda Malam', anchor: { type: 'fixed', time: '21:00' }, windowMins: 45, durationMins: 45, isFlexible: false, conflictPolicy: 'shift', daysOfWeek: [1], enabled: true }
+    ]
+  });
+  h.engine.render(h.now());
+
+  // 3a. Beranda & LockScreen dalam 'id' + '12h' (termasuk detik pada #topLiveClock & update 1 detik heartbeat)
+  assert.strictEqual(h.el('topLiveClock').textContent, '8:00:00 AM');
+  h.advanceMs(1000);
+  h.tick();
+  assert.strictEqual(h.el('topLiveClock').textContent, '8:00:01 AM');
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'SUBUH 4:30 AM');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'DZUHUR 11:50 AM');
+  assert.strictEqual(h.el('stateLabel').textContent, 'BERIKUTNYA · 9 AM → 10 AM');
+  assert.strictEqual(lockCalls[lockCalls.length - 1].txt, 'Sampai 10 AM · DZUHUR 11:50 AM');
+
+  // 3b. Matematika jadwal internal tetap 24h 'HH:MM', sementara string tampilan konflik & anchor menjadi 12h
+  const sched12 = h.engine.getSchedule(h.now());
+  assert.strictEqual(sched12.blocks.find((b) => b.id === 'fixed_oclock').start, '09:00');
+  assert.strictEqual(sched12.blocks.find((b) => b.id === 'fixed_oclock').end, '10:00');
+  assert.strictEqual(sched12.skippedBlocks[0].origStart, '18:15');
+  assert.ok(sched12.conflicts.some((c) => c.includes('9 PM–9:45 PM') && c.includes('9:15 PM')));
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'fixed', time: '09:00' }, sched12.prayerTimes), 'TETAP 9 AM');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'prayer', prayer: 'ashar', offsetMins: 15 }, sched12.prayerTimes), 'ASHAR +15 MENIT (3:25 PM)');
+
+  // 3c. Tab Jadwal dalam 'id' + '12h'
+  const rowFor = (id) => h.el('unifiedTimelineList').children.find((r) => r.dataset && r.dataset.blockId === id);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('vizDayLabel').textContent, 'SENIN (HARI INI) · 12 AM–11:59 PM');
+  assert.deepStrictEqual(h.document.querySelectorAll('.day-block-axis span').map((s) => s.textContent), ['12 AM', '6 AM', '12 PM', '6 PM', '12 AM']);
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA 9:15 PM'));
+  assert.strictEqual(rowFor('fixed_oclock').querySelector('.rt-pill-val').textContent, '9 AM–10 AM');
+  assert.strictEqual(rowFor('prayer_ashar').querySelector('.rt-pill-val').textContent, '3:25 PM–3:55 PM');
+  assert.strictEqual(rowFor('strict_wall').querySelector('.rt-pill-val').textContent, '6 PM–7 PM');
+  assert.strictEqual(rowFor('skip_busy').querySelector('.rt-pill.is-intended .rt-pill-val').textContent, '6:15 PM–6:45 PM');
+  assert.strictEqual(rowFor('presleep_gate').querySelector('.rt-pill-val').textContent, '9:15 PM–10 PM');
+
+  // 3d. Tab Shalat & Pengaturan Lanjutan dalam '12h' (input type="time" tetap 24h, tampilan & toast 12h)
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  h.setInput('selPrayerSource', 'gps');
+  for (const dispId of ['dispSubuh', 'dispDzuhur', 'dispAshar', 'dispMaghrib', 'dispIsya']) {
+    assert.match(h.el(dispId).textContent, /(AM|PM)$/);
+  }
+  h.setInput('selPrayerSource', 'manual');
+  assert.ok(h.el('prayerTimingHint').textContent.includes('4:45 AM'));
+  h.setInput('inpSubuh', '04:00');
+  assert.strictEqual(h.el('inpSubuh').value, '04:00');
+  assert.strictEqual(h.getState().manualPrayerTimes.subuh, '04:00');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'SUBUH DIATUR KE 4 AM');
+  assert.ok(h.el('prayerTimingHint').textContent.includes('4:15 AM'));
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('advancedSettingsToggleBtn');
+  assert.strictEqual(h.el('advancedSettingsSummary').textContent, '9:15 PM–10 PM · 90m Subuh');
+  assert.strictEqual(h.el('inpAdvEvalStart').value, '21:15');
+  assert.strictEqual(h.el('inpAdvSleepStart').value, '22:00');
+
+  h.setInput('inpAdvEvalStart', '21:00');
+  assert.strictEqual(h.el('inpAdvEvalStart').value, '21:00');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'MULAI EVALUASI: 9 PM');
+  h.setInput('inpAdvSleepStart', '23:00');
+  assert.strictEqual(h.el('inpAdvSleepStart').value, '23:00');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'MULAI TIDUR: 11 PM');
+  assert.strictEqual(h.el('advancedSettingsSummary').textContent, '9 PM–11 PM · 90m Subuh');
+
+  // 4. Ubah ke 24h lewat #timeFormatSelect dalam bahasa Indonesia
+  h.pickCustomSelect('timeFormatSelect', '24h');
+  assert.strictEqual(h.getState().timeFormat, '24h');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'FORMAT WAKTU: 24 JAM');
+  assert.strictEqual(h.el('advancedSettingsSummary').textContent, '21:00–23:00 · 90m Subuh');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('vizDayLabel').textContent, 'SENIN (HARI INI) · 00:00–23:59');
+  assert.deepStrictEqual(h.document.querySelectorAll('.day-block-axis span').map((s) => s.textContent), ['00:00', '06:00', '12:00', '18:00', '00:00']);
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('JEDA 21:00'));
+  assert.strictEqual(rowFor('fixed_oclock').querySelector('.rt-pill-val').textContent, '09:00–10:00');
+  assert.strictEqual(rowFor('prayer_ashar').querySelector('.rt-pill-val').textContent, '15:25–15:55');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'fixed', time: '09:00' }, sched12.prayerTimes), 'TETAP 09:00');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'prayer', prayer: 'ashar', offsetMins: 15 }, sched12.prayerTimes), 'ASHAR +15 MENIT (15:25)');
+  assert.strictEqual(rowFor('presleep_gate').querySelector('.rt-pill-val').textContent, '21:00–23:00');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  assert.ok(h.el('prayerTimingHint').textContent.includes('04:15'));
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('topLiveClock').textContent, '08:00:01');
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'SUBUH 04:00');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'DZUHUR 11:50');
+  assert.strictEqual(h.el('stateLabel').textContent, 'BERIKUTNYA · 09:00 → 10:00');
+  assert.strictEqual(lockCalls[lockCalls.length - 1].txt, 'Sampai 10:00 · DZUHUR 11:50');
+
+  // 5. Ubah bahasa ke English ('en') & uji pergantian 24h <-> 12h di semua tampilan
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('languageSelect', 'en');
+  assert.strictEqual(h.el('timeFormatSelect').options[0].textContent, '24-hour (19:15)');
+  assert.strictEqual(h.el('timeFormatSelect').options[1].textContent, '12-hour (7:15 PM)');
+  assert.strictEqual(h.el('timeFormatSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '24-hour (19:15)');
+  assert.strictEqual(h.el('advancedSettingsSummary').textContent, '21:00–23:00 · 90m Fajr');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'prayer', prayer: 'ashar', offsetMins: 15 }, sched12.prayerTimes), 'ASR +15 MINS (15:25)');
+
+  h.pickCustomSelect('timeFormatSelect', '12h');
+  assert.strictEqual(h.getState().timeFormat, '12h');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'TIME FORMAT: 12-HOUR (AM/PM)');
+  assert.strictEqual(h.el('advancedSettingsSummary').textContent, '9 PM–11 PM · 90m Fajr');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'fixed', time: '09:00' }, sched12.prayerTimes), 'FIXED 9 AM');
+  assert.strictEqual(h.ctx.formatAnchorHuman(h.getState(), { type: 'prayer', prayer: 'ashar', offsetMins: 15 }, sched12.prayerTimes), 'ASR +15 MINS (3:25 PM)');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('vizDayLabel').textContent, 'MONDAY (TODAY) · 12 AM–11:59 PM');
+  assert.deepStrictEqual(h.document.querySelectorAll('.day-block-axis span').map((s) => s.textContent), ['12 AM', '6 AM', '12 PM', '6 PM', '12 AM']);
+  assert.ok(h.el('vizLoadBreakdown').textContent.includes('BUFFER 9 PM'));
+  assert.strictEqual(rowFor('prayer_ashar').querySelector('.rt-pill-val').textContent, '3:25 PM–3:55 PM');
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('topLiveClock').textContent, '8:00:01 AM');
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'FAJR 4 AM');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'DHUHR 11:50 AM');
+  assert.strictEqual(h.el('stateLabel').textContent, 'NEXT · 9 AM → 10 AM');
+  assert.strictEqual(lockCalls[lockCalls.length - 1].txt, 'Until 10 AM · DHUHR 11:50 AM');
+
+  // 6. Persistensi reload & Ekspor/Impor JSON round-trip + validasi skema timeFormat
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('timeFormatSelect', '24h');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'TIME FORMAT: 24-HOUR');
+  h.click('exportScheduleBtn');
+  const exported24 = h.getLastExportedText();
+  assert.strictEqual(JSON.parse(exported24).appearanceSettings.timeFormat, '24h');
+
+  const hReload = h.reload();
+  assert.strictEqual(hReload.getState().timeFormat, '24h');
+  assert.strictEqual(hReload.el('topLiveClock').textContent, '08:00:01');
+  hReload.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  assert.strictEqual(hReload.el('timeFormatSelect').value, '24h');
+
+  const hFresh = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  assert.strictEqual(hFresh.getState().timeFormat, '12h');
+  assert.strictEqual(hFresh.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { timeFormat: 'invalid' } }).ok, false);
+  const oldBackupRes = hFresh.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { themePreference: 'dark' } });
+  assert.strictEqual(oldBackupRes.ok, true);
+  assert.strictEqual(oldBackupRes.statePatch.timeFormat, '12h');
+
+  const fiFresh = hFresh.el('importScheduleFileInput');
+  fiFresh.files = [{ _text: exported24 }];
+  fiFresh.dispatchEvent({ type: 'change', target: fiFresh });
+  assert.strictEqual(hFresh.getState().timeFormat, '24h');
+  assert.strictEqual(hFresh.el('topLiveClock').textContent, '08:00:00');
+  assert.strictEqual(hFresh.el('timeFormatSelect').value, '24h');
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

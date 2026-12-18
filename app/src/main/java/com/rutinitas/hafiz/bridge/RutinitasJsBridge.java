@@ -324,36 +324,17 @@ public final class RutinitasJsBridge {
     }
 
     @JavascriptInterface
+    public void setThemePreference(String pref) {
+        String safePref = ("dark".equals(pref) || "light".equals(pref) || "system".equals(pref)) ? pref : "system";
+        this.a.getSurfacePrefs().edit().putString("theme_preference", safePref).apply();
+    }
+
+    @JavascriptInterface
     public void setSystemTheme(boolean z) {
         this.a.runOnUiThread(() -> {
             MainActivity mainActivity = this.a;
-            mainActivity.isDarkTheme = z;
-            int color = z ? -15788526 : -657421;
-            mainActivity.getWindow().setStatusBarColor(color);
-            mainActivity.getWindow().setNavigationBarColor(color);
-            FrameLayout frameLayout = mainActivity.rootContainer;
-            if (frameLayout != null) {
-                frameLayout.setBackgroundColor(color);
-            }
-            WebView webView = mainActivity.webView;
-            if (webView != null) {
-                webView.setBackgroundColor(color);
-            }
-            View decorView = mainActivity.getWindow().getDecorView();
-            int systemUiVisibility = decorView.getSystemUiVisibility();
-            int flags;
-            if (z) {
-                flags = systemUiVisibility & (-8193);
-                if (Build.VERSION.SDK_INT >= 26) {
-                    flags = systemUiVisibility & (-8209);
-                }
-            } else {
-                flags = systemUiVisibility | 8192;
-                if (Build.VERSION.SDK_INT >= 26) {
-                    flags = systemUiVisibility | 8208;
-                }
-            }
-            decorView.setSystemUiVisibility(flags);
+            mainActivity.getSurfacePrefs().edit().putBoolean("is_dark_theme", z).apply();
+            mainActivity.applyNativeTheme(z);
         });
     }
 
