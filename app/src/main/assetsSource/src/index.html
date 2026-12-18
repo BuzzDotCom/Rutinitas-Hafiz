@@ -93,16 +93,16 @@
       </h1>
     </div>
 
-    <!-- Kedua Pengatur Waktu dalam Kotak Terpisah (Kiri: Timer Utama; Kanan: Rentang 90 Menit Subuh) -->
+    <!-- Pengatur Waktu Terpadu & Tombol Reset di Kanan -->
     <div id="timersGrid" class="timers-grid is-single">
       <div class="timer-wrap timer-card-main">
         <div id="timerModeLabel" class="timer-label hidden">MULAI DALAM</div>
-        <div id="liveTimer" class="live-timer">30:00</div>
+        <div id="liveTimer" class="live-timer">01:30:00</div>
       </div>
-      <div id="windowSubtimerBox" class="timer-wrap window-subtimer hidden">
-        <div id="windowSubtimerKicker" class="window-subtimer-kicker">RENTANG 90 MENIT</div>
-        <div id="windowSubtimerVal" class="window-subtimer-val">01:30:00</div>
-      </div>
+      <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden" aria-label="Atur ulang timer" data-i18n-aria="home.resetTimerAria">
+        <svg class="reset-timer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span data-i18n="home.resetTimer">RESET</span>
+      </button>
     </div>
 
     <!-- Block Utama (Posisi Konsisten & Tidak Di-scroll) -->
@@ -177,35 +177,33 @@
   <!-- KONTROL ZONA IBU JARI BAWAH -->
   <footer class="shell-footer">
 
-    <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden" data-i18n="home.resetTimer">ATUR ULANG TIMER</button>
-
     <!-- Navigasi rentang saat mode pratinjau (tanpa tombol Selesai) -->
     <div id="previewSpanNavRow" class="span-nav-row hidden">
       <button id="previewSpanPrevBtn" type="button" class="btn-span-nav is-prev" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
       <button id="previewSpanNextBtn" type="button" class="btn-span-nav is-next" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
-    <!-- Baris aksi utama: mendukung navigasi < / > saat Audit Pekanan Minggu (Langkah 3) memiliki >1 rentang -->
+    <!-- Baris aksi utama: mendukung navigasi 2-kolom rata kanan & langkah kembali -->
     <div id="primaryActionRow" class="span-nav-row">
       <button id="primaryInlinePrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
       <button id="primaryActionBtn" type="button" class="btn-primary">
-        MULAI LANGKAH 1
+        MULAI MANZIL &gt;
       </button>
       <button id="primaryInlineNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
-    <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil, Langkah 2 Sabqi & Manzil Maghrib saat timer berjalan) -->
+    <!-- Pilihan Kelancaran Fajar (ULANGI di atas baris utama, langkah 1 Manzil / langkah 2 Sabqi / Manzil Maghrib) -->
     <div id="dawnStepChoiceGroup" class="gate-group hidden">
-      <div id="dawnChoicePrimaryRow" class="span-nav-row">
-        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
-        <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
-          MANZIL SELESAI
-        </button>
-        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
-      </div>
       <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
         ULANGI MANZIL BESOK
       </button>
+      <div id="dawnChoicePrimaryRow" class="span-nav-row">
+        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
+        <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
+          SELESAI MANZIL &gt;
+        </button>
+        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
+      </div>
     </div>
 
     <!-- Evaluasi Sebelum Tidur 21:15 (Khusus Evaluasi Sabaq) -->

@@ -51,9 +51,6 @@ export const dom = {
   timerModeLabel: document.getElementById('timerModeLabel'),
   resetTimerBtn: document.getElementById('resetTimerBtn'),
   liveTimer: document.getElementById('liveTimer'),
-  windowSubtimerBox: document.getElementById('windowSubtimerBox'),
-  windowSubtimerKicker: document.getElementById('windowSubtimerKicker'),
-  windowSubtimerVal: document.getElementById('windowSubtimerVal'),
 
   previewSpanNavRow: document.getElementById('previewSpanNavRow'),
   previewSpanPrevBtn: document.getElementById('previewSpanPrevBtn'),

@@ -16,7 +16,8 @@ const ID_MESSAGES = {
   'home.logHead': 'LOG',
   'home.checkScheduleAria': 'Buka tab Jadwal untuk memeriksa peringatan jadwal',
   'home.checkSchedule': 'CEK JADWAL →',
-  'home.resetTimer': 'ATUR ULANG TIMER',
+  'home.resetTimer': 'RESET',
+  'home.resetTimerAria': 'Atur ulang timer',
   'home.prevSpanAria': 'Rentang sebelumnya',
   'home.nextSpanAria': 'Rentang berikutnya',
 

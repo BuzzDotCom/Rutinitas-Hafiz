@@ -598,9 +598,8 @@
       line-height: 1.6;
     }
 
-    /* [UI-DUAL-TIMER-CARDS] Lebar kotak timer menyesuaikan konten (mm:ss ringkas, hh:mm:ss melebar) dan rata kanan
-       (timer normal menempel kanan saat tunggal, atau tepat di kiri kotak Rentang 90 Menit saat ganda; isi kotak tetap rata kiri).
-       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel tidak menggeser Block. */
+    /* [UI-TIMER-RESET-ROW] Kotak timer terpadu + tombol RESET ringkas di sisi kanan.
+       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel atau #resetTimerBtn tidak menggeser Block. */
     .timers-grid {
       width: 100%;
       direction: ltr;
@@ -656,20 +655,36 @@
     }
 
     .btn-reset-timer {
-      width: 100%;
-      min-height: 36px;
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      padding: 0.35rem 0.75rem;
+      flex: 0 0 auto;
+      min-width: 4.2rem;
+      height: 4.5rem;
+      padding: 0.45rem 0.72rem;
       border-radius: var(--radius-md);
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
+      box-shadow: var(--shadow-xs);
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      line-height: 1.1;
+      color: var(--text-secondary);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      gap: 0.24rem;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .reset-timer-icon {
+      width: 1.05rem;
+      height: 1.05rem;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
       flex-shrink: 0;
     }
 
@@ -677,12 +692,13 @@
       .btn-reset-timer:hover {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
     .btn-reset-timer:active {
       background-color: var(--bg-press);
+      transform: scale(0.98);
     }
 
     .live-timer {
@@ -701,44 +717,6 @@
       animation: subtlePulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
 
-    .window-subtimer {
-      text-align: left;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .window-subtimer.is-overrun {
-      border-color: var(--accent-border);
-      background-color: var(--accent-soft);
-    }
-
-    .window-subtimer.is-overrun .window-subtimer-kicker {
-      color: var(--accent-text);
-      font-weight: 700;
-    }
-
-    .window-subtimer-kicker {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.6rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .window-subtimer-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(1.1rem, 3.6vw, 1.25rem);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-      line-height: 1.15;
-      white-space: nowrap;
-    }
-
     /* Kontrol Tombol Bawah (Zona Ibu Jari, dinamis ke atas) */
     .shell-footer {
       width: 100%;
@@ -753,17 +731,21 @@
 
     .btn-primary {
       width: 100%;
+      height: 50px;
       min-height: 50px;
-      padding: 0.7rem 1.25rem;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
       border: 1px solid transparent;
       background-color: var(--accent);
       color: var(--accent-ink);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
       letter-spacing: -0.005em;
-      line-height: 1.35;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -813,15 +795,21 @@
 
     .btn-gate-pass {
       width: 100%;
-      min-height: 48px;
-      padding: 0.6rem 1rem;
+      height: 50px;
+      min-height: 50px;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
+      border: 1px solid transparent;
       background-color: var(--accent);
       color: var(--accent-ink);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.84rem;
-      line-height: 1.35;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
+      letter-spacing: -0.005em;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -854,18 +842,25 @@
 
     .btn-span-nav.is-step-label {
       font-family: var(--font-mono);
-      font-size: 0.84rem;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
       font-weight: 600;
-      line-height: 1.25;
+      letter-spacing: -0.005em;
+      line-height: 1.2;
       text-align: center;
-      padding: 0.55rem 0.75rem;
+      padding: 0 0.55rem;
+    }
+
+    .btn-span-nav.is-spacer {
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     .btn-span-nav {
       flex: 1 1 0;
       min-width: 0;
-      min-height: 48px;
-      padding: 0.55rem 0.9rem;
+      height: 50px;
+      min-height: 50px;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
@@ -874,6 +869,9 @@
       font-size: 1.05rem;
       font-weight: 700;
       line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -905,16 +903,20 @@
 
     .btn-gate-freeze {
       width: 100%;
+      height: 44px;
       min-height: 44px;
-      padding: 0.55rem 1rem;
+      padding: 0 0.75rem;
       border-radius: var(--radius-md);
       background-color: var(--bg-surface);
       color: var(--text-primary);
       border: 1px solid var(--border-mid);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.8rem;
-      line-height: 1.35;
+      font-size: clamp(0.72rem, 3.2vw, 0.8rem);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -955,13 +957,16 @@
 
     .btn-undo {
       margin-top: 0;
+      height: 2.15rem;
       min-height: 2.15rem;
-      padding: 0.3rem 0.9rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      max-width: 100%;
+      padding: 0 0.9rem;
+      display: block;
       text-align: center;
-      line-height: 1.35;
+      line-height: 2.15rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-family: var(--font-mono);
       font-size: 0.74rem;
       font-weight: 500;
@@ -971,7 +976,7 @@
     }
 
     .btn-undo.hidden {
-      display: inline-flex !important;
+      display: block !important;
       visibility: hidden;
       opacity: 0;
       pointer-events: none;

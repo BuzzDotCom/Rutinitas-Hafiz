@@ -909,6 +909,7 @@ export const TIMER_RECORD_SCHEMA = {
   fields: {
     startedAtMs: { type: 'float', min: 0 },
     durSecs: { type: 'float', min: 1 },
+    startRemainingSecs: { type: 'nullable', default: null, inner: { type: 'int', min: 0, max: 28800 } },
     alarmFired: { type: 'boolean', default: false }
   }
 };
@@ -1067,6 +1068,16 @@ export const STATE_FIELDS = {
     customNormalize: (raw) => (Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [])
   },
   primarySubStep: { type: 'int', min: 0, max: 2, default: 0 },
+  hifzCarriedRemainingSecs: {
+    type: 'nullable',
+    default: null,
+    inner: { type: 'int', min: 0, max: 28800 },
+    customNormalize: (raw) => {
+      if (raw === null || raw === undefined) return null;
+      if (!hasFiniteNumber(raw)) return null;
+      return Math.max(0, Math.min(28800, Math.round(Number(raw))));
+    }
+  },
   gateResultToday: {
     type: 'enum',
     values: [null, 'passed', 'failed', 'sabaq_frozen', 'unlogged_prev', 'failed_prev'],
@@ -1205,6 +1216,7 @@ const ORDERED_STATE_KEYS = [
   'completedDate',
   'completedBlocksToday',
   'primarySubStep',
+  'hifzCarriedRemainingSecs',
   'gateResultToday',
   'gateAdvancedDate',
   'blockTimers',
@@ -1270,6 +1282,11 @@ export const STATE_SCHEMA = {
       }
     } else if (next.hifzWindowAuto === false && next.hifzWindowMins < DEFAULT_HIFZ_WINDOW_MINS) {
       next.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+    }
+
+    if (!next.hifzEnabled || next.primarySubStep === 0
+        || (Array.isArray(next.completedBlocksToday) && next.completedBlocksToday.includes('primary_hifz'))) {
+      next.hifzCarriedRemainingSecs = null;
     }
 
     const activeStepTimer = next.blockTimers[`primary_hifz_step_${next.primarySubStep}`];

@@ -40,7 +40,7 @@ import {
   getPrimaryHifzWindowMins,
   getReadingDurationMins
 } from '../domain/manzil-engine.js';
-import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
+import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
 
 export function pushUndo(undoStack, action) {
@@ -116,6 +116,18 @@ function reduceDawnStepPass(state, now) {
   if (prevSubStep >= 2) return state;
   const stepKey = `primary_hifz_step_${prevSubStep}`;
   const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
+  const prevCarriedRemainingSecs = (state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== undefined)
+    ? state.hifzCarriedRemainingSecs
+    : null;
+  const milestoneInfo = getPrimaryHifzMilestoneInfo(state, now, schedule.hifz, prevSubStep);
+  const startRem = prevStepTimer && Number.isFinite(Number(prevStepTimer.startRemainingSecs))
+    ? Number(prevStepTimer.startRemainingSecs)
+    : milestoneInfo.startRemainingSecs;
+  const elapsedSecs = prevStepTimer && Number.isFinite(Number(prevStepTimer.startedAtMs))
+    ? Math.max(0, Math.floor((now.getTime() - Number(prevStepTimer.startedAtMs)) / 1000))
+    : 0;
+  const nextCarriedRemainingSecs = Math.max(0, startRem - elapsedSecs);
+  const pausedAtMs = now.getTime();
   delete nextTimers[stepKey];
 
   if (prevSubStep === 0) {
@@ -127,12 +139,15 @@ function reduceDawnStepPass(state, now) {
       manzilDawnPassedToday: true,
       manzilFailedToday: false,
       primarySubStep: 1,
+      hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
       undoStack: pushUndo(state.undoStack, {
         type: 'substep',
         label: 'MANZIL SELESAI',
         prevSubStep,
         prevManzilFailed,
         prevManzilDawnPassed,
+        prevCarriedRemainingSecs,
+        pausedAtMs,
         timerKey: stepKey,
         timerRec: prevStepTimer
       })
@@ -148,12 +163,15 @@ function reduceDawnStepPass(state, now) {
       sabqiDawnPassedToday: true,
       sabqiFailedToday: false,
       primarySubStep: 2,
+      hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
       undoStack: pushUndo(state.undoStack, {
         type: 'substep',
         label: 'SABQI SELESAI',
         prevSubStep,
         prevSabqiFailed,
         prevSabqiDawnPassed,
+        prevCarriedRemainingSecs,
+        pausedAtMs,
         timerKey: stepKey,
         timerRec: prevStepTimer
       })
@@ -169,12 +187,14 @@ function reduceDawnStepPass(state, now) {
     completedBlocksToday: nextCompleted,
     sabqiDawnPassedToday: true,
     sabqiFailedToday: false,
+    hifzCarriedRemainingSecs: null,
     undoStack: pushUndo(state.undoStack, {
       type: 'substep_complete',
       label: 'SABQI SELESAI',
       prevSubStep,
       prevSabqiFailed,
       prevSabqiDawnPassed,
+      prevCarriedRemainingSecs,
       blockId: 'primary_hifz',
       timerKey: stepKey,
       timerRec: prevStepTimer,
@@ -241,6 +261,18 @@ function reduceDawnStepRepeat(state, now) {
   const stepKey = `primary_hifz_step_${prevSubStep}`;
   const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
   const prevStep2Timer = nextTimers.primary_hifz_step_2 ? { ...nextTimers.primary_hifz_step_2 } : null;
+  const prevCarriedRemainingSecs = (state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== undefined)
+    ? state.hifzCarriedRemainingSecs
+    : null;
+  const milestoneInfo = getPrimaryHifzMilestoneInfo(state, now, schedule.hifz, prevSubStep);
+  const startRem = prevStepTimer && Number.isFinite(Number(prevStepTimer.startRemainingSecs))
+    ? Number(prevStepTimer.startRemainingSecs)
+    : milestoneInfo.startRemainingSecs;
+  const elapsedSecs = prevStepTimer && Number.isFinite(Number(prevStepTimer.startedAtMs))
+    ? Math.max(0, Math.floor((now.getTime() - Number(prevStepTimer.startedAtMs)) / 1000))
+    : 0;
+  const nextCarriedRemainingSecs = Math.max(0, startRem - elapsedSecs);
+  const pausedAtMs = now.getTime();
 
   delete nextTimers[stepKey];
   delete nextTimers.primary_hifz_step_2;
@@ -254,6 +286,7 @@ function reduceDawnStepRepeat(state, now) {
       sabaqFrozen: true,
       sabaqFrozenForNextDay: nextFrozenForNextDay,
       primarySubStep: 1,
+      hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
       undoStack: pushUndo(state.undoStack, {
         type: 'manzil_freeze',
         label: 'ULANGI MANZIL BESOK',
@@ -265,6 +298,8 @@ function reduceDawnStepRepeat(state, now) {
         prevSabqiFailed,
         prevManzilDawnPassed,
         prevSubStep,
+        prevCarriedRemainingSecs,
+        pausedAtMs,
         timerKey: stepKey,
         timerRec: prevStepTimer,
         prevStep2Timer
@@ -283,6 +318,7 @@ function reduceDawnStepRepeat(state, now) {
     sabqiFailedToday: true,
     sabaqFrozen: true,
     sabaqFrozenForNextDay: nextFrozenForNextDay,
+    hifzCarriedRemainingSecs: null,
     undoStack: pushUndo(state.undoStack, {
       type: 'sabqi_repeat_complete',
       label: 'ULANGI SABQI BESOK',
@@ -294,6 +330,7 @@ function reduceDawnStepRepeat(state, now) {
       prevSabqiFailed,
       prevSabqiDawnPassed,
       prevSubStep,
+      prevCarriedRemainingSecs,
       blockId: 'primary_hifz',
       timerKey: stepKey,
       timerRec: prevStepTimer,
@@ -301,6 +338,121 @@ function reduceDawnStepRepeat(state, now) {
       windowRec: prevWinTimer
     })
   };
+}
+
+function reduceStepBack(state, now = new Date()) {
+  if (!state || !state.hifzEnabled) return state;
+  const curStep = Number(state.primarySubStep) || 0;
+  if (curStep < 1) return state;
+  const schedule = buildDailySchedule(state, now);
+  const selection = getCurrentOrNextBlock(state, now, schedule);
+  if (!selection || selection.status !== 'ACTIVE' || !selection.block || !selection.block.isPrimaryHifz) {
+    return state;
+  }
+
+  const targetSubStep = curStep - 1;
+  const curStepKey = `primary_hifz_step_${curStep}`;
+  const targetStepKey = `primary_hifz_step_${targetSubStep}`;
+  const nextTimers = { ...(state.blockTimers || {}) };
+  delete nextTimers[curStepKey];
+  if (targetSubStep === 0) delete nextTimers.primary_hifz_step_2;
+
+  const stack = Array.isArray(state.undoStack) ? state.undoStack : [];
+  let matchIdx = -1;
+  for (let i = stack.length - 1; i >= 0; i -= 1) {
+    const item = stack[i];
+    if (item && (item.type === 'substep' || item.type === 'manzil_freeze') && item.prevSubStep === targetSubStep) {
+      matchIdx = i;
+      break;
+    }
+  }
+
+  const isSupersededStepEntry = (item) => {
+    if (!item || typeof item !== 'object') return false;
+    if ((item.type === 'start_timer' || item.type === 'reset_timer') && typeof item.timerKey === 'string'
+        && item.timerKey.startsWith('primary_hifz_step_')) {
+      const kIdx = Number(item.timerKey.slice('primary_hifz_step_'.length));
+      if (Number.isInteger(kIdx) && kIdx >= curStep) return true;
+    }
+    if ((item.type === 'substep' || item.type === 'manzil_freeze' || item.type === 'sabqi_freeze')
+        && Number(item.prevSubStep) >= curStep) {
+      return true;
+    }
+    return false;
+  };
+
+  const next = {
+    ...state,
+    primarySubStep: targetSubStep,
+    blockTimers: nextTimers
+  };
+
+  if (matchIdx >= 0) {
+    const act = stack[matchIdx];
+    if (targetSubStep === 0) {
+      next.manzilDawnPassedToday = act.prevManzilDawnPassed !== undefined ? act.prevManzilDawnPassed : false;
+      next.manzilFailedToday = act.prevManzilFailed !== undefined ? act.prevManzilFailed : false;
+      if (act.type === 'manzil_freeze') {
+        next.sabaqFrozen = act.prevFrozen !== undefined ? act.prevFrozen : false;
+        next.sabaqFrozenForNextDay = act.prevFrozenForNextDay !== undefined ? act.prevFrozenForNextDay : false;
+        next.sabaqFrozenExternal = act.prevFrozenExternal !== undefined ? act.prevFrozenExternal : false;
+        next.sabaqManualFrozen = act.prevManualFrozen !== undefined ? act.prevManualFrozen : false;
+        next.sabqiFailedToday = act.prevSabqiFailed !== undefined ? act.prevSabqiFailed : false;
+      }
+      next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs !== undefined ? act.prevCarriedRemainingSecs : null;
+    } else {
+      next.sabqiDawnPassedToday = act.prevSabqiDawnPassed !== undefined ? act.prevSabqiDawnPassed : false;
+      next.sabqiFailedToday = act.prevSabqiFailed !== undefined ? act.prevSabqiFailed : false;
+      if (act.prevCarriedRemainingSecs !== undefined) {
+        next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
+      }
+    }
+
+    if (act.timerRec && act.timerKey) {
+      const nowMs = now.getTime();
+      const pausedAtMs = Number.isFinite(Number(act.pausedAtMs)) ? Number(act.pausedAtMs) : nowMs;
+      const elapsedAtPauseMs = Math.max(0, pausedAtMs - Number(act.timerRec.startedAtMs));
+      const restoredStartedAtMs = nowMs - elapsedAtPauseMs;
+      const updatedInfo = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, null, targetSubStep);
+      const startRem = Number.isFinite(Number(act.timerRec.startRemainingSecs))
+        ? Number(act.timerRec.startRemainingSecs)
+        : updatedInfo.startRemainingSecs;
+      const durSecs = Math.max(60, startRem - updatedInfo.checkpointSecs);
+      const durMs = durSecs * 1000;
+      const wasExpired = (Boolean(act.timerRec.alarmFired) && durSecs === act.timerRec.durSecs)
+        || (durMs > 0 && elapsedAtPauseMs >= durMs);
+      nextTimers[act.timerKey] = {
+        ...act.timerRec,
+        startedAtMs: restoredStartedAtMs,
+        durSecs,
+        startRemainingSecs: startRem,
+        alarmFired: wasExpired
+      };
+    }
+
+    next.undoStack = stack.filter((_, idx) => idx !== matchIdx && (idx < matchIdx || !isSupersededStepEntry(stack[idx])));
+    return next;
+  }
+
+  delete nextTimers[targetStepKey];
+  if (targetSubStep === 0) {
+    next.manzilDawnPassedToday = false;
+    next.manzilFailedToday = false;
+    next.hifzCarriedRemainingSecs = null;
+    if (!next.sabqiFailedToday) {
+      next.sabaqFrozen = Boolean(next.sabaqManualFrozen || next.sabaqFrozenExternal);
+      if (!next.sabaqFrozen) next.sabaqFrozenForNextDay = false;
+    }
+  } else {
+    next.sabqiDawnPassedToday = false;
+    next.sabqiFailedToday = false;
+    if (!next.manzilFailedToday) {
+      next.sabaqFrozen = Boolean(next.sabaqManualFrozen || next.sabaqFrozenExternal);
+      if (!next.sabaqFrozen) next.sabaqFrozenForNextDay = false;
+    }
+  }
+  next.undoStack = stack.filter((item) => !isSupersededStepEntry(item));
+  return next;
 }
 
 function reduceGateDecision(state, action) {
@@ -472,9 +624,16 @@ function syncRunningPrimaryTimers(nextState, now) {
       const prevRec = nextTimers[key];
       const stepObj = updatedHifz.steps && updatedHifz.steps[idx];
       if (prevRec && Number.isFinite(Number(prevRec.startedAtMs)) && stepObj) {
-        const newStepSecs = Math.max(1, Number(stepObj.durationMins) || 30) * 60;
-        if (prevRec.durSecs !== newStepSecs) {
-          const rec = { ...prevRec, durSecs: newStepSecs };
+        const info = getPrimaryHifzMilestoneInfo({ ...nextState, blockTimers: {} }, now, updatedHifz, idx);
+        let startRem = Number.isFinite(Number(prevRec.startRemainingSecs))
+          ? Number(prevRec.startRemainingSecs)
+          : info.defaultStartRemainingSecs;
+        if (idx === 0 && (nextState.hifzCarriedRemainingSecs === null || nextState.hifzCarriedRemainingSecs === undefined)) {
+          startRem = info.totalSecs;
+        }
+        const newStepSecs = Math.max(60, startRem - info.checkpointSecs);
+        if (prevRec.durSecs !== newStepSecs || prevRec.startRemainingSecs !== startRem) {
+          const rec = { ...prevRec, durSecs: newStepSecs, startRemainingSecs: startRem };
           if (elapsedOf(rec) < newStepSecs) rec.alarmFired = false;
           nextTimers[key] = rec;
           changed = true;
@@ -517,6 +676,9 @@ function reduceToggleFreeze(state, action) {
 
   let nextTimers = { ...(state.blockTimers || {}) };
   let prevStep2Timer = null;
+  const prevCarriedRemainingSecs = (state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== undefined)
+    ? state.hifzCarriedRemainingSecs
+    : null;
   const hadStep0Timer = Boolean(nextTimers.primary_hifz_step_0);
   const prevStep0Timer = hadStep0Timer ? { ...nextTimers.primary_hifz_step_0 } : null;
   const hadStep1Timer = Boolean(nextTimers.primary_hifz_step_1);
@@ -544,16 +706,22 @@ function reduceToggleFreeze(state, action) {
   if ((hadStep0Timer && nextTimers.primary_hifz_step_0) || (hadStep1Timer && nextTimers.primary_hifz_step_1)) {
     const updatedHifz = getHifzPrescription(next, now);
     if (nextTimers.primary_hifz_step_0) {
-      const newStep0Secs = (updatedHifz.steps[0]?.durationMins || 30) * 60;
-      const rec0 = { ...nextTimers.primary_hifz_step_0, durSecs: newStep0Secs };
+      const info0 = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, updatedHifz, 0);
+      const recPrev0 = nextTimers.primary_hifz_step_0;
+      const startRem0 = Number.isFinite(Number(recPrev0.startRemainingSecs)) ? Number(recPrev0.startRemainingSecs) : info0.startRemainingSecs;
+      const newStep0Secs = Math.max(60, startRem0 - info0.checkpointSecs);
+      const rec0 = { ...recPrev0, durSecs: newStep0Secs, startRemainingSecs: startRem0 };
       if (Math.floor((now.getTime() - rec0.startedAtMs) / 1000) < newStep0Secs) {
         rec0.alarmFired = false;
       }
       nextTimers.primary_hifz_step_0 = rec0;
     }
     if (nextTimers.primary_hifz_step_1) {
-      const newStep1Secs = (updatedHifz.steps[1]?.durationMins || 30) * 60;
-      const rec1 = { ...nextTimers.primary_hifz_step_1, durSecs: newStep1Secs };
+      const info1 = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, updatedHifz, 1);
+      const recPrev1 = nextTimers.primary_hifz_step_1;
+      const startRem1 = Number.isFinite(Number(recPrev1.startRemainingSecs)) ? Number(recPrev1.startRemainingSecs) : info1.startRemainingSecs;
+      const newStep1Secs = Math.max(60, startRem1 - info1.checkpointSecs);
+      const rec1 = { ...recPrev1, durSecs: newStep1Secs, startRemainingSecs: startRem1 };
       if (Math.floor((now.getTime() - rec1.startedAtMs) / 1000) < newStep1Secs) {
         rec1.alarmFired = false;
       }
@@ -572,6 +740,7 @@ function reduceToggleFreeze(state, action) {
     prevManzilFailed,
     prevSabqiFailed,
     prevSubStep,
+    prevCarriedRemainingSecs,
     hadStep0Timer,
     prevStep0Timer,
     hadStep1Timer,
@@ -807,12 +976,14 @@ function reduceUndo(state) {
   } else if (act.type === 'reset_timer') {
     if (act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
     if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
+    if (act.prevCarriedRemainingSecs !== undefined) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
   } else if (act.type === 'substep') {
     next.primarySubStep = act.prevSubStep;
     if (act.prevManzilFailed !== undefined) next.manzilFailedToday = act.prevManzilFailed;
     if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
     if (act.prevManzilDawnPassed !== undefined) next.manzilDawnPassedToday = act.prevManzilDawnPassed;
     if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    if (act.prevCarriedRemainingSecs !== undefined) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
     if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
     const hasStartTimerInStack = nextUndo.some((item) => item.type === 'start_timer' && item.startedWindow);
     if (act.prevSubStep === 0 && !hasStartTimerInStack) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
@@ -820,6 +991,7 @@ function reduceUndo(state) {
     next.primarySubStep = act.prevSubStep;
     if (act.prevSabqiFailed !== undefined) next.sabqiFailedToday = act.prevSabqiFailed;
     if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+    if (act.prevCarriedRemainingSecs !== undefined) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
     next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
     if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
     if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
@@ -827,6 +999,7 @@ function reduceUndo(state) {
     next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
     if (act.timerRec) nextTimers[act.blockId] = { ...act.timerRec };
     if (act.hadPrevReadingCursor) next.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
+    if (act.prevCarriedRemainingSecs !== undefined) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
     if (act.prevManzilMaghribPassed !== undefined) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
   } else if (act.type === 'gate') {
     if (act.prevPhase !== undefined) next.hifzPhase = act.prevPhase;
@@ -860,6 +1033,7 @@ function reduceUndo(state) {
     if (act.prevManzilMaghribPassed !== undefined) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
     if (act.prevSabqiDawnPassed !== undefined) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
     if (act.prevSubStep !== undefined) next.primarySubStep = act.prevSubStep;
+    if (act.prevCarriedRemainingSecs !== undefined) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
     if (act.timerKey && act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
     if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
     if (act.prevStep0Timer) nextTimers.primary_hifz_step_0 = { ...act.prevStep0Timer };
@@ -903,6 +1077,7 @@ function reduceResetToday(state) {
   next.completedBlocksToday = [];
   next.blockTimers = {};
   next.primarySubStep = 0;
+  next.hifzCarriedRemainingSecs = null;
   next.gateResultToday = null;
   next.gateAdvancedDate = null;
   next.manzilFailedToday = false;
@@ -957,6 +1132,7 @@ function reduceImportState(state, action) {
   next.completedBlocksToday = [];
   next.blockTimers = {};
   next.primarySubStep = 0;
+  next.hifzCarriedRemainingSecs = null;
   next.gateResultToday = null;
   next.gateAdvancedDate = null;
   next.sabaqFrozenForNextDay = false;
@@ -976,7 +1152,15 @@ export function reduce(state, action) {
 
   switch (action.type) {
     case 'BOOT_ROLLOVER': {
-      return rolloverIfNewDay(baseState, action.now || new Date());
+      const rolled = rolloverIfNewDay(baseState, action.now || new Date());
+      if (rolled.hifzCarriedRemainingSecs != null && (
+        rolled.completedDate !== baseState.completedDate
+        || !rolled.hifzEnabled
+        || (rolled.primarySubStep === 0 && !(rolled.blockTimers && rolled.blockTimers.primary_hifz_step_0))
+      )) {
+        return { ...rolled, hifzCarriedRemainingSecs: null };
+      }
+      return rolled;
     }
 
     case 'START_TIMER': {
@@ -989,11 +1173,20 @@ export function reduce(state, action) {
       }
       if ((!block.isPrimaryHifz && !block.startGated) || selection.timerRunning) return baseState;
       const tKey = getBlockTimerKey(baseState, block);
-      const durSecs = getBlockDurationSecs(baseState, block, schedule.hifz);
       const startedAtMs = Number.isFinite(Number(action.startedAtMs)) ? Number(action.startedAtMs) : now.getTime();
+      let durSecs;
+      let timerEntry;
+      if (block.isPrimaryHifz) {
+        const info = getPrimaryHifzMilestoneInfo(baseState, now, schedule.hifz);
+        durSecs = info.durSecs;
+        timerEntry = { startedAtMs, durSecs, startRemainingSecs: info.startRemainingSecs };
+      } else {
+        durSecs = getBlockDurationSecs(baseState, block, schedule.hifz);
+        timerEntry = { startedAtMs, durSecs };
+      }
       const nextTimers = {
         ...(baseState.blockTimers || {}),
-        [tKey]: { startedAtMs, durSecs }
+        [tKey]: timerEntry
       };
       let startedWindow = false;
       if (block.isPrimaryHifz && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
@@ -1024,15 +1217,23 @@ export function reduce(state, action) {
       const nextTimers = { ...(baseState.blockTimers || {}) };
       if (wasOnlyStep) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
       delete nextTimers[tKey];
+      const prevCarriedRemainingSecs = (baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== undefined)
+        ? baseState.hifzCarriedRemainingSecs
+        : null;
+      const nextCarried = (block.isPrimaryHifz && baseState.primarySubStep === 0)
+        ? null
+        : baseState.hifzCarriedRemainingSecs;
       return {
         ...baseState,
         blockTimers: nextTimers,
+        hifzCarriedRemainingSecs: nextCarried,
         undoStack: pushUndo(baseState.undoStack, {
           type: 'reset_timer',
           label: 'ATUR ULANG',
           timerKey: tKey,
           timerRec: { ...prevRec },
-          windowRec: wasOnlyStep ? prevWindowRec : null
+          windowRec: wasOnlyStep ? prevWindowRec : null,
+          prevCarriedRemainingSecs
         })
       };
     }
@@ -1058,6 +1259,9 @@ export function reduce(state, action) {
         const prevWinTimer = (baseState.blockTimers && baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY])
           ? { ...baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] }
           : null;
+        const prevCarriedRemainingSecs = (baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== undefined)
+          ? baseState.hifzCarriedRemainingSecs
+          : null;
         const nextTimers = clearPrimaryHifzTimersFrom(baseState.blockTimers);
         delete nextTimers[stepKey];
         const completedBase = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
@@ -1066,10 +1270,12 @@ export function reduce(state, action) {
           ...baseState,
           blockTimers: nextTimers,
           completedBlocksToday: nextCompleted,
+          hifzCarriedRemainingSecs: null,
           undoStack: pushUndo(baseState.undoStack, {
             type: 'substep_complete',
             label: 'HAFALAN SELESAI',
             prevSubStep,
+            prevCarriedRemainingSecs,
             blockId: 'primary_hifz',
             timerKey: stepKey,
             timerRec: prevStepTimer,
@@ -1083,6 +1289,9 @@ export function reduce(state, action) {
       delete nextTimers[block.id];
       const completedBase = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
       const nextCompleted = completedBase.includes(block.id) ? completedBase : [...completedBase, block.id];
+      const prevCarriedRemainingSecs = (baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== undefined)
+        ? baseState.hifzCarriedRemainingSecs
+        : null;
       let hadPrevReadingCursor = false;
       let prevReadingCursorSnap = null;
       let nextReadingCursor = baseState.readingCursor;
@@ -1099,11 +1308,13 @@ export function reduce(state, action) {
         blockTimers: nextTimers,
         completedBlocksToday: nextCompleted,
         readingCursor: nextReadingCursor,
+        hifzCarriedRemainingSecs: block.id === 'primary_hifz' ? null : baseState.hifzCarriedRemainingSecs,
         undoStack: pushUndo(baseState.undoStack, {
           type: 'block',
           label: (block.id === 'primary_hifz' && !baseState.hifzEnabled) ? 'BACAAN SELESAI' : 'SELESAI',
           blockId: block.id,
           timerRec: prevTimer,
+          prevCarriedRemainingSecs,
           hadPrevReadingCursor,
           prevReadingCursor: prevReadingCursorSnap
         })
@@ -1115,6 +1326,9 @@ export function reduce(state, action) {
 
     case 'DAWN_STEP_REPEAT':
       return reduceDawnStepRepeat(baseState, action.now || new Date());
+
+    case 'STEP_BACK':
+      return reduceStepBack(baseState, action.now || new Date());
 
     case 'GATE_DECISION':
       return reduceGateDecision(baseState, action);
@@ -1301,6 +1515,7 @@ export function reduce(state, action) {
         ...baseState,
         hifzEnabled: nextEnabled,
         primarySubStep: 0,
+        hifzCarriedRemainingSecs: null,
         undoStack: [],
         blockTimers: nextTimers,
         completedBlocksToday: nextCompleted
@@ -1340,7 +1555,15 @@ export function reduce(state, action) {
     case 'RESTORE_IDB_STATE': {
       const hydrated = action.hydratedState ? { ...action.hydratedState } : getDefaultState();
       if (Number(hydrated.updatedAt) > 0) hydrated.languageSelected = true;
-      return rolloverIfNewDay(hydrated, action.now || new Date());
+      const rolled = rolloverIfNewDay(hydrated, action.now || new Date());
+      if (rolled.hifzCarriedRemainingSecs != null && (
+        rolled.completedDate !== hydrated.completedDate
+        || !rolled.hifzEnabled
+        || (rolled.primarySubStep === 0 && !(rolled.blockTimers && rolled.blockTimers.primary_hifz_step_0))
+      )) {
+        return { ...rolled, hifzCarriedRemainingSecs: null };
+      }
+      return rolled;
     }
 
     case 'MARK_ALARMS_FIRED': {

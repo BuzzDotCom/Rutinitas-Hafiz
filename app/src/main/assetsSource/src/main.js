@@ -46,7 +46,7 @@ import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
-import { handleDawnStepPass, handleDawnStepRepeat, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
+import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
 store.setPersistHandler((nextState) => saveState(nextState));
@@ -177,7 +177,15 @@ if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDaw
 
 if (dom.dawnStepRepeatBtn) dom.dawnStepRepeatBtn.addEventListener('click', handleDawnStepRepeat);
 
-if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.addEventListener('click', () => shiftActiveSpanIndex(-1));
+if (dom.dawnSpanPrevBtn) {
+  dom.dawnSpanPrevBtn.addEventListener('click', () => {
+    if (uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.leftBtnAction === 'step_back') {
+      handleStepBack();
+    } else {
+      shiftActiveSpanIndex(-1);
+    }
+  });
+}
 
 if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.addEventListener('click', () => shiftActiveSpanIndex(1));
 

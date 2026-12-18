@@ -12,7 +12,8 @@ export const EN_MESSAGES = {
   'home.logHead': 'LOG',
   'home.checkScheduleAria': 'Open Schedule tab to check schedule warnings',
   'home.checkSchedule': 'CHECK SCHEDULE →',
-  'home.resetTimer': 'RESET TIMER',
+  'home.resetTimer': 'RESET',
+  'home.resetTimerAria': 'Reset timer',
   'home.prevSpanAria': 'Previous range',
   'home.nextSpanAria': 'Next range',
 

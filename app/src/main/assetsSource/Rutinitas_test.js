@@ -1104,6 +1104,7 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
   for (const remId of [
     'quranBookmarkBtn', 'quranFontDownBtn', 'quranFontUpBtn',
     'quranBottomPageBar', 'quranBottomPrevPageBtn', 'quranBottomPageLabel', 'quranBottomNextPageBtn',
+    'windowSubtimerBox', 'windowSubtimerKicker', 'windowSubtimerVal',
     'toggleWidgetSurfaceBtn', 'addHomeWidgetBtn', 'widgetActivationHint',
     'blockWindow', 'subStepTime', 'detachedSabaqTitle', 'presetBandungBtn',
     'openScheduleSheetBtn', 'scheduleHandleSummary', 'sheetDragZone',
@@ -2057,7 +2058,7 @@ test('11. Batas bangun dinamis (03:59..22:00), hitung mundur Subuh & pratinjau b
   assert.strictEqual(h.el('primaryActionBtn').disabled, true);
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'TERKUNCI');
   assert.match(h.el('subStepLabel').textContent, /PRATINJAU 1\/2/);
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
   h.click('previewSpanNextBtn');
   assert.match(h.el('subStepLabel').textContent, /PRATINJAU 2\/2/);
   h.click('previewSpanPrevBtn');
@@ -2601,25 +2602,37 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
         schemaVersion: 10,
         completedDate: '2026-11-16',
         phaseDay: 2,
-        primarySubStep: 1,
+        primarySubStep: 2,
+        hifzCarriedRemainingSecs: 1800,
         blockTimers: {
           primary_hifz_window: { startedAtMs: startMs, durSecs: 5400 },
-          primary_hifz_step_1: { startedAtMs: startMs + 1800000, durSecs: 1800, alarmFired: true }
+          primary_hifz_step_2: { startedAtMs: startMs + 3600000, durSecs: 1800, startRemainingSecs: 1800 }
         }
       }
     }
   });
-  assert.strictEqual(hOv.el('windowSubtimerKicker').textContent, 'SISA RENTANG 90 MENIT');
-  assert.strictEqual(hOv.el('windowSubtimerVal').textContent, '00:01');
+  assert.strictEqual(hOv.el('windowSubtimerBox'), undefined);
+  assert.strictEqual(hOv.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(hOv.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(hOv.el('liveTimer').textContent, '00:01');
   hOv.setNow('2026-11-16T06:30:00+07:00');
-  assert.strictEqual(hOv.el('windowSubtimerVal').textContent, '00:00');
+  assert.strictEqual(hOv.el('liveTimer').textContent, '00:00');
+  assert.strictEqual(hOv.el('liveTimer').classList.contains('is-expired'), true);
+  assert.strictEqual(hOv.el('timerModeLabel').textContent, 'BATAS SABAQ HABIS · +00:00');
   hOv.setNow('2026-11-16T06:30:01+07:00');
-  assert.strictEqual(hOv.el('windowSubtimerKicker').textContent, 'RENTANG 90 MENIT · LEWAT');
-  assert.strictEqual(hOv.el('windowSubtimerVal').textContent, '+00:01');
-  assert.strictEqual(hOv.el('windowSubtimerBox').classList.contains('is-overrun'), true);
+  assert.strictEqual(hOv.el('timerModeLabel').textContent, 'BATAS SABAQ HABIS · +00:01');
+  assert.strictEqual(hOv.el('liveTimer').textContent, '00:00');
 
   hOv.setNow('2026-11-16T06:40:00+07:00');
-  assert.strictEqual(hOv.el('windowSubtimerVal').textContent, '+10:00');
+  assert.strictEqual(hOv.el('timerModeLabel').textContent, 'BATAS SABAQ HABIS · +10:00');
+  hOv.engine.setState({
+    primarySubStep: 1,
+    hifzCarriedRemainingSecs: 3600,
+    blockTimers: {
+      primary_hifz_window: { startedAtMs: startMs, durSecs: 5400 },
+      primary_hifz_step_1: { startedAtMs: startMs + 1800000, durSecs: 1800, alarmFired: true }
+    }
+  });
   hOv.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   hOv.click('sabaqFreezeToggleBtn');
   assert.strictEqual(hOv.getState().blockTimers.primary_hifz_step_1.durSecs, 2700);
@@ -2972,11 +2985,11 @@ test('24. [REGRESI] Siklus penuh Langkah 0->1->2, freeze inline, pelestarian ren
 
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   h.click('dawnStepPassBtn');
   h.advanceMs(1800000);
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI SABQI >');
   h.click('dawnStepPassBtn');
   h.advanceMs(1800000);
   h.click('primaryActionBtn');
@@ -6121,7 +6134,7 @@ test('50. [BACAAN DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, Gre
   assert.strictEqual(dawnBlk.isPrimaryHifz, false);
   assert.strictEqual(sched.blocks.some((b) => b.id === 'presleep_gate'), false);
   assert.strictEqual(h.el('hifzStepperContainer').classList.contains('hidden'), true);
-  assert.strictEqual(h.el('windowSubtimerBox').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('windowSubtimerBox'), undefined);
   assert.strictEqual(h.el('prescriptionKicker').textContent, 'TARGET BACAAN');
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 1 Baris 2');
   assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 1 Baris 5');
@@ -6411,7 +6424,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI MANZIL BESOK');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), false);
 
@@ -6429,10 +6442,10 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, true);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
-  // Mulai timer Langkah 2 -> tampil tepat 2 tombol: SABQI SELESAI & ULANGI SABQI BESOK
+  // Mulai timer Langkah 2 -> tampil SELESAI SABQI > & ULANGI SABQI BESOK (plus < MANZIL di kiri)
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI SABQI >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI SABQI BESOK');
 
   // Uji ULANGI SABQI BESOK + Undo LIFO kembali ke Langkah 2 -> lalu pilih SABQI SELESAI
@@ -6588,11 +6601,11 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   h.setNow('2026-11-22T05:10:00+07:00');
   h.engine.resetState({ schemaVersion: 10, completedDate: '2026-11-22', sabaqMode: 'one_page' });
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), true);
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI SABQI >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').classList.contains('hidden'), true);
 
   h.setNow('2026-11-23T21:20:00+07:00');
@@ -6666,7 +6679,7 @@ test('54. [DAWN 2-TOMBOL & GATE SABAQ STRICT] Pilihan MANZIL/SABQI Fajar, Alasan
   assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'ULANGI MANZIL BESOK');
 
   // Pilih ULANGI MANZIL BESOK di Maghrib -> set manzilFailedToday & sabaqFrozen, cek Undo, lalu pilih lagi
@@ -8144,7 +8157,7 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   h.click('primaryInlineNextBtn');
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 32 Baris 1');
   assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 41 Baris 15');
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI >');
 
   h.engine.setState({ sabqiFailedToday: true, sabqiDawnPassedToday: false });
   h.engine.render();
@@ -8153,12 +8166,13 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   assert.strictEqual(h.el('stepBar0').classList.contains('active'), true);
   assert.strictEqual(h.el('stepBar1').classList.contains('active'), false);
   h.click('primaryInlineNextBtn');
-  assert.strictEqual(h.el('primaryInlineNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('primaryInlineNextBtn').textContent, 'SABQI >');
   h.click('primaryInlineNextBtn');
   assert.strictEqual(h.el('prescriptionKicker').textContent, '2. ULANGI SABQI');
   assert.strictEqual(h.el('stepBar1').classList.contains('active'), true);
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 4 Baris 1');
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI >');
 
   // 2. Audit label Phase 3 steps[0].label, manzilShort, targetShort & Phase 4 empty roster (40+ kasus)
   h.setNow('2026-12-01T05:10:00+07:00');
@@ -8381,23 +8395,29 @@ test('60. [AUDIT LABEL UI MENYELURUH] Matriks formatFrozenTargetShort (48+ Kasus
   });
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T05:30:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS MANZIL HABIS · +00:00');
   assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
-  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
-  h.tick(); // Uji fast-path renderHeartbeat() mempertahankan status habis & sembunyi label
-  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:00:00');
+  h.tick(); // Uji fast-path renderHeartbeat() mempertahankan status habis & label batas Manzil
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS MANZIL HABIS · +00:00');
   assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
 
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T06:00:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABQI HABIS · +00:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
   assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
 
   h.click('dawnStepPassBtn');
   h.click('primaryActionBtn');
   h.setNow('2026-12-01T06:30:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABAQ HABIS · +00:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
   assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
   h.click('primaryActionBtn');
 
@@ -8540,7 +8560,8 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
     assert.strictEqual(h.el('blockWindow'), undefined);
     assert.strictEqual(h.el('stateLabel').textContent, 'AKTIF · 5 AM → 5:30 AM');
     assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
-    assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
+    assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
+    assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), false);
     assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, (30 - m) * 60);
   }
   // Lewat batas timer (05:40 tanpa klik selesai): batas akhir meluas ke 05:40.
@@ -8579,10 +8600,11 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
     }
   });
   assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERGESER · 8:38 PM → 10:08 PM');
-  assert.strictEqual(hBanner.el('timerModeLabel').classList.contains('hidden'), true);
-  assert.strictEqual(hBanner.el('timerModeLabel').textContent, '');
-  assert.strictEqual(hBanner.el('windowSubtimerKicker').textContent, 'RENTANG 90 MENIT');
-  assert.strictEqual(hBanner.el('primaryActionBtn').textContent, 'MULAI LANGKAH 1');
+  assert.strictEqual(hBanner.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(hBanner.el('timerModeLabel').textContent, 'RENTANG 90 MENIT');
+  assert.strictEqual(hBanner.el('windowSubtimerBox'), undefined);
+  assert.strictEqual(hBanner.el('liveTimer').textContent, '01:30:00');
+  assert.strictEqual(hBanner.el('primaryActionBtn').textContent, 'MULAI MANZIL >');
   assert.strictEqual(hBanner.el('subStepTime'), undefined);
   assert.strictEqual(hBanner.el('freezeBanner').classList.contains('hidden'), false);
   assert.strictEqual(hBanner.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
@@ -9059,7 +9081,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
 
   const timersGridEl = h.el('timersGrid');
   assert.strictEqual(timersGridEl.children[0].classList.contains('timer-card-main'), true);
-  assert.strictEqual(timersGridEl.children[1].id, 'windowSubtimerBox');
+  assert.strictEqual(timersGridEl.children[1].id, 'resetTimerBtn');
 
   const timersGridCss = htmlSource.match(/(?:^|\n)\s*\.timers-grid\s*\{[\s\S]*?\}/);
   assert.ok(timersGridCss && /justify-content:\s*flex-end/i.test(timersGridCss[0]) && /flex-direction:\s*row/i.test(timersGridCss[0]) && /direction:\s*ltr/i.test(timersGridCss[0]));
@@ -9103,8 +9125,9 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.ok(stateBadgeCss && /font-family:\s*var\(--font-mono\)/i.test(stateBadgeCss[0]));
   const timerLabelCss = htmlSource.match(/(?:^|\n)\s*\.timer-label\s*\{[\s\S]*?\}/);
   assert.ok(timerLabelCss && /font-family:\s*var\(--font-mono\)/i.test(timerLabelCss[0]));
-  const subtimerKickerCss = htmlSource.match(/(?:^|\n)\s*\.window-subtimer-kicker\s*\{[\s\S]*?\}/);
-  assert.ok(subtimerKickerCss && /font-family:\s*var\(--font-mono\)/i.test(subtimerKickerCss[0]));
+  const resetTimerCss = htmlSource.match(/(?:^|\n)\s*\.btn-reset-timer\s*\{[\s\S]*?\}/);
+  assert.ok(resetTimerCss && /font-family:\s*var\(--font-mono\)/i.test(resetTimerCss[0]));
+
   const conflictBoxCss = htmlSource.match(/\.conflict-box\s*\{[\s\S]*?\}/);
   assert.ok(conflictBoxCss && /font-family:\s*var\(--font-mono\)/i.test(conflictBoxCss[0]));
 
@@ -9136,9 +9159,10 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
 
   h.setNow('2026-11-16T04:45:00+07:00');
-  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 90 MENIT');
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), false);
-  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
 
   h.engine.resetState({
@@ -9503,7 +9527,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('subStepNote').classList.contains('hidden'), true);
   assert.strictEqual(h.el('previewSpanNavRow').classList.contains('hidden'), true);
   assert.strictEqual(h.el('dawnStepChoiceGroup').classList.contains('hidden'), true);
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI LANGKAH 1');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI MANZIL >');
 
   // 2. Mulai timer Langkah 1 -> muncul < (disabled) | > (enabled) menggantikan MANZIL SELESAI
   h.click('primaryActionBtn');
@@ -9531,7 +9555,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('dawnSpanPrevBtn').disabled, false);
   assert.strictEqual(h.el('dawnSpanNextBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('dawnStepPassBtn').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   assert.ok(lockCalls.some((c) => c.txt.includes('Mulai Hal. 562 Baris 1') && c.txt.includes('Selesai Hal. 564 Baris 15')));
 
   // Klik kotak MULAI pada Span 2 -> harus melompat langsung ke Hal. 562 (bukan terjebak di lastTargetPage = Hal. 21)
@@ -9550,10 +9574,12 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
 
   assert.strictEqual(h.getState().primarySubStep, 1);
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnSpanPrevBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('dawnSpanPrevBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('dawnSpanPrevBtn').disabled, false);
+  assert.strictEqual(h.el('dawnSpanPrevBtn').textContent, '< MANZIL');
   assert.strictEqual(h.el('dawnSpanNextBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('dawnStepPassBtn').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI SABQI >');
 
   // 3. Mode Pratinjau (pukul 04:40 sebelum mulai, atau 22:05 tidur): < | > tampil di #previewSpanNavRow tanpa tombol SELESAI,
   //    dan menekan MULAI pada pratinjau juga membuka Al-Qur'an di span yang tepat tanpa memutar langkah pratinjau
@@ -9584,7 +9610,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
   assert.strictEqual(h.el('previewSpanPrevBtn').disabled, false);
   assert.strictEqual(h.el('previewSpanNextBtn').disabled, false);
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
   h.click('subStepStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
   assert.strictEqual(h.el('quranPagePicker').value, '562');
@@ -9612,15 +9638,17 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   });
   h.click('primaryActionBtn');
   assert.strictEqual(h.el('primaryInlinePrevBtn').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('primaryInlinePrevBtn').disabled, true);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').disabled, false);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
   assert.strictEqual(h.el('primaryInlineNextBtn').classList.contains('hidden'), false);
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 565 Baris 1');
   h.click('primaryInlineNextBtn');
   assert.strictEqual(h.el('primaryInlinePrevBtn').disabled, false);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '<');
   assert.strictEqual(h.el('primaryInlineNextBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAIKAN AKTIVITAS HAFALAN');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI AUDIT >');
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 568 Baris 1');
 
   // Manzil Maghrib 2 span (manzil: 11 dari 24 hal -> sisa 14 hal dipecah 7 Subuh [11-17] & 7 Maghrib [18-21, 562-564]) + klik #rxStartPill
@@ -9646,7 +9674,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 562 Baris 1');
   assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 564 Baris 15');
   assert.strictEqual(h.el('dawnSpanPrevBtn').disabled, false);
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL SELESAI');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   h.click('rxStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
   assert.strictEqual(h.el('quranPagePicker').value, '562');
@@ -9999,7 +10027,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   assert.strictEqual(h.el('previewSpanNextBtn').textContent, '>');
   h.click('previewSpanNextBtn'); // Ke Span 2 Manzil (Hal. 562)
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
 
   // Buka Pembaca Al-Qur'an lewat bottom navbar (bukan tombol MULAI) -> harus otomatis membuka Span 2 (Hal. 562)!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -10027,9 +10055,11 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   h.click('previewSpanNextBtn');
   assert.match(h.el('subStepLabel').textContent, /2\. SABQI.*PRATINJAU 2\/3/);
   assert.strictEqual(h.el('previewSpanPrevBtn').disabled, false);
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABAQ');
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABAQ >');
   h.click('previewSpanNextBtn');
   assert.match(h.el('subStepLabel').textContent, /3\. SABAQ.*PRATINJAU 3\/3/);
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '< SABQI');
   assert.strictEqual(h.el('previewSpanNextBtn').textContent, '>');
   assert.strictEqual(h.el('previewSpanNextBtn').disabled, true);
   h.click('previewSpanPrevBtn');
@@ -10037,13 +10067,13 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   h.click('previewSpanPrevBtn');
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
 
-  // Preview 1-span Manzil tetap menampilkan '<' (disabled) | 'SABQI'
+  // Preview 1-span Manzil tetap menampilkan '<' (disabled) | 'SABQI >'
   h.engine.setState({ priorJuzList: [1], manzilCursor: { kind: 'page', value: 1 }, sabaqMode: 'one_page', targetRange: tCustomRange(h, 1, 604), memorizedUnits: [] });
   h.engine.render();
   assert.strictEqual(h.el('previewSpanNavRow').classList.contains('hidden'), false);
   assert.strictEqual(h.el('previewSpanPrevBtn').disabled, true);
   assert.strictEqual(h.el('previewSpanNextBtn').disabled, false);
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
 
   // 3. Blok kustom Hifz (daily_dzuhur_hifz): Ulangi Manzil & Sabqi + Manzil Split Subuh/Maghrib + Stepper 2-Bar + Option A ('SELESAI')
   h.engine.resetState({
@@ -10079,7 +10109,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   h.click('previewSpanNextBtn'); // Ke Maghrib Manzil (Hal. 11-20)
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 11 Baris 1');
   assert.strictEqual(h.el('rxFinishVal').textContent, 'Hal. 20 Baris 15');
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
 
   // Buka Al-Qur'an lewat navbar dari Span 2 Manzil blok Dzuhur -> harus langsung membuka Hal. 11!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
@@ -10100,7 +10130,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
 
   h.click('primaryInlineNextBtn'); // Ke Span 2 Manzil (Maghrib Hal. 11-20)
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 11 Baris 1');
-  assert.strictEqual(h.el('primaryInlineNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('primaryInlineNextBtn').textContent, 'SABQI >');
 
   h.click('primaryInlineNextBtn'); // Klik SABQI -> navigasi ke Part 2 (2. ULANGI SABQI), TIDAK meluluskan Manzil!
   assert.strictEqual(h.getState().manzilFailedToday, true);
@@ -10123,7 +10153,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   assert.strictEqual(h.el('rxStartVal').textContent, 'Hal. 568 Baris 1');
   assert.strictEqual(h.el('primaryInlineNextBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('primaryActionBtn').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI >');
   assert.strictEqual(h.el('primaryActionRow').classList.contains('has-pass-btn'), true);
 
   // Klik '<' dua kali untuk cek navigasi balik dari Sabqi Span 2 -> Sabqi Span 1 -> Manzil Span 2
@@ -11490,9 +11520,9 @@ test('78. [PENGATURAN LANJUTAN: DURASI FAJAR, RENTANG TOTAL, BACAAN & LIVE TIMER
   assert.match(h.engine.getPrescription(h.now()).steps[2].cue, /15 menit/);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'RENTANG 75 MENIT');
-  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:15:00');
-  assert.strictEqual(h.el('liveTimer').textContent, '40:00');
+  assert.strictEqual(h.el('windowSubtimerBox'), undefined);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 75 MENIT');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
 
   // 3. Matikan hifzWindowAuto -> set 100m & cek redistribusi proporsional saat Sabaq dihentikan (100 * 40 / 60 = 67 & 33)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
@@ -11503,8 +11533,8 @@ test('78. [PENGATURAN LANJUTAN: DURASI FAJAR, RENTANG TOTAL, BACAAN & LIVE TIMER
   assert.deepStrictEqual(h.ctx.getDawnHifzStepDurations(h.getState(), 'low', false, true), { manzilMins: 67, sabqiMins: 33, sabaqMins: 0, windowMins: 100, baseSabaqMins: 15 });
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'RENTANG 100 MENIT');
-  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:40:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 100 MENIT');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:40:00');
 
   // 4. Uji rekalkulasi durSecs timer aktif secara langsung (termasuk reset alarmFired & Mode Bacaan)
   h.click('primaryActionBtn');
@@ -11515,6 +11545,8 @@ test('78. [PENGATURAN LANJUTAN: DURASI FAJAR, RENTANG TOTAL, BACAAN & LIVE TIMER
   h.setNow('2026-11-16T05:45:00+07:00');
   assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
   assert.strictEqual(h.getChimeCount(), 1);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:00:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS MANZIL HABIS · +05:00');
 
   // Naikkan manzilMins ke 60 & hifzWindowMins ke 120 saat timer aktif -> alarmFired kembali false dan berbunyi lagi pada menit 60!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
@@ -11525,9 +11557,9 @@ test('78. [PENGATURAN LANJUTAN: DURASI FAJAR, RENTANG TOTAL, BACAAN & LIVE TIMER
   assert.strictEqual(h.getState().blockTimers.primary_hifz_window.durSecs, 120 * 60);
 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
-  assert.strictEqual(h.el('liveTimer').textContent, '15:00');
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, 'SISA RENTANG 120 MENIT');
-  assert.strictEqual(h.el('windowSubtimerVal').textContent, '01:15:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 120 MENIT');
 
   h.setNow('2026-11-16T06:00:00+07:00');
   assert.strictEqual(h.getState().blockTimers.primary_hifz_step_0.alarmFired, true);
@@ -13071,7 +13103,7 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   // Verify static HTML translations (text, option labels, custom triggers, placeholders, aria-labels)
   assert.strictEqual(h.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Home');
   assert.strictEqual(h.document.querySelector('[data-nav-view="hifz"] .nav-pill-label').textContent, 'Hifz');
-  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET TIMER');
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET');
   assert.strictEqual(h.el('openUnifiedBlockEditorBtn').textContent, '+ Add Activity');
   assert.strictEqual(h.el('quranJumpInput').getAttribute('placeholder'), 'Ayah / Surah,ayah');
   assert.strictEqual(h.el('inpUnifiedTitle').getAttribute('placeholder'), 'Activity title (e.g. Evening Exercise / Self-Study)');
@@ -13274,7 +13306,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   assertNoIndonesianLeak(h.el('blockProtocol').textContent, 'reading protocol');
 
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET TIMER');
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET');
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'MARK DONE');
   assert.strictEqual(h.el('undoBtn').textContent, 'UNDO LAST ACTION · START TIMER');
   assert.ok(alarmCalls.some((c) => c[0] === 'sched' && c[2].startsWith('Timer Finished ·') && !leakedIdRe.test(c[2]) && !leakedIdRe.test(c[3])));
@@ -13322,10 +13354,12 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.setNow('2026-11-16T05:00:00+07:00');
   assert.strictEqual(h.el('blockTitle').textContent, "Fajr Qur'an Memorization");
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW');
+  assert.strictEqual(h.el('timerModeLabel').textContent, '90-MIN WINDOW');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
+  assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), true);
   assert.ok(h.el('subStepLabel').textContent.startsWith('1. MANZIL'));
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Pg. 1 Line 1');
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START STEP 1');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START MANZIL >');
   assert.strictEqual(h.el('scheduleWarnBanner').classList.contains('hidden'), false);
   assertNoIndonesianLeak(h.el('scheduleWarnText').textContent, 'scheduleWarnText');
   assertNoIndonesianLeak(h.el('scheduleWarnActionText').textContent, 'scheduleWarnActionText');
@@ -13334,8 +13368,10 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   assert.ok(lockCalls.some((c) => c.txt.includes('Start Pg. 1 Line 1') && c.txt.includes('Finish Pg.')));
 
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW LEFT');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'MANZIL PASSED');
+  assert.strictEqual(h.el('timerModeLabel').textContent, '90-MIN WINDOW LEFT');
+  assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'DONE MANZIL >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT MANZIL TOMORROW');
   h.click('dawnStepRepeatBtn');
   assert.strictEqual(h.el('freezeReasonText').textContent, 'REPEAT MANZIL TOMORROW');
@@ -13344,17 +13380,26 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.click('undoBtn');
   h.click('dawnStepPassBtn');
   assert.strictEqual(h.el('subStepLabel').textContent, '2. SABQI (LAST 7 DAYS)');
+  assert.strictEqual(h.el('timerModeLabel').textContent, '90-MIN WINDOW LEFT');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START SABQI >');
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SABQI PASSED');
+  assert.strictEqual(h.el('dawnSpanPrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'DONE SABQI >');
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT SABQI TOMORROW');
   h.click('dawnStepPassBtn');
   assert.strictEqual(h.el('subStepLabel').textContent, '3. SABAQ 1/2 PAGE');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START SABAQ >');
   h.click('primaryActionBtn');
-  assert.strictEqual(h.el('primaryActionBtn').textContent, 'COMPLETE HIFZ SESSION');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'DONE SABAQ >');
 
   // Overrun window (06:35)
   h.setNow('2026-11-16T06:35:00+07:00');
-  assert.strictEqual(h.el('windowSubtimerKicker').textContent, '90-MIN WINDOW · OVERRUN');
+  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SABAQ TIME UP · +05:00');
 
   // Waiting / Preview (04:40)
   h.setNow('2026-11-16T04:40:00+07:00');
@@ -13727,6 +13772,322 @@ test('89. [FORMAT WAKTU 12 JAM AM/PM & 24 JAM] Penghilangan :00 saat Tepat Jam, 
   assert.strictEqual(hFresh.el('topLiveClock').textContent, '08:00:00');
   assert.strictEqual(hFresh.el('timeFormatSelect').value, '24h');
 });
+
+test('90. [UNIFIED TIMER, RESET R1 & SMART < MANZIL / < SABQI] Checkpoints 90m, Overrun Hold, Early Rollover, Step-Back Snapshot, Multi-Span & ID/EN', () => {
+  // 1. Verifikasi struktur DOM & CSS: #resetTimerBtn di #timersGrid sebelah kanan .timer-card-main, #dawnStepRepeatBtn di atas #dawnChoicePrimaryRow
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        hifzEnabled: true,
+        language: 'id',
+        languageSelected: true,
+        priorJuzList: [1],
+        lvPace: 10,
+        lvMaghribEnabled: true,
+        manzilCursor: { kind: 'page', value: 1 },
+        sabaqMode: 'one_page',
+        memorizedUnits: [
+          { kind: 'line', startLineIdx: 1, endLineIdx: 300, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' },
+          { kind: 'line', startLineIdx: 301, endLineIdx: 315, status: 'sabqi', sabqiPasses: 1, unitMode: 'one_page' },
+          { kind: 'line', startLineIdx: 331, endLineIdx: 345, status: 'sabqi', sabqiPasses: 0, unitMode: 'one_page' }
+        ],
+        customRoutines: [
+          { id: 'morning_after', title: 'Setelah Hafalan', anchor: { type: 'after_block', blockId: 'primary_hifz', offsetMins: 5 }, windowMins: 30, durationMins: 30, isFlexible: true, conflictPolicy: 'shift', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], enabled: true }
+        ]
+      }
+    }
+  });
+
+  const timersGridEl = h.el('timersGrid');
+  assert.strictEqual(timersGridEl.children[0].classList.contains('timer-card-main'), true);
+  assert.strictEqual(timersGridEl.children[1].id, 'resetTimerBtn');
+  assert.strictEqual(h.el('windowSubtimerBox'), undefined);
+  const choiceGroup = h.el('dawnStepChoiceGroup');
+  assert.strictEqual(choiceGroup.children[0].id, 'dawnStepRepeatBtn');
+  assert.strictEqual(choiceGroup.children[1].id, 'dawnChoicePrimaryRow');
+  assert.ok(/\.btn-span-nav\.is-spacer\s*\{[^}]*visibility:\s*hidden/i.test(htmlSource));
+
+  // Step 0 Ready: clock 01:30:00, timerModeLabel 'RENTANG 90 MENIT', RESET hidden (.is-single), left spacer + MULAI MANZIL >
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 90 MENIT');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
+  assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), true);
+  assert.strictEqual(timersGridEl.classList.contains('is-single'), true);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').classList.contains('is-spacer'), true);
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI MANZIL >');
+
+  // 2. Start Manzil at 05:00:00 -> finish 15m early at 05:15:00 (01:15:00 carried)
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET');
+  assert.strictEqual(timersGridEl.classList.contains('is-single'), false);
+  assert.strictEqual(h.el('dawnSpanPrevBtn').classList.contains('is-spacer'), true);
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
+
+  h.setNow('2026-11-16T05:15:00+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, 900);
+
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.getState().primarySubStep, 1);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 4500);
+
+  // Waiting on Step 1 Ready (MULAI SABQI >): clock holds paused at 01:15:00 even as wall clock ticks
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('resetTimerBtn').classList.contains('hidden'), true);
+  assert.strictEqual(timersGridEl.classList.contains('is-single'), true);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').classList.contains('is-spacer'), false);
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI SABQI >');
+
+  h.setNow('2026-11-16T05:20:00+07:00');
+  h.tick();
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+
+  // 3. Smart < MANZIL from Step 1 Ready -> restores Step 0 running with exact 15m left (01:15:00)!
+  h.click('primaryInlinePrevBtn');
+  assert.strictEqual(h.getState().primarySubStep, 0);
+  assert.strictEqual(h.getState().manzilDawnPassedToday, false);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+  assert.strictEqual(h.engine.getSelection(h.now()).timerRunning, true);
+  assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, 900);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
+  assert.strictEqual(h.getState().undoStack.length, 1);
+  assert.strictEqual(h.getState().undoStack[0].type, 'start_timer');
+
+  // Re-pass Manzil immediately at 05:20:00 (still 15m left -> 01:15:00), then test multi-span Sabqi (< MANZIL -> > -> < -> SELESAI SABQI >)
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 4500);
+  h.click('primaryActionBtn'); // MULAI SABQI > at 05:20:00 (durSecs = 4500 - 1800 = 2700s -> 30:00 checkpoint at 06:05:00)
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1.durSecs, 2700);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  // Sabqi has 2 non-contiguous spans (pg 21 & pg 23): Span 1 shows [< MANZIL | >]
+  assert.strictEqual(h.el('dawnSpanPrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('dawnSpanNextBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('dawnStepPassBtn').classList.contains('hidden'), true);
+  h.click('dawnSpanNextBtn'); // Span 2 shows [< | SELESAI SABQI >]
+  assert.strictEqual(h.el('dawnSpanPrevBtn').textContent, '<');
+  assert.strictEqual(h.el('dawnSpanNextBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI SABQI >');
+  h.click('dawnSpanPrevBtn'); // Back to Span 1: [< MANZIL | >]
+  assert.strictEqual(h.el('dawnSpanPrevBtn').textContent, '< MANZIL');
+
+  // Test RESET on Step 1 after 10m -> cancels step_1 timer but preserves hifzCarriedRemainingSecs (01:15:00 paused)
+  h.setNow('2026-11-16T05:30:00+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '01:05:00');
+  h.click('resetTimerBtn');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1, undefined);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 4500);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI SABQI >');
+
+  // Re-start Sabqi at 05:30:00 -> advance 48m15s to 06:18:15 (+03:15 past 30:00 checkpoint) -> test heartbeat overrun & schedule shift
+  h.click('primaryActionBtn');
+  h.setNow('2026-11-16T06:18:15+07:00');
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1.alarmFired, true);
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  assert.strictEqual(h.el('liveTimer').classList.contains('is-expired'), true);
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABQI HABIS · +03:15');
+  h.advanceMs(1000);
+  h.tick();
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABQI HABIS · +03:16');
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  // Real elapsed overrun shifts downstream after_block ('Setelah Hafalan')
+  const schedShift = h.engine.getSchedule(h.now());
+  assert.ok(schedShift.blocks.find((b) => b.id === 'morning_after').startMins >= (6 * 60 + 48 + 5));
+
+  // Finish Sabqi late (+03:16 overrun eats into remaining 30m -> 26:44 left)
+  h.click('dawnSpanNextBtn');
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.getState().primarySubStep, 2);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 1604);
+  assert.strictEqual(h.el('liveTimer').textContent, '26:44');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI SABAQ >');
+
+  // Start Sabaq at 06:18:16, run 3m, then tap < SABQI from Step 2 Running -> rewinds back to Step 1 Running (at 30:00 + +03:16 overrun)!
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI SABAQ >');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  h.setNow('2026-11-16T06:21:16+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '23:44');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  h.click('primaryInlinePrevBtn');
+  assert.strictEqual(h.getState().primarySubStep, 1);
+  assert.strictEqual(h.getState().sabqiDawnPassedToday, false);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_2, undefined);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 4500);
+  assert.strictEqual(h.el('liveTimer').textContent, '30:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABQI HABIS · +03:16');
+
+  // Tap < MANZIL from Step 1 Running -> rewinds back to Step 0 Running with exact 15m left (01:15:00), then UNDO pops start_timer(0) -> Ready 01:30:00!
+  h.click('dawnSpanPrevBtn');
+  assert.strictEqual(h.getState().primarySubStep, 0);
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1, undefined);
+  assert.strictEqual(h.getState().manzilDawnPassedToday, false);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  assert.strictEqual(h.getState().undoStack.length, 1);
+  h.click('undoBtn');
+  assert.strictEqual(h.getState().undoStack.length, 0);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 90 MENIT');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI MANZIL >');
+
+  // 4. Test RESET on Step 0 resets hifzCarriedRemainingSecs & test extreme overrun (> next checkpoint: 65m -> 25:00 -> durSecs=60)
+  h.setNow('2026-11-16T05:00:00+07:00');
+  h.click('primaryActionBtn');
+  h.setNow('2026-11-16T06:05:00+07:00'); // 65m elapsed on Manzil
+  assert.strictEqual(h.el('liveTimer').textContent, '01:00:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS MANZIL HABIS · +35:00');
+  h.click('dawnStepPassBtn');
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 1500); // 25:00 < 30:00 checkpoint
+  assert.strictEqual(h.el('liveTimer').textContent, '25:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  h.click('primaryActionBtn'); // MULAI SABQI > -> durSecs = 60, smooth 25:00 -> 24:00 without jumping up
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1.durSecs, 60);
+  assert.strictEqual(h.el('liveTimer').textContent, '25:00');
+  h.setNow('2026-11-16T06:05:30+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '24:30');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'SISA RENTANG 90 MENIT');
+  h.setNow('2026-11-16T06:06:00+07:00');
+  assert.strictEqual(h.el('liveTimer').textContent, '24:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'BATAS SABQI HABIS · +00:00');
+
+  // 5. Test ULANGI MANZIL BESOK carryover into 2-step frozen Sabqi (01:15:00 -> 00:00) + < MANZIL unfreezes cleanly
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    hifzEnabled: true,
+    language: 'id',
+    languageSelected: true,
+    priorJuzList: [1]
+  });
+  h.setNow('2026-11-16T05:00:00+07:00');
+  h.click('primaryActionBtn');
+  h.setNow('2026-11-16T05:15:00+07:00');
+  h.click('dawnStepRepeatBtn'); // ULANGI MANZIL BESOK at 15m -> 01:15:00 carried to 2-step frozen Sabqi
+  assert.strictEqual(h.getState().sabaqFrozen, true);
+  assert.strictEqual(h.getState().manzilFailedToday, true);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, 4500);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  h.click('primaryActionBtn'); // MULAI SABQI > -> targets 00:00 (durSecs = 4500)
+  assert.strictEqual(h.getState().blockTimers.primary_hifz_step_1.durSecs, 4500);
+  h.click('dawnSpanPrevBtn'); // < MANZIL unfreezes and restores Step 0 Running with 15m left (01:15:00)!
+  assert.strictEqual(h.getState().sabaqFrozen, false);
+  assert.strictEqual(h.getState().manzilFailedToday, false);
+  assert.strictEqual(h.getState().primarySubStep, 0);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:15:00');
+  h.click('resetTimerBtn');
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'RENTANG 90 MENIT');
+
+  // Fallback < MANZIL when undoStack is empty & BOOT_ROLLOVER / RESET_TODAY clears hifzCarriedRemainingSecs
+  h.engine.setState({ primarySubStep: 1, hifzCarriedRemainingSecs: 4500, manzilDawnPassedToday: true, undoStack: [] });
+  h.engine.render(h.now());
+  h.click('primaryInlinePrevBtn');
+  assert.strictEqual(h.getState().primarySubStep, 0);
+  assert.strictEqual(h.getState().manzilDawnPassedToday, false);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+  assert.strictEqual(h.el('liveTimer').textContent, '01:30:00');
+
+  h.engine.setState({ primarySubStep: 1, hifzCarriedRemainingSecs: 4500 });
+  h.click('resetTodayBtn');
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+
+  // Midnight rollover clears hifzCarriedRemainingSecs even if primarySubStep was 0 or 1
+  h.engine.setState({ primarySubStep: 1, hifzCarriedRemainingSecs: 4500 });
+  h.setNow('2026-11-17T05:00:00+07:00');
+  assert.strictEqual(h.getState().primarySubStep, 0);
+  assert.strictEqual(h.getState().hifzCarriedRemainingSecs, null);
+
+  // 6. Test Preview step labels (< MANZIL / SABQI > / < SABQI / AUDIT MINGGU > / SUNDAY AUDIT >) & Sunday Audit multi-span + EN
+  h.setNow('2026-11-22T04:40:00+07:00'); // Sunday Preview before 05:00
+  h.engine.resetState({
+    schemaVersion: 10,
+    completedDate: '2026-11-22',
+    hifzEnabled: true,
+    language: 'id',
+    languageSelected: true,
+    priorJuzList: [1],
+    lvPace: 20,
+    lvMaghribEnabled: true,
+    manzilCursor: { kind: 'page', value: 1 },
+    sabaqMode: 'one_page',
+    sundayNewSabaq: false,
+    memorizedUnits: [
+      tFullPages(h, 565, 565, 'sabqi', 2),
+      tFullPages(h, 568, 568, 'sabqi', 1)
+    ],
+    customRoutines: []
+  });
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '<');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
+  h.click('previewSpanNextBtn'); // Step 1 Sabqi Span 1
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '< MANZIL');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, '>');
+  h.click('previewSpanNextBtn'); // Step 1 Sabqi Span 2
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '<');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'AUDIT MINGGU >');
+  h.click('previewSpanNextBtn'); // Step 2 Audit Span 1
+  assert.strictEqual(h.el('previewSpanPrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, '>');
+
+  h.setNow('2026-11-22T05:00:00+07:00'); // Sunday Active
+  h.click('primaryActionBtn'); // Start Manzil
+  h.click('dawnStepPassBtn');
+  h.click('primaryActionBtn'); // Start Sabqi
+  h.click('dawnSpanNextBtn');
+  h.click('dawnStepPassBtn'); // Now Step 2 Sunday Audit Ready
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'MULAI AUDIT >');
+  h.click('primaryActionBtn'); // Audit Running Span 1 -> [< SABQI | >]
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  assert.strictEqual(h.el('primaryInlineNextBtn').classList.contains('hidden'), false);
+  h.click('primaryInlineNextBtn'); // Audit Running Span 2 -> [< | SELESAI AUDIT >]
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '<');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'SELESAI AUDIT >');
+
+  // Switch to EN -> check Audit EN labels + overrun label
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('languageSelect', 'en');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'DONE AUDIT >');
+  h.click('primaryInlinePrevBtn');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  h.setNow('2026-11-22T05:35:00+07:00');
+  assert.strictEqual(h.el('timerModeLabel').textContent, 'AUDIT TIME UP · +05:00');
+  h.click('primaryInlineNextBtn');
+  h.click('primaryActionBtn'); // Complete primary_hifz
+
+  // Verify lv_maghrib_manzil in EN & ID (Ready -> START MANZIL > with spacer, Running -> REPEAT MANZIL TOMORROW above [ spacer | DONE MANZIL > ])
+  h.setNow('2026-11-22T18:35:00+07:00');
+  assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'lv_maghrib_manzil');
+  assert.strictEqual(h.el('primaryInlinePrevBtn').classList.contains('is-spacer'), true);
+  assert.strictEqual(h.el('primaryActionBtn').textContent, 'START MANZIL >');
+  h.click('primaryActionBtn');
+  assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT MANZIL TOMORROW');
+  assert.strictEqual(h.el('dawnSpanPrevBtn').classList.contains('is-spacer'), true);
+  assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'DONE MANZIL >');
+});
+
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
   let seed = 0x5EED2026;

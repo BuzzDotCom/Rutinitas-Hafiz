@@ -1,5 +1,5 @@
 import { store, uiState, uiStore } from '../state/store.js';
-import { unlockAudioContext } from '../platform/alarm-wakelock.js';
+import { firedAlarmKeys, unlockAudioContext } from '../platform/alarm-wakelock.js';
 import { renderHome } from '../ui/home-renderer.js';
 import { openQuranReader } from '../ui/quran-reader.js';
 
@@ -11,6 +11,17 @@ export function handleDawnStepPass() {
 export function handleDawnStepRepeat() {
   unlockAudioContext();
   store.dispatch({ type: 'DAWN_STEP_REPEAT', now: new Date() });
+}
+
+export function handleStepBack() {
+  unlockAudioContext();
+  const state = store.getState();
+  const curKey = `primary_hifz_step_${state.primarySubStep}`;
+  const curRec = state.blockTimers && state.blockTimers[curKey];
+  if (curRec && curRec.startedAtMs) {
+    firedAlarmKeys.delete(`${curKey}_${curRec.startedAtMs}`);
+  }
+  store.dispatch({ type: 'STEP_BACK', now: new Date() });
 }
 
 export function shiftActiveSpanIndex(delta) {
@@ -37,6 +48,10 @@ export function openQuranForActiveSpan() {
 export function handleNavSpanStep(delta) {
   const meta = uiState.lastRenderedSpanMeta;
   if (!meta) return;
+  if (delta < 0 && meta.leftBtnAction === 'step_back') {
+    handleStepBack();
+    return;
+  }
   if (meta.previewStepNav) {
     const { totalSteps, curStepIdx } = meta.previewStepNav;
     const spans = Array.isArray(meta.spans) ? meta.spans : [];

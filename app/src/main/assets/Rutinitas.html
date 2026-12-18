@@ -890,9 +890,8 @@
       line-height: 1.6;
     }
 
-    /* [UI-DUAL-TIMER-CARDS] Lebar kotak timer menyesuaikan konten (mm:ss ringkas, hh:mm:ss melebar) dan rata kanan
-       (timer normal menempel kanan saat tunggal, atau tepat di kiri kotak Rentang 90 Menit saat ganda; isi kotak tetap rata kiri).
-       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel tidak menggeser Block. */
+    /* [UI-TIMER-RESET-ROW] Kotak timer terpadu + tombol RESET ringkas di sisi kanan.
+       Tinggi dikunci 4.5rem agar tampil/hilangnya #timerModeLabel atau #resetTimerBtn tidak menggeser Block. */
     .timers-grid {
       width: 100%;
       direction: ltr;
@@ -948,20 +947,36 @@
     }
 
     .btn-reset-timer {
-      width: 100%;
-      min-height: 36px;
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      padding: 0.35rem 0.75rem;
+      flex: 0 0 auto;
+      min-width: 4.2rem;
+      height: 4.5rem;
+      padding: 0.45rem 0.72rem;
       border-radius: var(--radius-md);
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
+      box-shadow: var(--shadow-xs);
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      line-height: 1.1;
+      color: var(--text-secondary);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      gap: 0.24rem;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .reset-timer-icon {
+      width: 1.05rem;
+      height: 1.05rem;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
       flex-shrink: 0;
     }
 
@@ -969,12 +984,13 @@
       .btn-reset-timer:hover {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
     .btn-reset-timer:active {
       background-color: var(--bg-press);
+      transform: scale(0.98);
     }
 
     .live-timer {
@@ -993,44 +1009,6 @@
       animation: subtlePulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
 
-    .window-subtimer {
-      text-align: left;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .window-subtimer.is-overrun {
-      border-color: var(--accent-border);
-      background-color: var(--accent-soft);
-    }
-
-    .window-subtimer.is-overrun .window-subtimer-kicker {
-      color: var(--accent-text);
-      font-weight: 700;
-    }
-
-    .window-subtimer-kicker {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.6rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .window-subtimer-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(1.1rem, 3.6vw, 1.25rem);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-      line-height: 1.15;
-      white-space: nowrap;
-    }
-
     /* Kontrol Tombol Bawah (Zona Ibu Jari, dinamis ke atas) */
     .shell-footer {
       width: 100%;
@@ -1045,17 +1023,21 @@
 
     .btn-primary {
       width: 100%;
+      height: 50px;
       min-height: 50px;
-      padding: 0.7rem 1.25rem;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
       border: 1px solid transparent;
       background-color: var(--accent);
       color: var(--accent-ink);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
       letter-spacing: -0.005em;
-      line-height: 1.35;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -1105,15 +1087,21 @@
 
     .btn-gate-pass {
       width: 100%;
-      min-height: 48px;
-      padding: 0.6rem 1rem;
+      height: 50px;
+      min-height: 50px;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
+      border: 1px solid transparent;
       background-color: var(--accent);
       color: var(--accent-ink);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.84rem;
-      line-height: 1.35;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
+      letter-spacing: -0.005em;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -1146,18 +1134,25 @@
 
     .btn-span-nav.is-step-label {
       font-family: var(--font-mono);
-      font-size: 0.84rem;
+      font-size: clamp(0.72rem, 3.2vw, 0.84rem);
       font-weight: 600;
-      line-height: 1.25;
+      letter-spacing: -0.005em;
+      line-height: 1.2;
       text-align: center;
-      padding: 0.55rem 0.75rem;
+      padding: 0 0.55rem;
+    }
+
+    .btn-span-nav.is-spacer {
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     .btn-span-nav {
       flex: 1 1 0;
       min-width: 0;
-      min-height: 48px;
-      padding: 0.55rem 0.9rem;
+      height: 50px;
+      min-height: 50px;
+      padding: 0 0.55rem;
       border-radius: var(--radius-md);
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
@@ -1166,6 +1161,9 @@
       font-size: 1.05rem;
       font-weight: 700;
       line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1197,16 +1195,20 @@
 
     .btn-gate-freeze {
       width: 100%;
+      height: 44px;
       min-height: 44px;
-      padding: 0.55rem 1rem;
+      padding: 0 0.75rem;
       border-radius: var(--radius-md);
       background-color: var(--bg-surface);
       color: var(--text-primary);
       border: 1px solid var(--border-mid);
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.8rem;
-      line-height: 1.35;
+      font-size: clamp(0.72rem, 3.2vw, 0.8rem);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
       display: flex;
       align-items: center;
@@ -1247,13 +1249,16 @@
 
     .btn-undo {
       margin-top: 0;
+      height: 2.15rem;
       min-height: 2.15rem;
-      padding: 0.3rem 0.9rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      max-width: 100%;
+      padding: 0 0.9rem;
+      display: block;
       text-align: center;
-      line-height: 1.35;
+      line-height: 2.15rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-family: var(--font-mono);
       font-size: 0.74rem;
       font-weight: 500;
@@ -1263,7 +1268,7 @@
     }
 
     .btn-undo.hidden {
-      display: inline-flex !important;
+      display: block !important;
       visibility: hidden;
       opacity: 0;
       pointer-events: none;
@@ -4507,16 +4512,16 @@
       </h1>
     </div>
 
-    <!-- Kedua Pengatur Waktu dalam Kotak Terpisah (Kiri: Timer Utama; Kanan: Rentang 90 Menit Subuh) -->
+    <!-- Pengatur Waktu Terpadu & Tombol Reset di Kanan -->
     <div id="timersGrid" class="timers-grid is-single">
       <div class="timer-wrap timer-card-main">
         <div id="timerModeLabel" class="timer-label hidden">MULAI DALAM</div>
-        <div id="liveTimer" class="live-timer">30:00</div>
+        <div id="liveTimer" class="live-timer">01:30:00</div>
       </div>
-      <div id="windowSubtimerBox" class="timer-wrap window-subtimer hidden">
-        <div id="windowSubtimerKicker" class="window-subtimer-kicker">RENTANG 90 MENIT</div>
-        <div id="windowSubtimerVal" class="window-subtimer-val">01:30:00</div>
-      </div>
+      <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden" aria-label="Atur ulang timer" data-i18n-aria="home.resetTimerAria">
+        <svg class="reset-timer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span data-i18n="home.resetTimer">RESET</span>
+      </button>
     </div>
 
     <!-- Block Utama (Posisi Konsisten & Tidak Di-scroll) -->
@@ -4591,35 +4596,33 @@
   <!-- KONTROL ZONA IBU JARI BAWAH -->
   <footer class="shell-footer">
 
-    <button id="resetTimerBtn" type="button" class="btn-reset-timer hidden" data-i18n="home.resetTimer">ATUR ULANG TIMER</button>
-
     <!-- Navigasi rentang saat mode pratinjau (tanpa tombol Selesai) -->
     <div id="previewSpanNavRow" class="span-nav-row hidden">
       <button id="previewSpanPrevBtn" type="button" class="btn-span-nav is-prev" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
       <button id="previewSpanNextBtn" type="button" class="btn-span-nav is-next" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
-    <!-- Baris aksi utama: mendukung navigasi < / > saat Audit Pekanan Minggu (Langkah 3) memiliki >1 rentang -->
+    <!-- Baris aksi utama: mendukung navigasi 2-kolom rata kanan & langkah kembali -->
     <div id="primaryActionRow" class="span-nav-row">
       <button id="primaryInlinePrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
       <button id="primaryActionBtn" type="button" class="btn-primary">
-        MULAI LANGKAH 1
+        MULAI MANZIL &gt;
       </button>
       <button id="primaryInlineNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
     </div>
 
-    <!-- Pilihan Kelancaran Fajar (Langkah 1 Manzil, Langkah 2 Sabqi & Manzil Maghrib saat timer berjalan) -->
+    <!-- Pilihan Kelancaran Fajar (ULANGI di atas baris utama, langkah 1 Manzil / langkah 2 Sabqi / Manzil Maghrib) -->
     <div id="dawnStepChoiceGroup" class="gate-group hidden">
-      <div id="dawnChoicePrimaryRow" class="span-nav-row">
-        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
-        <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
-          MANZIL SELESAI
-        </button>
-        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
-      </div>
       <button id="dawnStepRepeatBtn" type="button" class="btn-gate-freeze">
         ULANGI MANZIL BESOK
       </button>
+      <div id="dawnChoicePrimaryRow" class="span-nav-row">
+        <button id="dawnSpanPrevBtn" type="button" class="btn-span-nav is-prev hidden" aria-label="Rentang sebelumnya" data-i18n-aria="home.prevSpanAria">&lt;</button>
+        <button id="dawnStepPassBtn" type="button" class="btn-gate-pass">
+          SELESAI MANZIL &gt;
+        </button>
+        <button id="dawnSpanNextBtn" type="button" class="btn-span-nav is-next hidden" aria-label="Rentang berikutnya" data-i18n-aria="home.nextSpanAria">&gt;</button>
+      </div>
     </div>
 
     <!-- Evaluasi Sebelum Tidur 21:15 (Khusus Evaluasi Sabaq) -->
@@ -8117,6 +8120,7 @@
         fields: {
           startedAtMs: { type: "float", min: 0 },
           durSecs: { type: "float", min: 1 },
+          startRemainingSecs: { type: "nullable", default: null, inner: { type: "int", min: 0, max: 28800 } },
           alarmFired: { type: "boolean", default: false }
         }
       };
@@ -8260,6 +8264,16 @@
           customNormalize: (raw) => Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : []
         },
         primarySubStep: { type: "int", min: 0, max: 2, default: 0 },
+        hifzCarriedRemainingSecs: {
+          type: "nullable",
+          default: null,
+          inner: { type: "int", min: 0, max: 28800 },
+          customNormalize: (raw) => {
+            if (raw === null || raw === void 0) return null;
+            if (!hasFiniteNumber(raw)) return null;
+            return Math.max(0, Math.min(28800, Math.round(Number(raw))));
+          }
+        },
         gateResultToday: {
           type: "enum",
           values: [null, "passed", "failed", "sabaq_frozen", "unlogged_prev", "failed_prev"],
@@ -8394,6 +8408,7 @@
         "completedDate",
         "completedBlocksToday",
         "primarySubStep",
+        "hifzCarriedRemainingSecs",
         "gateResultToday",
         "gateAdvancedDate",
         "blockTimers",
@@ -8452,6 +8467,9 @@
             }
           } else if (next.hifzWindowAuto === false && next.hifzWindowMins < DEFAULT_HIFZ_WINDOW_MINS) {
             next.hifzWindowMins = DEFAULT_HIFZ_WINDOW_MINS;
+          }
+          if (!next.hifzEnabled || next.primarySubStep === 0 || Array.isArray(next.completedBlocksToday) && next.completedBlocksToday.includes("primary_hifz")) {
+            next.hifzCarriedRemainingSecs = null;
           }
           const activeStepTimer = next.blockTimers[`primary_hifz_step_${next.primarySubStep}`];
           if (activeStepTimer && !next.blockTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
@@ -8630,7 +8648,8 @@
         "home.logHead": "LOG",
         "home.checkScheduleAria": "Open Schedule tab to check schedule warnings",
         "home.checkSchedule": "CHECK SCHEDULE \u2192",
-        "home.resetTimer": "RESET TIMER",
+        "home.resetTimer": "RESET",
+        "home.resetTimerAria": "Reset timer",
         "home.prevSpanAria": "Previous range",
         "home.nextSpanAria": "Next range",
         "settings.helpAria": "App Guide",
@@ -9006,7 +9025,8 @@
         "home.logHead": "LOG",
         "home.checkScheduleAria": "Buka tab Jadwal untuk memeriksa peringatan jadwal",
         "home.checkSchedule": "CEK JADWAL \u2192",
-        "home.resetTimer": "ATUR ULANG TIMER",
+        "home.resetTimer": "RESET",
+        "home.resetTimerAria": "Atur ulang timer",
         "home.prevSpanAria": "Rentang sebelumnya",
         "home.nextSpanAria": "Rentang berikutnya",
         "settings.helpAria": "Panduan Aplikasi",
@@ -13451,9 +13471,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (stepRec && Number.isFinite(Number(stepRec.startedAtMs))) {
         const stepStartedDt = new Date(Number(stepRec.startedAtMs));
         const stepStartedMins = stepStartedDt.getHours() * 60 + stepStartedDt.getMinutes();
-        liveFloorEnd = Math.max(stepStartedMins + remStepsMins, nowMins + futureStepsMins);
+        const stepPlannedDurMins = Math.ceil((Number(stepRec.durSecs) || remStepsMins * 60) / 60);
+        liveFloorEnd = Math.max(stepStartedMins + stepPlannedDurMins, nowMins) + futureStepsMins;
       } else {
-        liveFloorEnd = nowMins + remStepsMins;
+        const hasCarried = state.hifzEnabled && state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== void 0 && Number.isFinite(Number(state.hifzCarriedRemainingSecs));
+        const waitMins = hasCarried ? Math.ceil(Number(state.hifzCarriedRemainingSecs) / 60) : remStepsMins;
+        liveFloorEnd = nowMins + waitMins;
       }
       const minDurationMins = Math.max(0, plannedEndMins - plannedStartMins);
       const projectedEnd = Math.max(startedMins + minDurationMins, liveFloorEnd);
@@ -14205,10 +14228,58 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return value;
   }
+  function getPrimaryHifzMilestoneInfo(state, now = /* @__PURE__ */ new Date(), hifzOverride = null, stepIdxOverride = null) {
+    const ref = state || {};
+    const totalSecs = getPrimaryHifzWindowMins(ref) * 60;
+    if (!ref.hifzEnabled) {
+      return {
+        totalSecs,
+        stepIdx: 0,
+        totalSteps: 1,
+        checkpoints: [0],
+        checkpointSecs: 0,
+        defaultStartRemainingSecs: totalSecs,
+        startRemainingSecs: totalSecs,
+        durSecs: totalSecs
+      };
+    }
+    const hifz = hifzOverride || getHifzPrescription(ref, now || /* @__PURE__ */ new Date());
+    const steps = Array.isArray(hifz && hifz.steps) ? hifz.steps : [];
+    const totalSteps = Math.max(1, steps.length);
+    const rawIdx = stepIdxOverride !== null && stepIdxOverride !== void 0 ? Number(stepIdxOverride) : Number(ref.primarySubStep) || 0;
+    const stepIdx = Math.max(0, Math.min(totalSteps - 1, rawIdx));
+    const mSecs = (Number(steps[0] && steps[0].durationMins) || 30) * 60;
+    const sSecs = (Number(steps[1] && steps[1].durationMins) || 30) * 60;
+    const checkpoint0 = Math.max(0, totalSecs - mSecs);
+    const checkpoint1 = totalSteps <= 2 ? 0 : Math.max(0, totalSecs - (mSecs + sSecs));
+    const checkpoints = totalSteps <= 2 ? [checkpoint0, 0] : [checkpoint0, checkpoint1, 0];
+    const checkpointSecs = checkpoints[stepIdx] ?? 0;
+    const defaultStartRemainingSecs = stepIdx === 0 ? totalSecs : checkpoints[stepIdx - 1] ?? totalSecs;
+    const tKey = `primary_hifz_step_${stepIdx}`;
+    const rec = ref.blockTimers && ref.blockTimers[tKey];
+    let startRemainingSecs;
+    if (rec && Number.isFinite(Number(rec.startRemainingSecs))) {
+      startRemainingSecs = Math.max(0, Math.round(Number(rec.startRemainingSecs)));
+    } else if (ref.hifzCarriedRemainingSecs !== null && ref.hifzCarriedRemainingSecs !== void 0 && Number.isFinite(Number(ref.hifzCarriedRemainingSecs))) {
+      startRemainingSecs = Math.max(0, Math.round(Number(ref.hifzCarriedRemainingSecs)));
+    } else {
+      startRemainingSecs = defaultStartRemainingSecs;
+    }
+    const durSecs = rec && Number.isFinite(Number(rec.durSecs)) && Number(rec.durSecs) > 0 ? Math.round(Number(rec.durSecs)) : Math.max(60, startRemainingSecs - checkpointSecs);
+    return {
+      totalSecs,
+      stepIdx,
+      totalSteps,
+      checkpoints,
+      checkpointSecs,
+      defaultStartRemainingSecs,
+      startRemainingSecs,
+      durSecs
+    };
+  }
   function getBlockDurationSecs(state, block, hifz = null) {
     if (block && block.isPrimaryHifz && hifz) {
-      const idx = Math.min(state.primarySubStep, hifz.totalSteps - 1);
-      return (hifz.steps[idx]?.durationMins || 30) * 60;
+      return getPrimaryHifzMilestoneInfo(state, null, hifz).durSecs;
     }
     if (block && typeof block.effectiveDurationMins === "number" && block.effectiveDurationMins > 0) return block.effectiveDurationMins * 60;
     if (block && typeof block.durationMins === "number" && block.durationMins > 0) return block.durationMins * 60;
@@ -14241,10 +14312,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const tKey = getBlockTimerKey(state, block);
     const durSecs = getBlockDurationSecs(state, block, hifz);
     const rec = state.blockTimers && state.blockTimers[tKey];
-    if (!rec || !rec.startedAtMs) return { running: false, remainingSecs: durSecs, durSecs };
+    if (!rec || !rec.startedAtMs) {
+      return { running: false, remainingSecs: durSecs, durSecs, overrunSecs: 0, elapsedSecs: 0, startRemainingSecs: null };
+    }
     const elapsedSecs = Math.max(0, Math.floor((now.getTime() - rec.startedAtMs) / 1e3));
     const activeDur = rec.durSecs || durSecs;
-    return { running: true, remainingSecs: Math.max(0, activeDur - elapsedSecs), durSecs: activeDur };
+    const remainingSecs = Math.max(0, activeDur - elapsedSecs);
+    const overrunSecs = elapsedSecs > activeDur ? elapsedSecs - activeDur : 0;
+    const startRemainingSecs = Number.isFinite(Number(rec.startRemainingSecs)) ? Number(rec.startRemainingSecs) : null;
+    return { running: true, remainingSecs, durSecs: activeDur, overrunSecs, elapsedSecs, startRemainingSecs };
   }
   function getCurrentOrNextBlock(state, now = /* @__PURE__ */ new Date(), scheduleOverride = null) {
     if (!now || typeof now.getTime !== "function" || Number.isNaN(now.getTime())) {
@@ -14298,7 +14374,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const endMins = typeof activeStrict.endMins === "number" ? activeStrict.endMins : toMinutes(activeStrict.end);
       if (activeStrict.startGated) {
         const ft = getFlexTimerStatus(refState, activeStrict, now, schedule.hifz);
-        return { block: activeStrict, status: "ACTIVE", targetSecs: ft.remainingSecs, timerRunning: ft.running, preemptedFlex: true };
+        return {
+          block: activeStrict,
+          status: "ACTIVE",
+          targetSecs: ft.remainingSecs,
+          timerRunning: ft.running,
+          overrunSecs: ft.overrunSecs,
+          elapsedSecs: ft.elapsedSecs,
+          startRemainingSecs: ft.startRemainingSecs,
+          preemptedFlex: true
+        };
       }
       return { block: activeStrict, status: "ACTIVE", targetSecs: Math.max(0, endMins * 60 - nowSecs), timerRunning: true, preemptedFlex: true };
     }
@@ -14312,12 +14397,28 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         if (nowMins < startMins) return { block: b, status: "UPCOMING", targetSecs: startMins * 60 - nowSecs, timerRunning: false };
         if (nowMins < dayCeilingMins) {
           const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
-          return { block: b, status: "ACTIVE", targetSecs: ft.remainingSecs, timerRunning: ft.running };
+          return {
+            block: b,
+            status: "ACTIVE",
+            targetSecs: ft.remainingSecs,
+            timerRunning: ft.running,
+            overrunSecs: ft.overrunSecs,
+            elapsedSecs: ft.elapsedSecs,
+            startRemainingSecs: ft.startRemainingSecs
+          };
         }
       } else if (b.startGated) {
         if (nowMins >= startMins && nowMins < endMins) {
           const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
-          return { block: b, status: "ACTIVE", targetSecs: ft.remainingSecs, timerRunning: ft.running };
+          return {
+            block: b,
+            status: "ACTIVE",
+            targetSecs: ft.remainingSecs,
+            timerRunning: ft.running,
+            overrunSecs: ft.overrunSecs,
+            elapsedSecs: ft.elapsedSecs,
+            startRemainingSecs: ft.startRemainingSecs
+          };
         }
         if (nowMins < startMins) return { block: b, status: "UPCOMING", targetSecs: startMins * 60 - nowSecs, timerRunning: false };
       } else {
@@ -14595,6 +14696,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (prevSubStep >= 2) return state;
     const stepKey = `primary_hifz_step_${prevSubStep}`;
     const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
+    const prevCarriedRemainingSecs = state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== void 0 ? state.hifzCarriedRemainingSecs : null;
+    const milestoneInfo = getPrimaryHifzMilestoneInfo(state, now, schedule.hifz, prevSubStep);
+    const startRem = prevStepTimer && Number.isFinite(Number(prevStepTimer.startRemainingSecs)) ? Number(prevStepTimer.startRemainingSecs) : milestoneInfo.startRemainingSecs;
+    const elapsedSecs = prevStepTimer && Number.isFinite(Number(prevStepTimer.startedAtMs)) ? Math.max(0, Math.floor((now.getTime() - Number(prevStepTimer.startedAtMs)) / 1e3)) : 0;
+    const nextCarriedRemainingSecs = Math.max(0, startRem - elapsedSecs);
+    const pausedAtMs = now.getTime();
     delete nextTimers[stepKey];
     if (prevSubStep === 0) {
       const prevManzilFailed = Boolean(state.manzilFailedToday);
@@ -14605,12 +14712,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         manzilDawnPassedToday: true,
         manzilFailedToday: false,
         primarySubStep: 1,
+        hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
         undoStack: pushUndo(state.undoStack, {
           type: "substep",
           label: "MANZIL SELESAI",
           prevSubStep,
           prevManzilFailed,
           prevManzilDawnPassed,
+          prevCarriedRemainingSecs,
+          pausedAtMs,
           timerKey: stepKey,
           timerRec: prevStepTimer
         })
@@ -14625,12 +14735,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         sabqiDawnPassedToday: true,
         sabqiFailedToday: false,
         primarySubStep: 2,
+        hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
         undoStack: pushUndo(state.undoStack, {
           type: "substep",
           label: "SABQI SELESAI",
           prevSubStep,
           prevSabqiFailed,
           prevSabqiDawnPassed,
+          prevCarriedRemainingSecs,
+          pausedAtMs,
           timerKey: stepKey,
           timerRec: prevStepTimer
         })
@@ -14645,12 +14758,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       completedBlocksToday: nextCompleted,
       sabqiDawnPassedToday: true,
       sabqiFailedToday: false,
+      hifzCarriedRemainingSecs: null,
       undoStack: pushUndo(state.undoStack, {
         type: "substep_complete",
         label: "SABQI SELESAI",
         prevSubStep,
         prevSabqiFailed,
         prevSabqiDawnPassed,
+        prevCarriedRemainingSecs,
         blockId: "primary_hifz",
         timerKey: stepKey,
         timerRec: prevStepTimer,
@@ -14709,6 +14824,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const stepKey = `primary_hifz_step_${prevSubStep}`;
     const prevStepTimer = nextTimers[stepKey] ? { ...nextTimers[stepKey] } : null;
     const prevStep2Timer = nextTimers.primary_hifz_step_2 ? { ...nextTimers.primary_hifz_step_2 } : null;
+    const prevCarriedRemainingSecs = state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== void 0 ? state.hifzCarriedRemainingSecs : null;
+    const milestoneInfo = getPrimaryHifzMilestoneInfo(state, now, schedule.hifz, prevSubStep);
+    const startRem = prevStepTimer && Number.isFinite(Number(prevStepTimer.startRemainingSecs)) ? Number(prevStepTimer.startRemainingSecs) : milestoneInfo.startRemainingSecs;
+    const elapsedSecs = prevStepTimer && Number.isFinite(Number(prevStepTimer.startedAtMs)) ? Math.max(0, Math.floor((now.getTime() - Number(prevStepTimer.startedAtMs)) / 1e3)) : 0;
+    const nextCarriedRemainingSecs = Math.max(0, startRem - elapsedSecs);
+    const pausedAtMs = now.getTime();
     delete nextTimers[stepKey];
     delete nextTimers.primary_hifz_step_2;
     if (prevSubStep === 0) {
@@ -14720,6 +14841,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         sabaqFrozen: true,
         sabaqFrozenForNextDay: nextFrozenForNextDay,
         primarySubStep: 1,
+        hifzCarriedRemainingSecs: nextCarriedRemainingSecs,
         undoStack: pushUndo(state.undoStack, {
           type: "manzil_freeze",
           label: "ULANGI MANZIL BESOK",
@@ -14731,6 +14853,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           prevSabqiFailed,
           prevManzilDawnPassed,
           prevSubStep,
+          prevCarriedRemainingSecs,
+          pausedAtMs,
           timerKey: stepKey,
           timerRec: prevStepTimer,
           prevStep2Timer
@@ -14748,6 +14872,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       sabqiFailedToday: true,
       sabaqFrozen: true,
       sabaqFrozenForNextDay: nextFrozenForNextDay,
+      hifzCarriedRemainingSecs: null,
       undoStack: pushUndo(state.undoStack, {
         type: "sabqi_repeat_complete",
         label: "ULANGI SABQI BESOK",
@@ -14759,6 +14884,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         prevSabqiFailed,
         prevSabqiDawnPassed,
         prevSubStep,
+        prevCarriedRemainingSecs,
         blockId: "primary_hifz",
         timerKey: stepKey,
         timerRec: prevStepTimer,
@@ -14766,6 +14892,107 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         windowRec: prevWinTimer
       })
     };
+  }
+  function reduceStepBack(state, now = /* @__PURE__ */ new Date()) {
+    if (!state || !state.hifzEnabled) return state;
+    const curStep = Number(state.primarySubStep) || 0;
+    if (curStep < 1) return state;
+    const schedule = buildDailySchedule(state, now);
+    const selection = getCurrentOrNextBlock(state, now, schedule);
+    if (!selection || selection.status !== "ACTIVE" || !selection.block || !selection.block.isPrimaryHifz) {
+      return state;
+    }
+    const targetSubStep = curStep - 1;
+    const curStepKey = `primary_hifz_step_${curStep}`;
+    const targetStepKey = `primary_hifz_step_${targetSubStep}`;
+    const nextTimers = { ...state.blockTimers || {} };
+    delete nextTimers[curStepKey];
+    if (targetSubStep === 0) delete nextTimers.primary_hifz_step_2;
+    const stack = Array.isArray(state.undoStack) ? state.undoStack : [];
+    let matchIdx = -1;
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      const item = stack[i];
+      if (item && (item.type === "substep" || item.type === "manzil_freeze") && item.prevSubStep === targetSubStep) {
+        matchIdx = i;
+        break;
+      }
+    }
+    const isSupersededStepEntry = (item) => {
+      if (!item || typeof item !== "object") return false;
+      if ((item.type === "start_timer" || item.type === "reset_timer") && typeof item.timerKey === "string" && item.timerKey.startsWith("primary_hifz_step_")) {
+        const kIdx = Number(item.timerKey.slice("primary_hifz_step_".length));
+        if (Number.isInteger(kIdx) && kIdx >= curStep) return true;
+      }
+      if ((item.type === "substep" || item.type === "manzil_freeze" || item.type === "sabqi_freeze") && Number(item.prevSubStep) >= curStep) {
+        return true;
+      }
+      return false;
+    };
+    const next = {
+      ...state,
+      primarySubStep: targetSubStep,
+      blockTimers: nextTimers
+    };
+    if (matchIdx >= 0) {
+      const act = stack[matchIdx];
+      if (targetSubStep === 0) {
+        next.manzilDawnPassedToday = act.prevManzilDawnPassed !== void 0 ? act.prevManzilDawnPassed : false;
+        next.manzilFailedToday = act.prevManzilFailed !== void 0 ? act.prevManzilFailed : false;
+        if (act.type === "manzil_freeze") {
+          next.sabaqFrozen = act.prevFrozen !== void 0 ? act.prevFrozen : false;
+          next.sabaqFrozenForNextDay = act.prevFrozenForNextDay !== void 0 ? act.prevFrozenForNextDay : false;
+          next.sabaqFrozenExternal = act.prevFrozenExternal !== void 0 ? act.prevFrozenExternal : false;
+          next.sabaqManualFrozen = act.prevManualFrozen !== void 0 ? act.prevManualFrozen : false;
+          next.sabqiFailedToday = act.prevSabqiFailed !== void 0 ? act.prevSabqiFailed : false;
+        }
+        next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs !== void 0 ? act.prevCarriedRemainingSecs : null;
+      } else {
+        next.sabqiDawnPassedToday = act.prevSabqiDawnPassed !== void 0 ? act.prevSabqiDawnPassed : false;
+        next.sabqiFailedToday = act.prevSabqiFailed !== void 0 ? act.prevSabqiFailed : false;
+        if (act.prevCarriedRemainingSecs !== void 0) {
+          next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
+        }
+      }
+      if (act.timerRec && act.timerKey) {
+        const nowMs = now.getTime();
+        const pausedAtMs = Number.isFinite(Number(act.pausedAtMs)) ? Number(act.pausedAtMs) : nowMs;
+        const elapsedAtPauseMs = Math.max(0, pausedAtMs - Number(act.timerRec.startedAtMs));
+        const restoredStartedAtMs = nowMs - elapsedAtPauseMs;
+        const updatedInfo = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, null, targetSubStep);
+        const startRem = Number.isFinite(Number(act.timerRec.startRemainingSecs)) ? Number(act.timerRec.startRemainingSecs) : updatedInfo.startRemainingSecs;
+        const durSecs = Math.max(60, startRem - updatedInfo.checkpointSecs);
+        const durMs = durSecs * 1e3;
+        const wasExpired = Boolean(act.timerRec.alarmFired) && durSecs === act.timerRec.durSecs || durMs > 0 && elapsedAtPauseMs >= durMs;
+        nextTimers[act.timerKey] = {
+          ...act.timerRec,
+          startedAtMs: restoredStartedAtMs,
+          durSecs,
+          startRemainingSecs: startRem,
+          alarmFired: wasExpired
+        };
+      }
+      next.undoStack = stack.filter((_, idx) => idx !== matchIdx && (idx < matchIdx || !isSupersededStepEntry(stack[idx])));
+      return next;
+    }
+    delete nextTimers[targetStepKey];
+    if (targetSubStep === 0) {
+      next.manzilDawnPassedToday = false;
+      next.manzilFailedToday = false;
+      next.hifzCarriedRemainingSecs = null;
+      if (!next.sabqiFailedToday) {
+        next.sabaqFrozen = Boolean(next.sabaqManualFrozen || next.sabaqFrozenExternal);
+        if (!next.sabaqFrozen) next.sabaqFrozenForNextDay = false;
+      }
+    } else {
+      next.sabqiDawnPassedToday = false;
+      next.sabqiFailedToday = false;
+      if (!next.manzilFailedToday) {
+        next.sabaqFrozen = Boolean(next.sabaqManualFrozen || next.sabaqFrozenExternal);
+        if (!next.sabaqFrozen) next.sabaqFrozenForNextDay = false;
+      }
+    }
+    next.undoStack = stack.filter((item) => !isSupersededStepEntry(item));
+    return next;
   }
   function reduceGateDecision(state, action) {
     const now = action.now || /* @__PURE__ */ new Date();
@@ -14921,9 +15148,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const prevRec = nextTimers[key];
         const stepObj = updatedHifz.steps && updatedHifz.steps[idx];
         if (prevRec && Number.isFinite(Number(prevRec.startedAtMs)) && stepObj) {
-          const newStepSecs = Math.max(1, Number(stepObj.durationMins) || 30) * 60;
-          if (prevRec.durSecs !== newStepSecs) {
-            const rec = { ...prevRec, durSecs: newStepSecs };
+          const info = getPrimaryHifzMilestoneInfo({ ...nextState, blockTimers: {} }, now, updatedHifz, idx);
+          let startRem = Number.isFinite(Number(prevRec.startRemainingSecs)) ? Number(prevRec.startRemainingSecs) : info.defaultStartRemainingSecs;
+          if (idx === 0 && (nextState.hifzCarriedRemainingSecs === null || nextState.hifzCarriedRemainingSecs === void 0)) {
+            startRem = info.totalSecs;
+          }
+          const newStepSecs = Math.max(60, startRem - info.checkpointSecs);
+          if (prevRec.durSecs !== newStepSecs || prevRec.startRemainingSecs !== startRem) {
+            const rec = { ...prevRec, durSecs: newStepSecs, startRemainingSecs: startRem };
             if (elapsedOf(rec) < newStepSecs) rec.alarmFired = false;
             nextTimers[key] = rec;
             changed = true;
@@ -14962,6 +15194,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (nextVal === prevFrozen && nextVal === prevManualFrozen) return state;
     let nextTimers = { ...state.blockTimers || {} };
     let prevStep2Timer = null;
+    const prevCarriedRemainingSecs = state.hifzCarriedRemainingSecs !== null && state.hifzCarriedRemainingSecs !== void 0 ? state.hifzCarriedRemainingSecs : null;
     const hadStep0Timer = Boolean(nextTimers.primary_hifz_step_0);
     const prevStep0Timer = hadStep0Timer ? { ...nextTimers.primary_hifz_step_0 } : null;
     const hadStep1Timer = Boolean(nextTimers.primary_hifz_step_1);
@@ -14986,16 +15219,22 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (hadStep0Timer && nextTimers.primary_hifz_step_0 || hadStep1Timer && nextTimers.primary_hifz_step_1) {
       const updatedHifz = getHifzPrescription(next, now);
       if (nextTimers.primary_hifz_step_0) {
-        const newStep0Secs = (updatedHifz.steps[0]?.durationMins || 30) * 60;
-        const rec0 = { ...nextTimers.primary_hifz_step_0, durSecs: newStep0Secs };
+        const info0 = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, updatedHifz, 0);
+        const recPrev0 = nextTimers.primary_hifz_step_0;
+        const startRem0 = Number.isFinite(Number(recPrev0.startRemainingSecs)) ? Number(recPrev0.startRemainingSecs) : info0.startRemainingSecs;
+        const newStep0Secs = Math.max(60, startRem0 - info0.checkpointSecs);
+        const rec0 = { ...recPrev0, durSecs: newStep0Secs, startRemainingSecs: startRem0 };
         if (Math.floor((now.getTime() - rec0.startedAtMs) / 1e3) < newStep0Secs) {
           rec0.alarmFired = false;
         }
         nextTimers.primary_hifz_step_0 = rec0;
       }
       if (nextTimers.primary_hifz_step_1) {
-        const newStep1Secs = (updatedHifz.steps[1]?.durationMins || 30) * 60;
-        const rec1 = { ...nextTimers.primary_hifz_step_1, durSecs: newStep1Secs };
+        const info1 = getPrimaryHifzMilestoneInfo({ ...next, blockTimers: {} }, now, updatedHifz, 1);
+        const recPrev1 = nextTimers.primary_hifz_step_1;
+        const startRem1 = Number.isFinite(Number(recPrev1.startRemainingSecs)) ? Number(recPrev1.startRemainingSecs) : info1.startRemainingSecs;
+        const newStep1Secs = Math.max(60, startRem1 - info1.checkpointSecs);
+        const rec1 = { ...recPrev1, durSecs: newStep1Secs, startRemainingSecs: startRem1 };
         if (Math.floor((now.getTime() - rec1.startedAtMs) / 1e3) < newStep1Secs) {
           rec1.alarmFired = false;
         }
@@ -15013,6 +15252,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       prevManzilFailed,
       prevSabqiFailed,
       prevSubStep,
+      prevCarriedRemainingSecs,
       hadStep0Timer,
       prevStep0Timer,
       hadStep1Timer,
@@ -15234,12 +15474,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     } else if (act.type === "reset_timer") {
       if (act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
       if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
+      if (act.prevCarriedRemainingSecs !== void 0) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
     } else if (act.type === "substep") {
       next.primarySubStep = act.prevSubStep;
       if (act.prevManzilFailed !== void 0) next.manzilFailedToday = act.prevManzilFailed;
       if (act.prevSabqiFailed !== void 0) next.sabqiFailedToday = act.prevSabqiFailed;
       if (act.prevManzilDawnPassed !== void 0) next.manzilDawnPassedToday = act.prevManzilDawnPassed;
       if (act.prevSabqiDawnPassed !== void 0) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+      if (act.prevCarriedRemainingSecs !== void 0) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
       if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
       const hasStartTimerInStack = nextUndo.some((item) => item.type === "start_timer" && item.startedWindow);
       if (act.prevSubStep === 0 && !hasStartTimerInStack) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
@@ -15247,6 +15489,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       next.primarySubStep = act.prevSubStep;
       if (act.prevSabqiFailed !== void 0) next.sabqiFailedToday = act.prevSabqiFailed;
       if (act.prevSabqiDawnPassed !== void 0) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
+      if (act.prevCarriedRemainingSecs !== void 0) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
       next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
       if (act.timerRec && act.timerKey) nextTimers[act.timerKey] = { ...act.timerRec };
       if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
@@ -15254,6 +15497,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       next.completedBlocksToday = nextCompleted.filter((id) => id !== act.blockId);
       if (act.timerRec) nextTimers[act.blockId] = { ...act.timerRec };
       if (act.hadPrevReadingCursor) next.readingCursor = act.prevReadingCursor ? { ...act.prevReadingCursor } : null;
+      if (act.prevCarriedRemainingSecs !== void 0) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
       if (act.prevManzilMaghribPassed !== void 0) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
     } else if (act.type === "gate") {
       if (act.prevPhase !== void 0) next.hifzPhase = act.prevPhase;
@@ -15287,6 +15531,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (act.prevManzilMaghribPassed !== void 0) next.manzilMaghribPassedToday = act.prevManzilMaghribPassed;
       if (act.prevSabqiDawnPassed !== void 0) next.sabqiDawnPassedToday = act.prevSabqiDawnPassed;
       if (act.prevSubStep !== void 0) next.primarySubStep = act.prevSubStep;
+      if (act.prevCarriedRemainingSecs !== void 0) next.hifzCarriedRemainingSecs = act.prevCarriedRemainingSecs;
       if (act.timerKey && act.timerRec) nextTimers[act.timerKey] = { ...act.timerRec };
       if (act.windowRec) nextTimers[PRIMARY_HIFZ_WINDOW_KEY] = { ...act.windowRec };
       if (act.prevStep0Timer) nextTimers.primary_hifz_step_0 = { ...act.prevStep0Timer };
@@ -15328,6 +15573,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     next.completedBlocksToday = [];
     next.blockTimers = {};
     next.primarySubStep = 0;
+    next.hifzCarriedRemainingSecs = null;
     next.gateResultToday = null;
     next.gateAdvancedDate = null;
     next.manzilFailedToday = false;
@@ -15371,6 +15617,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     next.completedBlocksToday = [];
     next.blockTimers = {};
     next.primarySubStep = 0;
+    next.hifzCarriedRemainingSecs = null;
     next.gateResultToday = null;
     next.gateAdvancedDate = null;
     next.sabaqFrozenForNextDay = false;
@@ -15388,7 +15635,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (!action || typeof action !== "object") return baseState;
     switch (action.type) {
       case "BOOT_ROLLOVER": {
-        return rolloverIfNewDay(baseState, action.now || /* @__PURE__ */ new Date());
+        const rolled = rolloverIfNewDay(baseState, action.now || /* @__PURE__ */ new Date());
+        if (rolled.hifzCarriedRemainingSecs != null && (rolled.completedDate !== baseState.completedDate || !rolled.hifzEnabled || rolled.primarySubStep === 0 && !(rolled.blockTimers && rolled.blockTimers.primary_hifz_step_0))) {
+          return { ...rolled, hifzCarriedRemainingSecs: null };
+        }
+        return rolled;
       }
       case "START_TIMER": {
         const now = action.now || /* @__PURE__ */ new Date();
@@ -15400,11 +15651,20 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
         if (!block.isPrimaryHifz && !block.startGated || selection.timerRunning) return baseState;
         const tKey = getBlockTimerKey(baseState, block);
-        const durSecs = getBlockDurationSecs(baseState, block, schedule.hifz);
         const startedAtMs = Number.isFinite(Number(action.startedAtMs)) ? Number(action.startedAtMs) : now.getTime();
+        let durSecs;
+        let timerEntry;
+        if (block.isPrimaryHifz) {
+          const info = getPrimaryHifzMilestoneInfo(baseState, now, schedule.hifz);
+          durSecs = info.durSecs;
+          timerEntry = { startedAtMs, durSecs, startRemainingSecs: info.startRemainingSecs };
+        } else {
+          durSecs = getBlockDurationSecs(baseState, block, schedule.hifz);
+          timerEntry = { startedAtMs, durSecs };
+        }
         const nextTimers = {
           ...baseState.blockTimers || {},
-          [tKey]: { startedAtMs, durSecs }
+          [tKey]: timerEntry
         };
         let startedWindow = false;
         if (block.isPrimaryHifz && !nextTimers[PRIMARY_HIFZ_WINDOW_KEY]) {
@@ -15430,15 +15690,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const nextTimers = { ...baseState.blockTimers || {} };
         if (wasOnlyStep) delete nextTimers[PRIMARY_HIFZ_WINDOW_KEY];
         delete nextTimers[tKey];
+        const prevCarriedRemainingSecs = baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== void 0 ? baseState.hifzCarriedRemainingSecs : null;
+        const nextCarried = block.isPrimaryHifz && baseState.primarySubStep === 0 ? null : baseState.hifzCarriedRemainingSecs;
         return {
           ...baseState,
           blockTimers: nextTimers,
+          hifzCarriedRemainingSecs: nextCarried,
           undoStack: pushUndo(baseState.undoStack, {
             type: "reset_timer",
             label: "ATUR ULANG",
             timerKey: tKey,
             timerRec: { ...prevRec },
-            windowRec: wasOnlyStep ? prevWindowRec : null
+            windowRec: wasOnlyStep ? prevWindowRec : null,
+            prevCarriedRemainingSecs
           })
         };
       }
@@ -15459,6 +15723,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const stepKey = `primary_hifz_step_${prevSubStep}`;
           const prevStepTimer = baseState.blockTimers && baseState.blockTimers[stepKey] ? { ...baseState.blockTimers[stepKey] } : null;
           const prevWinTimer = baseState.blockTimers && baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] ? { ...baseState.blockTimers[PRIMARY_HIFZ_WINDOW_KEY] } : null;
+          const prevCarriedRemainingSecs2 = baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== void 0 ? baseState.hifzCarriedRemainingSecs : null;
           const nextTimers2 = clearPrimaryHifzTimersFrom(baseState.blockTimers);
           delete nextTimers2[stepKey];
           const completedBase2 = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
@@ -15467,10 +15732,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             ...baseState,
             blockTimers: nextTimers2,
             completedBlocksToday: nextCompleted2,
+            hifzCarriedRemainingSecs: null,
             undoStack: pushUndo(baseState.undoStack, {
               type: "substep_complete",
               label: "HAFALAN SELESAI",
               prevSubStep,
+              prevCarriedRemainingSecs: prevCarriedRemainingSecs2,
               blockId: "primary_hifz",
               timerKey: stepKey,
               timerRec: prevStepTimer,
@@ -15483,6 +15750,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         delete nextTimers[block.id];
         const completedBase = Array.isArray(baseState.completedBlocksToday) ? baseState.completedBlocksToday : [];
         const nextCompleted = completedBase.includes(block.id) ? completedBase : [...completedBase, block.id];
+        const prevCarriedRemainingSecs = baseState.hifzCarriedRemainingSecs !== null && baseState.hifzCarriedRemainingSecs !== void 0 ? baseState.hifzCarriedRemainingSecs : null;
         let hadPrevReadingCursor = false;
         let prevReadingCursorSnap = null;
         let nextReadingCursor = baseState.readingCursor;
@@ -15499,11 +15767,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           blockTimers: nextTimers,
           completedBlocksToday: nextCompleted,
           readingCursor: nextReadingCursor,
+          hifzCarriedRemainingSecs: block.id === "primary_hifz" ? null : baseState.hifzCarriedRemainingSecs,
           undoStack: pushUndo(baseState.undoStack, {
             type: "block",
             label: block.id === "primary_hifz" && !baseState.hifzEnabled ? "BACAAN SELESAI" : "SELESAI",
             blockId: block.id,
             timerRec: prevTimer,
+            prevCarriedRemainingSecs,
             hadPrevReadingCursor,
             prevReadingCursor: prevReadingCursorSnap
           })
@@ -15513,6 +15783,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         return reduceDawnStepPass(baseState, action.now || /* @__PURE__ */ new Date());
       case "DAWN_STEP_REPEAT":
         return reduceDawnStepRepeat(baseState, action.now || /* @__PURE__ */ new Date());
+      case "STEP_BACK":
+        return reduceStepBack(baseState, action.now || /* @__PURE__ */ new Date());
       case "GATE_DECISION":
         return reduceGateDecision(baseState, action);
       case "TOGGLE_FREEZE":
@@ -15681,6 +15953,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           ...baseState,
           hifzEnabled: nextEnabled,
           primarySubStep: 0,
+          hifzCarriedRemainingSecs: null,
           undoStack: [],
           blockTimers: nextTimers,
           completedBlocksToday: nextCompleted
@@ -15715,7 +15988,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       case "RESTORE_IDB_STATE": {
         const hydrated = action.hydratedState ? { ...action.hydratedState } : getDefaultState();
         if (Number(hydrated.updatedAt) > 0) hydrated.languageSelected = true;
-        return rolloverIfNewDay(hydrated, action.now || /* @__PURE__ */ new Date());
+        const rolled = rolloverIfNewDay(hydrated, action.now || /* @__PURE__ */ new Date());
+        if (rolled.hifzCarriedRemainingSecs != null && (rolled.completedDate !== hydrated.completedDate || !rolled.hifzEnabled || rolled.primarySubStep === 0 && !(rolled.blockTimers && rolled.blockTimers.primary_hifz_step_0))) {
+          return { ...rolled, hifzCarriedRemainingSecs: null };
+        }
+        return rolled;
       }
       case "MARK_ALARMS_FIRED": {
         const keys = Array.isArray(action.keys) ? action.keys : [];
@@ -16135,9 +16412,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         timerModeLabel: document.getElementById("timerModeLabel"),
         resetTimerBtn: document.getElementById("resetTimerBtn"),
         liveTimer: document.getElementById("liveTimer"),
-        windowSubtimerBox: document.getElementById("windowSubtimerBox"),
-        windowSubtimerKicker: document.getElementById("windowSubtimerKicker"),
-        windowSubtimerVal: document.getElementById("windowSubtimerVal"),
         previewSpanNavRow: document.getElementById("previewSpanNavRow"),
         previewSpanPrevBtn: document.getElementById("previewSpanPrevBtn"),
         previewSpanNextBtn: document.getElementById("previewSpanNextBtn"),
@@ -18549,12 +18823,27 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const nextPendingNav2 = ctxChanged ? false : effPendingNav;
       const curSpan = stepSpans[nextSpanIndex2] || null;
       const previewStepNavMeta = isPreviewingNext ? { totalSteps: activeHifz.totalSteps, curStepIdx: shownStepIdx, steps: activeHifz.steps } : null;
+      let leftBtnAction = "none";
+      if (!isPreviewingNext) {
+        const hasMultiSpan = stepSpans.length > 1;
+        if (shownStepIdx === 0) {
+          leftBtnAction = selection.timerRunning && hasMultiSpan ? "span_prev" : "none";
+        } else if (shownStepIdx === 1) {
+          leftBtnAction = selection.timerRunning && hasMultiSpan && nextSpanIndex2 > 0 ? "span_prev" : "step_back";
+        } else {
+          const isAuditSpanPrev = Boolean(selection.timerRunning && isAuditStep3Displayed && hasMultiSpan && nextSpanIndex2 > 0);
+          leftBtnAction = isAuditSpanPrev ? "span_prev" : "step_back";
+        }
+      } else if (stepSpans.length > 1 || previewStepNavMeta && previewStepNavMeta.totalSteps > 1) {
+        leftBtnAction = "span_prev";
+      }
       const spanMeta2 = {
         spans: stepSpans,
         spanIndex: nextSpanIndex2,
         activeSpan: curSpan,
         stepOrBlock: "step",
         partKey: `step:${shownStepIdx}`,
+        leftBtnAction,
         previewStepNav: previewStepNavMeta,
         customHifzNav: null,
         renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -18634,6 +18923,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         activeSpan: gateSpans[0] || null,
         stepOrBlock: "rx",
         partKey: gateMode === "sabaq" ? "gate:sabaq" : "",
+        leftBtnAction: "none",
         previewStepNav: null,
         customHifzNav: null,
         renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -18701,6 +18991,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         activeSpan: curRxSpan2,
         stepOrBlock: "rx",
         partKey: `custom:${customView.mode}:${nextCustomPartIdx}`,
+        leftBtnAction: rxSpans2.length > 1 || customHifzNavMeta.parts.length > 1 ? "span_prev" : "none",
         previewStepNav: null,
         customHifzNav: customHifzNavMeta,
         renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -18756,6 +19047,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       activeSpan: curRxSpan,
       stepOrBlock: "rx",
       partKey: "rx",
+      leftBtnAction: rxSpans.length > 1 ? "span_prev" : "none",
       previewStepNav: null,
       customHifzNav: null,
       renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -18819,6 +19111,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       "SELESAI": "DONE"
     };
     return map[act.label] || act.label || "";
+  }
+  function formatHifzOverrunLabel(stepIdx, isAuditStep, overrunSecs, lang) {
+    const isEn = lang === "en";
+    const plusStr = `+${formatHMS(overrunSecs)}`;
+    if (stepIdx === 0) return isEn ? `MANZIL TIME UP \xB7 ${plusStr}` : `BATAS MANZIL HABIS \xB7 ${plusStr}`;
+    if (stepIdx === 1) return isEn ? `SABQI TIME UP \xB7 ${plusStr}` : `BATAS SABQI HABIS \xB7 ${plusStr}`;
+    if (isAuditStep) return isEn ? `AUDIT TIME UP \xB7 ${plusStr}` : `BATAS AUDIT HABIS \xB7 ${plusStr}`;
+    return isEn ? `SABAQ TIME UP \xB7 ${plusStr}` : `BATAS SABAQ HABIS \xB7 ${plusStr}`;
   }
   function render(state = store.getState(), now = /* @__PURE__ */ new Date(), precomputedPlan = null) {
     const lang = normalizeLang(state && state.language);
@@ -19124,7 +19424,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const isRunningFlex = isActive && !isSleepLock && isStartGatedBlock && selection.timerRunning;
     const tKey = getBlockTimerKey(state, block);
     const timerRec = state.blockTimers && state.blockTimers[tKey];
-    const hasResettableTimer = Boolean(!isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
+    const hasResettableTimer = Boolean(isActive && !isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
     const isDiscreteDawnStepper = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
     const isDiscreteCustomHifzStepper = Boolean(!isDiscreteDawnStepper && customHifzNavMeta && customHifzNavMeta.parts.length === 2);
     let continuousBarMeta = { active: false, mode: "discrete", totalSecs: 0 };
@@ -19189,29 +19489,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
     }
     dom.resetTimerBtn.classList.toggle("hidden", !hasResettableTimer);
-    const showDualSubtimer = Boolean(block.isPrimaryHifz && !isTomorrow);
-    if (dom.timersGrid) dom.timersGrid.classList.toggle("is-single", !showDualSubtimer);
-    if (showDualSubtimer) {
-      const winStatus = getPrimaryHifzWindowStatus(state, now);
-      const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(state);
-      dom.windowSubtimerBox.classList.remove("hidden");
-      dom.windowSubtimerBox.classList.toggle("is-overrun", winStatus.running && winStatus.overrunSecs > 0);
-      if (winStatus.running) {
-        if (winStatus.overrunSecs > 0) {
-          dom.windowSubtimerKicker.textContent = isEn ? `${winMins}-MIN WINDOW \xB7 OVERRUN` : `RENTANG ${winMins} MENIT \xB7 LEWAT`;
-          dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
-        } else {
-          dom.windowSubtimerKicker.textContent = isEn ? `${winMins}-MIN WINDOW LEFT` : `SISA RENTANG ${winMins} MENIT`;
-          dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-        }
-      } else {
-        dom.windowSubtimerKicker.textContent = isEn ? `${winMins}-MIN WINDOW` : `RENTANG ${winMins} MENIT`;
-        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-      }
-    } else {
-      dom.windowSubtimerBox.classList.add("hidden");
-      dom.windowSubtimerBox.classList.remove("is-overrun");
-    }
+    if (dom.timersGrid) dom.timersGrid.classList.toggle("is-single", !hasResettableTimer);
     const safeDawnStepIdx = activeHifz ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1) : 0;
     const isMaghribManzilBlock = Boolean(block && (block.id === "lv_maghrib_manzil" || block.id === "hv_maghrib_manzil"));
     const isDawnChoiceStep = Boolean(
@@ -19221,26 +19499,59 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       isMaghribManzilBlock && isActive && !isSleepLock && selection.timerRunning
     );
     const isChoicePromptActive = isDawnChoiceStep || isMaghribChoiceBlock;
-    const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
-    dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
-    dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
-    if (isReadyFlex) {
-      const durSecs = getBlockDurationSecs(state, block, activeHifz);
-      dom.timerModeLabel.classList.add("hidden");
-      dom.timerModeLabel.textContent = "";
-      dom.liveTimer.textContent = formatHMS(durSecs);
-    } else if (isRunningFlex) {
-      dom.timerModeLabel.classList.add("hidden");
-      dom.timerModeLabel.textContent = "";
-      dom.liveTimer.textContent = isTimerExpired ? "00:00" : formatHMS(selection.targetSecs);
-    } else if (isActive && !isSleepLock) {
-      dom.timerModeLabel.classList.add("hidden");
-      dom.timerModeLabel.textContent = "";
-      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+    const isPrimaryHifzActiveBlock = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
+    const primaryMilestoneInfo = isPrimaryHifzActiveBlock ? getPrimaryHifzMilestoneInfo(state, now, activeHifz) : null;
+    let primaryMilestoneEndSecs = 0;
+    let primaryWindowMins = 0;
+    let primaryWindowRunning = false;
+    if (isPrimaryHifzActiveBlock && primaryMilestoneInfo) {
+      const winStatus = getPrimaryHifzWindowStatus(state, now);
+      primaryWindowMins = winStatus.windowMins || Math.round(primaryMilestoneInfo.totalSecs / 60);
+      primaryWindowRunning = Boolean(winStatus.running || primaryMilestoneInfo.stepIdx > 0 || !isReadyFlex);
+      if (isReadyFlex) {
+        dom.liveTimer.classList.remove("is-expired");
+        dom.timerModeLabel.classList.remove("is-expired");
+        dom.timerModeLabel.classList.remove("hidden");
+        dom.timerModeLabel.textContent = primaryWindowRunning ? isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT` : isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`;
+        dom.liveTimer.textContent = formatHMS(primaryMilestoneInfo.startRemainingSecs);
+      } else {
+        const startRem = selection.startRemainingSecs !== null && selection.startRemainingSecs !== void 0 ? selection.startRemainingSecs : primaryMilestoneInfo.startRemainingSecs;
+        primaryMilestoneEndSecs = Math.max(0, startRem - primaryMilestoneInfo.durSecs);
+        const isMilestoneExpired = selection.targetSecs === 0;
+        dom.liveTimer.classList.toggle("is-expired", isMilestoneExpired);
+        dom.timerModeLabel.classList.toggle("is-expired", isMilestoneExpired);
+        dom.timerModeLabel.classList.remove("hidden");
+        if (isMilestoneExpired) {
+          const stepOverrun = selection.overrunSecs || 0;
+          dom.timerModeLabel.textContent = formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang);
+          dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs);
+        } else {
+          dom.timerModeLabel.textContent = isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`;
+          dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs + selection.targetSecs);
+        }
+      }
     } else {
-      dom.timerModeLabel.classList.remove("hidden");
-      dom.timerModeLabel.textContent = isSleepLock ? isEn ? "NEXT WAKE IN" : "BANGUN BERIKUTNYA DALAM" : isEn ? "STARTS IN" : "MULAI DALAM";
-      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+      const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
+      dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
+      dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
+      if (isReadyFlex) {
+        const durSecs = getBlockDurationSecs(state, block, activeHifz);
+        dom.timerModeLabel.classList.add("hidden");
+        dom.timerModeLabel.textContent = "";
+        dom.liveTimer.textContent = formatHMS(durSecs);
+      } else if (isRunningFlex) {
+        dom.timerModeLabel.classList.add("hidden");
+        dom.timerModeLabel.textContent = "";
+        dom.liveTimer.textContent = isTimerExpired ? "00:00" : formatHMS(selection.targetSecs);
+      } else if (isActive && !isSleepLock) {
+        dom.timerModeLabel.classList.add("hidden");
+        dom.timerModeLabel.textContent = "";
+        dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+      } else {
+        dom.timerModeLabel.classList.remove("hidden");
+        dom.timerModeLabel.textContent = isSleepLock ? isEn ? "NEXT WAKE IN" : "BANGUN BERIKUTNYA DALAM" : isEn ? "STARTS IN" : "MULAI DALAM";
+        dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+      }
     }
     const curSabaqGate = deriveActiveFrontier(state);
     const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
@@ -19251,17 +19562,46 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const hasMultiSpan = currentDisplaySpans.length > 1;
     const isLastSpan = !hasMultiSpan || activeSpanIdx >= currentDisplaySpans.length - 1;
     const isPreviewFooterState = isSleepLock || !isActive;
-    if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = "<";
+    const clearSpacerBtn = (btn) => {
+      if (!btn) return;
+      btn.classList.remove("is-spacer");
+      btn.setAttribute("aria-hidden", "false");
+      btn.tabIndex = 0;
+    };
+    const setAsSpacerBtn = (btn) => {
+      if (!btn) return;
+      btn.classList.remove("hidden", "is-step-label");
+      btn.classList.add("is-spacer");
+      btn.disabled = true;
+      btn.textContent = "";
+      btn.setAttribute("aria-hidden", "true");
+      btn.tabIndex = -1;
+    };
+    if (dom.previewSpanPrevBtn) {
+      dom.previewSpanPrevBtn.textContent = "<";
+      dom.previewSpanPrevBtn.classList.remove("is-step-label");
+      dom.previewSpanPrevBtn.setAttribute("aria-label", t(lang, "home.prevSpanAria"));
+    }
     if (dom.previewSpanNextBtn) {
       dom.previewSpanNextBtn.textContent = ">";
       dom.previewSpanNextBtn.classList.remove("is-step-label");
     }
-    if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.textContent = "<";
+    if (dom.primaryInlinePrevBtn) {
+      clearSpacerBtn(dom.primaryInlinePrevBtn);
+      dom.primaryInlinePrevBtn.textContent = "<";
+      dom.primaryInlinePrevBtn.classList.remove("is-step-label");
+      dom.primaryInlinePrevBtn.setAttribute("aria-label", t(lang, "home.prevSpanAria"));
+    }
     if (dom.primaryInlineNextBtn) {
       dom.primaryInlineNextBtn.textContent = ">";
       dom.primaryInlineNextBtn.classList.remove("is-step-label");
     }
-    if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.textContent = "<";
+    if (dom.dawnSpanPrevBtn) {
+      clearSpacerBtn(dom.dawnSpanPrevBtn);
+      dom.dawnSpanPrevBtn.textContent = "<";
+      dom.dawnSpanPrevBtn.classList.remove("is-step-label");
+      dom.dawnSpanPrevBtn.setAttribute("aria-label", t(lang, "home.prevSpanAria"));
+    }
     if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.textContent = ">";
     if (dom.previewSpanNavRow) dom.previewSpanNavRow.classList.add("hidden");
     if (dom.primaryActionRow) dom.primaryActionRow.classList.remove("has-pass-btn");
@@ -19297,40 +19637,51 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.gateActionGroup.classList.add("hidden");
       dom.primaryActionBtn.classList.add("hidden");
       if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove("hidden");
-      if (hasMultiSpan) {
-        if (dom.dawnSpanPrevBtn) {
+      if (dom.dawnSpanPrevBtn) {
+        if (hasMultiSpan && activeSpanIdx > 0) {
+          dom.dawnSpanPrevBtn.classList.remove("hidden", "is-step-label");
+          dom.dawnSpanPrevBtn.disabled = false;
+          dom.dawnSpanPrevBtn.textContent = "<";
+        } else if (!isMaghribChoiceBlock && safeDawnStepIdx === 1) {
           dom.dawnSpanPrevBtn.classList.remove("hidden");
-          dom.dawnSpanPrevBtn.disabled = activeSpanIdx <= 0;
-        }
-        if (isLastSpan) {
-          if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add("has-pass-btn");
-          if (dom.dawnStepPassBtn) {
-            dom.dawnStepPassBtn.classList.remove("hidden");
-            dom.dawnStepPassBtn.disabled = false;
-          }
-          if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add("hidden");
+          dom.dawnSpanPrevBtn.classList.add("is-step-label");
+          dom.dawnSpanPrevBtn.disabled = false;
+          dom.dawnSpanPrevBtn.textContent = "< MANZIL";
+          dom.dawnSpanPrevBtn.setAttribute("aria-label", isEn ? "Back to Manzil" : "Kembali ke Manzil");
+        } else if (hasMultiSpan) {
+          dom.dawnSpanPrevBtn.classList.remove("hidden", "is-step-label");
+          dom.dawnSpanPrevBtn.disabled = true;
+          dom.dawnSpanPrevBtn.textContent = "<";
         } else {
-          if (dom.dawnStepPassBtn) {
-            dom.dawnStepPassBtn.classList.add("hidden");
-            dom.dawnStepPassBtn.disabled = true;
-          }
-          if (dom.dawnSpanNextBtn) {
-            dom.dawnSpanNextBtn.classList.remove("hidden");
-            dom.dawnSpanNextBtn.disabled = false;
-          }
+          setAsSpacerBtn(dom.dawnSpanPrevBtn);
         }
-      } else if (dom.dawnStepPassBtn) {
-        dom.dawnStepPassBtn.classList.remove("hidden");
+      }
+      if (hasMultiSpan && !isLastSpan) {
+        if (dom.dawnStepPassBtn) {
+          dom.dawnStepPassBtn.classList.add("hidden");
+          dom.dawnStepPassBtn.disabled = true;
+        }
+        if (dom.dawnSpanNextBtn) {
+          dom.dawnSpanNextBtn.classList.remove("hidden");
+          dom.dawnSpanNextBtn.disabled = false;
+        }
+      } else {
+        if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add("has-pass-btn");
+        if (dom.dawnStepPassBtn) {
+          dom.dawnStepPassBtn.classList.remove("hidden");
+          dom.dawnStepPassBtn.disabled = false;
+        }
+        if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add("hidden");
       }
       if (isMaghribChoiceBlock || safeDawnStepIdx === 0) {
         const hasManzilOpt = isMaghribChoiceBlock || Boolean(activeHifz && activeHifz.steps[0] && activeHifz.steps[0].hasManzilTarget);
-        if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? "MANZIL PASSED" : "MANZIL SELESAI";
+        if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? "DONE MANZIL >" : "SELESAI MANZIL >";
         if (dom.dawnStepRepeatBtn) {
           dom.dawnStepRepeatBtn.textContent = isEn ? "REPEAT MANZIL TOMORROW" : "ULANGI MANZIL BESOK";
           dom.dawnStepRepeatBtn.classList.toggle("hidden", !hasManzilOpt);
         }
       } else {
-        if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? "SABQI PASSED" : "SABQI SELESAI";
+        if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? "DONE SABQI >" : "SELESAI SABQI >";
         if (dom.dawnStepRepeatBtn) {
           dom.dawnStepRepeatBtn.textContent = isEn ? "REPEAT SABQI TOMORROW" : "ULANGI SABQI BESOK";
           dom.dawnStepRepeatBtn.classList.toggle("hidden", !Boolean(activeHifz.steps[1].hasSabqiTarget));
@@ -19351,12 +19702,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const hasNextInStep = activeSpanIdx < currentDisplaySpans.length - 1;
           const hasNextStep = curStep < totalSteps - 1;
           dom.previewSpanPrevBtn.disabled = curStep === 0 && activeSpanIdx <= 0;
+          if (curStep > 0 && activeSpanIdx <= 0) {
+            dom.previewSpanPrevBtn.textContent = curStep === 1 ? "< MANZIL" : "< SABQI";
+            dom.previewSpanPrevBtn.classList.add("is-step-label");
+            dom.previewSpanPrevBtn.setAttribute("aria-label", curStep === 1 ? isEn ? "Back to Manzil" : "Kembali ke Manzil" : isEn ? "Back to Sabqi" : "Kembali ke Sabqi");
+          }
           if (hasNextInStep) {
             dom.previewSpanNextBtn.disabled = false;
             dom.previewSpanNextBtn.textContent = ">";
           } else if (hasNextStep) {
             const nextStepObj = previewStepNavMeta.steps && previewStepNavMeta.steps[curStep + 1];
-            const nextLabel = curStep === 0 ? "SABQI" : nextStepObj && nextStepObj.isSundayAudit ? isEn ? "SUNDAY AUDIT" : "AUDIT MINGGU" : "SABAQ";
+            const nextLabel = curStep === 0 ? "SABQI >" : nextStepObj && nextStepObj.isSundayAudit ? isEn ? "SUNDAY AUDIT >" : "AUDIT MINGGU >" : "SABAQ >";
             dom.previewSpanNextBtn.disabled = false;
             dom.previewSpanNextBtn.textContent = nextLabel;
             dom.previewSpanNextBtn.classList.add("is-step-label");
@@ -19370,12 +19726,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const hasNextInPart = activeSpanIdx < currentDisplaySpans.length - 1;
           const hasNextPart = curPart < totalParts - 1;
           dom.previewSpanPrevBtn.disabled = curPart === 0 && activeSpanIdx <= 0;
+          if (curPart > 0 && activeSpanIdx <= 0) {
+            dom.previewSpanPrevBtn.textContent = "< MANZIL";
+            dom.previewSpanPrevBtn.classList.add("is-step-label");
+            dom.previewSpanPrevBtn.setAttribute("aria-label", isEn ? "Back to Manzil" : "Kembali ke Manzil");
+          }
           if (hasNextInPart) {
             dom.previewSpanNextBtn.disabled = false;
             dom.previewSpanNextBtn.textContent = ">";
           } else if (hasNextPart) {
             dom.previewSpanNextBtn.disabled = false;
-            dom.previewSpanNextBtn.textContent = "SABQI";
+            dom.previewSpanNextBtn.textContent = "SABQI >";
             dom.previewSpanNextBtn.classList.add("is-step-label");
           } else {
             dom.previewSpanNextBtn.disabled = true;
@@ -19389,31 +19750,64 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (isSleepLock || !isActive) {
         dom.primaryActionBtn.disabled = true;
         dom.primaryActionBtn.textContent = isEn ? "LOCKED" : "TERKUNCI";
-      } else if (isReadyFlex) {
-        dom.primaryActionBtn.disabled = false;
-        dom.primaryActionBtn.textContent = block.isPrimaryHifz ? `${isEn ? "START STEP" : "MULAI LANGKAH"} ${state.primarySubStep + 1}` : isEn ? "START TIMER" : "MULAI TIMER";
       } else if (block.isPrimaryHifz) {
-        dom.primaryActionBtn.disabled = false;
-        dom.primaryActionBtn.textContent = state.primarySubStep < activeHifz.totalSteps - 1 ? isEn ? `COMPLETE STEP ${state.primarySubStep + 1} OF ${activeHifz.totalSteps}` : `SELESAIKAN LANGKAH ${state.primarySubStep + 1} DARI ${activeHifz.totalSteps}` : isEn ? "COMPLETE HIFZ SESSION" : "SELESAIKAN AKTIVITAS HAFALAN";
-        if (isAuditStep3Displayed && hasMultiSpan) {
+        const curSubStep = Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
+        if (isReadyFlex) {
           if (dom.primaryInlinePrevBtn) {
-            dom.primaryInlinePrevBtn.classList.remove("hidden");
-            dom.primaryInlinePrevBtn.disabled = activeSpanIdx <= 0;
+            if (curSubStep === 0) {
+              setAsSpacerBtn(dom.primaryInlinePrevBtn);
+            } else {
+              dom.primaryInlinePrevBtn.classList.remove("hidden");
+              dom.primaryInlinePrevBtn.classList.add("is-step-label");
+              dom.primaryInlinePrevBtn.disabled = false;
+              dom.primaryInlinePrevBtn.textContent = curSubStep === 1 ? "< MANZIL" : "< SABQI";
+              dom.primaryInlinePrevBtn.setAttribute("aria-label", curSubStep === 1 ? isEn ? "Back to Manzil" : "Kembali ke Manzil" : isEn ? "Back to Sabqi" : "Kembali ke Sabqi");
+            }
           }
-          if (isLastSpan) {
-            if (dom.primaryActionRow) dom.primaryActionRow.classList.add("has-pass-btn");
-            dom.primaryActionBtn.classList.remove("hidden");
-            dom.primaryActionBtn.disabled = false;
-            if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add("hidden");
+          dom.primaryActionBtn.disabled = false;
+          if (curSubStep === 0) {
+            dom.primaryActionBtn.textContent = isEn ? "START MANZIL >" : "MULAI MANZIL >";
+          } else if (curSubStep === 1) {
+            dom.primaryActionBtn.textContent = isEn ? "START SABQI >" : "MULAI SABQI >";
           } else {
+            dom.primaryActionBtn.textContent = isAuditStep3Displayed ? isEn ? "START AUDIT >" : "MULAI AUDIT >" : isEn ? "START SABAQ >" : "MULAI SABAQ >";
+          }
+        } else {
+          if (dom.primaryInlinePrevBtn) {
+            if (isAuditStep3Displayed && hasMultiSpan && activeSpanIdx > 0) {
+              dom.primaryInlinePrevBtn.classList.remove("hidden", "is-step-label");
+              dom.primaryInlinePrevBtn.disabled = false;
+              dom.primaryInlinePrevBtn.textContent = "<";
+            } else {
+              dom.primaryInlinePrevBtn.classList.remove("hidden");
+              dom.primaryInlinePrevBtn.classList.add("is-step-label");
+              dom.primaryInlinePrevBtn.disabled = false;
+              dom.primaryInlinePrevBtn.textContent = curSubStep >= 2 ? "< SABQI" : "< MANZIL";
+              dom.primaryInlinePrevBtn.setAttribute("aria-label", curSubStep >= 2 ? isEn ? "Back to Sabqi" : "Kembali ke Sabqi" : isEn ? "Back to Manzil" : "Kembali ke Manzil");
+            }
+          }
+          dom.primaryActionBtn.textContent = isAuditStep3Displayed ? isEn ? "DONE AUDIT >" : "SELESAI AUDIT >" : isEn ? "DONE SABAQ >" : "SELESAI SABAQ >";
+          if (isAuditStep3Displayed && hasMultiSpan && !isLastSpan) {
             dom.primaryActionBtn.classList.add("hidden");
             dom.primaryActionBtn.disabled = true;
             if (dom.primaryInlineNextBtn) {
               dom.primaryInlineNextBtn.classList.remove("hidden");
               dom.primaryInlineNextBtn.disabled = false;
             }
+          } else {
+            if (dom.primaryActionRow) dom.primaryActionRow.classList.add("has-pass-btn");
+            dom.primaryActionBtn.classList.remove("hidden");
+            dom.primaryActionBtn.disabled = false;
+            if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add("hidden");
           }
         }
+      } else if (isMaghribManzilBlock && isReadyFlex) {
+        if (dom.primaryInlinePrevBtn) setAsSpacerBtn(dom.primaryInlinePrevBtn);
+        dom.primaryActionBtn.disabled = false;
+        dom.primaryActionBtn.textContent = isEn ? "START MANZIL >" : "MULAI MANZIL >";
+      } else if (isReadyFlex) {
+        dom.primaryActionBtn.disabled = false;
+        dom.primaryActionBtn.textContent = isEn ? "START TIMER" : "MULAI TIMER";
       } else {
         const customPartsCount = customHifzNavMeta ? customHifzNavMeta.parts.length : 1;
         const customCurPart = customHifzNavMeta ? customHifzNavMeta.curPartIdx : 0;
@@ -19424,12 +19818,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           if (dom.primaryInlinePrevBtn) {
             dom.primaryInlinePrevBtn.classList.remove("hidden");
             dom.primaryInlinePrevBtn.disabled = isFirstSpanAll;
+            if (customCurPart > 0 && activeSpanIdx <= 0) {
+              dom.primaryInlinePrevBtn.textContent = "< MANZIL";
+              dom.primaryInlinePrevBtn.classList.add("is-step-label");
+              dom.primaryInlinePrevBtn.setAttribute("aria-label", isEn ? "Back to Manzil" : "Kembali ke Manzil");
+            }
           }
           if (isLastSpanAll) {
             if (dom.primaryActionRow) dom.primaryActionRow.classList.add("has-pass-btn");
             dom.primaryActionBtn.classList.remove("hidden");
             dom.primaryActionBtn.disabled = false;
-            dom.primaryActionBtn.textContent = isEn ? "DONE" : "SELESAI";
+            dom.primaryActionBtn.textContent = isEn ? "DONE >" : "SELESAI >";
             if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add("hidden");
           } else {
             dom.primaryActionBtn.classList.add("hidden");
@@ -19438,7 +19837,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
               const isSwitchingToSabqi = activeSpanIdx >= currentDisplaySpans.length - 1 && customCurPart < customPartsCount - 1;
               dom.primaryInlineNextBtn.classList.remove("hidden");
               dom.primaryInlineNextBtn.disabled = false;
-              dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? "SABQI" : ">";
+              dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? "SABQI >" : ">";
               dom.primaryInlineNextBtn.classList.toggle("is-step-label", isSwitchingToSabqi);
             }
           }
@@ -19491,6 +19890,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         );
       }
     }
+    const timerStartRec = isPrimaryHifzActiveBlock && timerRec && timerRec.startedAtMs ? timerRec : null;
     lastRenderContext = {
       renderedAtMs: now.getTime(),
       selection,
@@ -19502,7 +19902,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       isReadyFlex,
       isRunningFlex,
       isChoicePrompt: isChoicePromptActive,
-      continuousProgress: continuousBarMeta
+      continuousProgress: continuousBarMeta,
+      isPrimaryHifzActive: isPrimaryHifzActiveBlock,
+      isSundayAuditStep: isAuditStep3Displayed,
+      milestoneStartRemSecs: primaryMilestoneInfo ? primaryMilestoneInfo.startRemainingSecs : 0,
+      milestoneEndSecs: primaryMilestoneEndSecs,
+      milestoneStepIdx: primaryMilestoneInfo ? primaryMilestoneInfo.stepIdx : 0,
+      windowMins: primaryWindowMins,
+      isWindowRunning: primaryWindowRunning,
+      timerStartedAtMs: timerStartRec ? Number(timerStartRec.startedAtMs) : null,
+      timerDurSecs: timerStartRec ? Number(timerStartRec.durSecs) : 0
     };
     lastRenderedMinuteKey = getRenderMinuteKey(now);
   }
@@ -19540,9 +19949,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const liveClockText = formatDisplayTime(now, tfNow, true);
       if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
     }
-    if (!context.isReadyFlex) {
-      dom.liveTimer.textContent = formatHMS(targetSecs);
-    }
     if (context.continuousProgress && context.continuousProgress.active && dom.stepBarFill) {
       let pct;
       if (context.isReadyFlex) pct = 1;
@@ -19553,27 +19959,46 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
       dom.stepBarFill.style.width = `${(pct * 100).toFixed(2)}%`;
     }
-    const isTimerExpired = context.isRunningFlex && targetSecs === 0;
-    dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
-    dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
-    if (context.isRunningFlex) {
-      dom.timerModeLabel.classList.add("hidden");
-      dom.timerModeLabel.textContent = "";
-    }
-    if (context.block.isPrimaryHifz && !context.isTomorrow) {
-      const isHbEn = normalizeLang(stNow && stNow.language) === "en";
-      const winStatus = getPrimaryHifzWindowStatus(stNow, now);
-      const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
-      dom.windowSubtimerBox.classList.toggle("is-overrun", winStatus.running && winStatus.overrunSecs > 0);
-      if (winStatus.running && winStatus.overrunSecs > 0) {
-        dom.windowSubtimerKicker.textContent = isHbEn ? `${winMins}-MIN WINDOW \xB7 OVERRUN` : `RENTANG ${winMins} MENIT \xB7 LEWAT`;
-        dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
-      } else if (winStatus.running) {
-        dom.windowSubtimerKicker.textContent = isHbEn ? `${winMins}-MIN WINDOW LEFT` : `SISA RENTANG ${winMins} MENIT`;
-        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-      } else {
-        dom.windowSubtimerKicker.textContent = isHbEn ? `${winMins}-MIN WINDOW` : `RENTANG ${winMins} MENIT`;
-        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
+    if (context.isPrimaryHifzActive) {
+      const hbLang = normalizeLang(stNow && stNow.language);
+      const hbIsEn = hbLang === "en";
+      const hbWinMins = context.windowMins || 90;
+      if (context.isReadyFlex) {
+        dom.liveTimer.textContent = formatHMS(context.milestoneStartRemSecs);
+        dom.liveTimer.classList.remove("is-expired");
+        dom.timerModeLabel.classList.remove("is-expired");
+        dom.timerModeLabel.classList.remove("hidden");
+        dom.timerModeLabel.textContent = context.isWindowRunning ? hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT` : hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`;
+      } else if (context.isRunningFlex) {
+        dom.timerModeLabel.classList.remove("hidden");
+        if (targetSecs > 0) {
+          dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs + targetSecs);
+          dom.liveTimer.classList.remove("is-expired");
+          dom.timerModeLabel.classList.remove("is-expired");
+          dom.timerModeLabel.textContent = hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`;
+        } else {
+          const curOverrun = context.timerStartedAtMs !== null ? Math.max(0, Math.floor((now.getTime() - context.timerStartedAtMs) / 1e3) - context.timerDurSecs) : Math.max(0, elapsedSecs);
+          dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs);
+          dom.liveTimer.classList.add("is-expired");
+          dom.timerModeLabel.classList.add("is-expired");
+          dom.timerModeLabel.textContent = formatHifzOverrunLabel(
+            context.milestoneStepIdx,
+            context.isSundayAuditStep,
+            curOverrun,
+            hbLang
+          );
+        }
+      }
+    } else {
+      if (!context.isReadyFlex) {
+        dom.liveTimer.textContent = formatHMS(targetSecs);
+      }
+      const isTimerExpired = context.isRunningFlex && targetSecs === 0;
+      dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
+      dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
+      if (context.isRunningFlex) {
+        dom.timerModeLabel.classList.add("hidden");
+        dom.timerModeLabel.textContent = "";
       }
     }
   }
@@ -23348,6 +23773,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     unlockAudioContext();
     store.dispatch({ type: "DAWN_STEP_REPEAT", now: /* @__PURE__ */ new Date() });
   }
+  function handleStepBack() {
+    unlockAudioContext();
+    const state = store.getState();
+    const curKey = `primary_hifz_step_${state.primarySubStep}`;
+    const curRec = state.blockTimers && state.blockTimers[curKey];
+    if (curRec && curRec.startedAtMs) {
+      firedAlarmKeys.delete(`${curKey}_${curRec.startedAtMs}`);
+    }
+    store.dispatch({ type: "STEP_BACK", now: /* @__PURE__ */ new Date() });
+  }
   function shiftActiveSpanIndex(delta) {
     const spans = uiState.lastRenderedSpanMeta && Array.isArray(uiState.lastRenderedSpanMeta.spans) ? uiState.lastRenderedSpanMeta.spans : [];
     if (spans.length <= 1) return;
@@ -23368,6 +23803,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function handleNavSpanStep(delta) {
     const meta = uiState.lastRenderedSpanMeta;
     if (!meta) return;
+    if (delta < 0 && meta.leftBtnAction === "step_back") {
+      handleStepBack();
+      return;
+    }
     if (meta.previewStepNav) {
       const { totalSteps, curStepIdx } = meta.previewStepNav;
       const spans = Array.isArray(meta.spans) ? meta.spans : [];
@@ -23573,7 +24012,15 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener("click", handleDawnStepPass);
       if (dom.dawnStepRepeatBtn) dom.dawnStepRepeatBtn.addEventListener("click", handleDawnStepRepeat);
-      if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.addEventListener("click", () => shiftActiveSpanIndex(-1));
+      if (dom.dawnSpanPrevBtn) {
+        dom.dawnSpanPrevBtn.addEventListener("click", () => {
+          if (uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.leftBtnAction === "step_back") {
+            handleStepBack();
+          } else {
+            shiftActiveSpanIndex(-1);
+          }
+        });
+      }
       if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.addEventListener("click", () => shiftActiveSpanIndex(1));
       if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.addEventListener("click", () => handleNavSpanStep(-1));
       if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.addEventListener("click", () => handleNavSpanStep(1));

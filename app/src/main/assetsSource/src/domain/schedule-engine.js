@@ -122,9 +122,15 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
     if (stepRec && Number.isFinite(Number(stepRec.startedAtMs))) {
       const stepStartedDt = new Date(Number(stepRec.startedAtMs));
       const stepStartedMins = stepStartedDt.getHours() * 60 + stepStartedDt.getMinutes();
-      liveFloorEnd = Math.max(stepStartedMins + remStepsMins, nowMins + futureStepsMins);
+      const stepPlannedDurMins = Math.ceil((Number(stepRec.durSecs) || remStepsMins * 60) / 60);
+      liveFloorEnd = Math.max(stepStartedMins + stepPlannedDurMins, nowMins) + futureStepsMins;
     } else {
-      liveFloorEnd = nowMins + remStepsMins;
+      const hasCarried = state.hifzEnabled
+        && state.hifzCarriedRemainingSecs !== null
+        && state.hifzCarriedRemainingSecs !== undefined
+        && Number.isFinite(Number(state.hifzCarriedRemainingSecs));
+      const waitMins = hasCarried ? Math.ceil(Number(state.hifzCarriedRemainingSecs) / 60) : remStepsMins;
+      liveFloorEnd = nowMins + waitMins;
     }
 
     const minDurationMins = Math.max(0, plannedEndMins - plannedStartMins);
@@ -964,10 +970,69 @@ export function buildDailySchedule(state, dateObj = new Date(), manzilAhead = 0,
  * 7. RESOLUSI aktivitas TUNGGAL, TIMER START-GATED & ALARM/WAKELOCK
  * ============================================================================
  */
+export function getPrimaryHifzMilestoneInfo(state, now = new Date(), hifzOverride = null, stepIdxOverride = null) {
+  const ref = state || {};
+  const totalSecs = getPrimaryHifzWindowMins(ref) * 60;
+  if (!ref.hifzEnabled) {
+    return {
+      totalSecs,
+      stepIdx: 0,
+      totalSteps: 1,
+      checkpoints: [0],
+      checkpointSecs: 0,
+      defaultStartRemainingSecs: totalSecs,
+      startRemainingSecs: totalSecs,
+      durSecs: totalSecs
+    };
+  }
+  const hifz = hifzOverride || getHifzPrescription(ref, now || new Date());
+  const steps = Array.isArray(hifz && hifz.steps) ? hifz.steps : [];
+  const totalSteps = Math.max(1, steps.length);
+  const rawIdx = stepIdxOverride !== null && stepIdxOverride !== undefined
+    ? Number(stepIdxOverride)
+    : (Number(ref.primarySubStep) || 0);
+  const stepIdx = Math.max(0, Math.min(totalSteps - 1, rawIdx));
+
+  const mSecs = (Number(steps[0] && steps[0].durationMins) || 30) * 60;
+  const sSecs = (Number(steps[1] && steps[1].durationMins) || 30) * 60;
+  const checkpoint0 = Math.max(0, totalSecs - mSecs);
+  const checkpoint1 = totalSteps <= 2 ? 0 : Math.max(0, totalSecs - (mSecs + sSecs));
+  const checkpoints = totalSteps <= 2 ? [checkpoint0, 0] : [checkpoint0, checkpoint1, 0];
+
+  const checkpointSecs = checkpoints[stepIdx] ?? 0;
+  const defaultStartRemainingSecs = stepIdx === 0 ? totalSecs : (checkpoints[stepIdx - 1] ?? totalSecs);
+  const tKey = `primary_hifz_step_${stepIdx}`;
+  const rec = ref.blockTimers && ref.blockTimers[tKey];
+
+  let startRemainingSecs;
+  if (rec && Number.isFinite(Number(rec.startRemainingSecs))) {
+    startRemainingSecs = Math.max(0, Math.round(Number(rec.startRemainingSecs)));
+  } else if (ref.hifzCarriedRemainingSecs !== null && ref.hifzCarriedRemainingSecs !== undefined
+      && Number.isFinite(Number(ref.hifzCarriedRemainingSecs))) {
+    startRemainingSecs = Math.max(0, Math.round(Number(ref.hifzCarriedRemainingSecs)));
+  } else {
+    startRemainingSecs = defaultStartRemainingSecs;
+  }
+
+  const durSecs = (rec && Number.isFinite(Number(rec.durSecs)) && Number(rec.durSecs) > 0)
+    ? Math.round(Number(rec.durSecs))
+    : Math.max(60, startRemainingSecs - checkpointSecs);
+
+  return {
+    totalSecs,
+    stepIdx,
+    totalSteps,
+    checkpoints,
+    checkpointSecs,
+    defaultStartRemainingSecs,
+    startRemainingSecs,
+    durSecs
+  };
+}
+
 export function getBlockDurationSecs(state, block, hifz = null) {
   if (block && block.isPrimaryHifz && hifz) {
-    const idx = Math.min(state.primarySubStep, hifz.totalSteps - 1);
-    return (hifz.steps[idx]?.durationMins || 30) * 60;
+    return getPrimaryHifzMilestoneInfo(state, null, hifz).durSecs;
   }
   if (block && typeof block.effectiveDurationMins === 'number' && block.effectiveDurationMins > 0) return block.effectiveDurationMins * 60;
   if (block && typeof block.durationMins === 'number' && block.durationMins > 0) return block.durationMins * 60;
@@ -1003,10 +1068,15 @@ export function getFlexTimerStatus(state, block, now, hifz = null) {
   const tKey = getBlockTimerKey(state, block);
   const durSecs = getBlockDurationSecs(state, block, hifz);
   const rec = state.blockTimers && state.blockTimers[tKey];
-  if (!rec || !rec.startedAtMs) return { running: false, remainingSecs: durSecs, durSecs };
+  if (!rec || !rec.startedAtMs) {
+    return { running: false, remainingSecs: durSecs, durSecs, overrunSecs: 0, elapsedSecs: 0, startRemainingSecs: null };
+  }
   const elapsedSecs = Math.max(0, Math.floor((now.getTime() - rec.startedAtMs) / 1000));
   const activeDur = rec.durSecs || durSecs;
-  return { running: true, remainingSecs: Math.max(0, activeDur - elapsedSecs), durSecs: activeDur };
+  const remainingSecs = Math.max(0, activeDur - elapsedSecs);
+  const overrunSecs = elapsedSecs > activeDur ? (elapsedSecs - activeDur) : 0;
+  const startRemainingSecs = Number.isFinite(Number(rec.startRemainingSecs)) ? Number(rec.startRemainingSecs) : null;
+  return { running: true, remainingSecs, durSecs: activeDur, overrunSecs, elapsedSecs, startRemainingSecs };
 }
 
 export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride = null) {
@@ -1064,39 +1134,64 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     const e = typeof b.endMins === 'number' ? b.endMins : toMinutes(b.end);
     return nowMins >= s && nowMins < e;
   });
-  if (activeStrict) {
-    const endMins = typeof activeStrict.endMins === 'number' ? activeStrict.endMins : toMinutes(activeStrict.end);
-    if (activeStrict.startGated) {
-      const ft = getFlexTimerStatus(refState, activeStrict, now, schedule.hifz);
-      return { block: activeStrict, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running, preemptedFlex: true };
-    }
-    return { block: activeStrict, status: 'ACTIVE', targetSecs: Math.max(0, (endMins * 60) - nowSecs), timerRunning: true, preemptedFlex: true };
-  }
-
-  const dayCeilingMins = bounds.dayCeilingMins;
-  for (let i = 0; i < dayBlocks.length; i++) {
-    const b = dayBlocks[i];
-    if (completed.has(b.id) || b.isDeferred) continue;
-    const startMins = typeof b.startMins === 'number' ? b.startMins : toMinutes(b.start);
-    const endMins = typeof b.endMins === 'number' ? b.endMins : toMinutes(b.end);
-
-    if (b.isPrimaryHifz || b.id === 'primary_hifz' || (b.startGated && b.conflictPolicy === 'shift')) {
-      if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
-      if (nowMins < dayCeilingMins) {
-        const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
-        return { block: b, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running };
+    if (activeStrict) {
+      const endMins = typeof activeStrict.endMins === 'number' ? activeStrict.endMins : toMinutes(activeStrict.end);
+      if (activeStrict.startGated) {
+        const ft = getFlexTimerStatus(refState, activeStrict, now, schedule.hifz);
+        return {
+          block: activeStrict,
+          status: 'ACTIVE',
+          targetSecs: ft.remainingSecs,
+          timerRunning: ft.running,
+          overrunSecs: ft.overrunSecs,
+          elapsedSecs: ft.elapsedSecs,
+          startRemainingSecs: ft.startRemainingSecs,
+          preemptedFlex: true
+        };
       }
-    } else if (b.startGated) {
-      if (nowMins >= startMins && nowMins < endMins) {
-        const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
-        return { block: b, status: 'ACTIVE', targetSecs: ft.remainingSecs, timerRunning: ft.running };
-      }
-      if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
-    } else {
-      if (nowMins >= startMins && nowMins < endMins) return { block: b, status: 'ACTIVE', targetSecs: (endMins * 60) - nowSecs, timerRunning: true };
-      if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
+      return { block: activeStrict, status: 'ACTIVE', targetSecs: Math.max(0, (endMins * 60) - nowSecs), timerRunning: true, preemptedFlex: true };
     }
-  }
+
+    const dayCeilingMins = bounds.dayCeilingMins;
+    for (let i = 0; i < dayBlocks.length; i++) {
+      const b = dayBlocks[i];
+      if (completed.has(b.id) || b.isDeferred) continue;
+      const startMins = typeof b.startMins === 'number' ? b.startMins : toMinutes(b.start);
+      const endMins = typeof b.endMins === 'number' ? b.endMins : toMinutes(b.end);
+
+      if (b.isPrimaryHifz || b.id === 'primary_hifz' || (b.startGated && b.conflictPolicy === 'shift')) {
+        if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
+        if (nowMins < dayCeilingMins) {
+          const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
+          return {
+            block: b,
+            status: 'ACTIVE',
+            targetSecs: ft.remainingSecs,
+            timerRunning: ft.running,
+            overrunSecs: ft.overrunSecs,
+            elapsedSecs: ft.elapsedSecs,
+            startRemainingSecs: ft.startRemainingSecs
+          };
+        }
+      } else if (b.startGated) {
+        if (nowMins >= startMins && nowMins < endMins) {
+          const ft = getFlexTimerStatus(refState, b, now, schedule.hifz);
+          return {
+            block: b,
+            status: 'ACTIVE',
+            targetSecs: ft.remainingSecs,
+            timerRunning: ft.running,
+            overrunSecs: ft.overrunSecs,
+            elapsedSecs: ft.elapsedSecs,
+            startRemainingSecs: ft.startRemainingSecs
+          };
+        }
+        if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
+      }else {
+          if (nowMins >= startMins && nowMins < endMins) return { block: b, status: 'ACTIVE', targetSecs: (endMins * 60) - nowSecs, timerRunning: true };
+          if (nowMins < startMins) return { block: b, status: 'UPCOMING', targetSecs: (startMins * 60) - nowSecs, timerRunning: false };
+      }
+   }
 
   const gateBlk = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
   if (gateBlk && !completed.has('presleep_gate') && nowMins < bounds.sleepStartMins) {

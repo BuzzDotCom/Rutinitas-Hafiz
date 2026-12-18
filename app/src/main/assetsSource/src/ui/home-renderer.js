@@ -1,10 +1,10 @@
 import { toMinutes, formatHMS, formatDisplayTime } from '../lib/time.js';
 import { SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
-import { applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '../i18n/index.js';
+import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '../i18n/index.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
-import { formatReadingTargetForDisplay, getCustomHifzBlockView, getPrimaryHifzWindowMins } from '../domain/manzil-engine.js';
-import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getBlockDurationSecs, getBlockTimerKey, getPrimaryHifzWindowStatus, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
+import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
+import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
 import { syncCustomSelectTriggers } from './custom-select.js';
 
@@ -62,12 +62,27 @@ function computeHomeViewData(state, ui, now) {
     const previewStepNavMeta = isPreviewingNext
       ? { totalSteps: activeHifz.totalSteps, curStepIdx: shownStepIdx, steps: activeHifz.steps }
       : null;
+    let leftBtnAction = 'none';
+    if (!isPreviewingNext) {
+      const hasMultiSpan = stepSpans.length > 1;
+      if (shownStepIdx === 0) {
+        leftBtnAction = (selection.timerRunning && hasMultiSpan) ? 'span_prev' : 'none';
+      } else if (shownStepIdx === 1) {
+        leftBtnAction = (selection.timerRunning && hasMultiSpan && nextSpanIndex > 0) ? 'span_prev' : 'step_back';
+      } else {
+        const isAuditSpanPrev = Boolean(selection.timerRunning && isAuditStep3Displayed && hasMultiSpan && nextSpanIndex > 0);
+        leftBtnAction = isAuditSpanPrev ? 'span_prev' : 'step_back';
+      }
+    } else if (stepSpans.length > 1 || (previewStepNavMeta && previewStepNavMeta.totalSteps > 1)) {
+      leftBtnAction = 'span_prev';
+    }
     const spanMeta = {
       spans: stepSpans,
       spanIndex: nextSpanIndex,
       activeSpan: curSpan,
       stepOrBlock: 'step',
       partKey: `step:${shownStepIdx}`,
+      leftBtnAction,
       previewStepNav: previewStepNavMeta,
       customHifzNav: null,
       renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -149,6 +164,7 @@ function computeHomeViewData(state, ui, now) {
       activeSpan: gateSpans[0] || null,
       stepOrBlock: 'rx',
       partKey: gateMode === 'sabaq' ? 'gate:sabaq' : '',
+      leftBtnAction: 'none',
       previewStepNav: null,
       customHifzNav: null,
       renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -219,6 +235,7 @@ function computeHomeViewData(state, ui, now) {
       activeSpan: curRxSpan,
       stepOrBlock: 'rx',
       partKey: `custom:${customView.mode}:${nextCustomPartIdx}`,
+      leftBtnAction: (rxSpans.length > 1 || customHifzNavMeta.parts.length > 1) ? 'span_prev' : 'none',
       previewStepNav: null,
       customHifzNav: customHifzNavMeta,
       renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -283,6 +300,7 @@ function computeHomeViewData(state, ui, now) {
     activeSpan: curRxSpan,
     stepOrBlock: 'rx',
     partKey: 'rx',
+    leftBtnAction: rxSpans.length > 1 ? 'span_prev' : 'none',
     previewStepNav: null,
     customHifzNav: null,
     renderedAtMutationEpoch: ui.stateMutationEpoch,
@@ -353,6 +371,15 @@ function resolveUndoActionLabel(act, lang) {
     'SELESAI': 'DONE'
   };
   return map[act.label] || act.label || '';
+}
+
+function formatHifzOverrunLabel(stepIdx, isAuditStep, overrunSecs, lang) {
+  const isEn = lang === 'en';
+  const plusStr = `+${formatHMS(overrunSecs)}`;
+  if (stepIdx === 0) return isEn ? `MANZIL TIME UP · ${plusStr}` : `BATAS MANZIL HABIS · ${plusStr}`;
+  if (stepIdx === 1) return isEn ? `SABQI TIME UP · ${plusStr}` : `BATAS SABQI HABIS · ${plusStr}`;
+  if (isAuditStep) return isEn ? `AUDIT TIME UP · ${plusStr}` : `BATAS AUDIT HABIS · ${plusStr}`;
+  return isEn ? `SABAQ TIME UP · ${plusStr}` : `BATAS SABAQ HABIS · ${plusStr}`;
 }
 
 export function render(state = store.getState(), now = new Date(), precomputedPlan = null) {
@@ -734,7 +761,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   const isRunningFlex = isActive && !isSleepLock && isStartGatedBlock && selection.timerRunning;
   const tKey = getBlockTimerKey(state, block);
   const timerRec = state.blockTimers && state.blockTimers[tKey];
-  const hasResettableTimer = Boolean(!isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
+  const hasResettableTimer = Boolean(isActive && !isSleepLock && isStartGatedBlock && timerRec && timerRec.startedAtMs);
 
   const isDiscreteDawnStepper = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
   const isDiscreteCustomHifzStepper = Boolean(!isDiscreteDawnStepper && customHifzNavMeta && customHifzNavMeta.parts.length === 2);
@@ -805,36 +832,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   }
 
   dom.resetTimerBtn.classList.toggle('hidden', !hasResettableTimer);
-
-  const showDualSubtimer = Boolean(block.isPrimaryHifz && !isTomorrow);
-  if (dom.timersGrid) dom.timersGrid.classList.toggle('is-single', !showDualSubtimer);
-  if (showDualSubtimer) {
-    const winStatus = getPrimaryHifzWindowStatus(state, now);
-    const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(state);
-    dom.windowSubtimerBox.classList.remove('hidden');
-    dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
-    if (winStatus.running) {
-      if (winStatus.overrunSecs > 0) {
-        dom.windowSubtimerKicker.textContent = isEn
-          ? `${winMins}-MIN WINDOW · OVERRUN`
-          : `RENTANG ${winMins} MENIT · LEWAT`;
-        dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
-      } else {
-        dom.windowSubtimerKicker.textContent = isEn
-          ? `${winMins}-MIN WINDOW LEFT`
-          : `SISA RENTANG ${winMins} MENIT`;
-        dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-      }
-    } else {
-      dom.windowSubtimerKicker.textContent = isEn
-        ? `${winMins}-MIN WINDOW`
-        : `RENTANG ${winMins} MENIT`;
-      dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-    }
-  } else {
-    dom.windowSubtimerBox.classList.add('hidden');
-    dom.windowSubtimerBox.classList.remove('is-overrun');
-  }
+  if (dom.timersGrid) dom.timersGrid.classList.toggle('is-single', !hasResettableTimer);
 
   const safeDawnStepIdx = activeHifz ? Math.min(state.primarySubStep, activeHifz.totalSteps - 1) : 0;
   const isMaghribManzilBlock = Boolean(block && (block.id === 'lv_maghrib_manzil' || block.id === 'hv_maghrib_manzil'));
@@ -855,29 +853,71 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   );
   const isChoicePromptActive = isDawnChoiceStep || isMaghribChoiceBlock;
 
-  const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
-  dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
-  dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
+  const isPrimaryHifzActiveBlock = Boolean(isHifzActive && block.isPrimaryHifz && isActive && !isSleepLock);
+  const primaryMilestoneInfo = isPrimaryHifzActiveBlock
+    ? getPrimaryHifzMilestoneInfo(state, now, activeHifz)
+    : null;
+  let primaryMilestoneEndSecs = 0;
+  let primaryWindowMins = 0;
+  let primaryWindowRunning = false;
 
-  if (isReadyFlex) {
-    const durSecs = getBlockDurationSecs(state, block, activeHifz);
-    dom.timerModeLabel.classList.add('hidden');
-    dom.timerModeLabel.textContent = '';
-    dom.liveTimer.textContent = formatHMS(durSecs);
-  } else if (isRunningFlex) {
-    dom.timerModeLabel.classList.add('hidden');
-    dom.timerModeLabel.textContent = '';
-    dom.liveTimer.textContent = isTimerExpired ? '00:00' : formatHMS(selection.targetSecs);
-  } else if (isActive && !isSleepLock) {
-    dom.timerModeLabel.classList.add('hidden');
-    dom.timerModeLabel.textContent = '';
-    dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+  if (isPrimaryHifzActiveBlock && primaryMilestoneInfo) {
+    const winStatus = getPrimaryHifzWindowStatus(state, now);
+    primaryWindowMins = winStatus.windowMins || Math.round(primaryMilestoneInfo.totalSecs / 60);
+    primaryWindowRunning = Boolean(winStatus.running || primaryMilestoneInfo.stepIdx > 0 || !isReadyFlex);
+    if (isReadyFlex) {
+      dom.liveTimer.classList.remove('is-expired');
+      dom.timerModeLabel.classList.remove('is-expired');
+      dom.timerModeLabel.classList.remove('hidden');
+      dom.timerModeLabel.textContent = primaryWindowRunning
+        ? (isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`)
+        : (isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`);
+      dom.liveTimer.textContent = formatHMS(primaryMilestoneInfo.startRemainingSecs);
+    } else {
+      const startRem = (selection.startRemainingSecs !== null && selection.startRemainingSecs !== undefined)
+        ? selection.startRemainingSecs
+        : primaryMilestoneInfo.startRemainingSecs;
+      primaryMilestoneEndSecs = Math.max(0, startRem - primaryMilestoneInfo.durSecs);
+      const isMilestoneExpired = selection.targetSecs === 0;
+      dom.liveTimer.classList.toggle('is-expired', isMilestoneExpired);
+      dom.timerModeLabel.classList.toggle('is-expired', isMilestoneExpired);
+      dom.timerModeLabel.classList.remove('hidden');
+      if (isMilestoneExpired) {
+        const stepOverrun = selection.overrunSecs || 0;
+        dom.timerModeLabel.textContent = formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang);
+        dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs);
+      } else {
+        dom.timerModeLabel.textContent = isEn
+          ? `${primaryWindowMins}-MIN WINDOW LEFT`
+          : `SISA RENTANG ${primaryWindowMins} MENIT`;
+        dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs + selection.targetSecs);
+      }
+    }
   } else {
-    dom.timerModeLabel.classList.remove('hidden');
-    dom.timerModeLabel.textContent = isSleepLock
-      ? (isEn ? 'NEXT WAKE IN' : 'BANGUN BERIKUTNYA DALAM')
-      : (isEn ? 'STARTS IN' : 'MULAI DALAM');
-    dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+    const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
+    dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
+    dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
+
+    if (isReadyFlex) {
+      const durSecs = getBlockDurationSecs(state, block, activeHifz);
+      dom.timerModeLabel.classList.add('hidden');
+      dom.timerModeLabel.textContent = '';
+      dom.liveTimer.textContent = formatHMS(durSecs);
+    } else if (isRunningFlex) {
+      dom.timerModeLabel.classList.add('hidden');
+      dom.timerModeLabel.textContent = '';
+      dom.liveTimer.textContent = isTimerExpired ? '00:00' : formatHMS(selection.targetSecs);
+    } else if (isActive && !isSleepLock) {
+      dom.timerModeLabel.classList.add('hidden');
+      dom.timerModeLabel.textContent = '';
+      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+    } else {
+      dom.timerModeLabel.classList.remove('hidden');
+      dom.timerModeLabel.textContent = isSleepLock
+        ? (isEn ? 'NEXT WAKE IN' : 'BANGUN BERIKUTNYA DALAM')
+        : (isEn ? 'STARTS IN' : 'MULAI DALAM');
+      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+    }
   }
 
   const curSabaqGate = deriveActiveFrontier(state);
@@ -891,17 +931,47 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   const isLastSpan = !hasMultiSpan || activeSpanIdx >= currentDisplaySpans.length - 1;
   const isPreviewFooterState = isSleepLock || !isActive;
 
-  if (dom.previewSpanPrevBtn) dom.previewSpanPrevBtn.textContent = '<';
+  const clearSpacerBtn = (btn) => {
+    if (!btn) return;
+    btn.classList.remove('is-spacer');
+    btn.setAttribute('aria-hidden', 'false');
+    btn.tabIndex = 0;
+  };
+  const setAsSpacerBtn = (btn) => {
+    if (!btn) return;
+    btn.classList.remove('hidden', 'is-step-label');
+    btn.classList.add('is-spacer');
+    btn.disabled = true;
+    btn.textContent = '';
+    btn.setAttribute('aria-hidden', 'true');
+    btn.tabIndex = -1;
+  };
+
+  if (dom.previewSpanPrevBtn) {
+    dom.previewSpanPrevBtn.textContent = '<';
+    dom.previewSpanPrevBtn.classList.remove('is-step-label');
+    dom.previewSpanPrevBtn.setAttribute('aria-label', t(lang, 'home.prevSpanAria'));
+  }
   if (dom.previewSpanNextBtn) {
     dom.previewSpanNextBtn.textContent = '>';
     dom.previewSpanNextBtn.classList.remove('is-step-label');
   }
-  if (dom.primaryInlinePrevBtn) dom.primaryInlinePrevBtn.textContent = '<';
+  if (dom.primaryInlinePrevBtn) {
+    clearSpacerBtn(dom.primaryInlinePrevBtn);
+    dom.primaryInlinePrevBtn.textContent = '<';
+    dom.primaryInlinePrevBtn.classList.remove('is-step-label');
+    dom.primaryInlinePrevBtn.setAttribute('aria-label', t(lang, 'home.prevSpanAria'));
+  }
   if (dom.primaryInlineNextBtn) {
     dom.primaryInlineNextBtn.textContent = '>';
     dom.primaryInlineNextBtn.classList.remove('is-step-label');
   }
-  if (dom.dawnSpanPrevBtn) dom.dawnSpanPrevBtn.textContent = '<';
+  if (dom.dawnSpanPrevBtn) {
+    clearSpacerBtn(dom.dawnSpanPrevBtn);
+    dom.dawnSpanPrevBtn.textContent = '<';
+    dom.dawnSpanPrevBtn.classList.remove('is-step-label');
+    dom.dawnSpanPrevBtn.setAttribute('aria-label', t(lang, 'home.prevSpanAria'));
+  }
   if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.textContent = '>';
 
   if (dom.previewSpanNavRow) dom.previewSpanNavRow.classList.add('hidden');
@@ -939,40 +1009,54 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     dom.gateActionGroup.classList.add('hidden');
     dom.primaryActionBtn.classList.add('hidden');
     if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.remove('hidden');
-    if (hasMultiSpan) {
-      if (dom.dawnSpanPrevBtn) {
+
+    if (dom.dawnSpanPrevBtn) {
+      if (hasMultiSpan && activeSpanIdx > 0) {
+        dom.dawnSpanPrevBtn.classList.remove('hidden', 'is-step-label');
+        dom.dawnSpanPrevBtn.disabled = false;
+        dom.dawnSpanPrevBtn.textContent = '<';
+      } else if (!isMaghribChoiceBlock && safeDawnStepIdx === 1) {
         dom.dawnSpanPrevBtn.classList.remove('hidden');
-        dom.dawnSpanPrevBtn.disabled = activeSpanIdx <= 0;
-      }
-      if (isLastSpan) {
-        if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add('has-pass-btn');
-        if (dom.dawnStepPassBtn) {
-          dom.dawnStepPassBtn.classList.remove('hidden');
-          dom.dawnStepPassBtn.disabled = false;
-        }
-        if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add('hidden');
+        dom.dawnSpanPrevBtn.classList.add('is-step-label');
+        dom.dawnSpanPrevBtn.disabled = false;
+        dom.dawnSpanPrevBtn.textContent = '< MANZIL';
+        dom.dawnSpanPrevBtn.setAttribute('aria-label', isEn ? 'Back to Manzil' : 'Kembali ke Manzil');
+      } else if (hasMultiSpan) {
+        dom.dawnSpanPrevBtn.classList.remove('hidden', 'is-step-label');
+        dom.dawnSpanPrevBtn.disabled = true;
+        dom.dawnSpanPrevBtn.textContent = '<';
       } else {
-        if (dom.dawnStepPassBtn) {
-          dom.dawnStepPassBtn.classList.add('hidden');
-          dom.dawnStepPassBtn.disabled = true;
-        }
-        if (dom.dawnSpanNextBtn) {
-          dom.dawnSpanNextBtn.classList.remove('hidden');
-          dom.dawnSpanNextBtn.disabled = false;
-        }
+        setAsSpacerBtn(dom.dawnSpanPrevBtn);
       }
-    } else if (dom.dawnStepPassBtn) {
-      dom.dawnStepPassBtn.classList.remove('hidden');
     }
+
+    if (hasMultiSpan && !isLastSpan) {
+      if (dom.dawnStepPassBtn) {
+        dom.dawnStepPassBtn.classList.add('hidden');
+        dom.dawnStepPassBtn.disabled = true;
+      }
+      if (dom.dawnSpanNextBtn) {
+        dom.dawnSpanNextBtn.classList.remove('hidden');
+        dom.dawnSpanNextBtn.disabled = false;
+      }
+    } else {
+      if (dom.dawnChoicePrimaryRow) dom.dawnChoicePrimaryRow.classList.add('has-pass-btn');
+      if (dom.dawnStepPassBtn) {
+        dom.dawnStepPassBtn.classList.remove('hidden');
+        dom.dawnStepPassBtn.disabled = false;
+      }
+      if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add('hidden');
+    }
+
     if (isMaghribChoiceBlock || safeDawnStepIdx === 0) {
       const hasManzilOpt = isMaghribChoiceBlock || Boolean(activeHifz && activeHifz.steps[0] && activeHifz.steps[0].hasManzilTarget);
-      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'MANZIL PASSED' : 'MANZIL SELESAI';
+      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'DONE MANZIL >' : 'SELESAI MANZIL >';
       if (dom.dawnStepRepeatBtn) {
         dom.dawnStepRepeatBtn.textContent = isEn ? 'REPEAT MANZIL TOMORROW' : 'ULANGI MANZIL BESOK';
         dom.dawnStepRepeatBtn.classList.toggle('hidden', !hasManzilOpt);
       }
     } else {
-      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'SABQI PASSED' : 'SABQI SELESAI';
+      if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.textContent = isEn ? 'DONE SABQI >' : 'SELESAI SABQI >';
       if (dom.dawnStepRepeatBtn) {
         dom.dawnStepRepeatBtn.textContent = isEn ? 'REPEAT SABQI TOMORROW' : 'ULANGI SABQI BESOK';
         dom.dawnStepRepeatBtn.classList.toggle('hidden', !Boolean(activeHifz.steps[1].hasSabqiTarget));
@@ -998,14 +1082,21 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         const hasNextInStep = activeSpanIdx < currentDisplaySpans.length - 1;
         const hasNextStep = curStep < totalSteps - 1;
         dom.previewSpanPrevBtn.disabled = curStep === 0 && activeSpanIdx <= 0;
+        if (curStep > 0 && activeSpanIdx <= 0) {
+          dom.previewSpanPrevBtn.textContent = curStep === 1 ? '< MANZIL' : '< SABQI';
+          dom.previewSpanPrevBtn.classList.add('is-step-label');
+          dom.previewSpanPrevBtn.setAttribute('aria-label', curStep === 1
+            ? (isEn ? 'Back to Manzil' : 'Kembali ke Manzil')
+            : (isEn ? 'Back to Sabqi' : 'Kembali ke Sabqi'));
+        }
         if (hasNextInStep) {
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = '>';
         } else if (hasNextStep) {
           const nextStepObj = previewStepNavMeta.steps && previewStepNavMeta.steps[curStep + 1];
           const nextLabel = curStep === 0
-            ? 'SABQI'
-            : (nextStepObj && nextStepObj.isSundayAudit ? (isEn ? 'SUNDAY AUDIT' : 'AUDIT MINGGU') : 'SABAQ');
+            ? 'SABQI >'
+            : (nextStepObj && nextStepObj.isSundayAudit ? (isEn ? 'SUNDAY AUDIT >' : 'AUDIT MINGGU >') : 'SABAQ >');
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = nextLabel;
           dom.previewSpanNextBtn.classList.add('is-step-label');
@@ -1019,12 +1110,17 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         const hasNextInPart = activeSpanIdx < currentDisplaySpans.length - 1;
         const hasNextPart = curPart < totalParts - 1;
         dom.previewSpanPrevBtn.disabled = curPart === 0 && activeSpanIdx <= 0;
+        if (curPart > 0 && activeSpanIdx <= 0) {
+          dom.previewSpanPrevBtn.textContent = '< MANZIL';
+          dom.previewSpanPrevBtn.classList.add('is-step-label');
+          dom.previewSpanPrevBtn.setAttribute('aria-label', isEn ? 'Back to Manzil' : 'Kembali ke Manzil');
+        }
         if (hasNextInPart) {
           dom.previewSpanNextBtn.disabled = false;
           dom.previewSpanNextBtn.textContent = '>';
         } else if (hasNextPart) {
           dom.previewSpanNextBtn.disabled = false;
-          dom.previewSpanNextBtn.textContent = 'SABQI';
+          dom.previewSpanNextBtn.textContent = 'SABQI >';
           dom.previewSpanNextBtn.classList.add('is-step-label');
         } else {
           dom.previewSpanNextBtn.disabled = true;
@@ -1039,38 +1135,73 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     if (isSleepLock || !isActive) {
       dom.primaryActionBtn.disabled = true;
       dom.primaryActionBtn.textContent = isEn ? 'LOCKED' : 'TERKUNCI';
-    } else if (isReadyFlex) {
-      dom.primaryActionBtn.disabled = false;
-      dom.primaryActionBtn.textContent = block.isPrimaryHifz
-        ? `${isEn ? 'START STEP' : 'MULAI LANGKAH'} ${state.primarySubStep + 1}`
-        : (isEn ? 'START TIMER' : 'MULAI TIMER');
     } else if (block.isPrimaryHifz) {
-      dom.primaryActionBtn.disabled = false;
-      dom.primaryActionBtn.textContent = state.primarySubStep < activeHifz.totalSteps - 1
-        ? (isEn
-            ? `COMPLETE STEP ${state.primarySubStep + 1} OF ${activeHifz.totalSteps}`
-            : `SELESAIKAN LANGKAH ${state.primarySubStep + 1} DARI ${activeHifz.totalSteps}`)
-        : (isEn ? 'COMPLETE HIFZ SESSION' : 'SELESAIKAN AKTIVITAS HAFALAN');
-
-      if (isAuditStep3Displayed && hasMultiSpan) {
+      const curSubStep = Math.min(state.primarySubStep, activeHifz.totalSteps - 1);
+      if (isReadyFlex) {
         if (dom.primaryInlinePrevBtn) {
-          dom.primaryInlinePrevBtn.classList.remove('hidden');
-          dom.primaryInlinePrevBtn.disabled = activeSpanIdx <= 0;
+          if (curSubStep === 0) {
+            setAsSpacerBtn(dom.primaryInlinePrevBtn);
+          } else {
+            dom.primaryInlinePrevBtn.classList.remove('hidden');
+            dom.primaryInlinePrevBtn.classList.add('is-step-label');
+            dom.primaryInlinePrevBtn.disabled = false;
+            dom.primaryInlinePrevBtn.textContent = curSubStep === 1 ? '< MANZIL' : '< SABQI';
+            dom.primaryInlinePrevBtn.setAttribute('aria-label', curSubStep === 1
+              ? (isEn ? 'Back to Manzil' : 'Kembali ke Manzil')
+              : (isEn ? 'Back to Sabqi' : 'Kembali ke Sabqi'));
+          }
         }
-        if (isLastSpan) {
-          if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
-          dom.primaryActionBtn.classList.remove('hidden');
-          dom.primaryActionBtn.disabled = false;
-          if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
+        dom.primaryActionBtn.disabled = false;
+        if (curSubStep === 0) {
+          dom.primaryActionBtn.textContent = isEn ? 'START MANZIL >' : 'MULAI MANZIL >';
+        } else if (curSubStep === 1) {
+          dom.primaryActionBtn.textContent = isEn ? 'START SABQI >' : 'MULAI SABQI >';
         } else {
+          dom.primaryActionBtn.textContent = isAuditStep3Displayed
+            ? (isEn ? 'START AUDIT >' : 'MULAI AUDIT >')
+            : (isEn ? 'START SABAQ >' : 'MULAI SABAQ >');
+        }
+      } else {
+        if (dom.primaryInlinePrevBtn) {
+          if (isAuditStep3Displayed && hasMultiSpan && activeSpanIdx > 0) {
+            dom.primaryInlinePrevBtn.classList.remove('hidden', 'is-step-label');
+            dom.primaryInlinePrevBtn.disabled = false;
+            dom.primaryInlinePrevBtn.textContent = '<';
+          } else {
+            dom.primaryInlinePrevBtn.classList.remove('hidden');
+            dom.primaryInlinePrevBtn.classList.add('is-step-label');
+            dom.primaryInlinePrevBtn.disabled = false;
+            dom.primaryInlinePrevBtn.textContent = curSubStep >= 2 ? '< SABQI' : '< MANZIL';
+            dom.primaryInlinePrevBtn.setAttribute('aria-label', curSubStep >= 2
+              ? (isEn ? 'Back to Sabqi' : 'Kembali ke Sabqi')
+              : (isEn ? 'Back to Manzil' : 'Kembali ke Manzil'));
+          }
+        }
+        dom.primaryActionBtn.textContent = isAuditStep3Displayed
+          ? (isEn ? 'DONE AUDIT >' : 'SELESAI AUDIT >')
+          : (isEn ? 'DONE SABAQ >' : 'SELESAI SABAQ >');
+
+        if (isAuditStep3Displayed && hasMultiSpan && !isLastSpan) {
           dom.primaryActionBtn.classList.add('hidden');
           dom.primaryActionBtn.disabled = true;
           if (dom.primaryInlineNextBtn) {
             dom.primaryInlineNextBtn.classList.remove('hidden');
             dom.primaryInlineNextBtn.disabled = false;
           }
+        } else {
+          if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
+          dom.primaryActionBtn.classList.remove('hidden');
+          dom.primaryActionBtn.disabled = false;
+          if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
         }
       }
+    } else if (isMaghribManzilBlock && isReadyFlex) {
+      if (dom.primaryInlinePrevBtn) setAsSpacerBtn(dom.primaryInlinePrevBtn);
+      dom.primaryActionBtn.disabled = false;
+      dom.primaryActionBtn.textContent = isEn ? 'START MANZIL >' : 'MULAI MANZIL >';
+    } else if (isReadyFlex) {
+      dom.primaryActionBtn.disabled = false;
+      dom.primaryActionBtn.textContent = isEn ? 'START TIMER' : 'MULAI TIMER';
     } else {
       const customPartsCount = customHifzNavMeta ? customHifzNavMeta.parts.length : 1;
       const customCurPart = customHifzNavMeta ? customHifzNavMeta.curPartIdx : 0;
@@ -1081,12 +1212,17 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         if (dom.primaryInlinePrevBtn) {
           dom.primaryInlinePrevBtn.classList.remove('hidden');
           dom.primaryInlinePrevBtn.disabled = isFirstSpanAll;
+          if (customCurPart > 0 && activeSpanIdx <= 0) {
+            dom.primaryInlinePrevBtn.textContent = '< MANZIL';
+            dom.primaryInlinePrevBtn.classList.add('is-step-label');
+            dom.primaryInlinePrevBtn.setAttribute('aria-label', isEn ? 'Back to Manzil' : 'Kembali ke Manzil');
+          }
         }
         if (isLastSpanAll) {
           if (dom.primaryActionRow) dom.primaryActionRow.classList.add('has-pass-btn');
           dom.primaryActionBtn.classList.remove('hidden');
           dom.primaryActionBtn.disabled = false;
-          dom.primaryActionBtn.textContent = isEn ? 'DONE' : 'SELESAI';
+          dom.primaryActionBtn.textContent = isEn ? 'DONE >' : 'SELESAI >';
           if (dom.primaryInlineNextBtn) dom.primaryInlineNextBtn.classList.add('hidden');
         } else {
           dom.primaryActionBtn.classList.add('hidden');
@@ -1095,11 +1231,12 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
             const isSwitchingToSabqi = activeSpanIdx >= currentDisplaySpans.length - 1 && customCurPart < customPartsCount - 1;
             dom.primaryInlineNextBtn.classList.remove('hidden');
             dom.primaryInlineNextBtn.disabled = false;
-            dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? 'SABQI' : '>';
+            dom.primaryInlineNextBtn.textContent = isSwitchingToSabqi ? 'SABQI >' : '>';
             dom.primaryInlineNextBtn.classList.toggle('is-step-label', isSwitchingToSabqi);
           }
         }
-      } else {
+      }
+ else {
         dom.primaryActionBtn.disabled = false;
         dom.primaryActionBtn.textContent = isEn ? 'MARK DONE' : 'TANDAI SELESAI';
       }
@@ -1171,6 +1308,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     }
   }
 
+  const timerStartRec = (isPrimaryHifzActiveBlock && timerRec && timerRec.startedAtMs) ? timerRec : null;
   lastRenderContext = {
     renderedAtMs: now.getTime(),
     selection,
@@ -1182,7 +1320,16 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     isReadyFlex,
     isRunningFlex,
     isChoicePrompt: isChoicePromptActive,
-    continuousProgress: continuousBarMeta
+    continuousProgress: continuousBarMeta,
+    isPrimaryHifzActive: isPrimaryHifzActiveBlock,
+    isSundayAuditStep: isAuditStep3Displayed,
+    milestoneStartRemSecs: primaryMilestoneInfo ? primaryMilestoneInfo.startRemainingSecs : 0,
+    milestoneEndSecs: primaryMilestoneEndSecs,
+    milestoneStepIdx: primaryMilestoneInfo ? primaryMilestoneInfo.stepIdx : 0,
+    windowMins: primaryWindowMins,
+    isWindowRunning: primaryWindowRunning,
+    timerStartedAtMs: timerStartRec ? Number(timerStartRec.startedAtMs) : null,
+    timerDurSecs: timerStartRec ? Number(timerStartRec.durSecs) : 0
   };
   lastRenderedMinuteKey = getRenderMinuteKey(now);
 }
@@ -1228,10 +1375,6 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
   }
 
-  if (!context.isReadyFlex) {
-    dom.liveTimer.textContent = formatHMS(targetSecs);
-  }
-
   if (context.continuousProgress && context.continuousProgress.active && dom.stepBarFill) {
     let pct;
     if (context.isReadyFlex) pct = 1;
@@ -1245,34 +1388,53 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     dom.stepBarFill.style.width = `${(pct * 100).toFixed(2)}%`;
   }
 
-  const isTimerExpired = context.isRunningFlex && targetSecs === 0;
-  dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
-  dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
-  if (context.isRunningFlex) {
-    dom.timerModeLabel.classList.add('hidden');
-    dom.timerModeLabel.textContent = '';
-  }
-
-  if (context.block.isPrimaryHifz && !context.isTomorrow) {
-    const isHbEn = normalizeLang(stNow && stNow.language) === 'en';
-    const winStatus = getPrimaryHifzWindowStatus(stNow, now);
-    const winMins = winStatus.windowMins || getPrimaryHifzWindowMins(stNow);
-    dom.windowSubtimerBox.classList.toggle('is-overrun', winStatus.running && winStatus.overrunSecs > 0);
-    if (winStatus.running && winStatus.overrunSecs > 0) {
-      dom.windowSubtimerKicker.textContent = isHbEn
-        ? `${winMins}-MIN WINDOW · OVERRUN`
-        : `RENTANG ${winMins} MENIT · LEWAT`;
-      dom.windowSubtimerVal.textContent = `+${formatHMS(winStatus.overrunSecs)}`;
-    } else if (winStatus.running) {
-      dom.windowSubtimerKicker.textContent = isHbEn
-        ? `${winMins}-MIN WINDOW LEFT`
-        : `SISA RENTANG ${winMins} MENIT`;
-      dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-    } else {
-      dom.windowSubtimerKicker.textContent = isHbEn
-        ? `${winMins}-MIN WINDOW`
-        : `RENTANG ${winMins} MENIT`;
-      dom.windowSubtimerVal.textContent = formatHMS(winStatus.remainingSecs);
-    }
-  }
+      if (context.isPrimaryHifzActive) {
+          const hbLang = normalizeLang(stNow && stNow.language);
+          const hbIsEn = hbLang === 'en';
+          const hbWinMins = context.windowMins || 90;
+          if (context.isReadyFlex) {
+            dom.liveTimer.textContent = formatHMS(context.milestoneStartRemSecs);
+            dom.liveTimer.classList.remove('is-expired');
+            dom.timerModeLabel.classList.remove('is-expired');
+            dom.timerModeLabel.classList.remove('hidden');
+            dom.timerModeLabel.textContent = context.isWindowRunning
+              ? (hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`)
+              : (hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`);
+          } else if (context.isRunningFlex) {
+            dom.timerModeLabel.classList.remove('hidden');
+            if (targetSecs > 0) {
+              dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs + targetSecs);
+              dom.liveTimer.classList.remove('is-expired');
+              dom.timerModeLabel.classList.remove('is-expired');
+              dom.timerModeLabel.textContent = hbIsEn
+                ? `${hbWinMins}-MIN WINDOW LEFT`
+                : `SISA RENTANG ${hbWinMins} MENIT`;
+            } else {
+              const curOverrun = context.timerStartedAtMs !== null
+                ? Math.max(0, Math.floor((now.getTime() - context.timerStartedAtMs) / 1000) - context.timerDurSecs)
+                : Math.max(0, elapsedSecs);
+              dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs);
+              dom.liveTimer.classList.add('is-expired');
+              dom.timerModeLabel.classList.add('is-expired');
+              dom.timerModeLabel.textContent = formatHifzOverrunLabel(
+                context.milestoneStepIdx,
+                context.isSundayAuditStep,
+                curOverrun,
+                hbLang
+              );
+            }
+          }
+     }
+     else {
+        if (!context.isReadyFlex) {
+          dom.liveTimer.textContent = formatHMS(targetSecs);
+        }
+        const isTimerExpired = context.isRunningFlex && targetSecs === 0;
+        dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
+        dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
+        if (context.isRunningFlex) {
+          dom.timerModeLabel.classList.add('hidden');
+          dom.timerModeLabel.textContent = '';
+        }
+      }
 }
