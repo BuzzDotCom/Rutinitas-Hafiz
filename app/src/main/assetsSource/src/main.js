@@ -37,7 +37,7 @@ import { createDefaultState, normalizeState, validateAndParseBundle, buildExport
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly } from './platform/android-bridge.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
@@ -760,15 +760,7 @@ dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
   dom.toggleLockScreenSurfaceBtn.textContent = isEn
     ? (nextLock ? 'SHOW ON LOCK SCREEN · ON' : 'SHOW ON LOCK SCREEN · OFF')
     : (nextLock ? 'TAMPIL DI LAYAR KUNCI · AKTIF' : 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
-  if (dom.lockScreenActivationHint) {
-    dom.lockScreenActivationHint.textContent = isEn
-      ? (nextLock
-          ? 'Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android.'
-          : 'Inactive: stays behind the Android lock screen.')
-      : (nextLock
-          ? 'Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala.'
-          : 'Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.');
-  }
+  renderLockScreenActivationHint(nextLock, store.getState() && store.getState().language);
   showDrawerToast(isEn
     ? (nextLock ? 'SHOW ON LOCK SCREEN ON' : 'SHOW ON LOCK SCREEN OFF')
     : (nextLock ? 'TAMPIL DI LAYAR KUNCI AKTIF' : 'TAMPIL DI LAYAR KUNCI NONAKTIF'));

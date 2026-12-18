@@ -13549,7 +13549,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         conflictPolicy: "shift",
         title: `${isEn ? "Maghrib Manzil" : "Manzil Maghrib"} \xB7 ${hifz.maghribPart.label}`,
         protocol: hifz.maghribPart.partialCue ? `${isEn ? "Maghrib Manzil" : "Manzil Maghrib"} \xB7 ${hifz.maghribPart.partialCue}` : "",
-        hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
+        hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange, normalizeLang(refState.language)),
         hifzTargetStart: hifz.maghribPart.startText || null,
         hifzTargetStartSub: hifz.maghribPart.startSub || null,
         hifzTargetFinish: hifz.maghribPart.finishText || null,
@@ -16653,6 +16653,21 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     lastSyncedAlarmEnabled = true;
     hasInitializedAlarmSync = true;
   }
+  function renderLockScreenActivationHint(enabled, langOverride = null) {
+    if (!dom.lockScreenActivationHint) return;
+    const lang = normalizeLang(langOverride || store.getState() && store.getState().language);
+    const isEn = lang === "en";
+    dom.lockScreenActivationHint.textContent = "";
+    if (enabled) {
+      dom.lockScreenActivationHint.appendChild(document.createTextNode(t(lang, "sys.lockHintPrefix")));
+      const strongEl = document.createElement("strong");
+      strongEl.textContent = t(lang, "sys.lockHintStrong");
+      dom.lockScreenActivationHint.appendChild(strongEl);
+      dom.lockScreenActivationHint.appendChild(document.createTextNode(t(lang, "sys.lockHintSuffix")));
+    } else {
+      dom.lockScreenActivationHint.textContent = isEn ? "Inactive: stays behind the Android lock screen." : "Nonaktif: tetap di balik kunci layar Android.";
+    }
+  }
   function syncAndroidSurfacePreferences() {
     const bridge = window.RutinitasAndroid;
     const st = store.getState();
@@ -16676,9 +16691,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.toggleLockScreenSurfaceBtn.classList.toggle("selected", uiState.lockScreenSurfaceEnabled);
       dom.toggleLockScreenSurfaceBtn.textContent = isEn ? uiState.lockScreenSurfaceEnabled ? "SHOW ON LOCK SCREEN \xB7 ON" : "SHOW ON LOCK SCREEN \xB7 OFF" : uiState.lockScreenSurfaceEnabled ? "TAMPIL DI LAYAR KUNCI \xB7 AKTIF" : "TAMPIL DI LAYAR KUNCI \xB7 NONAKTIF";
     }
-    if (dom.lockScreenActivationHint) {
-      dom.lockScreenActivationHint.textContent = isEn ? uiState.lockScreenSurfaceEnabled ? "Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android." : "Inactive: stays behind the Android lock screen." : uiState.lockScreenSurfaceEnabled ? "Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android." : "Nonaktif: tetap di balik kunci layar Android.";
-    }
+    renderLockScreenActivationHint(uiState.lockScreenSurfaceEnabled, st && st.language);
     if (dom.toggleNotificationSurfaceBtn) {
       dom.toggleNotificationSurfaceBtn.classList.toggle("selected", uiState.notificationSurfaceEnabled);
       dom.toggleNotificationSurfaceBtn.textContent = isEn ? uiState.notificationSurfaceEnabled ? "ROUTINE NOTIFICATION \xB7 ON" : "ROUTINE NOTIFICATION \xB7 OFF" : uiState.notificationSurfaceEnabled ? "NOTIFIKASI RUTINITAS \xB7 AKTIF" : "NOTIFIKASI RUTINITAS \xB7 NONAKTIF";
@@ -20240,7 +20253,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (isHifzActive) {
         topLaneItems.push({
           id: "presleep_gate",
-          title: "Evaluasi Sebelum Tidur",
+          title: isEn ? "Pre-Sleep Evaluation" : "Evaluasi Sebelum Tidur",
           startMins: bounds.evalStartMins,
           endMins: bounds.sleepStartMins,
           isGate: true,
@@ -24065,9 +24078,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         dom.toggleLockScreenSurfaceBtn.classList.toggle("selected", nextLock);
         dom.toggleLockScreenSurfaceBtn.textContent = isEn ? nextLock ? "SHOW ON LOCK SCREEN \xB7 ON" : "SHOW ON LOCK SCREEN \xB7 OFF" : nextLock ? "TAMPIL DI LAYAR KUNCI \xB7 AKTIF" : "TAMPIL DI LAYAR KUNCI \xB7 NONAKTIF";
-        if (dom.lockScreenActivationHint) {
-          dom.lockScreenActivationHint.textContent = isEn ? nextLock ? "Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android." : "Inactive: stays behind the Android lock screen." : nextLock ? "Layar kunci aktif. Aplikasi dapat ditampilkan langsung saat layar menyala." : "Layar kunci nonaktif. Aplikasi tetap berada di balik kunci layar Android.";
-        }
+        renderLockScreenActivationHint(nextLock, store.getState() && store.getState().language);
         showDrawerToast(isEn ? nextLock ? "SHOW ON LOCK SCREEN ON" : "SHOW ON LOCK SCREEN OFF" : nextLock ? "TAMPIL DI LAYAR KUNCI AKTIF" : "TAMPIL DI LAYAR KUNCI NONAKTIF");
       });
       dom.openOverlaySettingsBtn.addEventListener("click", () => {

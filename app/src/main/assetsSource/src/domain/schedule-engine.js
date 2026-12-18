@@ -240,7 +240,7 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       conflictPolicy: 'shift',
       title: `${isEn ? 'Maghrib Manzil' : 'Manzil Maghrib'} · ${hifz.maghribPart.label}`,
       protocol: hifz.maghribPart.partialCue ? `${isEn ? 'Maghrib Manzil' : 'Manzil Maghrib'} · ${hifz.maghribPart.partialCue}` : '',
-      hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange),
+      hifzTarget: formatManzilReadingTarget(hifz.maghribPart.label, hifz.maghribPart.pages, hifz.maghribPart.ayahRange, normalizeLang(refState.language)),
       hifzTargetStart: hifz.maghribPart.startText || null,
       hifzTargetStartSub: hifz.maghribPart.startSub || null,
       hifzTargetFinish: hifz.maghribPart.finishText || null,

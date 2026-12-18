@@ -812,7 +812,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     if (isHifzActive) {
       topLaneItems.push({
         id: 'presleep_gate',
-        title: 'Evaluasi Sebelum Tidur',
+        title: isEn ? 'Pre-Sleep Evaluation' :  'Evaluasi Sebelum Tidur',
         startMins: bounds.evalStartMins,
         endMins: bounds.sleepStartMins,
         isGate: true,

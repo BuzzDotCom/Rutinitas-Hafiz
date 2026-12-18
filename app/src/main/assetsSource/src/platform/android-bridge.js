@@ -1,5 +1,5 @@
 import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
-import { normalizeLang } from '../i18n/index.js';
+import { normalizeLang, t } from '../i18n/index.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
 import { firedAlarmKeys } from './alarm-wakelock.js';
@@ -134,6 +134,24 @@ export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null)
   hasInitializedAlarmSync = true;
 }
 
+export function renderLockScreenActivationHint(enabled, langOverride = null) {
+  if (!dom.lockScreenActivationHint) return;
+  const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  const isEn = lang === 'en';
+  dom.lockScreenActivationHint.textContent = '';
+  if (enabled) {
+    dom.lockScreenActivationHint.appendChild(document.createTextNode(t(lang, 'sys.lockHintPrefix')));
+    const strongEl = document.createElement('strong');
+    strongEl.textContent = t(lang, 'sys.lockHintStrong');
+    dom.lockScreenActivationHint.appendChild(strongEl);
+    dom.lockScreenActivationHint.appendChild(document.createTextNode(t(lang, 'sys.lockHintSuffix')));
+  } else {
+    dom.lockScreenActivationHint.textContent = isEn
+      ? 'Inactive: stays behind the Android lock screen.'
+      : 'Nonaktif: tetap di balik kunci layar Android.';
+  }
+}
+
 export function syncAndroidSurfacePreferences() {
   const bridge = window.RutinitasAndroid;
   const st = store.getState();
@@ -159,15 +177,7 @@ export function syncAndroidSurfacePreferences() {
       ? (uiState.lockScreenSurfaceEnabled ? 'SHOW ON LOCK SCREEN · ON' : 'SHOW ON LOCK SCREEN · OFF')
       : (uiState.lockScreenSurfaceEnabled ? 'TAMPIL DI LAYAR KUNCI · AKTIF' : 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
   }
-  if (dom.lockScreenActivationHint) {
-    dom.lockScreenActivationHint.textContent = isEn
-      ? (uiState.lockScreenSurfaceEnabled
-          ? 'Active: shows directly when the lock screen wakes. Requires Display over other apps permission on Android.'
-          : 'Inactive: stays behind the Android lock screen.')
-      : (uiState.lockScreenSurfaceEnabled
-          ? 'Aktif: tampil langsung saat layar kunci menyala. Butuh izin Tampilkan di atas aplikasi lain di Android.'
-          : 'Nonaktif: tetap di balik kunci layar Android.');
-  }
+  renderLockScreenActivationHint(uiState.lockScreenSurfaceEnabled, st && st.language);
   if (dom.toggleNotificationSurfaceBtn) {
     dom.toggleNotificationSurfaceBtn.classList.toggle('selected', uiState.notificationSurfaceEnabled);
     dom.toggleNotificationSurfaceBtn.textContent = isEn
