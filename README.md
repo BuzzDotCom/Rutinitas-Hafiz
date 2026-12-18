@@ -46,9 +46,8 @@
 2. *Tap **Share** (on newer iOS, tap **`⋯` (More)** first, then select **Share**).*
 3. *Scroll down and select **Add to Home Screen**, ensure **Open as Web App** is enabled if available, and tap **Add**.*
 
-> **Web / PWA:** Aplikasi juga bisa langsung dibuka di browser modern dan ditambahkan ke layar utama pada Android maupun iOS agar terasa seperti aplikasi asli.  
-> *The app also runs directly in modern browsers and can be added to your home screen on Android or iOS for an app-like experience.*
-
+> **Catatan (iOS / PWA):** Berbeda dengan APK Android, versi PWA di iOS tidak memiliki **aplikasi layar kunci**, **notifikasi**, dan **alarm**.  
+> **Note (iOS / PWA):** Unlike the Android APK, the iOS PWA lacks the **lock-screen app**, **notifications**, and **alarms**.
 ---
 
 <a id="id"></a>
