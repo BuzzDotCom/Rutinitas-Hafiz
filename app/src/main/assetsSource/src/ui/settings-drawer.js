@@ -1,7 +1,8 @@
-import { escapeHtml, formatDisplayTime } from '../lib/time.js';
+import { escapeHtml, formatDisplayTime, toMinutes, minutesToHHMM } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getJuzNumberForSurahAyah, getPageEdgeAyah } from '../data/mushaf.js';
 import { normalizeLang, formatProfileDisplayName, formatGpsLabelDisplay } from '../i18n/index.js';
+import { normalizeIbadahPresets } from '../domain/ibadah.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { parsePriorJuzList } from '../domain/interval-math.js';
 import { getActivePrayerTimes } from '../domain/prayer-calc.js';
@@ -39,13 +40,13 @@ const SETTINGS_TAB_TITLES = {
   id: {
     schedule: 'Jadwal Harian',
     hifz: 'Pengaturan Hafalan',
-    prayer: 'Waktu Shalat',
+    prayer: 'Ibadah',
     system: 'Sistem & Tampilan'
   },
   en: {
     schedule: 'Daily Schedule',
     hifz: 'Hifz Settings',
-    prayer: 'Prayer Times',
+    prayer: 'Worship',
     system: 'System & Display'
   }
 };
@@ -727,6 +728,64 @@ export function syncSettingsDrawerUI(opts = {}) {
       dom.prayerTimingHint.textContent = hasMaghribManzilHint
         ? `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Dzuhur & Manzil Maghrib mengikuti otomatis.`
         : `${dawnModeLabel} mulai pukul ${dispDawnStart} (Subuh +${curOff} menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.`;
+    }
+
+    const activePresets = normalizeIbadahPresets(state && state.ibadahPresets);
+    const presetBtnPairs = [
+      ['prayer_5', dom.toggleIbadahPrayer5Btn],
+      ['tahajjud', dom.toggleIbadahTahajjudBtn],
+      ['dzikir_pagi', dom.toggleIbadahDzikirPagiBtn],
+      ['dhuha', dom.toggleIbadahDhuhaBtn],
+      ['rawatib', dom.toggleIbadahRawatibBtn],
+      ['dzikir_petang', dom.toggleIbadahDzikirPetangBtn],
+      ['puasa_senin_kamis', dom.toggleIbadahPuasaBtn]
+    ];
+    presetBtnPairs.forEach(([pid, btnEl]) => {
+      if (!btnEl) return;
+      const isOn = Boolean(activePresets[pid]);
+      btnEl.classList.toggle('selected', isOn);
+      btnEl.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+    });
+
+    const subuhMins = toMinutes(activePT.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+    const asharMins = toMinutes(activePT.ashar || DEFAULT_MANUAL_PRAYER_TIMES.ashar);
+    const dispTahajjud = formatDisplayTime(minutesToHHMM(Math.max(0, subuhMins - 45)), tf);
+    const dispDzPagi = formatDisplayTime(minutesToHHMM(Math.min(1425, subuhMins + 25)), tf);
+    const dispDhuha = formatDisplayTime('08:30', tf);
+    const dispRawatib = formatDisplayTime('12:15', tf);
+    const dispDzPetang = formatDisplayTime(minutesToHHMM(Math.min(1425, asharMins + 15)), tf);
+    const dispFajr = formatDisplayTime(activePT.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh, tf);
+    const dispMaghrib = formatDisplayTime(activePT.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib, tf);
+
+    if (dom.subIbadahTahajjud) {
+      dom.subIbadahTahajjud.textContent = isEn
+        ? `Before Fajr −45 mins (${dispTahajjud}) · 30 mins`
+        : `Sebelum Subuh −45 menit (${dispTahajjud}) · 30 menit`;
+    }
+    if (dom.subIbadahDzikirPagi) {
+      dom.subIbadahDzikirPagi.textContent = isEn
+        ? `After Fajr +25 mins (${dispDzPagi}) · 15 mins`
+        : `Setelah Subuh +25 menit (${dispDzPagi}) · 15 menit`;
+    }
+    if (dom.subIbadahDhuha) {
+      dom.subIbadahDhuha.textContent = isEn
+        ? `Morning ${dispDhuha} · 15 mins`
+        : `Pagi ${dispDhuha} · 15 menit`;
+    }
+    if (dom.subIbadahRawatib) {
+      dom.subIbadahRawatib.textContent = isEn
+        ? `Daily checklist · midday reminder ${dispRawatib}`
+        : `Daftar cek harian · pengingat tengah hari ${dispRawatib}`;
+    }
+    if (dom.subIbadahDzikirPetang) {
+      dom.subIbadahDzikirPetang.textContent = isEn
+        ? `After Asr +15 mins (${dispDzPetang}) · 15 mins`
+        : `Setelah Ashar +15 menit (${dispDzPetang}) · 15 menit`;
+    }
+    if (dom.subIbadahPuasa) {
+      dom.subIbadahPuasa.textContent = isEn
+        ? `Mon & Thu only · ${dispFajr}–${dispMaghrib}`
+        : `Khusus Senin & Kamis · ${dispFajr}–${dispMaghrib}`;
     }
 
     uiState.dirtySettingsPanels.prayer = false;

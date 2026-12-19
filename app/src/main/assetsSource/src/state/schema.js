@@ -39,6 +39,17 @@ import {
   normalizeMemorizedUnit,
   normalizeMemorizedUnits
 } from '../domain/interval-math.js';
+import {
+  IBADAH_PRAYER_KEYS,
+  IBADAH_QUALITY_CODES,
+  IBADAH_SUNNAH_IDS,
+  IBADAH_PRESET_IDS,
+  IBADAH_MAX_LOG_DAYS,
+  isValidDateStr,
+  normalizeIbadahPresets,
+  normalizeIbadahLogs,
+  pruneIbadahLogs
+} from '../domain/ibadah.js';
 
 const SCHEMA_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SCHEMA_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -921,6 +932,66 @@ export const UNDO_ITEM_SCHEMA = {
   }
 };
 
+const ibadahPresetFields = {};
+IBADAH_PRESET_IDS.forEach((id) => {
+  ibadahPresetFields[id] = { type: 'boolean', strictBooleanFallback: true, default: false };
+});
+
+export const IBADAH_PRESETS_SCHEMA = {
+  type: 'object',
+  nonEmpty: true,
+  unknownKeys: 'reject',
+  fields: ibadahPresetFields,
+  customNormalize: (raw) => normalizeIbadahPresets(raw)
+};
+
+const ibadahPrayerQualFields = {};
+IBADAH_PRAYER_KEYS.forEach((pk) => {
+  ibadahPrayerQualFields[pk] = { type: 'enum', values: IBADAH_QUALITY_CODES };
+});
+
+export const IBADAH_LOG_ENTRY_SCHEMA = {
+  type: 'object',
+  nonEmpty: true,
+  unknownKeys: 'reject',
+  fields: {
+    p: {
+      type: 'object',
+      nonEmpty: true,
+      unknownKeys: 'reject',
+      fields: ibadahPrayerQualFields
+    },
+    n: {
+      type: 'array',
+      minLength: 1,
+      unique: true,
+      itemSchema: { type: 'enum', values: IBADAH_SUNNAH_IDS }
+    }
+  }
+};
+
+export const IBADAH_LOGS_SCHEMA = {
+  type: 'record',
+  valueSchema: IBADAH_LOG_ENTRY_SCHEMA,
+  default: () => ({}),
+  customNormalize: (raw, ctx) => {
+    const refDate = (ctx && ctx.parent && typeof ctx.parent.completedDate === 'string' && SCHEMA_DATE_RE.test(ctx.parent.completedDate))
+      ? ctx.parent.completedDate
+      : getLocalDateString();
+    return pruneIbadahLogs(normalizeIbadahLogs(raw), refDate, IBADAH_MAX_LOG_DAYS);
+  },
+  validate: (val, path, errors, ctx) => {
+    const isEn = Boolean(ctx && ctx.lang === 'en');
+    Object.keys(val).forEach((dateKey) => {
+      if (!SCHEMA_DATE_RE.test(dateKey) || !isValidDateStr(dateKey)) {
+        errors.push(isEn
+          ? `${path}.${dateKey}: invalid YYYY-MM-DD date key.`
+          : `${path}.${dateKey}: kunci tanggal YYYY-MM-DD tidak valid.`);
+      }
+    });
+  }
+};
+
 export const STATE_FIELDS = {
   schemaVersion: { type: 'literal', value: SCHEMA_VERSION, default: SCHEMA_VERSION },
   hifzEnabled: { type: 'boolean', default: false },
@@ -1169,6 +1240,8 @@ export const STATE_FIELDS = {
   },
   hifzWindowMins: { type: 'int', min: 5, max: 480, default: DEFAULT_HIFZ_WINDOW_MINS },
   readingDurationMins: { type: 'int', min: 5, max: 480, default: DEFAULT_READING_DURATION_MINS },
+  ibadahPresets: IBADAH_PRESETS_SCHEMA,
+  ibadahLogs: IBADAH_LOGS_SCHEMA,
   updatedAt: {
     type: 'float',
     min: 0,
@@ -1235,6 +1308,8 @@ const ORDERED_STATE_KEYS = [
   'hifzWindowAuto',
   'hifzWindowMins',
   'readingDurationMins',
+  'ibadahPresets',
+  'ibadahLogs',
   'updatedAt'
 ];
 
@@ -1456,13 +1531,23 @@ export const BUNDLE_SCHEMA = {
             : `${path}: total Manzil + Sabqi + Sabaq (${subSum}m) melebihi batas maksimum 480 menit.`);
         }
       }
+    },
+    ibadahData: {
+      type: 'object',
+      nonEmpty: true,
+      unknownKeys: 'reject',
+      fields: {
+        ibadahPresets: STATE_FIELDS.ibadahPresets,
+        ibadahLogs: STATE_FIELDS.ibadahLogs
+      }
     }
   },
   validate: (val, _path, errors, ctx) => {
     const isEn = Boolean(ctx && ctx.lang === 'en');
     if (val.customRoutines === undefined && val.routineProfiles === undefined
         && val.hifzProgress === undefined && val.prayerSettings === undefined
-        && val.advancedSettings === undefined && val.appearanceSettings === undefined) {
+        && val.advancedSettings === undefined && val.appearanceSettings === undefined
+        && val.ibadahData === undefined) {
       errors.push(isEn
         ? 'JSON file contains no activity profile, routine, or Hifz progress data.'
         : 'File JSON tidak memuat data profil aktivitas, rutinitas, atau progres Hifz.');
@@ -1497,7 +1582,11 @@ export function buildExportBundle(state, activeLvPace) {
     customRoutines: s.customRoutines,
     hifzProgress: {},
     prayerSettings: {},
-    advancedSettings: {}
+    advancedSettings: {},
+    ibadahData: {
+      ibadahPresets: { ...s.ibadahPresets },
+      ibadahLogs: JSON.parse(JSON.stringify(s.ibadahLogs || {}))
+    }
   };
   Object.keys(BUNDLE_SCHEMA.fields.appearanceSettings.fields).forEach((k) => {
     bundle.appearanceSettings[k] = s[k];
@@ -1599,6 +1688,15 @@ export function validateAndParseBundle(bundle, lang = 'id') {
         ? normalizeFromSchema(STATE_FIELDS[k], adv[k])
         : createDefaultFromSchema(STATE_FIELDS[k]);
     });
+  }
+  if (bundle.ibadahData !== undefined) {
+    const ibd = bundle.ibadahData;
+    if (ibd.ibadahPresets !== undefined) {
+      statePatch.ibadahPresets = normalizeFromSchema(STATE_FIELDS.ibadahPresets, ibd.ibadahPresets);
+    }
+    if (ibd.ibadahLogs !== undefined) {
+      statePatch.ibadahLogs = normalizeIbadahLogs(ibd.ibadahLogs);
+    }
   }
 
   return { ok: true, errors: [], statePatch };

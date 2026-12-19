@@ -32,6 +32,21 @@ import {
   getReadingDurationMins
 } from './domain/manzil-engine.js';
 import { getDayBounds, getDailySabqiStatus, buildDailySchedule, getBlockTimerKey, getCurrentOrNextBlock } from './domain/schedule-engine.js';
+import {
+  IBADAH_PRESETS,
+  IBADAH_PRESET_IDS,
+  IBADAH_PRAYER_KEYS,
+  IBADAH_SUNNAH_IDS,
+  IBADAH_MAX_LOG_DAYS,
+  hasAnyIbadahPresetEnabled,
+  getIbadahPresetsForDay,
+  getActivePrayerWindowKey,
+  getElapsedPrayerKeysForDate,
+  pruneIbadahLogs,
+  computeIbadahStats,
+  normalizeIbadahPresets,
+  normalizeIbadahLogs
+} from './domain/ibadah.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { hydrateCanonicalState } from './domain/rollover.js';
@@ -42,6 +57,7 @@ import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, 
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
 import { bindHelpManualEvents, openHelpManual, closeHelpManual, renderHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
+import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahStatsIfOpen, setIbadahStatsUiCallbacks } from './ui/ibadah-stats.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
@@ -71,6 +87,16 @@ if (dom.openHelpManualBtn) {
     openHelpManual(uiState.activeSettingsCategory);
   });
 }
+setIbadahStatsUiCallbacks({
+  onBeforeOpen: () => closePriorJuzPopover(),
+  onOpenIbadahSettings: () => openSettingsDrawer('prayer')
+});
+bindIbadahStatsEvents();
+if (dom.openIbadahStatsBtn) {
+  dom.openIbadahStatsBtn.addEventListener('click', () => {
+    openIbadahStats(new Date());
+  });
+}
 
 /**
  * Clock-driven lifecycle sync: handles midnight rollover & start-gated alarm evaluation
@@ -90,6 +116,7 @@ function syncTime(now = new Date()) {
   } else if (rolledOver) {
     uiStore.markSettingsPanelsDirty();
   }
+  renderIbadahStatsIfOpen(now);
   return store.getState();
 }
 
@@ -181,6 +208,7 @@ store.subscribe((nextState, prevState, action) => {
   evaluateStartGatedAlarms(now);
   syncTimerAlarmsToAndroid(store.getState(), now, action);
   renderHome(now);
+  renderIbadahStatsIfOpen(now);
 });
 
 if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.addEventListener('click', handleDawnStepPass);
@@ -342,6 +370,7 @@ document.addEventListener('keydown', (e) => {
     if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
     if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return; }
     if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return; }
+    if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains('hidden')) { closeIbadahStats(); return; }
     if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
     if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
       if (isQuranHifzHiddenMode()) {
@@ -647,6 +676,25 @@ dom.applyManualCoordsBtn.addEventListener('click', () => {
 });
 
 dom.detectGpsBtn.addEventListener('click', () => requestGpsLocation({ silent: false }));
+
+document.querySelectorAll('.ibadah-preset-btn[data-ibadah-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const pid = btn.getAttribute('data-ibadah-preset');
+    if (!IBADAH_PRESET_IDS.includes(pid)) return;
+    const nextState = store.dispatch({
+      type: 'TOGGLE_IBADAH_PRESET',
+      presetId: pid,
+      meta: { activeOnlySettings: true }
+    });
+    const lang = normalizeLang(nextState && nextState.language);
+    const isEn = lang === 'en';
+    const isOn = Boolean(nextState.ibadahPresets && nextState.ibadahPresets[pid]);
+    const presetTitle = t(lang, `ibadah.preset.${pid}`);
+    showDrawerToast(isEn
+      ? `${presetTitle}: ${isOn ? 'ON' : 'OFF'}`
+      : `${presetTitle}: ${isOn ? 'AKTIF' : 'NONAKTIF'}`);
+  });
+});
 
 const selRoutineProfileEl = document.getElementById('selRoutineProfile');
 
@@ -1377,6 +1425,19 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     getDayBounds,
     getDailySabqiStatus,
     buildDailySchedule,
+    IBADAH_PRESETS,
+    IBADAH_PRESET_IDS,
+    IBADAH_PRAYER_KEYS,
+    IBADAH_SUNNAH_IDS,
+    IBADAH_MAX_LOG_DAYS,
+    hasAnyIbadahPresetEnabled,
+    getIbadahPresetsForDay,
+    getActivePrayerWindowKey,
+    getElapsedPrayerKeysForDate,
+    pruneIbadahLogs,
+    computeIbadahStats,
+    normalizeIbadahPresets,
+    normalizeIbadahLogs,
     syncAlarmAudioWarningOnly,
     formatAnchorHuman,
     syncAndroidSurfacePreferences,
@@ -1698,9 +1759,14 @@ if (typeof requestIdleCallback === 'function') {
     '.privacy-policy-details summary',
     '.cselect-trigger',
     '.cselect-option',
+    '.top-prayer-chip',
     '.help-circle-btn',
     '.help-book-tab',
     '.help-chapter-trigger',
+    '.ibadah-qual-pill',
+    '.ibadah-sunnah-btn',
+    '.ibadah-heatmap-cell',
+    '.ibadah-goto-settings-btn',
     '.hifz-accordion-trigger',
     '.prior-juz-check-item',
     '.quran-header-search-btn',

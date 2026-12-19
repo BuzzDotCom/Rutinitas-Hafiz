@@ -21,40 +21,107 @@
     .top-clock-prayer {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.56rem, 2.4vw, 0.74rem);
+      font-size: clamp(0.5rem, 2.25vw, 0.72rem);
       font-weight: 500;
-      letter-spacing: -0.015em;
-      line-height: 1.4;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
       color: var(--text-muted);
+      width: 100%;
       display: flex;
       flex-wrap: nowrap;
-      align-items: baseline;
-      gap: 0.16rem 0.24rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.28rem;
       white-space: nowrap;
-      overflow: hidden;
     }
 
     .top-clock-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: clamp(0.84rem, 3.6vw, 1rem);
+      font-size: clamp(0.74rem, 3.35vw, 0.96rem);
       color: var(--text-primary);
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       flex-shrink: 0;
+    }
+
+    .top-prayer-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.14rem;
+      min-width: 0;
+      max-width: 100%;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 0.52rem;
+      border-radius: 2px;
+      border: 1px solid var(--accent);
+      background-color: var(--accent-soft);
+      box-shadow: 0 2px 0 #15745A, 0 2px 5px var(--accent-shadow);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.64rem, 2.95vw, 0.9rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .top-prayer-chip {
+      box-shadow: 0 2px 0 #3B936B, 0 3px 8px rgba(0, 0, 0, 0.32);
+    }
+
+    .top-prayer-chip::after {
+      content: '';
+      position: absolute;
+      inset: -0.35rem -0.15rem;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .top-prayer-chip:hover {
+        background-color: var(--accent-soft);
+        border-color: var(--accent);
+        box-shadow: 0 2px 0 #105F49, 0 3px 6px var(--accent-shadow-strong);
+      }
+
+      html[data-theme="dark"] .top-prayer-chip:hover {
+        box-shadow: 0 2px 0 #48A87C, 0 3px 9px rgba(0, 0, 0, 0.36);
+      }
+    }
+
+    .top-prayer-chip:active,
+    .top-prayer-chip[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2px) scale(0.96);
+      background-color: var(--accent-border);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 #15745A, inset 0 1.5px 3px rgba(11, 38, 25, 0.16);
+    }
+
+    html[data-theme="dark"] .top-prayer-chip:active,
+    html[data-theme="dark"] .top-prayer-chip[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #3B936B, inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
     }
 
     #topPrevPrayer,
     .top-prayer-next {
       white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .top-prayer-next {
       color: var(--accent-text);
-      font-weight: 600;
+      font-weight: 700;
     }
 
-    @media (max-width: 359px) {
+    @media (max-width: 310px) {
       .top-clock-prayer {
         flex-wrap: wrap;
         white-space: normal;

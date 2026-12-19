@@ -5,6 +5,39 @@ import { normalizeTargetConfig } from './sabaq-engine.js';
 import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from './sabqi-engine.js';
 import { resolveAutoHifzPhase, getActiveLVPace, getLVManzilContext, getManzilPageCursor, alignLVManzilCursor, advanceLowVolumeManzilCursor, getHighVolumeMemorizedJuzList, getHVContext, advanceHighVolumeManzilCursor, normalizeManzilCursor } from './manzil-engine.js';
 import { getDailyManzilStatus } from './schedule-engine.js';
+import { IBADAH_MAX_LOG_DAYS, pruneIbadahLogs } from './ibadah.js';
+
+function pruneStateIbadahLogsIfNeeded(state, todayStr) {
+  if (!state || !state.ibadahLogs || typeof state.ibadahLogs !== 'object') return state;
+  const keys = Object.keys(state.ibadahLogs);
+  if (keys.length === 0) return state;
+  const pruned = pruneIbadahLogs(state.ibadahLogs, todayStr, IBADAH_MAX_LOG_DAYS);
+  const prunedKeys = Object.keys(pruned);
+  if (prunedKeys.length === keys.length) {
+    let same = true;
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (!Object.prototype.hasOwnProperty.call(pruned, k)) { same = false; break; }
+      const a = state.ibadahLogs[k];
+      const b = pruned[k];
+      if (!a || !b) { same = false; break; }
+      const ap = a.p || null;
+      const bp = b.p || null;
+      if (Boolean(ap) !== Boolean(bp)) { same = false; break; }
+      if (ap && bp) {
+        const apk = Object.keys(ap);
+        const bpk = Object.keys(bp);
+        if (apk.length !== bpk.length || apk.some((pk) => ap[pk] !== bp[pk])) { same = false; break; }
+      }
+      const an = a.n || null;
+      const bn = b.n || null;
+      if (Boolean(an) !== Boolean(bn)) { same = false; break; }
+      if (an && bn && (an.length !== bn.length || an.some((v, idx) => v !== bn[idx]))) { same = false; break; }
+    }
+    if (same) return state;
+  }
+  return { ...state, ibadahLogs: pruned };
+}
 
 export function reconcileGateLogged(state, now) {
   // Hanya rekonsiliasi gerbang evaluasi saat Mode Hafalan aktif agar peralihan ke Mode Bacaan
@@ -147,10 +180,11 @@ export function rolloverIfNewDay(state, now = new Date()) {
     next.gateResultToday = next.hifzEnabled
       ? (wasFailedYesterday ? 'failed_prev' : (missedGateYesterday ? 'unlogged_prev' : carriedWarning))
       : null;
+    next.ibadahLogs = pruneIbadahLogs(next.ibadahLogs, todayStr, IBADAH_MAX_LOG_DAYS);
     next.undoStack = [];
     return reconcileGateLogged(next, now);
   }
-  return reconcileGateLogged(state, now);
+  return reconcileGateLogged(pruneStateIbadahLogsIfNeeded(state, todayStr), now);
 }
 
 export function getDefaultState() {

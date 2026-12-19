@@ -1770,3 +1770,38 @@
       flex-shrink: 0;
     }
 
+    .ibadah-presets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .ibadah-preset-btn {
+      min-height: 48px;
+    }
+
+    .ibadah-preset-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.14rem;
+      min-width: 0;
+    }
+
+    .ibadah-preset-title {
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: inherit;
+    }
+
+    .ibadah-preset-sub {
+      font-size: 0.68rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .opt-btn.selected .ibadah-preset-sub {
+      color: var(--text-secondary);
+    }
+

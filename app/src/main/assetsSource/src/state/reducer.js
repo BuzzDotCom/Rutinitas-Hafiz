@@ -42,6 +42,18 @@ import {
 } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
+import {
+  IBADAH_PRAYER_KEYS,
+  IBADAH_QUALITY_CODES,
+  IBADAH_SUNNAH_IDS,
+  IBADAH_PRESET_IDS,
+  IBADAH_MAX_LOG_DAYS,
+  isValidDateStr,
+  getDowForDateStr,
+  normalizeIbadahPresets,
+  normalizeIbadahLogEntry,
+  pruneIbadahLogs
+} from '../domain/ibadah.js';
 
 export function pushUndo(undoStack, action) {
   if (!action || typeof action !== 'object') return Array.isArray(undoStack) ? undoStack : [];
@@ -1440,6 +1452,81 @@ export function reduce(state, action) {
 
     case 'TOGGLE_TIMER_ALARM': {
       return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
+    }
+
+    case 'TOGGLE_IBADAH_PRESET': {
+      const pid = action.presetId;
+      if (!IBADAH_PRESET_IDS.includes(pid)) return baseState;
+      const curPresets = normalizeIbadahPresets(baseState.ibadahPresets);
+      return {
+        ...baseState,
+        ibadahPresets: {
+          ...curPresets,
+          [pid]: !curPresets[pid]
+        }
+      };
+    }
+
+    case 'SET_PRAYER_QUALITY': {
+      const pk = action.prayerKey;
+      if (!IBADAH_PRAYER_KEYS.includes(pk)) return baseState;
+      const rawQ = action.quality;
+      if (rawQ !== null && rawQ !== undefined && !IBADAH_QUALITY_CODES.includes(rawQ)) return baseState;
+      const todayRef = action.now ? getLocalDateString(action.now) : (baseState.completedDate || getLocalDateString());
+      const dStr = (typeof action.dateStr === 'string' && isValidDateStr(action.dateStr)) ? action.dateStr : todayRef;
+      const curLogs = (baseState.ibadahLogs && typeof baseState.ibadahLogs === 'object' && !Array.isArray(baseState.ibadahLogs))
+        ? baseState.ibadahLogs
+        : {};
+      const existing = normalizeIbadahLogEntry(curLogs[dStr]);
+      const curQuality = (existing && existing.p && existing.p[pk]) || null;
+      const nextQuality = (rawQ === null || rawQ === undefined || rawQ === curQuality) ? null : rawQ;
+      const nextP = existing && existing.p ? { ...existing.p } : {};
+      if (nextQuality === null) delete nextP[pk];
+      else nextP[pk] = nextQuality;
+
+      const nextEntry = {};
+      if (Object.keys(nextP).length > 0) nextEntry.p = nextP;
+      if (existing && Array.isArray(existing.n) && existing.n.length > 0) nextEntry.n = [...existing.n];
+
+      const draftLogs = { ...curLogs };
+      if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
+      else draftLogs[dStr] = nextEntry;
+
+      return {
+        ...baseState,
+        ibadahLogs: pruneIbadahLogs(draftLogs, todayRef, IBADAH_MAX_LOG_DAYS)
+      };
+    }
+
+    case 'TOGGLE_SUNNAH_LOG': {
+      const sid = action.sunnahId;
+      if (!IBADAH_SUNNAH_IDS.includes(sid)) return baseState;
+      const todayRef = action.now ? getLocalDateString(action.now) : (baseState.completedDate || getLocalDateString());
+      const dStr = (typeof action.dateStr === 'string' && isValidDateStr(action.dateStr)) ? action.dateStr : todayRef;
+      const dow = getDowForDateStr(dStr);
+      const curLogs = (baseState.ibadahLogs && typeof baseState.ibadahLogs === 'object' && !Array.isArray(baseState.ibadahLogs))
+        ? baseState.ibadahLogs
+        : {};
+      const existing = normalizeIbadahLogEntry(curLogs[dStr]);
+      const curN = (existing && Array.isArray(existing.n)) ? [...existing.n] : [];
+      const idx = curN.indexOf(sid);
+      if (idx < 0 && sid === 'puasa_senin_kamis' && dow !== 1 && dow !== 4) {
+        return baseState;
+      }
+      const nextN = idx >= 0 ? curN.filter((x) => x !== sid) : [...curN, sid];
+
+      const nextEntry = {};
+      if (existing && existing.p && Object.keys(existing.p).length > 0) nextEntry.p = { ...existing.p };
+      if (nextN.length > 0) nextEntry.n = nextN;
+
+      const draftLogs = { ...curLogs };
+      if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
+      else draftLogs[dStr] = nextEntry;
+
+      return {
+        ...baseState,
+        ibadahLogs: pruneIbadahLogs(draftLogs, todayRef, IBADAH_MAX_LOG_DAYS)
+      };
     }
 
     case 'UPDATE_ADVANCED_SETTINGS': {

@@ -1,7 +1,8 @@
-import { toMinutes, formatHMS, formatDisplayTime } from '../lib/time.js';
+import { getLocalDateString, toMinutes, formatHMS, formatDisplayTime } from '../lib/time.js';
 import { SHOW_SPAN_NAV_BEFORE_START } from '../state/constants.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '../i18n/index.js';
+import { getActivePrayerWindowKey } from '../domain/ibadah.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
@@ -435,6 +436,15 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   }
   dom.topPrevPrayer.textContent = `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`;
   dom.topNextPrayer.textContent = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
+  if (dom.openIbadahStatsBtn) {
+    const hasPrayer5 = Boolean(state && state.ibadahPresets && state.ibadahPresets.prayer_5);
+    const activePrayerKey = hasPrayer5 ? getActivePrayerWindowKey(pt, now) : null;
+    const todayLog = (state && state.ibadahLogs && state.ibadahLogs[getLocalDateString(now)]) || null;
+    const isActivePrayerLogged = Boolean(activePrayerKey && todayLog && todayLog.p && todayLog.p[activePrayerKey]);
+    dom.openIbadahStatsBtn.disabled = false;
+    dom.openIbadahStatsBtn.classList.toggle('is-tracking', hasPrayer5);
+    dom.openIbadahStatsBtn.classList.toggle('is-logged-now', isActivePrayerLogged);
+  }
 
   const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 

@@ -512,13 +512,216 @@ export const HELP_BOOKS = [
         ]
       }
     ]
+  },
+  {
+    id: 'ibadah',
+    tabLabel: 'Ibadah',
+    title: 'Panduan Ibadah',
+    chapters: [
+      {
+        id: 'ibadah_aktivasi',
+        title: 'Mengaktifkan Pelacakan Shalat & Sunnah',
+        subtitle: 'Memilih amalan yang ingin dicatat tanpa mengubah jadwal harian',
+        blocks: [
+          {
+            type: 'p',
+            parts: [
+              'Di tab ',
+              ['b', 'Ibadah'],
+              ' pada halaman Pengaturan, tersedia tujuh pilihan pelacakan yang seluruhnya nonaktif saat pertama kali dipasang agar Anda bebas memilih sesuai kebutuhan:'
+            ]
+          },
+          {
+            type: 'ul',
+            items: [
+              [['b', 'Shalat 5 Waktu:'], ' mengaktifkan pencatatan kualitas shalat Subuh, Dzuhur, Ashar, Maghrib, dan Isya (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', atau ', ['b', 'Akhir Waktu'], ').'],
+              [['b', 'Enam Amalan Sunnah:'], ' ', ['b', 'Tahajjud & Witir'], ', ', ['b', 'Dzikir Pagi'], ', ', ['b', 'Shalat Dhuha'], ', ', ['b', 'Shalat Rawatib'], ', ', ['b', 'Dzikir Petang'], ', dan ', ['b', 'Puasa Senin-Kamis'], '.']
+            ]
+          },
+          {
+            type: 'note',
+            parts: [
+              ['b', 'Tidak menggeser jadwal: '],
+              'Mengaktifkan pilihan Ibadah tidak pernah memotong atau menggeser jadwal hafalan, bacaan, maupun aktivitas harian Anda. Jika suatu saat dinonaktifkan lagi, riwayat yang sudah tercatat tetap aman tersimpan.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ibadah_catatan',
+        title: 'Mencatat Shalat & Sunnah dari Beranda',
+        subtitle: 'Tombol shalat di bagian atas Beranda, susul shalat lebih awal, & puasa',
+        blocks: [
+          {
+            type: 'p',
+            parts: [
+              'Di bilah paling atas Beranda, ketuk tombol waktu shalat di sebelah kanan jam untuk membuka jendela ',
+              ['b', 'Ibadah & Statistik'],
+              '. Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif.'
+            ]
+          },
+          {
+            type: 'ul',
+            items: [
+              [['b', 'Pilihan tab awal otomatis:'], ' bila ada pelacakan yang aktif, jendela langsung membuka tab ', ['b', 'Hari Ini'], '; bila semuanya nonaktif, jendela langsung membuka tab ', ['b', 'Statistik'], ' agar riwayat tersimpan tetap bisa dilihat kapan saja.'],
+              [['b', 'Mencatat shalat aktif & susulan hari ini:'], ' shalat yang sedang berjalan disorot paling atas dengan tiga tombol (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], '). Ketuk tombol yang sudah aktif untuk membatalkan catatan kembali menjadi ', ['b', 'Tidak Terdata'], '. Daftar lima shalat di bawahnya memudahkan Anda menyusul shalat lebih awal hari ini, sedangkan shalat yang belum masuk waktunya tetap terkunci.'],
+              [['b', 'Checklist Sunnah harian:'], ' amalan sunnah yang aktif tampil sesuai urutan waktunya. Khusus ', ['b', 'Puasa Senin-Kamis'], ' hanya bisa dicentang pada hari Senin dan Kamis, sedangkan di hari lain bertanda khusus Senin & Kamis.']
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ibadah_statistik',
+        title: 'Kalender 30 Hari & Grafik 12 Bulan',
+        subtitle: 'Meninjau rincian harian, tren bulanan, perbandingan per waktu, & sunnah',
+        blocks: [
+          {
+            type: 'p',
+            parts: [
+              'Pada tab ',
+              ['b', 'Statistik'],
+              ', Anda dapat berganti antara tampilan ',
+              ['b', '30 Hari'],
+              ' dan ',
+              ['b', '12 Bulan'],
+              ':'
+            ]
+          },
+          {
+            type: 'ul',
+            items: [
+              [['b', 'Kalender 30 Hari (Sen–Min):'], ' setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat dan sunnah yang tercatat pada tanggal tersebut.'],
+              [['b', 'Grafik 12 Bulan:'], ' setiap batang bulan menumpuk dari bawah ke atas: ', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], ', dan ', ['b', 'Tidak Terdata'], ' di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci.'],
+              [['b', 'Ringkasan per waktu & konsistensi sunnah:'], ' di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan).']
+            ]
+          }
+        ]
+      },
+      {
+        id: 'ibadah_adil',
+        title: 'Arti "Tidak Terdata", Penilaian Adil, & Reset Harian',
+        subtitle: 'Mengapa catatan kosong tidak menghukum persentase & penyimpanan riwayat',
+        blocks: [
+          {
+            type: 'ul',
+            items: [
+              [['b', 'Tidak Terdata bukan berarti terlewat:'], ' waktu shalat yang belum sempat Anda catat ditandai netral dengan garis putus-putus (', ['b', 'Tidak Terdata'], '). Persentase kualitas dihitung dari shalat yang Anda catat, sementara jumlah yang belum terdata tetap tampil jujur secara terpisah.'],
+              [['b', 'Batas perhitungan adil:'], ' hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, sedangkan ', ['b', 'Puasa Senin-Kamis'], ' hanya menghitung hari Senin dan Kamis sebagai hari yang berlaku.'],
+              [['b', 'Aman dari Reset Hari Ini:'], ' tombol ', ['b', 'Reset Aktivitas Hari Ini'], ' di menu Sistem tidak menghapus riwayat Ibadah Anda. Catatan tersimpan hingga ', ['b', '370 hari'], ' dan ikut tersimpan di file cadangan saat Anda mengunduh atau mengunggah jadwal.']
+            ]
+          }
+        ]
+      }
+    ]
   }
 ];
+
+const HELP_BOOK_IBADAH_EN = {
+  id: 'ibadah',
+  tabLabel: 'Worship',
+  title: 'Worship Guide',
+  chapters: [
+    {
+      id: 'ibadah_aktivasi',
+      title: 'Enabling Prayer & Sunnah Tracking',
+      subtitle: 'Choosing daily worship practices to log without shifting your schedule',
+      blocks: [
+        {
+          type: 'p',
+          parts: [
+            'In the ',
+            ['b', 'Worship'],
+            ' tab inside Settings, seven optional tracking presets are available and all start off so you only track what helps you:'
+          ]
+        },
+        {
+          type: 'ul',
+          items: [
+            [['b', '5 Daily Prayers:'], ' enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', or ', ['b', 'End Time'], ').'],
+            [['b', 'Six Sunnah Practices:'], ' ', ['b', 'Tahajjud & Witr'], ', ', ['b', 'Morning Adhkar'], ', ', ['b', 'Dhuha Prayer'], ', ', ['b', 'Rawatib Sunnah'], ', ', ['b', 'Evening Adhkar'], ', and ', ['b', 'Mon & Thu Fasting'], '.']
+          ]
+        },
+        {
+          type: 'note',
+          parts: [
+            ['b', 'Never shifts your schedule: '],
+            'Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact.'
+          ]
+        }
+      ]
+    },
+    {
+      id: 'ibadah_catatan',
+      title: 'Logging Prayers & Sunnah from Home',
+      subtitle: 'Using the top prayer chip, catching up earlier prayers, & fasting days',
+      blocks: [
+        {
+          type: 'p',
+          parts: [
+            'In the top bar on Home, tap the prayer chip next to the clock to open ',
+            ['b', 'Worship & Statistics'],
+            '. It stays clickable even when all seven tracking presets are off.'
+          ]
+        },
+        {
+          type: 'ul',
+          items: [
+            [['b', 'Smart default tab:'], ' when any tracking preset is on, the window opens directly to ', ['b', 'Today'], '; when all seven are off, it opens to ', ['b', 'Statistics'], ' so your saved history stays accessible anytime.'],
+            [['b', 'Active prayer & earlier catch-up:'], ' the current prayer window is highlighted at the top with three options (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], '). Tap an active option again to clear it back to ', ['b', 'Not Recorded'], '. Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives.'],
+            [['b', 'Daily Sunnah checklist:'], ' enabled Sunnah practices appear in chronological order. ', ['b', 'Mon & Thu Fasting'], ' is interactive only on Mondays and Thursdays and labeled clearly on other days.']
+          ]
+        }
+      ]
+    },
+    {
+      id: 'ibadah_statistik',
+      title: '30-Day Calendar & 12-Month Chart',
+      subtitle: 'Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends',
+      blocks: [
+        {
+          type: 'p',
+          parts: [
+            'Inside the ',
+            ['b', 'Statistics'],
+            ' tab, switch between ',
+            ['b', '30 Days'],
+            ' and ',
+            ['b', '12 Months'],
+            ':'
+          ]
+        },
+        {
+          type: 'ul',
+          items: [
+            [['b', '30-Day Calendar (Mon–Sun):'], ' each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers and Sunnah practices recorded on that day.'],
+            [['b', '12-Month Stacked Chart:'], ' each monthly bar stacks from bottom to top: ', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], ', and ', ['b', 'Not Recorded'], ' at the top up to the month capacity. Tap any month bar to view exact counts and percentages below.'],
+            [['b', 'Per-prayer bars & Sunnah cards:'], ' horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with a 12-month dot trend in ', ['b', '12 Months'], ' mode).']
+          ]
+        }
+      ]
+    },
+    {
+      id: 'ibadah_adil',
+      title: 'Fair Scoring, "Not Recorded", & Retention',
+      subtitle: 'Why unrecorded prayers are neutral, fair denominators, & backup retention',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            [['b', 'Not Recorded is neutral:'], ' unlogged prayer windows appear with calm dashed borders (', ['b', 'Not Recorded'], ') rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them.'],
+            [['b', 'Fair counting rules:'], ' dates before your earliest record and future prayers today are excluded, and ', ['b', 'Mon & Thu Fasting'], ' counts only Mondays and Thursdays in its applicable denominator.'],
+            [['b', 'Kept across daily resets:'], ' resetting today in System does not erase your Worship history. Logs are kept for up to ', ['b', '370 days'], ' and included automatically in your downloaded and uploaded backup files.']
+          ]
+        }
+      ]
+    }
+  ]
+};
 
 const SETTINGS_TO_HELP_BOOK = {
   hifz: 'hafalan',
   schedule: 'jadwal',
-  prayer: 'jadwal',
+  prayer: 'ibadah',
   system: 'cadangan'
 };
 
@@ -606,7 +809,12 @@ function renderHelpChapterBlock(block) {
 
 export function getActiveHelpBooks(langOverride = null) {
   const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
-  return lang === 'en' ? HELP_BOOKS_EN : HELP_BOOKS;
+  if (lang !== 'en') return HELP_BOOKS;
+  const base = Array.isArray(HELP_BOOKS_EN) ? [...HELP_BOOKS_EN] : [];
+  if (!base.some((b) => b && b.id === 'ibadah')) {
+    base.push(HELP_BOOK_IBADAH_EN);
+  }
+  return base;
 }
 
 export function renderHelpManual() {
@@ -628,6 +836,9 @@ export function renderHelpManual() {
       const isSelected = bookId === book.id;
       btn.classList.toggle('is-active', isSelected);
       btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      if (isSelected && typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }
     });
   }
 

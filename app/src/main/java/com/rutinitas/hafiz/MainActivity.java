@@ -158,7 +158,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT < 30 || (rootWindowInsets = getWindow().getDecorView().getRootWindowInsets()) == null || !rootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-            this.webView.evaluateJavascript("(() => { const ids = ['customSelectPopover','priorJuzPopover','helpManualOverlay','quranSearchOverlay','quranReader','confirmJuzSwitchOverlay','confirmDeleteOverlay','unifiedBlockEditorOverlay','settingsOverlay']; const isOpen = ids.some((id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); }); if (isOpen) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
+            this.webView.evaluateJavascript("(() => { const ids = ['customSelectPopover','priorJuzPopover','helpManualOverlay','ibadahStatsOverlay','quranSearchOverlay','quranReader','confirmJuzSwitchOverlay','confirmDeleteOverlay','unifiedBlockEditorOverlay','settingsOverlay']; const isOpen = ids.some((id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); }); if (isOpen) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
                 @Override // android.webkit.ValueCallback
                 public final void onReceiveValue(Object obj) {
                     int i = MainActivity.r;

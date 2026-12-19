@@ -66,7 +66,10 @@
   <header class="shell-header">
     <div class="header-left">
       <div class="top-clock-prayer">
-        <span id="topLiveClock" class="top-clock-val">12:00:00 AM</span> · <span id="topPrevPrayer">ISYA 7:15 PM</span> → <span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
+        <span id="topLiveClock" class="top-clock-val">12:00:00 AM</span>
+        <button id="openIbadahStatsBtn" type="button" class="top-prayer-chip" aria-label="Buka Ibadah &amp; Statistik" data-i18n-aria="home.openIbadahStatsAria" aria-haspopup="dialog" aria-expanded="false">
+          <span id="topPrevPrayer">ISYA 7:15 PM</span><span aria-hidden="true"> → </span><span id="topNextPrayer" class="top-prayer-next">SUBUH 4:45 AM</span>
+        </button>
       </div>
     </div>
   </header>
@@ -565,6 +568,57 @@
               Bacaan Subuh mulai pukul 04:45 (Subuh +15 menit). Aktivitas yang mengikuti waktu shalat menyesuaikan otomatis.
             </p>
           </div>
+
+          <div id="ibadahPresetsSection" class="settings-section-block">
+            <label class="field-label" data-i18n="ibadah.presetsTitle">Pelacakan Ibadah &amp; Sunnah</label>
+            <div id="ibadahPresetsList" class="ibadah-presets-list">
+              <button type="button" id="toggleIbadahPrayer5Btn" data-ibadah-preset="prayer_5" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.prayer_5">SHALAT 5 WAKTU</span>
+                  <span id="subIbadahPrayer5" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.prayer_5">Catat Berjamaah, Awal, atau Akhir Waktu · 5 waktu harian</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahTahajjudBtn" data-ibadah-preset="tahajjud" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.tahajjud">TAHAJJUD &amp; WITIR</span>
+                  <span id="subIbadahTahajjud" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.tahajjud">Sebelum Subuh (−45 menit) · 30 menit</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahDzikirPagiBtn" data-ibadah-preset="dzikir_pagi" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.dzikir_pagi">DZIKIR PAGI</span>
+                  <span id="subIbadahDzikirPagi" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.dzikir_pagi">Setelah Subuh (+25 menit) · 15 menit</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahDhuhaBtn" data-ibadah-preset="dhuha" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.dhuha">SHALAT DHUHA</span>
+                  <span id="subIbadahDhuha" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.dhuha">Pagi 08:30 · 15 menit</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahRawatibBtn" data-ibadah-preset="rawatib" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.rawatib">SHALAT RAWATIB</span>
+                  <span id="subIbadahRawatib" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.rawatib">Daftar cek harian · pengingat tengah hari 12:15</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahDzikirPetangBtn" data-ibadah-preset="dzikir_petang" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.dzikir_petang">DZIKIR PETANG</span>
+                  <span id="subIbadahDzikirPetang" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.dzikir_petang">Setelah Ashar (+15 menit) · 15 menit</span>
+                </span>
+              </button>
+              <button type="button" id="toggleIbadahPuasaBtn" data-ibadah-preset="puasa_senin_kamis" class="opt-btn full-width is-toggle-btn ibadah-preset-btn" aria-pressed="false">
+                <span class="ibadah-preset-text">
+                  <span class="ibadah-preset-title" data-i18n="ibadah.preset.puasa_senin_kamis">PUASA SENIN-KAMIS</span>
+                  <span id="subIbadahPuasa" class="ibadah-preset-sub" data-i18n="ibadah.presetSub.puasa_senin_kamis">Khusus Senin &amp; Kamis · Subuh hingga Maghrib</span>
+                </span>
+              </button>
+            </div>
+            <p class="field-hint" data-i18n="ibadah.presetsHint">
+              Aktifkan ibadah yang ingin dicatat dan ditampilkan di Beranda, linimasa Ibadah, serta statistik 12 bulan tanpa menggeser jadwal hafalan maupun aktivitas harian.
+            </p>
+          </div>
         </section>
 
         <!-- KATEGORI 4: SISTEM, ALARM & CADANGAN -->
@@ -901,9 +955,28 @@
         <button type="button" class="help-book-tab" data-help-book="jadwal" role="tab" aria-selected="false" data-i18n="help.tabJadwal">Jadwal</button>
         <button type="button" class="help-book-tab" data-help-book="quran" role="tab" aria-selected="false" data-i18n="help.tabQuran">Al-Qur'an</button>
         <button type="button" class="help-book-tab" data-help-book="cadangan" role="tab" aria-selected="false" data-i18n="help.tabBackup">Cadangan</button>
+        <button type="button" class="help-book-tab" data-help-book="ibadah" role="tab" aria-selected="false" data-i18n="help.tabIbadah">Ibadah</button>
       </div>
       <div id="helpManualScroll" class="help-manual-scroll" tabindex="0">
         <div id="helpChaptersList" class="help-chapters-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IBADAH & STATISTIK (HAMPIR LAYAR PENUH) -->
+  <div id="ibadahStatsOverlay" class="confirm-overlay help-manual-overlay ibadah-stats-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ibadahStatsHeading" aria-hidden="true">
+    <div id="ibadahStatsModal" class="confirm-modal help-manual-modal ibadah-stats-modal">
+      <div class="help-manual-header ibadah-stats-header">
+        <h2 id="ibadahStatsHeading" class="confirm-title" data-i18n="ibadahModal.title">Ibadah &amp; Statistik</h2>
+        <button id="closeIbadahStatsBtn" type="button" class="close-btn" aria-label="Tutup Ibadah &amp; Statistik" data-i18n-aria="ibadahModal.closeAria">✕</button>
+      </div>
+      <div id="ibadahStatsTabs" class="help-book-tabs ibadah-main-tabs" role="tablist" aria-label="Pilih tampilan Ibadah" data-i18n-aria="ibadahModal.tabsAria">
+        <button type="button" id="ibadahTabTodayBtn" class="help-book-tab is-active" data-ibadah-tab="today" role="tab" aria-selected="true" data-i18n="ibadahModal.tabToday">Hari Ini</button>
+        <button type="button" id="ibadahTabStatsBtn" class="help-book-tab" data-ibadah-tab="stats" role="tab" aria-selected="false" data-i18n="ibadahModal.tabStats">Statistik</button>
+      </div>
+      <div id="ibadahStatsScroll" class="help-manual-scroll ibadah-stats-scroll" tabindex="0">
+        <div id="ibadahTodayPanel" class="ibadah-tab-panel" role="tabpanel" aria-labelledby="ibadahTabTodayBtn"></div>
+        <div id="ibadahStatsPanel" class="ibadah-tab-panel hidden" role="tabpanel" aria-labelledby="ibadahTabStatsBtn"></div>
       </div>
     </div>
   </div>
@@ -1015,9 +1088,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5c-2.3-1.7-5.2-2-8.5-1.1v13.1c3.3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.2-2 8.5-1.1V5.4c-3.3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13.1M6.5 9h2.8M14.7 9h2.8M6.5 12h2.8M14.7 12h2.8"/></svg>
         <span class="nav-pill-label" data-i18n="nav.hifz">Hafalan</span>
       </button>
-      <button type="button" class="nav-pill-btn" data-nav-view="prayer" aria-label="Shalat" data-i18n-aria="nav.prayer">
+      <button type="button" class="nav-pill-btn" data-nav-view="prayer" aria-label="Ibadah" data-i18n-aria="nav.prayer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5h16M6.5 18.5a5.5 5.5 0 0 1 11 0"/><circle cx="12" cy="9" r="2.1"/><path d="M12 3.5v1M5.7 7l.8.5M18.3 7l-.8.5"/></svg>
-        <span class="nav-pill-label" data-i18n="nav.prayer">Shalat</span>
+        <span class="nav-pill-label" data-i18n="nav.prayer">Ibadah</span>
       </button>
       <button type="button" class="nav-pill-btn" data-nav-view="system" aria-label="Sistem" data-i18n-aria="nav.system">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/><circle cx="9" cy="6.5" r="1.7" fill="var(--bg-surface)"/><circle cx="15" cy="12" r="1.7" fill="var(--bg-surface)"/><circle cx="10.5" cy="17.5" r="1.7" fill="var(--bg-surface)"/></svg>

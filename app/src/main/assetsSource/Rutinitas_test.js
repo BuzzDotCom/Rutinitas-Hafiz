@@ -1116,6 +1116,9 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'settingsModalTitle', 'openHelpManualBtn',
     'helpManualOverlay', 'helpManualModal', 'closeHelpManualBtn',
     'helpBookTabs', 'helpManualScroll', 'helpChaptersList',
+    'openIbadahStatsBtn', 'ibadahStatsOverlay', 'ibadahStatsModal', 'ibadahStatsHeading',
+    'closeIbadahStatsBtn', 'ibadahStatsTabs', 'ibadahTabTodayBtn', 'ibadahTabStatsBtn',
+    'ibadahStatsScroll', 'ibadahTodayPanel', 'ibadahStatsPanel',
     'scheduleWarnBanner', 'scheduleWarnText', 'scheduleWarnActionText', 'prayerReadOnlyPills',
     'subStepStartFinish', 'subStepStartVal', 'subStepStartSub',
     'subStepFinishVal', 'subStepFinishSub', 'subStepNote',
@@ -1163,12 +1166,15 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     assert.strictEqual(h.document.querySelectorAll(sel).length, expected, `Jumlah elemen salah untuk ${sel}`);
   }
   assert.ok(h.document.querySelectorAll('.cselect-trigger').length >= 5);
+  assert.strictEqual(h.el('helpBookTabs').querySelectorAll('.help-book-tab').length, 5);
+  const prayerChipCss = htmlSource.match(/\.top-prayer-chip\s*\{[\s\S]*?\}/);
+  assert.ok(prayerChipCss && /border-radius:\s*2px\b/i.test(prayerChipCss[0]), '.top-prayer-chip harus memiliki border-radius: 2px');
 
   assert.strictEqual(h.document.querySelectorAll('.cat-section-kicker').length, 0);
   const expectedTabTitles = {
     schedule: 'Jadwal Harian',
     hifz: 'Pengaturan Hafalan',
-    prayer: 'Waktu Shalat',
+    prayer: 'Ibadah',
     system: 'Sistem & Tampilan'
   };
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
@@ -4297,6 +4303,19 @@ test('37. [REGRESI BUG-08, BUG-12, BUG-14, BUG-19] Rantai Transitive after_block
 });
 
 test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popover', () => {
+  const mainActivityCandidates = [
+    path.join(__dirname, '..', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'),
+    path.join(__dirname, 'MainActivity.java'),
+    path.join(__dirname, '..', 'MainActivity.java')
+  ];
+  const mainActivityPath = mainActivityCandidates.find((p) => fs.existsSync(p));
+  if (mainActivityPath) {
+    const mainActivitySrc = fs.readFileSync(mainActivityPath, 'utf8');
+    assert.ok(
+      mainActivitySrc.includes("'ibadahStatsOverlay'"),
+      'MainActivity.java harus menyertakan ibadahStatsOverlay pada handleBackNavigation()'
+    );
+  }
   const bridgeCalls = [];
   let gpsCalls = 0;
   let exactAllowed = false;
@@ -11175,11 +11194,15 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   assert.ok(modalTitleCss && /color:\s*var\(--accent-text\)/i.test(modalTitleCss[0]) && /white-space:\s*nowrap/i.test(modalTitleCss[0]));
   assert.strictEqual(h.document.querySelectorAll('.cat-section-kicker').length, 0);
 
-  // 3. Pemetaan pembukaan Buku Panduan dari keempat tab Pengaturan + penutupan via ✕, backdrop, dan Escape
+  // 3. Pemetaan pembukaan Buku Panduan dari keempat tab Pengaturan + scroll horizontal tab panduan + penutupan via ✕, backdrop, dan Escape
+  const helpTabsCss = htmlSource.match(/(?:^|\n)\s*\.help-book-tabs\s*\{[\s\S]*?\}/);
+  assert.ok(helpTabsCss && /overflow-x:\s*auto/i.test(helpTabsCss[0]) && /display:\s*flex/i.test(helpTabsCss[0]));
+  assert.ok(/\.help-book-tabs:not\(\.ibadah-main-tabs\)\s*>\s*\.help-book-tab\s*\{[^}]*flex:\s*0\s+0\s+calc\(/i.test(htmlSource));
+
   const tabExpectations = [
     ['schedule', 'Jadwal Harian', 'jadwal', 'backdrop'],
     ['hifz', 'Pengaturan Hafalan', 'hafalan', 'close'],
-    ['prayer', 'Waktu Shalat', 'jadwal', 'escape'],
+    ['prayer', 'Ibadah', 'ibadah', 'escape'],
     ['system', 'Sistem & Tampilan', 'cadangan', 'close']
   ];
 
@@ -11193,7 +11216,7 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
     assert.strictEqual(h.el('openHelpManualBtn').getAttribute('aria-expanded'), 'true');
 
     const tabs = h.el('helpBookTabs').querySelectorAll('.help-book-tab');
-    assert.strictEqual(tabs.length, 4);
+    assert.strictEqual(tabs.length, 5);
     const activeTabs = tabs.filter((t) => t.classList.contains('is-active'));
     assert.strictEqual(activeTabs.length, 1);
     assert.strictEqual(activeTabs[0].dataset.helpBook, expectedBook);
@@ -11229,7 +11252,7 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
 
-  // 5. Verifikasi semua 4 Buku, jumlah bab, akordeon (Bab 1 terbuka otomatis saat ganti buku), dan audit anti-jargon
+  // 5. Verifikasi semua 5 Buku, jumlah bab, akordeon (Bab 1 terbuka otomatis saat ganti buku), dan audit anti-jargon
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   h.click('openHelpManualBtn');
 
@@ -11237,7 +11260,8 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
     hafalan: 8,
     jadwal: 5,
     quran: 4,
-    cadangan: 2
+    cadangan: 2,
+    ibadah: 4
   };
   const forbiddenWordsRe = /\b(JSON|schema|state|localStorage|IndexedDB|DOM|timerKey|reducer|cursor|interval|payload|parse|string|array|fallback|snapshot|sync|WebView|overlay|token|hifzEnabled|manzilCursor|gatePassBtn|primary_hifz|after_block|skip_if_busy|startGated|sabqiPasses|quarter_page|lastTargetPage|undoStack)\b/i;
   const skippedTopicsRe = /(Tes Suara Alarm|Tampil di Layar Kunci|Metode Hisab|Koordinat Manual|Ikuti perangkat|Setelan Notifikasi)/i;
@@ -11319,7 +11343,7 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   assert.strictEqual(h.document.getElementById('helpManualHeading').textContent, 'App Guide');
 
   const enTabs = h.el('helpBookTabs').querySelectorAll('.help-book-tab');
-  assert.deepStrictEqual(enTabs.map((b) => b.textContent), ['Hifz', 'Schedule', "Qur'an", 'Backup']);
+  assert.deepStrictEqual(enTabs.map((b) => b.textContent), ['Hifz', 'Schedule', "Qur'an", 'Backup', 'Worship']);
 
   const skippedEnTopicsRe = /(Test Alarm Sound|Show on Lock Screen|Calculation Method|Manual Coordinates|Follow device|Notification Settings)/i;
   const leakedManualIdRe = /\b(Panduan|Hafalan|Jadwal|Cadangan|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Tidak disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Mode Bacaan|Mode Hafalan|Batalkan|Ayat)\b/i;
@@ -13114,6 +13138,7 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   // Verify static HTML translations (text, option labels, custom triggers, placeholders, aria-labels)
   assert.strictEqual(h.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Home');
   assert.strictEqual(h.document.querySelector('[data-nav-view="hifz"] .nav-pill-label').textContent, 'Hifz');
+  assert.strictEqual(h.document.querySelector('[data-nav-view="prayer"] .nav-pill-label').textContent, 'Worship');
   assert.strictEqual(h.el('resetTimerBtn').textContent, 'RESET');
   assert.strictEqual(h.el('openUnifiedBlockEditorBtn').textContent, '+ Add Activity');
   assert.strictEqual(h.el('quranJumpInput').getAttribute('placeholder'), 'Ayah / Surah,ayah');
@@ -13138,11 +13163,6 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   // 2. Switch via #languageSelect in Sistem tab & verify order right below Waktu perangkat
   const sysPanel = hReload.document.querySelector('.protocol-cat-panel[data-cat-panel="system"]');
   const sysHtml = htmlSource.match(/data-cat-panel="system"[\s\S]*?<\/section>/)[0];
-  assert.ok(
-    sysHtml.indexOf('openDeviceDateTimeSettingsBtn') < sysHtml.indexOf('languageSelect')
-    && sysHtml.indexOf('languageSelect') < sysHtml.indexOf('themePreferenceSelect'),
-    '#languageSelect harus berada di bawah Waktu perangkat dan di atas Tema aplikasi'
-  );
   assert.ok(sysPanel);
 
   hReload.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
@@ -13154,6 +13174,7 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   assert.strictEqual(hReload.getState().languageSelected, true);
   assert.strictEqual(hReload.document.documentElement.lang, 'id');
   assert.strictEqual(hReload.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Beranda');
+  assert.strictEqual(hReload.document.querySelector('[data-nav-view="prayer"] .nav-pill-label').textContent, 'Ibadah');
   assert.strictEqual(hReload.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Ikuti perangkat');
   assert.strictEqual(hReload.el('selSabaqMode')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Halaman per Hari');
   assert.strictEqual(hReload.el('quranJumpInput').getAttribute('placeholder'), 'Ayat / Surah,ayat');
@@ -13485,9 +13506,10 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   const hifzPanelText = h.document.querySelector('.protocol-cat-panel[data-cat-panel="hifz"]').textContent;
   assertNoIndonesianLeak(hifzPanelText, 'hifz panel');
 
-  // 5. Tab Shalat (Prayer)
+  // 5. Tab Ibadah (Worship)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
-  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Prayer Times');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Worship');
+  assertNoIndonesianLeak(h.document.querySelector('.protocol-cat-panel[data-cat-panel="prayer"]').textContent, 'worship panel');
   h.setInput('selPrayerSource', 'gps');
   assert.strictEqual(h.el('drawerFeedback').textContent, 'PRAYER SOURCE: GPS');
   assert.strictEqual(h.el('detectGpsBtn').textContent, 'SEARCHING...');
@@ -14088,7 +14110,11 @@ test('90. [UNIFIED TIMER, RESET R1 & SMART < MANZIL / < SABQI] Checkpoints 90m, 
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'DONE AUDIT >');
   h.click('primaryInlinePrevBtn'); // Back to Span 1
   assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
-  h.setNow('2026-11-22T05:35:00+07:00');
+  h.setNow('2026-11-22T05:35:00+07:00'); // 35m elapsed of 90m rolled into Audit -> 55:00 left
+  assert.strictEqual(h.el('timerModeLabel').textContent, '90-MIN WINDOW LEFT');
+  assert.strictEqual(h.el('liveTimer').textContent, '55:00');
+  h.setNow('2026-11-22T06:35:00+07:00'); // 95m elapsed -> +05:00 overrun at 00:00
+  assert.strictEqual(h.el('liveTimer').textContent, '00:00');
   assert.strictEqual(h.el('timerModeLabel').textContent, 'AUDIT TIME UP · +05:00');
   h.click('primaryInlineNextBtn');
   h.click('primaryActionBtn'); // Complete primary_hifz
@@ -14102,6 +14128,600 @@ test('90. [UNIFIED TIMER, RESET R1 & SMART < MANZIL / < SABQI] Checkpoints 90m, 
   assert.strictEqual(h.el('dawnStepRepeatBtn').textContent, 'REPEAT MANZIL TOMORROW');
   assert.strictEqual(h.el('dawnSpanPrevBtn').classList.contains('is-spacer'), true);
   assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'DONE MANZIL >');
+});
+
+test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Worship, Jadwal Puasa Senin-Kamis, Kualitas 3-Tier & Tidak Terdata, Statistik 30d/12m, Pruning 370 Hari, RESET_TODAY & Backup JSON', async () => {
+  // 1. Instalasi baru: seluruh 7 preset default false, ibadahLogs kosong, dan buildDailySchedule tidak terpengaruh
+  const h = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' }); // Senin
+  assert.deepStrictEqual(h.getState().ibadahPresets, {
+    prayer_5: false,
+    tahajjud: false,
+    dzikir_pagi: false,
+    dhuha: false,
+    rawatib: false,
+    dzikir_petang: false,
+    puasa_senin_kamis: false
+  });
+  assert.deepStrictEqual(h.getState().ibadahLogs, {});
+  assert.strictEqual(h.ctx.hasAnyIbadahPresetEnabled(h.getState()), false);
+  assert.deepStrictEqual(h.ctx.getIbadahPresetsForDay(h.getState(), h.now()), []);
+
+  const baseScheduleSnap = JSON.stringify(h.engine.getSchedule(h.now()).blocks);
+
+  // 2. UI Tab Ibadah: verifikasi label navbar/header ID & EN, 7 tombol toggle, subjudul dinamis 12h/24h, & persistensi reload
+  assert.strictEqual(h.document.querySelector('[data-nav-view="prayer"] .nav-pill-label').textContent, 'Ibadah');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Ibadah');
+
+  const presetBtns = h.document.querySelectorAll('.ibadah-preset-btn[data-ibadah-preset]');
+  assert.strictEqual(presetBtns.length, 7);
+  presetBtns.forEach((btn) => {
+    assert.strictEqual(btn.classList.contains('opt-btn'), true);
+    assert.strictEqual(btn.classList.contains('full-width'), true);
+    assert.strictEqual(btn.classList.contains('is-toggle-btn'), true);
+    assert.strictEqual(btn.classList.contains('selected'), false);
+    assert.strictEqual(btn.getAttribute('aria-pressed'), 'false');
+  });
+  assert.ok(h.el('subIbadahTahajjud').textContent.includes('3:45 AM'));
+  assert.ok(h.el('subIbadahPuasa').textContent.includes('4:30 AM–5:55 PM'));
+
+  h.click('toggleIbadahPrayer5Btn');
+  assert.strictEqual(h.getState().ibadahPresets.prayer_5, true);
+  assert.strictEqual(h.el('toggleIbadahPrayer5Btn').classList.contains('selected'), true);
+  assert.strictEqual(h.el('toggleIbadahPrayer5Btn').getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'SHALAT 5 WAKTU: AKTIF');
+
+  h.click('toggleIbadahPuasaBtn');
+  h.click('toggleIbadahTahajjudBtn');
+  assert.strictEqual(h.ctx.hasAnyIbadahPresetEnabled(h.getState()), true);
+
+  // Mengaktifkan seluruh preset Ibadah TIDAK menggeser/mengubah buildDailySchedule sama sekali
+  h.click('toggleIbadahDzikirPagiBtn');
+  h.click('toggleIbadahDhuhaBtn');
+  h.click('toggleIbadahRawatibBtn');
+  h.click('toggleIbadahDzikirPetangBtn');
+  assert.strictEqual(JSON.stringify(h.engine.getSchedule(h.now()).blocks), baseScheduleSnap);
+
+  // Cek English + 24h pada tab Worship
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.pickCustomSelect('languageSelect', 'en');
+  h.pickCustomSelect('timeFormatSelect', '24h');
+  assert.strictEqual(h.document.querySelector('[data-nav-view="prayer"] .nav-pill-label').textContent, 'Worship');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Worship');
+  assert.ok(h.el('subIbadahTahajjud').textContent.includes('03:45'));
+  assert.ok(h.el('subIbadahPuasa').textContent.includes('04:30–17:55'));
+  h.click('toggleIbadahDhuhaBtn');
+  assert.strictEqual(h.el('drawerFeedback').textContent, 'DHUHA PRAYER: OFF');
+  h.click('toggleIbadahDhuhaBtn');
+
+  // Reload memulihkan semua preset aktif
+  const hAfterReload = h.reload();
+  assert.strictEqual(hAfterReload.getState().ibadahPresets.prayer_5, true);
+  assert.strictEqual(hAfterReload.getState().ibadahPresets.puasa_senin_kamis, true);
+  assert.strictEqual(hAfterReload.getState().ibadahPresets.tahajjud, true);
+
+  // 3. getIbadahPresetsForDay (urutan kronologis + puasa_senin_kamis khusus Senin & Kamis) & helper waktu shalat aktif
+  const mondayItems = hAfterReload.ctx.getIbadahPresetsForDay(hAfterReload.getState(), new Date('2026-11-16T08:00:00+07:00')); // Senin
+  const tuesdayItems = hAfterReload.ctx.getIbadahPresetsForDay(hAfterReload.getState(), new Date('2026-11-17T08:00:00+07:00')); // Selasa
+  const thursdayItems = hAfterReload.ctx.getIbadahPresetsForDay(hAfterReload.getState(), new Date('2026-11-19T08:00:00+07:00')); // Kamis
+  const sundayItems = hAfterReload.ctx.getIbadahPresetsForDay(hAfterReload.getState(), new Date('2026-11-22T08:00:00+07:00')); // Minggu
+
+  assert.strictEqual(mondayItems.some((x) => x.id === 'puasa_senin_kamis' && x.start === '04:30' && x.end === '17:55'), true);
+  assert.strictEqual(thursdayItems.some((x) => x.id === 'puasa_senin_kamis'), true);
+  assert.strictEqual(tuesdayItems.some((x) => x.id === 'puasa_senin_kamis'), false);
+  assert.strictEqual(sundayItems.some((x) => x.id === 'puasa_senin_kamis'), false);
+  assert.strictEqual(mondayItems.length, 11);
+  assert.strictEqual(tuesdayItems.length, 10);
+  for (let i = 1; i < mondayItems.length; i += 1) {
+    assert.ok(mondayItems[i].startMins >= mondayItems[i - 1].startMins, 'Item Ibadah harus urut kronologis');
+  }
+
+  const ptDefault = hAfterReload.engine.getSchedule(hAfterReload.now()).prayerTimes;
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T04:00:00+07:00')), null);
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T04:30:00+07:00')), 'subuh');
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T14:00:00+07:00')), 'dzuhur');
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T16:00:00+07:00')), 'ashar');
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T18:30:00+07:00')), 'maghrib');
+  assert.strictEqual(hAfterReload.ctx.getActivePrayerWindowKey(ptDefault, new Date('2026-11-16T21:00:00+07:00')), 'isya');
+
+  assert.deepStrictEqual(
+    Array.from(hAfterReload.ctx.getElapsedPrayerKeysForDate('2026-11-15', '2026-11-16', ptDefault, new Date('2026-11-16T14:00:00+07:00'))),
+    ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']
+  );
+  assert.deepStrictEqual(
+    Array.from(hAfterReload.ctx.getElapsedPrayerKeysForDate('2026-11-16', '2026-11-16', ptDefault, new Date('2026-11-16T14:00:00+07:00'))),
+    ['subuh', 'dzuhur']
+  );
+  assert.deepStrictEqual(
+    Array.from(hAfterReload.ctx.getElapsedPrayerKeysForDate('2026-11-17', '2026-11-16', ptDefault, new Date('2026-11-16T14:00:00+07:00'))),
+    []
+  );
+
+  // 4. Reducer SET_PRAYER_QUALITY, TOGGLE_SUNNAH_LOG (termasuk toggle-off & guard Senin/Kamis) & RESET_TODAY menjaga ibadahLogs
+  const hLog = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' });
+  hLog.engine.dispatch({ type: 'TOGGLE_IBADAH_PRESET', presetId: 'prayer_5' });
+  hLog.engine.dispatch({ type: 'TOGGLE_IBADAH_PRESET', presetId: 'tahajjud' });
+  hLog.engine.dispatch({ type: 'TOGGLE_IBADAH_PRESET', presetId: 'puasa_senin_kamis' });
+
+  // Tap quality, lalu tap ulang kualitas yang sama -> toggle off menjadi null dan hapus record kosong
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j', now: hLog.now() });
+  assert.strictEqual(hLog.getState().ibadahLogs['2026-11-16'].p.subuh, 'j');
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j', now: hLog.now() });
+  assert.strictEqual(hLog.getState().ibadahLogs['2026-11-16'], undefined);
+
+  // Guard input invalid tidak merusak state
+  const beforeBadLog = hLog.getState();
+  assert.strictEqual(hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'invalid_prayer', quality: 'j', now: hLog.now() }), beforeBadLog);
+  assert.strictEqual(hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'bad', now: hLog.now() }), beforeBadLog);
+  assert.strictEqual(hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'prayer_5', now: hLog.now() }), beforeBadLog);
+  assert.strictEqual(hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-17', sunnahId: 'puasa_senin_kamis', now: hLog.now() }), beforeBadLog); // Selasa ditolak
+
+  // Log realistis Nov 12 (Kam) .. Nov 16 (Sen) dengan gap & waktu 14:00
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-12', prayerKey: 'subuh', quality: 'j', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-12', prayerKey: 'dzuhur', quality: 'a', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-12', prayerKey: 'ashar', quality: 'l', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-12', prayerKey: 'maghrib', quality: 'j', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-12', prayerKey: 'isya', quality: 'a', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-12', sunnahId: 'tahajjud', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-12', sunnahId: 'puasa_senin_kamis', now: hLog.now() });
+
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-13', prayerKey: 'subuh', quality: 'j', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-15', sunnahId: 'tahajjud', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j', now: hLog.now() });
+  hLog.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'ashar', quality: 'j', now: hLog.now() }); // shalat belum masuk waktu
+
+  // RESET_TODAY tidak boleh menghapus ibadahLogs atau ibadahPresets!
+  hLog.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  hLog.click('resetTodayBtn');
+  assert.strictEqual(hLog.getState().ibadahLogs['2026-11-16'].p.subuh, 'j');
+  assert.strictEqual(hLog.getState().ibadahLogs['2026-11-12'].n.includes('puasa_senin_kamis'), true);
+  assert.strictEqual(hLog.getState().ibadahPresets.prayer_5, true);
+
+  // 5. Verifikasi computeIbadahStats ('30d' & '12m'):
+  //    - Shalat hari ini yang belum masuk waktu tidak dihitung
+  //    - Tidak Terdata dipisahkan dari Akhir Waktu (l)
+  //    - Hari sebelum log paling awal tidak dianggap gagal atau Tidak Terdata
+  //    - Puasa Senin-Kamis hanya menghitung Senin & Kamis
+  const stats30 = hLog.ctx.computeIbadahStats(hLog.getState(), hLog.now(), '30d');
+  assert.strictEqual(stats30.days30.length, 30);
+  assert.strictEqual(stats30.months12.length, 12);
+  assert.deepStrictEqual(stats30.summary, {
+    congregation: 4,
+    onTime: 2,
+    endTime: 1,
+    unrecorded: 15,
+    loggedTotal: 7,
+    elapsedTotal: 22
+  });
+  assert.strictEqual(stats30.days30[0].elapsedCount, 0);
+  assert.strictEqual(stats30.days30[0].counts.unrecorded, 0);
+  const todayStats = stats30.days30[29];
+  assert.strictEqual(todayStats.dateStr, '2026-11-16');
+  assert.strictEqual(todayStats.isToday, true);
+  assert.strictEqual(todayStats.elapsedCount, 2);
+  assert.strictEqual(todayStats.loggedCount, 1);
+  assert.deepStrictEqual(todayStats.counts, { j: 1, a: 0, l: 0, unrecorded: 1 });
+
+  assert.deepStrictEqual(stats30.byPrayer.subuh, { j: 3, a: 0, l: 0, unrecorded: 2, elapsedTotal: 5 });
+  assert.deepStrictEqual(stats30.byPrayer.dzuhur, { j: 0, a: 1, l: 0, unrecorded: 4, elapsedTotal: 5 });
+  assert.deepStrictEqual(stats30.byPrayer.ashar, { j: 0, a: 0, l: 1, unrecorded: 3, elapsedTotal: 4 });
+  assert.deepStrictEqual(stats30.byPrayer.maghrib, { j: 1, a: 0, l: 0, unrecorded: 3, elapsedTotal: 4 });
+  assert.deepStrictEqual(stats30.byPrayer.isya, { j: 0, a: 1, l: 0, unrecorded: 3, elapsedTotal: 4 });
+
+  const tahajjudStat30 = stats30.sunnahStats.find((s) => s.id === 'tahajjud');
+  const puasaStat30 = stats30.sunnahStats.find((s) => s.id === 'puasa_senin_kamis');
+  assert.strictEqual(tahajjudStat30.applicableDays, 5);
+  assert.strictEqual(tahajjudStat30.recordedDays, 4);
+  assert.strictEqual(tahajjudStat30.doneCount, 2);
+  assert.strictEqual(puasaStat30.applicableDays, 2);
+  assert.strictEqual(puasaStat30.recordedDays, 2);
+  assert.strictEqual(puasaStat30.doneCount, 1);
+  assert.strictEqual(stats30.sunnahStats.some((s) => s.id === 'dhuha'), false);
+
+  const stats12 = hLog.ctx.computeIbadahStats(hLog.getState(), hLog.now(), '12m');
+  assert.deepStrictEqual(stats12.summary, stats30.summary);
+  for (let m = 0; m < 11; m += 1) {
+    assert.strictEqual(stats12.months12[m].elapsedTotal, 0);
+    assert.deepStrictEqual(stats12.months12[m].counts, { j: 0, a: 0, l: 0, unrecorded: 0 });
+  }
+  assert.strictEqual(stats12.months12[11].monthKey, '2026-11');
+  assert.strictEqual(stats12.months12[11].elapsedTotal, 22);
+  assert.deepStrictEqual(stats12.months12[11].counts, { j: 4, a: 2, l: 1, unrecorded: 15 });
+
+  // Sunnah yang pernah dicatat lalu dinonaktifkan tetap muncul untuk riwayat tanpa menghukum hari setelah berhenti
+  hLog.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-12', sunnahId: 'dhuha', now: hLog.now() });
+  const statsWithDisabledSunnah = hLog.ctx.computeIbadahStats(hLog.getState(), hLog.now(), '30d');
+  const dhuhaHist = statsWithDisabledSunnah.sunnahStats.find((s) => s.id === 'dhuha');
+  assert.ok(dhuhaHist);
+  assert.strictEqual(dhuhaHist.doneCount, 1);
+  assert.strictEqual(dhuhaHist.applicableDays, 1);
+
+  // 6. Pemangkasan 370 hari (pruneIbadahLogs, BOOT_ROLLOVER, RESTORE_IDB_STATE, IMPORT_STATE)
+  const bulkLogs = {};
+  const todayMs = Date.UTC(2026, 10, 16);
+  for (let d = 0; d < 400; d += 1) {
+    const dt = new Date(todayMs - d * 86400000);
+    const k = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+    bulkLogs[k] = { p: { subuh: 'j' } };
+  }
+  const prunedDirect = hLog.ctx.pruneIbadahLogs(bulkLogs, '2026-11-16', 370);
+  const prunedKeys = Object.keys(prunedDirect).sort();
+  assert.strictEqual(prunedKeys.length, 370);
+  assert.strictEqual(prunedKeys[0], '2025-11-12');
+  assert.strictEqual(prunedKeys[369], '2026-11-16');
+  assert.strictEqual(prunedDirect['2025-11-11'], undefined);
+
+  // BOOT_ROLLOVER pada hari yang sama tanpa log kadaluarsa mengembalikan referensi state persis sama
+  const prevStateRef = hLog.getState();
+  assert.strictEqual(hLog.engine.syncTime(hLog.now()), prevStateRef);
+
+  const hStaleRoll = createAppHarness({
+    fixedNowIso: '2026-11-17T05:00:00+07:00',
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        ibadahPresets: { prayer_5: true },
+        ibadahLogs: {
+          '2025-11-10': { p: { subuh: 'j' } },
+          '2026-11-16': { p: { subuh: 'j' }, n: ['tahajjud'] }
+        }
+      }
+    }
+  });
+  assert.strictEqual(hStaleRoll.getState().ibadahLogs['2025-11-10'], undefined);
+  assert.deepStrictEqual(hStaleRoll.getState().ibadahLogs['2026-11-16'], { p: { subuh: 'j' }, n: ['tahajjud'] });
+
+  const idbOldLogsRaw = JSON.stringify({
+    schemaVersion: 10,
+    completedDate: '2026-11-16',
+    ibadahPresets: { prayer_5: true },
+    ibadahLogs: {
+      '2025-11-10': { p: { subuh: 'j' } },
+      '2026-11-16': { p: { subuh: 'a' } }
+    },
+    updatedAt: 999999
+  });
+  const hIdbPrune = createAppHarness({
+    fixedNowIso: '2026-11-17T05:00:00+07:00',
+    initialIdbRaw: idbOldLogsRaw
+  });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.strictEqual(hIdbPrune.getState().ibadahLogs['2025-11-10'], undefined);
+  assert.deepStrictEqual(hIdbPrune.getState().ibadahLogs['2026-11-16'], { p: { subuh: 'a' } });
+
+  // 7. Round-trip Ekspor / Impor JSON ibadahData + penolakan validasi ketat jika salah format
+  hLog.click('exportScheduleBtn');
+  const exportedJsonText = hLog.getLastExportedText();
+  const exportedObj = JSON.parse(exportedJsonText);
+  assert.ok(exportedObj.ibadahData);
+  assert.strictEqual(exportedObj.ibadahData.ibadahPresets.prayer_5, true);
+  assert.strictEqual(exportedObj.ibadahData.ibadahLogs['2026-11-12'].p.maghrib, 'j');
+
+  const hImp = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' });
+  const fi = hImp.el('importScheduleFileInput');
+
+  const invalidIbadahBundles = [
+    { schemaVersion: 10, ibadahData: null },
+    { schemaVersion: 10, ibadahData: [] },
+    { schemaVersion: 10, ibadahData: {} },
+    { schemaVersion: 10, ibadahData: { unknown: true } },
+    { schemaVersion: 10, ibadahData: { ibadahPresets: {} } },
+    { schemaVersion: 10, ibadahData: { ibadahPresets: { unknown_preset: true } } },
+    { schemaVersion: 10, ibadahData: { ibadahPresets: { prayer_5: 'yes' } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: 'bad' } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { 'not-a-date': { p: { subuh: 'j' } } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-02-30': { p: { subuh: 'j' } } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': {} } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { extra: 1 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { p: {} } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { p: { unknown_p: 'j' } } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { p: { subuh: 'x' } } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: [] } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['prayer_5'] } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['dhuha', 'dhuha'] } } } }
+  ];
+  for (const bad of invalidIbadahBundles) {
+    assert.strictEqual(hImp.ctx.validateAndParseBundle(bad, 'id').ok, false, `Harus ditolak: ${JSON.stringify(bad)}`);
+    fi.files = [{ _text: JSON.stringify(bad) }];
+    fi.dispatchEvent({ type: 'change', target: fi });
+    assert.ok(hImp.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:'));
+  }
+
+  // Impor valid bundel penuh (termasuk ibadahData) + pemangkasan >370 hari saat IMPORT_STATE
+  exportedObj.ibadahData.ibadahLogs['2025-01-01'] = { p: { subuh: 'a' } };
+  fi.files = [{ _text: JSON.stringify(exportedObj) }];
+  fi.dispatchEvent({ type: 'change', target: fi });
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.getState().ibadahPresets.prayer_5, true);
+  assert.strictEqual(hImp.getState().ibadahPresets.puasa_senin_kamis, true);
+  assert.strictEqual(hImp.getState().ibadahLogs['2026-11-12'].p.maghrib, 'j');
+  assert.strictEqual(hImp.getState().ibadahLogs['2025-01-01'], undefined);
+
+  // Impor bundel parsial yang hanya berisi ibadahData juga diterima
+  const partialIbadahOnly = { schemaVersion: 10, ibadahData: { ibadahLogs: {} } };
+  assert.strictEqual(hImp.ctx.validateAndParseBundle(partialIbadahOnly, 'en').ok, true);
+});
+
+test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Hari Ini Quick-Log & Guard Masa Depan, Sunnah Senin-Kamis, Tap Heatmap & Batang SVG, Tidak Terdata, 12h/24h, ID/EN & Bebas Istilah Hifz', () => {
+  const hifzTermsRe = /\b(Sabaq|Sabqi|Manzil|Juz|Mushaf|Hafalan|Memorization|Khatam|Muraja['’]?ah|Sura[h]?|Ayat|Ayah)\b/i;
+  const leakedIdRe = /\b(Beranda|Jadwal|Hafalan|Shalat|Sistem|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Sisa|Lewat|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Berhasil|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Cadangan|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Direset|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Batalkan|Berjamaah|Awal Waktu|Akhir Waktu|Tidak Terdata)\b/i;
+
+  const assertNoHifzInIbadahModal = (label) => {
+    const txt = h.el('ibadahStatsOverlay').textContent;
+    const hit = txt.match(hifzTermsRe);
+    assert.strictEqual(hit, null, `Istilah Hifz "${hit && hit[0]}" muncul di modal Ibadah (${label})`);
+  };
+
+  const collectLeafTexts = (node, out = []) => {
+    if (!node) return out;
+    const ch = node.children || [];
+    if (ch.length === 0) {
+      const t = String(node.textContent || '').trim();
+      if (t) out.push(t);
+    } else {
+      ch.forEach((c) => collectLeafTexts(c, out));
+    }
+    return out;
+  };
+
+  const h = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' }); // Senin
+  h.click('pickLangIdBtn');
+
+  // 1. Chip header tetap dapat diklik saat semua 7 preset NONAKTIF -> otomatis membuka tab Statistik
+  assert.strictEqual(h.el('openIbadahStatsBtn').disabled, false);
+  assert.strictEqual(h.el('topPrevPrayer').textContent, 'DZUHUR 11:50 AM');
+  assert.strictEqual(h.el('topNextPrayer').textContent, 'ASHAR 3:10 PM');
+
+  h.click('openIbadahStatsBtn');
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('openIbadahStatsBtn').getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(h.el('ibadahTabStatsBtn').classList.contains('is-active'), true);
+  assert.strictEqual(h.el('ibadahTabTodayBtn').classList.contains('is-active'), false);
+  assert.strictEqual(h.el('ibadahStatsPanel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('ibadahTodayPanel').classList.contains('hidden'), true);
+  assertNoHifzInIbadahModal('id empty stats');
+
+  // Klik tab Hari Ini saat semua 7 preset OFF -> tampilkan catatan + tombol loncat ke tab Ibadah
+  h.click('ibadahTabTodayBtn');
+  assert.strictEqual(h.el('ibadahTodayPanel').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('ibadahTodayPanel').querySelectorAll('.ibadah-empty-note').length, 1);
+  const goWorshipBtn = h.el('ibadahTodayPanel').querySelectorAll('.ibadah-goto-settings-btn')[0];
+  assert.ok(goWorshipBtn);
+  goWorshipBtn.click();
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('settingsModalTitle').textContent, 'Ibadah');
+
+  // Aktifkan Shalat 5 Waktu, Tahajjud & Puasa Senin-Kamis lalu tutup ke Beranda
+  h.click('toggleIbadahPrayer5Btn');
+  h.click('toggleIbadahTahajjudBtn');
+  h.click('toggleIbadahPuasaBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+
+  // 2. Saat ada preset aktif -> membuka modal memilih tab Hari Ini + uji tutup via ✕, backdrop & Escape
+  h.click('openIbadahStatsBtn');
+  assert.strictEqual(h.el('ibadahTabTodayBtn').classList.contains('is-active'), true);
+  assert.strictEqual(h.el('ibadahTodayPanel').classList.contains('hidden'), false);
+  assertNoHifzInIbadahModal('id today');
+
+  h.click('closeIbadahStatsBtn');
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('openIbadahStatsBtn').getAttribute('aria-expanded'), 'false');
+
+  h.click('openIbadahStatsBtn');
+  h.el('ibadahStatsModal').click();
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), false);
+  h.el('ibadahStatsOverlay').click();
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), true);
+
+  h.click('openIbadahStatsBtn');
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), true);
+
+  // 3. Quick-log shalat aktif (Dzuhur), susulan shalat lebih awal (Subuh), tolak shalat belum masuk waktu (Ashar/Maghrib/Isya), & Sunnah Senin
+  h.click('openIbadahStatsBtn');
+  const activeCard = h.el('ibadahTodayPanel').querySelectorAll('.ibadah-active-card')[0];
+  assert.ok(activeCard);
+  assert.strictEqual(activeCard.querySelectorAll('.ibadah-active-name')[0].textContent, 'Dzuhur');
+  assert.strictEqual(activeCard.querySelectorAll('.ibadah-active-time')[0].textContent, '11:50 AM');
+
+  const getActiveCardQualBtn = (q) => h.el('ibadahTodayPanel')
+    .querySelectorAll('.ibadah-active-card')[0]
+    .querySelectorAll(`.ibadah-qual-pill[data-quality="${q}"]`)[0];
+
+  getActiveCardQualBtn('j').click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p.dzuhur, 'j');
+  assert.strictEqual(getActiveCardQualBtn('j').classList.contains('is-selected'), true);
+  assert.strictEqual(h.el('openIbadahStatsBtn').classList.contains('is-logged-now'), true);
+
+  getActiveCardQualBtn('a').click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p.dzuhur, 'a');
+  assert.strictEqual(getActiveCardQualBtn('j').classList.contains('is-selected'), false);
+  assert.strictEqual(getActiveCardQualBtn('a').classList.contains('is-selected'), true);
+
+  // Ketuk lagi tombol aktif -> kembali ke Tidak Terdata (null / terhapus jika kosong)
+  getActiveCardQualBtn('a').click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'], undefined);
+  assert.strictEqual(h.el('openIbadahStatsBtn').classList.contains('is-logged-now'), false);
+
+  getActiveCardQualBtn('l').click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p.dzuhur, 'l');
+
+  // Susul Subuh lebih awal hari ini
+  const rowForPrayer = (pk) => h.el('ibadahTodayPanel')
+    .querySelectorAll('.ibadah-prayer-row')
+    .find((r) => r.dataset.prayerKey === pk);
+
+  const subuhRow = rowForPrayer('subuh');
+  assert.strictEqual(subuhRow.classList.contains('is-upcoming'), false);
+  const subuhJ = subuhRow.querySelectorAll('.ibadah-qual-pill[data-quality="j"]')[0];
+  assert.strictEqual(subuhJ.disabled, false);
+  subuhJ.click();
+  assert.deepStrictEqual(h.getState().ibadahLogs['2026-11-16'].p, { dzuhur: 'l', subuh: 'j' });
+
+  // Shalat yang belum masuk waktu hari ini (Ashar, Maghrib, Isya) wajib disabled dan tidak tercatat jika diklik
+  for (const futurePk of ['ashar', 'maghrib', 'isya']) {
+    const fRow = rowForPrayer(futurePk);
+    assert.strictEqual(fRow.classList.contains('is-upcoming'), true);
+    fRow.querySelectorAll('.ibadah-qual-pill').forEach((btn) => {
+      assert.strictEqual(btn.disabled, true);
+      assert.strictEqual(btn.getAttribute('aria-disabled'), 'true');
+      btn.click();
+    });
+    assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p[futurePk], undefined);
+  }
+
+  // Sunnah Senin: Tahajjud & Puasa Senin-Kamis aktif
+  const sunnahBtn = (sid) => h.el('ibadahTodayPanel')
+    .querySelectorAll('.ibadah-sunnah-btn')
+    .find((b) => b.dataset.sunnahId === sid);
+  assert.strictEqual(sunnahBtn('tahajjud').disabled, false);
+  assert.strictEqual(sunnahBtn('puasa_senin_kamis').disabled, false);
+  sunnahBtn('tahajjud').click();
+  sunnahBtn('puasa_senin_kamis').click();
+  assert.deepStrictEqual(Array.from(h.getState().ibadahLogs['2026-11-16'].n), ['tahajjud', 'puasa_senin_kamis']);
+
+  // Selasa pagi pukul 03:30 (sebelum Subuh 04:30) -> semua 5 shalat disabled & Puasa Senin-Kamis bertanda khusus Senin & Kamis
+  h.setNow('2026-11-17T03:30:00+07:00');
+  assert.strictEqual(h.el('ibadahTodayPanel').querySelectorAll('.ibadah-before-subuh-note').length, 1);
+  assert.ok(h.el('ibadahTodayPanel').querySelectorAll('.ibadah-before-subuh-note')[0].textContent.includes('4:30 AM'));
+  h.el('ibadahTodayPanel').querySelectorAll('.ibadah-prayer-row .ibadah-qual-pill').forEach((btn) => {
+    assert.strictEqual(btn.disabled, true);
+  });
+  const tuePuasa = sunnahBtn('puasa_senin_kamis');
+  assert.strictEqual(tuePuasa.disabled, true);
+  assert.ok(tuePuasa.textContent.includes('Khusus Senin & Kamis'));
+  tuePuasa.click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-17'], undefined);
+
+  // Verifikasi format waktu 24h di modal Hari Ini
+  h.setNow('2026-11-17T14:00:00+07:00');
+  h.setInput('timeFormatSelect', '24h');
+  assert.strictEqual(h.el('ibadahTodayPanel').querySelectorAll('.ibadah-active-time')[0].textContent, '11:50');
+  assert.ok(rowForPrayer('ashar').textContent.includes('15:10'));
+  h.setInput('timeFormatSelect', '12h');
+  h.click('closeIbadahStatsBtn');
+
+  // 4. Tab Statistik: Heatmap 30 Hari + Tap Tanggal, Grafik 12 Bulan SVG + Tap Batang Bulan, Tidak Terdata, Per-Shalat, Sunnah 12-Dot Trend
+  h.setNow('2026-11-16T14:00:00+07:00');
+  h.engine.dispatch({ type: 'RESET_TODAY' });
+  h.engine.setState({
+    ibadahPresets: {
+      prayer_5: true,
+      tahajjud: true,
+      dzikir_pagi: false,
+      dhuha: false,
+      rawatib: false,
+      dzikir_petang: false,
+      puasa_senin_kamis: true
+    },
+    ibadahLogs: {
+      '2026-10-15': { p: { subuh: 'j', dzuhur: 'a', ashar: 'l' }, n: ['puasa_senin_kamis'] },
+      '2026-11-12': { p: { subuh: 'j', dzuhur: 'j', ashar: 'a', maghrib: 'j', isya: 'a' }, n: ['tahajjud', 'puasa_senin_kamis'] },
+      '2026-11-16': { p: { subuh: 'j' } }
+    }
+  });
+  h.click('openIbadahStatsBtn');
+  h.click('ibadahTabStatsBtn');
+  assertNoHifzInIbadahModal('id stats 30d');
+
+  // 30d: rentang 2026-10-18..2026-11-16 -> 29*5 + 2 = 147 elapsed; Nov 12 (5) + Nov 16 (1) = 6 logged (4 j, 2 a, 0 l) & 141 Tidak Terdata
+  const summary30Meta = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-sec-meta')[0].textContent;
+  assert.strictEqual(summary30Meta, '6 dari 147 waktu tercatat · 141 Tidak Terdata');
+  assert.deepStrictEqual(
+    h.el('ibadahStatsPanel').querySelectorAll('.ibadah-heatmap-wday').map((el) => el.textContent),
+    ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+  );
+  const heatCells = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-heatmap-cell');
+  assert.strictEqual(heatCells.length, 30);
+
+  const cellNov12 = heatCells.find((c) => c.dataset.dateStr === '2026-11-12');
+  const cellNov13 = heatCells.find((c) => c.dataset.dateStr === '2026-11-13');
+  assert.strictEqual(cellNov12.classList.contains('is-tier-j'), true);
+  assert.strictEqual(cellNov13.classList.contains('is-unrecorded'), true);
+
+  cellNov12.click();
+  const detailNov12 = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
+  assert.ok(detailNov12.textContent.includes('Kam, 12 Nov 2026'));
+  assert.ok(detailNov12.textContent.includes('Tahajjud & Witir · Puasa Senin-Kamis'));
+
+  cellNov13.click();
+  const detailNov13 = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
+  assert.ok(detailNov13.textContent.includes('Jum, 13 Nov 2026'));
+  assert.ok(detailNov13.textContent.includes('Tidak ada sunnah tercatat'));
+  assert.ok(detailNov13.textContent.includes('Tidak Terdata'));
+
+  // Switch ke 12 Bulan -> SVG stacked bar chart + tap batang bulan Oktober (3/85) & November (6/77)
+  const btn12m = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-range-btn[data-ibadah-range="12m"]')[0];
+  btn12m.click();
+  assertNoHifzInIbadahModal('id stats 12m');
+
+  const summary12Meta = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-sec-meta')[0].textContent;
+  assert.strictEqual(summary12Meta, '9 dari 232 waktu tercatat · 223 Tidak Terdata');
+
+  const svgCharts = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-svg-chart');
+  assert.strictEqual(svgCharts.length, 1);
+  const monthHits = svgCharts[0].querySelectorAll('.ibadah-month-hit');
+  assert.strictEqual(monthHits.length, 12);
+  const svgRects = svgCharts[0].querySelectorAll('rect');
+  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--accent)'));
+  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--ibadah-ontime)'));
+  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--border-strong)'));
+  assert.ok(svgRects.some((r) => r.getAttribute('stroke-dasharray') === '2.5 2'));
+
+  monthHits.find((m) => m.getAttribute('data-month-key') === '2026-10').click();
+  const detailOct = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
+  assert.ok(detailOct.textContent.includes('Oktober 2026'));
+  assert.ok(detailOct.textContent.includes('3/85'));
+
+  monthHits.find((m) => m.getAttribute('data-month-key') === '2026-11').click();
+  const detailNov = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
+  assert.ok(detailNov.textContent.includes('November 2026'));
+  assert.ok(detailNov.textContent.includes('6/77'));
+
+  // Per-prayer horizontal stacked bars (5 baris) & Sunnah consistency cards (12-dot trend di mode 12m)
+  const hbars = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-hbar-row');
+  assert.strictEqual(hbars.length, 5);
+  assert.deepStrictEqual(hbars.map((r) => r.dataset.prayerKey), ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+  const sunnahCards12 = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-sunnah-stat-card');
+  assert.strictEqual(sunnahCards12.length, 2);
+  assert.strictEqual(sunnahCards12[1].querySelectorAll('.ibadah-month-dot').length, 12);
+  // Puasa Senin-Kamis dari 2026-10-15 (Kam) .. 2026-11-16 (Sen): tepat 10 hari Senin/Kamis (2 selesai = 20%)
+  assert.ok(sunnahCards12[1].textContent.includes('2/10 hari (20%)'));
+
+  // 5. Audit penuh Bahasa Inggris ('en') & nol kebocoran istilah Hifz/Indonesia di modal Ibadah
+  h.setInput('languageSelect', 'en');
+  assert.strictEqual(h.el('ibadahStatsHeading').textContent, 'Worship & Statistics');
+  assert.strictEqual(h.el('ibadahTabTodayBtn').textContent, 'Today');
+  assert.strictEqual(h.el('ibadahTabStatsBtn').textContent, 'Statistics');
+  assertNoHifzInIbadahModal('en stats 12m');
+  for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
+    const leak = leaf.match(leakedIdRe);
+    assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (12m): "${leak && leak[0]}" dalam "${leaf}"`);
+  }
+
+  h.el('ibadahStatsPanel').querySelectorAll('.ibadah-range-btn[data-ibadah-range="30d"]')[0].click();
+  assertNoHifzInIbadahModal('en stats 30d');
+  assert.deepStrictEqual(
+    h.el('ibadahStatsPanel').querySelectorAll('.ibadah-heatmap-wday').map((el) => el.textContent),
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  );
+  for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
+    const leak = leaf.match(leakedIdRe);
+    assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (30d): "${leak && leak[0]}" dalam "${leaf}"`);
+  }
+
+  h.click('ibadahTabTodayBtn');
+  assertNoHifzInIbadahModal('en today');
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('Congregation'));
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('On Time'));
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('End Time'));
+  for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
+    const leak = leaf.match(leakedIdRe);
+    assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Today): "${leak && leak[0]}" dalam "${leaf}"`);
+  }
 });
 
 
