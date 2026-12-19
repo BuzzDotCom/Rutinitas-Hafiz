@@ -1535,36 +1535,43 @@
       height: 2.25rem;
       border-radius: 9999px;
       background-color: var(--bg-surface);
-      border: 1px solid var(--border-hairline);
-      box-shadow: var(--shadow-xs);
+      border: 1px solid var(--border-mid);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-secondary);
+      color: var(--text-primary);
       font-size: 0.85rem;
       flex-shrink: 0;
       touch-action: manipulation;
       position: relative;
       z-index: 2;
-      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .close-btn {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .close-btn:hover {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
     .close-btn:active,
-    .close-btn[data-tactile-pressed="1"] {
+    .close-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"] .close-btn:active,
+    html[data-theme="dark"] .close-btn[data-tactile-pressed="1"] {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.92);
       color: var(--text-primary);
       background-color: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .drawer-scroll {
@@ -1668,38 +1675,46 @@
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; }
     /* Tombol Opsi Lembut & Rapi */
     .opt-btn {
-      min-height: 42px;
-      padding: 0.45rem 0.65rem;
+      min-height: 44px;
+      padding: 0.45rem 0.7rem;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
-      color: var(--text-secondary);
+      color: var(--text-primary);
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
       font-size: 0.74rem;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1.35;
       text-align: center;
       overflow-wrap: break-word;
-      box-shadow: var(--shadow-xs);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 5px rgba(24, 48, 34, 0.06);
       touch-action: manipulation;
-      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .opt-btn:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 6px rgba(0, 0, 0, 0.24);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .opt-btn:hover:not(:disabled) {
         background-color: var(--bg-subtle);
         color: var(--text-primary);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
     .opt-btn.selected {
       background-color: var(--accent-soft);
       color: var(--accent-text);
-      border-color: var(--accent-border);
+      border-color: var(--accent);
       font-weight: 600;
-      box-shadow: none;
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 5px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .opt-btn.selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 6px rgba(0, 0, 0, 0.28);
     }
 
     .opt-btn:active:not(:disabled),
@@ -1708,11 +1723,19 @@
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.965);
       background-color: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .opt-btn:active:not(:disabled),
+    html[data-theme="dark"] .opt-btn[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.26);
     }
 
     .opt-btn.selected:active:not(:disabled),
-    .opt-btn.selected[data-tactile-pressed="1"]:not(:disabled) {
+    .opt-btn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .opt-btn.selected:active:not(:disabled),
+    html[data-theme="dark"] .opt-btn.selected[data-tactile-pressed="1"]:not(:disabled) {
       background-color: var(--accent-border);
       border-color: var(--accent);
     }
@@ -1729,38 +1752,46 @@
     }
 
     .opt-btn-sm {
-      min-height: 36px;
-      padding: 0.35rem 0.55rem;
+      min-height: 38px;
+      padding: 0.38rem 0.65rem;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
-      color: var(--text-secondary);
+      color: var(--text-primary);
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
       font-size: 0.7rem;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1.35;
       text-align: center;
       overflow-wrap: break-word;
-      box-shadow: var(--shadow-xs);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
       touch-action: manipulation;
       transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .opt-btn-sm:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.22);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .opt-btn-sm:hover:not(:disabled) {
         background-color: var(--bg-subtle);
         color: var(--text-primary);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
     .opt-btn-sm.selected {
       background-color: var(--accent-soft);
       color: var(--accent-text);
-      border-color: var(--accent-border);
+      border-color: var(--accent);
       font-weight: 600;
-      box-shadow: none;
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 4px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .opt-btn-sm.selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 5px rgba(0, 0, 0, 0.26);
     }
 
     .opt-btn-sm:active:not(:disabled),
@@ -1769,11 +1800,19 @@
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.96);
       background-color: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .opt-btn-sm:active:not(:disabled),
+    html[data-theme="dark"] .opt-btn-sm[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.26);
     }
 
     .opt-btn-sm.selected:active:not(:disabled),
-    .opt-btn-sm.selected[data-tactile-pressed="1"]:not(:disabled) {
+    .opt-btn-sm.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .opt-btn-sm.selected:active:not(:disabled),
+    html[data-theme="dark"] .opt-btn-sm.selected[data-tactile-pressed="1"]:not(:disabled) {
       background-color: var(--accent-border);
       border-color: var(--accent);
     }
@@ -1785,7 +1824,13 @@
       color: var(--accent-ink);
       border-color: transparent;
       font-weight: 600;
-      box-shadow: 0 2px 7px var(--accent-shadow);
+      box-shadow: 0 2px 0 #0B4937, 0 3px 8px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] #saveUnifiedBlockBtn.selected:not(:disabled),
+    html[data-theme="dark"] #confirmDeleteOkBtn.selected:not(:disabled),
+    html[data-theme="dark"] #confirmJuzSwitchOkBtn.selected:not(:disabled) {
+      box-shadow: 0 2px 0 #378D66, 0 3px 10px var(--accent-shadow);
     }
 
     #saveUnifiedBlockBtn.selected:active:not(:disabled),
@@ -1796,7 +1841,7 @@
     #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled) {
       background-color: #08392B;
       border-color: transparent;
-      box-shadow: 0 1px 2px var(--accent-shadow);
+      box-shadow: 0 0 0 #0B4937, inset 0 1px 3px rgba(0, 0, 0, 0.22);
     }
 
     html[data-theme="dark"] #saveUnifiedBlockBtn.selected:active:not(:disabled),
@@ -1806,6 +1851,7 @@
     html[data-theme="dark"] #confirmJuzSwitchOkBtn.selected:active:not(:disabled),
     html[data-theme="dark"] #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled) {
       background-color: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, inset 0 1px 3px rgba(11, 38, 25, 0.18);
     }
 
     .opt-btn-sm:disabled {
@@ -1813,9 +1859,112 @@
       color: var(--disabled-text);
       background-color: var(--disabled-bg);
       border-color: var(--disabled-border);
+      box-shadow: none;
       transform: none;
       cursor: not-allowed;
       pointer-events: none;
+    }
+
+    /* Sakelar Toggle Pill untuk Tombol Toggle 1-Tombol di Pengaturan */
+    .opt-btn.is-toggle-btn,
+    .opt-btn-sm.is-toggle-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 0.5rem 3.35rem 0.5rem 0.85rem;
+    }
+
+    .opt-btn-sm.is-toggle-btn {
+      min-height: 42px;
+    }
+
+    .is-toggle-btn::before {
+      content: "";
+      position: absolute;
+      right: 0.72rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 2.15rem;
+      height: 1.2rem;
+      border-radius: 9999px;
+      background-color: var(--bg-press);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      pointer-events: none;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    html[data-theme="dark"] .is-toggle-btn::before {
+      background-color: var(--bg-pure);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .is-toggle-btn::after {
+      content: "";
+      position: absolute;
+      right: 0.88rem;
+      top: 50%;
+      width: 0.88rem;
+      height: 0.88rem;
+      border-radius: 9999px;
+      background-color: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(23, 35, 29, 0.28);
+      transform: translate3d(-0.95rem, -50%, 0);
+      pointer-events: none;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+    }
+
+    html[data-theme="dark"] .is-toggle-btn::after {
+      background-color: var(--text-secondary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    .is-toggle-btn.selected::before,
+    html[data-theme="dark"] .is-toggle-btn.selected::before {
+      background-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .is-toggle-btn.selected::after,
+    html[data-theme="dark"] .is-toggle-btn.selected::after {
+      background-color: var(--accent-ink);
+      transform: translate3d(0, -50%, 0);
+    }
+
+    .is-toggle-btn:disabled::before,
+    html[data-theme="dark"] .is-toggle-btn:disabled::before {
+      background-color: var(--disabled-bg);
+      box-shadow: inset 0 0 0 1px var(--disabled-border);
+    }
+
+    .is-toggle-btn:disabled::after,
+    html[data-theme="dark"] .is-toggle-btn:disabled::after {
+      background-color: var(--disabled-text);
+      box-shadow: none;
+      opacity: 0.65;
+    }
+
+    /* Varian Sakelar Ringkas untuk Tombol Toggle 2-Kolom (Alarm Selesai Timer) */
+    .opt-btn.is-toggle-btn.is-compact-toggle {
+      padding: 0.45rem 2.7rem 0.45rem 0.65rem;
+    }
+
+    .is-toggle-btn.is-compact-toggle::before {
+      right: 0.55rem;
+      width: 1.8rem;
+      height: 1.04rem;
+    }
+
+    .is-toggle-btn.is-compact-toggle::after {
+      right: 0.69rem;
+      width: 0.76rem;
+      height: 0.76rem;
+      transform: translate3d(-0.76rem, -50%, 0);
+    }
+
+    .is-toggle-btn.is-compact-toggle.selected::after {
+      transform: translate3d(0, -50%, 0);
     }
 
     .field-hint {
@@ -2565,19 +2714,24 @@
       min-height: 32px;
       padding: 0.28rem 0.65rem;
       border-radius: 9999px;
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       background-color: var(--bg-pure);
       font-family: var(--font-sans);
       font-size: 0.7rem;
       font-weight: 600;
       line-height: 1.35;
-      color: var(--text-secondary);
+      color: var(--text-primary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.45rem;
+      box-shadow: 0 1px 0 var(--border-mid), var(--shadow-xs);
       touch-action: manipulation;
       transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .mini-chip-btn {
+      box-shadow: 0 1px 0 #26372D, var(--shadow-xs);
     }
 
     .mini-chip-btn.has-arrow::after {
@@ -2591,7 +2745,7 @@
       .mini-chip-btn:hover {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
-        border-color: var(--border-mid);
+        border-color: var(--border-strong);
       }
     }
 
@@ -2602,26 +2756,39 @@
       transform: translateY(1.5px) scale(0.95);
       color: var(--text-primary);
       background-color: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .mini-chip-btn.is-on {
       background-color: var(--accent-soft);
       color: var(--accent-text);
-      border-color: var(--accent-border);
+      border-color: var(--accent);
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 4px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .mini-chip-btn.is-on {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 4px rgba(0, 0, 0, 0.24);
     }
 
     .mini-chip-btn.is-on:active,
-    .mini-chip-btn.is-on[data-tactile-pressed="1"] {
+    .mini-chip-btn.is-on[data-tactile-pressed="1"],
+    html[data-theme="dark"] .mini-chip-btn.is-on:active,
+    html[data-theme="dark"] .mini-chip-btn.is-on[data-tactile-pressed="1"] {
       background-color: var(--accent-border);
       border-color: var(--accent);
+      box-shadow: none;
     }
 
     #openUnifiedBlockEditorBtn.is-on {
       background-color: var(--accent);
       color: var(--accent-ink);
       border-color: transparent;
-      box-shadow: 0 2px 6px var(--accent-shadow);
+      box-shadow: 0 2px 0 #0B4937, 0 3px 8px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] #openUnifiedBlockEditorBtn.is-on {
+      box-shadow: 0 2px 0 #378D66, 0 3px 10px var(--accent-shadow);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -2634,12 +2801,13 @@
     #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"] {
       background-color: #08392B;
       border-color: transparent;
-      box-shadow: 0 1px 2px var(--accent-shadow);
+      box-shadow: 0 0 0 #0B4937, inset 0 1px 3px rgba(0, 0, 0, 0.22);
     }
 
     html[data-theme="dark"] #openUnifiedBlockEditorBtn.is-on:active,
     html[data-theme="dark"] #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"] {
       background-color: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, inset 0 1px 3px rgba(11, 38, 25, 0.18);
     }
 
     .timeline-badge {
@@ -2775,7 +2943,8 @@
       height: 2.65rem;
       border-radius: var(--radius-sm);
       background-color: var(--bg-subtle);
-      border: 1px solid transparent;
+      border: 1px solid var(--border-mid);
+      box-shadow: 0 1px 0 var(--border-mid), var(--shadow-xs);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -2784,20 +2953,30 @@
       color: var(--text-primary);
       flex-shrink: 0;
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .stepper-btn:not(:disabled) {
+      box-shadow: 0 1px 0 #26372D, var(--shadow-xs);
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .stepper-btn:hover { background-color: var(--bg-hover); }
+      .stepper-btn:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+        border-color: var(--border-strong);
+      }
     }
 
-    .stepper-btn:active,
-    .stepper-btn[data-tactile-pressed="1"] {
+    .stepper-btn:active:not(:disabled),
+    .stepper-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .stepper-btn:active:not(:disabled),
+    html[data-theme="dark"] .stepper-btn[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.93);
       background-color: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .stepper-center {
@@ -2957,7 +3136,48 @@
     .utility-stack {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 1.15rem;
+    }
+
+    .sys-cat-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .sys-cat-group + .sys-cat-group {
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .sys-cat-heading {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .sys-sub-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .sys-field-label {
+      margin-bottom: 0;
+    }
+
+    .sys-card-divider {
+      height: 1px;
+      background-color: var(--border-hairline);
+      margin: 0.05rem 0;
+    }
+
+    .quran-source-block {
+      padding-top: 0.2rem;
     }
 
     .btn-reset {
@@ -2976,9 +3196,13 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: var(--shadow-xs);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 5px rgba(24, 48, 34, 0.06);
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .btn-reset:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 6px rgba(0, 0, 0, 0.24);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -2995,6 +3219,12 @@
       transform: translateY(1.5px) scale(0.97);
       background-color: var(--bg-press);
       border-color: var(--border-strong);
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-reset:active:not(:disabled),
+    html[data-theme="dark"] .btn-reset[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.26);
     }
 
     .toast-box {
@@ -4003,25 +4233,33 @@
       min-width: 0;
       min-height: 42px;
       padding: 0.35rem 0.7rem;
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       border-radius: var(--radius-md);
       background: var(--bg-surface);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
       text-align: left;
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .quran-header-search-btn {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
     }
 
     .quran-header-search-btn:active,
-    .quran-header-search-btn[data-tactile-pressed="1"] {
+    .quran-header-search-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"] .quran-header-search-btn:active,
+    html[data-theme="dark"] .quran-header-search-btn[data-tactile-pressed="1"] {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.98);
       background: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .quran-header-search-text {
@@ -4169,27 +4407,36 @@
       justify-content: center;
       gap: 0.3rem;
       padding: 0 0.65rem;
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       border-radius: var(--radius-md);
       background: var(--bg-surface);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
       color: var(--text-primary);
       font-size: 0.76rem;
       font-weight: 650;
       white-space: nowrap;
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .quran-reader-small-btn:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
     }
 
     .quran-reader-small-btn:active:not(:disabled),
-    .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled) {
+    .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .quran-reader-small-btn:active:not(:disabled),
+    html[data-theme="dark"] .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.93);
       background: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .quran-reader-small-btn:disabled {
+      box-shadow: none;
       transform: none;
     }
 
@@ -4206,14 +4453,22 @@
 
     .quran-reader-small-btn.is-selected {
       color: var(--accent-text);
-      border-color: var(--accent-border);
+      border-color: var(--accent);
       background: var(--accent-soft);
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 4px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-reader-small-btn.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 5px rgba(0, 0, 0, 0.26);
     }
 
     .quran-reader-small-btn.is-selected:active:not(:disabled),
-    .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled) {
+    .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .quran-reader-small-btn.is-selected:active:not(:disabled),
+    html[data-theme="dark"] .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled) {
       background: var(--accent-border);
       border-color: var(--accent);
+      box-shadow: none;
     }
 
     .quran-source-link {
@@ -4465,23 +4720,31 @@
       align-items: center;
       margin-top: 0.8rem;
       padding: 0 0.85rem;
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-mid);
       border-radius: var(--radius-md);
       background: var(--bg-surface);
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
       color: var(--text-primary);
       font-size: 0.8rem;
       font-weight: 650;
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .quran-retry-btn {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
     }
 
     .quran-retry-btn:active:not(:disabled),
-    .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled) {
+    .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .quran-retry-btn:active:not(:disabled),
+    html[data-theme="dark"] .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       transform: translateY(1.5px) scale(0.96);
       background: var(--bg-press);
-      border-color: var(--border-mid);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     html.low-end-device .quran-header-search-btn,
@@ -4531,12 +4794,13 @@
     .surface-setting-card {
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.65rem;
       min-width: 0;
-      padding: 0.85rem;
+      padding: 0.95rem 1rem;
       border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-lg);
+      border-radius: var(--radius-md);
       background: var(--bg-surface);
+      box-shadow: var(--shadow-xs);
     }
 
     .surface-setting-title {
@@ -4803,19 +5067,30 @@
 
     .quran-hifz-toggle-btn.is-active {
       background: var(--accent-soft);
-      border-color: var(--accent-border);
+      border-color: var(--accent);
       color: var(--accent-text);
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 4px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-hifz-toggle-btn.is-active {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 5px rgba(0, 0, 0, 0.26);
     }
 
     .quran-hifz-toggle-btn:active,
-    .quran-hifz-toggle-btn[data-tactile-pressed="1"] {
+    .quran-hifz-toggle-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"] .quran-hifz-toggle-btn:active,
+    html[data-theme="dark"] .quran-hifz-toggle-btn[data-tactile-pressed="1"] {
       background: var(--bg-press);
+      box-shadow: none;
     }
 
     .quran-hifz-toggle-btn.is-active:active,
-    .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"] {
+    .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"],
+    html[data-theme="dark"] .quran-hifz-toggle-btn.is-active:active,
+    html[data-theme="dark"] .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"] {
       background: var(--accent-border);
       border-color: var(--accent);
+      box-shadow: none;
     }
 
     .quran-hifz-book-icon {
@@ -4872,19 +5147,35 @@
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.9rem;
-      box-shadow: 0 2px 8px var(--accent-shadow);
+      box-shadow: 0 2px 0 #0B4937, 0 3px 8px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-hifz-btn.is-reveal-word:not(:disabled) {
+      box-shadow: 0 2px 0 #378D66, 0 3px 10px var(--accent-shadow);
     }
 
     .quran-hifz-btn.is-arrow {
       font-size: 1.15rem;
       font-weight: 700;
       background: var(--bg-subtle);
+      border: 1px solid var(--border-mid);
+      box-shadow: 0 1.5px 0 #C9D4CA;
       color: var(--text-primary);
+    }
+
+    html[data-theme="dark"] .quran-hifz-btn.is-arrow:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D;
     }
 
     .quran-hifz-btn.is-toggle-active {
       background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      box-shadow: 0 1.5px 0 #15745A;
       color: var(--accent-text);
+    }
+
+    html[data-theme="dark"] .quran-hifz-btn.is-toggle-active:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B;
     }
 
     .quran-hifz-btn:not(:disabled):active,
@@ -4896,24 +5187,32 @@
     }
 
     .quran-hifz-btn.is-arrow:not(:disabled):active,
-    .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled) {
+    .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .quran-hifz-btn.is-arrow:not(:disabled):active,
+    html[data-theme="dark"] .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled) {
       background: var(--bg-press);
+      border-color: var(--border-strong);
+      box-shadow: none;
     }
 
     .quran-hifz-btn.is-toggle-active:not(:disabled):active,
-    .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
+    .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] .quran-hifz-btn.is-toggle-active:not(:disabled):active,
+    html[data-theme="dark"] .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
       background: var(--accent-border);
+      box-shadow: none;
     }
 
     .quran-hifz-btn.is-reveal-word:not(:disabled):active,
     .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
       background: #08392B;
-      box-shadow: 0 1px 2px var(--accent-shadow);
+      box-shadow: 0 0 0 #0B4937, inset 0 1px 3px rgba(0, 0, 0, 0.22);
     }
 
     html[data-theme="dark"] .quran-hifz-btn.is-reveal-word:not(:disabled):active,
     html[data-theme="dark"] .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
       background: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, inset 0 1px 3px rgba(11, 38, 25, 0.18);
     }
 
     .quran-hifz-btn:disabled {
@@ -5233,7 +5532,7 @@
           <!-- 0. Sakelar Mode Bacaan dan Mode Hafalan -->
           <div id="hifzModeSection">
             <label class="field-label" data-i18n="hifz.programMode">Mode Program Harian</label>
-            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE BACAAN</button>
+            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width is-toggle-btn" aria-pressed="false">MODE BACAAN</button>
           </div>
 
           <!-- 1. Daftar Hafalan (Sabqi & Manzil) -->
@@ -5355,13 +5654,13 @@
                 </div>
 
                 <div style="margin-top:0.5rem;">
-                  <button type="button" id="toggleSundaySabaqBtn" class="opt-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
+                  <button type="button" id="toggleSundaySabaqBtn" class="opt-btn is-toggle-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
                 </div>
               </div>
 
               <div id="sabaqFreezeSection" class="settings-section-block">
                 <label class="field-label" data-i18n="hifz.stopNewLabel">Stop Hafalan Baru</label>
-                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
+                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
                 <p id="sabaqProgressHint" class="field-hint">
                 </p>
               </div>
@@ -5418,7 +5717,7 @@
               <!-- Kontrol Manzil < 7 Juz (10 vs 20 Halaman/Hari & Sesi Maghrib) -->
               <div id="LowVolumeControlsSection" class="settings-section-block">
                 <label class="field-label" data-i18n="hifz.lvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Halaman</label>
-                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="lvMaghribToggle" class="opt-btn full-width"></button><p id="lvSlotHint" class="field-hint field-hint-tight"></p></div>
+                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="lvMaghribToggle" class="opt-btn full-width is-toggle-btn"></button><p id="lvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
                   <button type="button" data-lvpace="10" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace10">10 HALAMAN/HARI</button>
                   <button type="button" data-lvpace="20" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace20">20 HALAMAN/HARI</button>
@@ -5428,7 +5727,7 @@
               <!-- Kontrol Manzil > 7 Juz (1 vs 2 Juz/Hari & Sesi Maghrib) -->
               <div id="HighVolumeControlsSection" class="settings-section-block hidden">
                 <label class="field-label" data-i18n="hifz.hvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Juz</label>
-                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="hvMaghribToggle" class="opt-btn full-width"></button><p id="hvSlotHint" class="field-hint field-hint-tight"></p></div>
+                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="hvMaghribToggle" class="opt-btn full-width is-toggle-btn"></button><p id="hvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
                   <button type="button" data-hvpace="1" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace1">1 JUZ/HARI</button>
                   <button type="button" data-hvpace="2" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace2">2 JUZ/HARI</button>
@@ -5508,142 +5807,175 @@
         <section class="protocol-cat-panel hidden" data-cat-panel="system">
 
           <div class="utility-stack">
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.deviceTime">Waktu perangkat</div>
-              <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
-            </div>
 
-            <div class="settings-section-block">
-              <label for="languageSelect" class="field-label" data-i18n="sys.language">Bahasa</label>
-              <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
-                <option value="id">Bahasa Indonesia</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-
-            <div class="settings-section-block">
-              <label for="timeFormatSelect" class="field-label" data-i18n="sys.timeFormat">Format Waktu</label>
-              <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
-                <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
-                <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
-              </select>
-            </div>
-
-            <div class="settings-section-block">
-              <label for="themePreferenceSelect" class="field-label" data-i18n="sys.theme">Tema aplikasi</label>
-              <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
-                <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
-                <option value="light" data-i18n="sys.themeLight">Terang</option>
-                <option value="dark" data-i18n="sys.themeDark">Gelap</option>
-              </select>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.lockScreen">Layar kunci</div>
-              <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="lockScreenActivationHint" class="surface-setting-status"><span data-i18n="sys.lockHintPrefix">Aktif: tampil langsung saat layar kunci menyala. Butuh izin </span><strong data-i18n="sys.lockHintStrong">Tampilkan di atas aplikasi lain</strong><span data-i18n="sys.lockHintSuffix"> di Android.</span></p>
-              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openOverlay">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.notif">Notifikasi</div>
-              <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
-              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.alarmTitle">Alarm Selesai Timer</div>
-              <div class="grid-2">
-                <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
-                <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
-              </div>
-              <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
-              <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
-              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
-              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
-              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openExactAlarm">IZINKAN ALARM TEPAT WAKTU</button>
-              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden" data-i18n="sys.alarmVolZeroHint">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
-            </div>
-
-            <div class="settings-section-block">
-              <label class="field-label" data-i18n="sys.backupTitle">Cadangan &amp; Pemulihan Data</label>
-              <div class="grid-2">
-                <button id="exportScheduleBtn" type="button" class="btn-reset" data-i18n="sys.exportBtn">Download Jadwal &amp; Settings</button>
-                <button id="importScheduleBtn" type="button" class="btn-reset" data-i18n="sys.importBtn">Upload Jadwal &amp; Settings</button>
-              </div>
-              <input type="file" id="importScheduleFileInput" accept=".json,application/json" class="hidden">
-            </div>
-
-            <div class="settings-section-block">
-              <label class="field-label" data-i18n="sys.dailyResetTitle">Pengaturan Ulang Harian</label>
-              <button id="resetTodayBtn" type="button" class="btn-reset" data-i18n="sys.resetTodayBtn">
-                Reset Aktivitas Hari Ini
-              </button>
-            </div>
-
-            <div id="advancedSettingsAccordionSection" class="settings-section-block hifz-accordion">
-              <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
-                <span class="hifz-accordion-head">
-                  <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
-                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
-                </span>
-                <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-
-              <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
-                <div class="sub-card">
-                  <div class="input-row">
-                    <label for="inpAdvEvalStart" class="input-row-label" data-i18n="sys.advEvalStart">Mulai Evaluasi (Mode Hafalan)</label>
-                    <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+            <!-- 1. DATA & CADANGAN (Di Paling Atas) -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="data">DATA &amp; CADANGAN</div>
+              <div class="sub-card">
+                <div class="sys-sub-section">
+                  <label class="input-row-label" data-i18n="sys.backupTitle">Cadangan &amp; Pemulihan Data</label>
+                  <div class="grid-2">
+                    <button id="exportScheduleBtn" type="button" class="btn-reset" data-i18n="sys.exportBtn">Download Jadwal &amp; Settings</button>
+                    <button id="importScheduleBtn" type="button" class="btn-reset" data-i18n="sys.importBtn">Upload Jadwal &amp; Settings</button>
                   </div>
-                  <div class="input-row">
-                    <label for="inpAdvSleepStart" class="input-row-label" data-i18n="sys.advSleepStart">Mulai Waktu Tidur</label>
-                    <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
-                  </div>
-                  <p class="field-hint field-hint-tight" data-i18n="sys.advEvalSleepHint">
-                    Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
-                  </p>
+                  <input type="file" id="importScheduleFileInput" accept=".json,application/json" class="hidden">
                 </div>
 
-                <div class="sub-card">
-                  <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
-                  <div class="input-row">
-                    <label for="inpAdvManzilMins" class="input-row-label" data-i18n="sys.advManzilMins">Manzil Subuh (Menit)</label>
-                    <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvSabqiMins" class="input-row-label" data-i18n="sys.advSabqiMins">Sabqi Subuh (Menit)</label>
-                    <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvSabaqMins" class="input-row-label" data-i18n="sys.advSabaqMins">Sabaq Subuh (Menit)</label>
-                    <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
+                <div class="sys-card-divider"></div>
+
+                <div class="sys-sub-section">
+                  <label class="input-row-label" data-i18n="sys.dailyResetTitle">Pengaturan Ulang Harian</label>
+                  <button id="resetTodayBtn" type="button" class="btn-reset" data-i18n="sys.resetTodayBtn">
+                    Reset Aktivitas Hari Ini
+                  </button>
                 </div>
 
-                <div class="sub-card">
-                  <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
-                  <div class="input-row">
-                    <label for="inpAdvHifzWindowMins" class="input-row-label" data-i18n="sys.advHifzWinMins">Rentang Hafalan Subuh (Menit)</label>
-                    <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvReadingDurMins" class="input-row-label" data-i18n="sys.advReadDurMins">Durasi Bacaan Subuh (Menit)</label>
-                    <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
-                  </div>
-                </div>
-
-                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width" data-i18n="sys.advReset">Kembalikan ke Bawaan</button>
+                <p id="storageEngineStatus" class="field-hint field-hint-tight">
+                  Status Penyimpanan: Memeriksa...
+                </p>
               </div>
             </div>
 
-            <p id="storageEngineStatus" class="field-hint">
-              Status Penyimpanan: Memeriksa...
-            </p>
+            <!-- 2. TAMPILAN & PERANGKAT -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="display">TAMPILAN &amp; PERANGKAT</div>
+              <div class="sub-card">
+                <div class="sabaq-target-field">
+                  <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
+                  <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
 
-            <div class="settings-section-block quran-source-block">
-              <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
+                <div class="sabaq-target-field">
+                  <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
+                  <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                    <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                    <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+                  </select>
+                </div>
+
+                <div class="sabaq-target-field">
+                  <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
+                  <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
+                    <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
+                    <option value="light" data-i18n="sys.themeLight">Terang</option>
+                    <option value="dark" data-i18n="sys.themeDark">Gelap</option>
+                  </select>
+                </div>
+
+                <div class="sys-card-divider"></div>
+
+                <div class="sabaq-target-field">
+                  <span class="input-row-label" data-i18n="sys.deviceTime">Waktu perangkat</span>
+                  <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. LAYAR KUNCI, NOTIFIKASI & ALARM -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="alerts">LAYAR KUNCI, NOTIFIKASI &amp; ALARM</div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.lockScreen">Layar kunci</label>
+                <div class="surface-setting-card">
+                  <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
+                  <p id="lockScreenActivationHint" class="surface-setting-status"><span data-i18n="sys.lockHintPrefix">Aktif: tampil langsung saat layar kunci menyala. Butuh izin </span><strong data-i18n="sys.lockHintStrong">Tampilkan di atas aplikasi lain</strong><span data-i18n="sys.lockHintSuffix"> di Android.</span></p>
+                  <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openOverlay">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.notif">Notifikasi</label>
+                <div class="surface-setting-card">
+                  <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
+                  <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
+                  <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.alarmTitle">Alarm Selesai Timer</label>
+                <div class="surface-setting-card">
+                  <div class="grid-2">
+                    <button id="toggleTimerAlarmBtn" type="button" class="opt-btn is-toggle-btn is-compact-toggle selected">ALARM: AKTIF</button>
+                    <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
+                  </div>
+                  <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
+                  <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+                  <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
+                  <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
+                  <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openExactAlarm">IZINKAN ALARM TEPAT WAKTU</button>
+                  <p id="alarmVolumeZeroHint" class="surface-setting-status hidden" data-i18n="sys.alarmVolZeroHint">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. LANJUTAN & INFO -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="advanced">LANJUTAN</div>
+
+              <div id="advancedSettingsAccordionSection" class="hifz-accordion">
+                <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
+                  <span class="hifz-accordion-head">
+                    <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
+                    <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
+                  </span>
+                  <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+
+                <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
+                  <div class="sub-card">
+                    <div class="input-row">
+                      <label for="inpAdvEvalStart" class="input-row-label" data-i18n="sys.advEvalStart">Mulai Evaluasi (Mode Hafalan)</label>
+                      <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSleepStart" class="input-row-label" data-i18n="sys.advSleepStart">Mulai Waktu Tidur</label>
+                      <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
+                    </div>
+                    <p class="field-hint field-hint-tight" data-i18n="sys.advEvalSleepHint">
+                      Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
+                    </p>
+                  </div>
+
+                  <div class="sub-card">
+                    <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
+                    <div class="input-row">
+                      <label for="inpAdvManzilMins" class="input-row-label" data-i18n="sys.advManzilMins">Manzil Subuh (Menit)</label>
+                      <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSabqiMins" class="input-row-label" data-i18n="sys.advSabqiMins">Sabqi Subuh (Menit)</label>
+                      <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSabaqMins" class="input-row-label" data-i18n="sys.advSabaqMins">Sabaq Subuh (Menit)</label>
+                      <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                  </div>
+
+                  <div class="sub-card">
+                    <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
+                    <div class="input-row">
+                      <label for="inpAdvHifzWindowMins" class="input-row-label" data-i18n="sys.advHifzWinMins">Rentang Hafalan Subuh (Menit)</label>
+                      <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvReadingDurMins" class="input-row-label" data-i18n="sys.advReadDurMins">Durasi Bacaan Subuh (Menit)</label>
+                      <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
+                    </div>
+                  </div>
+
+                  <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width" data-i18n="sys.advReset">Kembalikan ke Bawaan</button>
+                </div>
+              </div>
+
+              <div class="quran-source-block">
+                <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
+              </div>
             </div>
 
           </div>
@@ -5761,7 +6093,7 @@
           <span class="input-row-label" data-i18n="editor.winMins">Rentang (Menit)</span>
           <input type="number" id="inpUnifiedWindowMins" class="num-input" style="width:4.5rem;" min="5" max="480" value="60">
         </div>
-        <button type="button" id="toggleUnifiedFlexBtn" class="opt-btn-sm full-width selected" aria-pressed="true">FLEKSIBEL (BISA DIPANGKAS)</button>
+        <button type="button" id="toggleUnifiedFlexBtn" class="opt-btn-sm full-width is-toggle-btn selected" aria-pressed="true">FLEKSIBEL (BISA DIPANGKAS)</button>
       </div>
 
       <div class="editor-cat-box">
@@ -5775,7 +6107,7 @@
 
       <div class="editor-cat-box">
         <div class="editor-cat-title" data-i18n="editor.timerTitle">Timer</div>
-        <button type="button" id="toggleUnifiedStartGatedBtn" class="opt-btn-sm full-width selected" aria-pressed="true">MULAI MANUAL (KETUK MULAI)</button>
+        <button type="button" id="toggleUnifiedStartGatedBtn" class="opt-btn-sm full-width is-toggle-btn selected" aria-pressed="true">MULAI MANUAL (KETUK MULAI)</button>
         <div id="unifiedTimerRow" class="input-row">
           <span class="input-row-label" data-i18n="editor.timerMins">Timer (Menit)</span>
           <input type="number" id="inpUnifiedTimerMins" class="num-input" style="width:4.5rem;" min="1" max="480" value="60">
@@ -24476,6 +24808,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       function applyLanguagePreference(state = store.getState()) {
         const lang = state && state.language === "en" ? "en" : "id";
         const changed = applyStaticDomTranslations(lang);
+        const sysHeadings = {
+          data: lang === "en" ? "DATA & BACKUP" : "DATA & CADANGAN",
+          display: lang === "en" ? "DISPLAY & DEVICE" : "TAMPILAN & PERANGKAT",
+          alerts: lang === "en" ? "LOCK SCREEN, NOTIFICATIONS & ALARM" : "LAYAR KUNCI, NOTIFIKASI & ALARM",
+          advanced: lang === "en" ? "ADVANCED" : "LANJUTAN"
+        };
+        document.querySelectorAll("[data-sys-cat]").forEach((el) => {
+          const key = el.getAttribute("data-sys-cat");
+          if (sysHeadings[key]) el.textContent = sysHeadings[key];
+        });
         if (dom.languageSelect) dom.languageSelect.value = lang;
         if (changed) syncCustomSelectTriggers(document);
         if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {

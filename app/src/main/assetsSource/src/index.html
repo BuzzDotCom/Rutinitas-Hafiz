@@ -296,7 +296,7 @@
           <!-- 0. Sakelar Mode Bacaan dan Mode Hafalan -->
           <div id="hifzModeSection">
             <label class="field-label" data-i18n="hifz.programMode">Mode Program Harian</label>
-            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width" aria-pressed="false">MODE BACAAN</button>
+            <button type="button" id="hifzModeToggleBtn" class="opt-btn full-width is-toggle-btn" aria-pressed="false">MODE BACAAN</button>
           </div>
 
           <!-- 1. Daftar Hafalan (Sabqi & Manzil) -->
@@ -418,13 +418,13 @@
                 </div>
 
                 <div style="margin-top:0.5rem;">
-                  <button type="button" id="toggleSundaySabaqBtn" class="opt-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
+                  <button type="button" id="toggleSundaySabaqBtn" class="opt-btn is-toggle-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
                 </div>
               </div>
 
               <div id="sabaqFreezeSection" class="settings-section-block">
                 <label class="field-label" data-i18n="hifz.stopNewLabel">Stop Hafalan Baru</label>
-                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
+                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
                 <p id="sabaqProgressHint" class="field-hint">
                 </p>
               </div>
@@ -481,7 +481,7 @@
               <!-- Kontrol Manzil < 7 Juz (10 vs 20 Halaman/Hari & Sesi Maghrib) -->
               <div id="LowVolumeControlsSection" class="settings-section-block">
                 <label class="field-label" data-i18n="hifz.lvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Halaman</label>
-                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="lvMaghribToggle" class="opt-btn full-width"></button><p id="lvSlotHint" class="field-hint field-hint-tight"></p></div>
+                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="lvMaghribToggle" class="opt-btn full-width is-toggle-btn"></button><p id="lvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
                   <button type="button" data-lvpace="10" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace10">10 HALAMAN/HARI</button>
                   <button type="button" data-lvpace="20" class="opt-btn lvpace-opt" data-i18n="hifz.lvPace20">20 HALAMAN/HARI</button>
@@ -491,7 +491,7 @@
               <!-- Kontrol Manzil > 7 Juz (1 vs 2 Juz/Hari & Sesi Maghrib) -->
               <div id="HighVolumeControlsSection" class="settings-section-block hidden">
                 <label class="field-label" data-i18n="hifz.hvControlsLabel">Pengaturan Manzil Sesi Maghrib &amp; Target Juz</label>
-                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="hvMaghribToggle" class="opt-btn full-width"></button><p id="hvSlotHint" class="field-hint field-hint-tight"></p></div>
+                <div class="section-stack" style="margin-bottom:0.55rem;"><button type="button" id="hvMaghribToggle" class="opt-btn full-width is-toggle-btn"></button><p id="hvSlotHint" class="field-hint field-hint-tight"></p></div>
                 <div class="grid-2">
                   <button type="button" data-hvpace="1" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace1">1 JUZ/HARI</button>
                   <button type="button" data-hvpace="2" class="opt-btn hvpace-opt" data-i18n="hifz.hvPace2">2 JUZ/HARI</button>
@@ -571,142 +571,175 @@
         <section class="protocol-cat-panel hidden" data-cat-panel="system">
 
           <div class="utility-stack">
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.deviceTime">Waktu perangkat</div>
-              <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
-            </div>
 
-            <div class="settings-section-block">
-              <label for="languageSelect" class="field-label" data-i18n="sys.language">Bahasa</label>
-              <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
-                <option value="id">Bahasa Indonesia</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-
-            <div class="settings-section-block">
-              <label for="timeFormatSelect" class="field-label" data-i18n="sys.timeFormat">Format Waktu</label>
-              <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
-                <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
-                <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
-              </select>
-            </div>
-
-            <div class="settings-section-block">
-              <label for="themePreferenceSelect" class="field-label" data-i18n="sys.theme">Tema aplikasi</label>
-              <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
-                <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
-                <option value="light" data-i18n="sys.themeLight">Terang</option>
-                <option value="dark" data-i18n="sys.themeDark">Gelap</option>
-              </select>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.lockScreen">Layar kunci</div>
-              <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p id="lockScreenActivationHint" class="surface-setting-status"><span data-i18n="sys.lockHintPrefix">Aktif: tampil langsung saat layar kunci menyala. Butuh izin </span><strong data-i18n="sys.lockHintStrong">Tampilkan di atas aplikasi lain</strong><span data-i18n="sys.lockHintSuffix"> di Android.</span></p>
-              <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openOverlay">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.notif">Notifikasi</div>
-              <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action"></button>
-              <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
-              <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
-            </div>
-
-            <div class="surface-setting-card">
-              <div class="surface-setting-title" data-i18n="sys.alarmTitle">Alarm Selesai Timer</div>
-              <div class="grid-2">
-                <button id="toggleTimerAlarmBtn" type="button" class="opt-btn selected">ALARM: AKTIF</button>
-                <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
-              </div>
-              <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
-              <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
-              <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
-              <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
-              <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openExactAlarm">IZINKAN ALARM TEPAT WAKTU</button>
-              <p id="alarmVolumeZeroHint" class="surface-setting-status hidden" data-i18n="sys.alarmVolZeroHint">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
-            </div>
-
-            <div class="settings-section-block">
-              <label class="field-label" data-i18n="sys.backupTitle">Cadangan &amp; Pemulihan Data</label>
-              <div class="grid-2">
-                <button id="exportScheduleBtn" type="button" class="btn-reset" data-i18n="sys.exportBtn">Download Jadwal &amp; Settings</button>
-                <button id="importScheduleBtn" type="button" class="btn-reset" data-i18n="sys.importBtn">Upload Jadwal &amp; Settings</button>
-              </div>
-              <input type="file" id="importScheduleFileInput" accept=".json,application/json" class="hidden">
-            </div>
-
-            <div class="settings-section-block">
-              <label class="field-label" data-i18n="sys.dailyResetTitle">Pengaturan Ulang Harian</label>
-              <button id="resetTodayBtn" type="button" class="btn-reset" data-i18n="sys.resetTodayBtn">
-                Reset Aktivitas Hari Ini
-              </button>
-            </div>
-
-            <div id="advancedSettingsAccordionSection" class="settings-section-block hifz-accordion">
-              <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
-                <span class="hifz-accordion-head">
-                  <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
-                  <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
-                </span>
-                <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-
-              <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
-                <div class="sub-card">
-                  <div class="input-row">
-                    <label for="inpAdvEvalStart" class="input-row-label" data-i18n="sys.advEvalStart">Mulai Evaluasi (Mode Hafalan)</label>
-                    <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+            <!-- 1. DATA & CADANGAN (Di Paling Atas) -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="data">DATA &amp; CADANGAN</div>
+              <div class="sub-card">
+                <div class="sys-sub-section">
+                  <label class="input-row-label" data-i18n="sys.backupTitle">Cadangan &amp; Pemulihan Data</label>
+                  <div class="grid-2">
+                    <button id="exportScheduleBtn" type="button" class="btn-reset" data-i18n="sys.exportBtn">Download Jadwal &amp; Settings</button>
+                    <button id="importScheduleBtn" type="button" class="btn-reset" data-i18n="sys.importBtn">Upload Jadwal &amp; Settings</button>
                   </div>
-                  <div class="input-row">
-                    <label for="inpAdvSleepStart" class="input-row-label" data-i18n="sys.advSleepStart">Mulai Waktu Tidur</label>
-                    <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
-                  </div>
-                  <p class="field-hint field-hint-tight" data-i18n="sys.advEvalSleepHint">
-                    Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
-                  </p>
+                  <input type="file" id="importScheduleFileInput" accept=".json,application/json" class="hidden">
                 </div>
 
-                <div class="sub-card">
-                  <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
-                  <div class="input-row">
-                    <label for="inpAdvManzilMins" class="input-row-label" data-i18n="sys.advManzilMins">Manzil Subuh (Menit)</label>
-                    <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvSabqiMins" class="input-row-label" data-i18n="sys.advSabqiMins">Sabqi Subuh (Menit)</label>
-                    <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvSabaqMins" class="input-row-label" data-i18n="sys.advSabaqMins">Sabaq Subuh (Menit)</label>
-                    <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
-                  </div>
+                <div class="sys-card-divider"></div>
+
+                <div class="sys-sub-section">
+                  <label class="input-row-label" data-i18n="sys.dailyResetTitle">Pengaturan Ulang Harian</label>
+                  <button id="resetTodayBtn" type="button" class="btn-reset" data-i18n="sys.resetTodayBtn">
+                    Reset Aktivitas Hari Ini
+                  </button>
                 </div>
 
-                <div class="sub-card">
-                  <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
-                  <div class="input-row">
-                    <label for="inpAdvHifzWindowMins" class="input-row-label" data-i18n="sys.advHifzWinMins">Rentang Hafalan Subuh (Menit)</label>
-                    <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
-                  </div>
-                  <div class="input-row">
-                    <label for="inpAdvReadingDurMins" class="input-row-label" data-i18n="sys.advReadDurMins">Durasi Bacaan Subuh (Menit)</label>
-                    <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
-                  </div>
-                </div>
-
-                <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width" data-i18n="sys.advReset">Kembalikan ke Bawaan</button>
+                <p id="storageEngineStatus" class="field-hint field-hint-tight">
+                  Status Penyimpanan: Memeriksa...
+                </p>
               </div>
             </div>
 
-            <p id="storageEngineStatus" class="field-hint">
-              Status Penyimpanan: Memeriksa...
-            </p>
+            <!-- 2. TAMPILAN & PERANGKAT -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="display">TAMPILAN &amp; PERANGKAT</div>
+              <div class="sub-card">
+                <div class="sabaq-target-field">
+                  <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
+                  <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
 
-            <div class="settings-section-block quran-source-block">
-              <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
+                <div class="sabaq-target-field">
+                  <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
+                  <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                    <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                    <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+                  </select>
+                </div>
+
+                <div class="sabaq-target-field">
+                  <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
+                  <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
+                    <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
+                    <option value="light" data-i18n="sys.themeLight">Terang</option>
+                    <option value="dark" data-i18n="sys.themeDark">Gelap</option>
+                  </select>
+                </div>
+
+                <div class="sys-card-divider"></div>
+
+                <div class="sabaq-target-field">
+                  <span class="input-row-label" data-i18n="sys.deviceTime">Waktu perangkat</span>
+                  <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. LAYAR KUNCI, NOTIFIKASI & ALARM -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="alerts">LAYAR KUNCI, NOTIFIKASI &amp; ALARM</div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.lockScreen">Layar kunci</label>
+                <div class="surface-setting-card">
+                  <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
+                  <p id="lockScreenActivationHint" class="surface-setting-status"><span data-i18n="sys.lockHintPrefix">Aktif: tampil langsung saat layar kunci menyala. Butuh izin </span><strong data-i18n="sys.lockHintStrong">Tampilkan di atas aplikasi lain</strong><span data-i18n="sys.lockHintSuffix"> di Android.</span></p>
+                  <button id="openOverlaySettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openOverlay">BUKA IZIN TAMPIL DI ATAS LAYAR</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.notif">Notifikasi</label>
+                <div class="surface-setting-card">
+                  <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
+                  <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
+                  <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section">
+                <label class="field-label sys-field-label" data-i18n="sys.alarmTitle">Alarm Selesai Timer</label>
+                <div class="surface-setting-card">
+                  <div class="grid-2">
+                    <button id="toggleTimerAlarmBtn" type="button" class="opt-btn is-toggle-btn is-compact-toggle selected">ALARM: AKTIF</button>
+                    <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
+                  </div>
+                  <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
+                  <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
+                  <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
+                  <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
+                  <button id="openExactAlarmSettingsBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openExactAlarm">IZINKAN ALARM TEPAT WAKTU</button>
+                  <p id="alarmVolumeZeroHint" class="surface-setting-status hidden" data-i18n="sys.alarmVolZeroHint">Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. LANJUTAN & INFO -->
+            <div class="sys-cat-group">
+              <div class="sys-cat-heading" data-sys-cat="advanced">LANJUTAN</div>
+
+              <div id="advancedSettingsAccordionSection" class="hifz-accordion">
+                <button type="button" id="advancedSettingsToggleBtn" class="hifz-accordion-trigger" aria-expanded="false" aria-controls="advancedSettingsBody">
+                  <span class="hifz-accordion-head">
+                    <span class="hifz-accordion-title" data-i18n="sys.advTitle">Pengaturan Lanjutan</span>
+                    <span id="advancedSettingsSummary" class="hifz-accordion-sub">9:15 PM–10 PM · 90m Subuh</span>
+                  </span>
+                  <svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+
+                <div id="advancedSettingsBody" class="hifz-accordion-body hidden">
+                  <div class="sub-card">
+                    <div class="input-row">
+                      <label for="inpAdvEvalStart" class="input-row-label" data-i18n="sys.advEvalStart">Mulai Evaluasi (Mode Hafalan)</label>
+                      <input type="time" id="inpAdvEvalStart" class="prayer-time-input adv-time-input" min="18:00" max="23:40" value="21:15">
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSleepStart" class="input-row-label" data-i18n="sys.advSleepStart">Mulai Waktu Tidur</label>
+                      <input type="time" id="inpAdvSleepStart" class="prayer-time-input adv-time-input" min="19:00" max="23:59" value="22:00">
+                    </div>
+                    <p class="field-hint field-hint-tight" data-i18n="sys.advEvalSleepHint">
+                      Batas evaluasi (18:00–23:40) minimal 15 menit sebelum tidur (19:00–23:59).
+                    </p>
+                  </div>
+
+                  <div class="sub-card">
+                    <button type="button" id="toggleAdvAutoSubstepsBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">DURASI LANGKAH FAJAR: OTOMATIS</button>
+                    <div class="input-row">
+                      <label for="inpAdvManzilMins" class="input-row-label" data-i18n="sys.advManzilMins">Manzil Subuh (Menit)</label>
+                      <input type="number" id="inpAdvManzilMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSabqiMins" class="input-row-label" data-i18n="sys.advSabqiMins">Sabqi Subuh (Menit)</label>
+                      <input type="number" id="inpAdvSabqiMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvSabaqMins" class="input-row-label" data-i18n="sys.advSabaqMins">Sabaq Subuh (Menit)</label>
+                      <input type="number" id="inpAdvSabaqMins" class="num-input" min="1" max="240" value="30" disabled>
+                    </div>
+                  </div>
+
+                  <div class="sub-card">
+                    <button type="button" id="toggleAdvHifzWindowAutoBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">RENTANG TOTAL HAFALAN: OTOMATIS</button>
+                    <div class="input-row">
+                      <label for="inpAdvHifzWindowMins" class="input-row-label" data-i18n="sys.advHifzWinMins">Rentang Hafalan Subuh (Menit)</label>
+                      <input type="number" id="inpAdvHifzWindowMins" class="num-input" min="5" max="480" value="90" disabled>
+                    </div>
+                    <div class="input-row">
+                      <label for="inpAdvReadingDurMins" class="input-row-label" data-i18n="sys.advReadDurMins">Durasi Bacaan Subuh (Menit)</label>
+                      <input type="number" id="inpAdvReadingDurMins" class="num-input" min="5" max="480" value="30">
+                    </div>
+                  </div>
+
+                  <button type="button" id="resetAdvancedSettingsBtn" class="opt-btn-sm full-width" data-i18n="sys.advReset">Kembalikan ke Bawaan</button>
+                </div>
+              </div>
+
+              <div class="quran-source-block">
+                <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
+              </div>
             </div>
 
           </div>
@@ -824,7 +857,7 @@
           <span class="input-row-label" data-i18n="editor.winMins">Rentang (Menit)</span>
           <input type="number" id="inpUnifiedWindowMins" class="num-input" style="width:4.5rem;" min="5" max="480" value="60">
         </div>
-        <button type="button" id="toggleUnifiedFlexBtn" class="opt-btn-sm full-width selected" aria-pressed="true">FLEKSIBEL (BISA DIPANGKAS)</button>
+        <button type="button" id="toggleUnifiedFlexBtn" class="opt-btn-sm full-width is-toggle-btn selected" aria-pressed="true">FLEKSIBEL (BISA DIPANGKAS)</button>
       </div>
 
       <div class="editor-cat-box">
@@ -838,7 +871,7 @@
 
       <div class="editor-cat-box">
         <div class="editor-cat-title" data-i18n="editor.timerTitle">Timer</div>
-        <button type="button" id="toggleUnifiedStartGatedBtn" class="opt-btn-sm full-width selected" aria-pressed="true">MULAI MANUAL (KETUK MULAI)</button>
+        <button type="button" id="toggleUnifiedStartGatedBtn" class="opt-btn-sm full-width is-toggle-btn selected" aria-pressed="true">MULAI MANUAL (KETUK MULAI)</button>
         <div id="unifiedTimerRow" class="input-row">
           <span class="input-row-label" data-i18n="editor.timerMins">Timer (Menit)</span>
           <input type="number" id="inpUnifiedTimerMins" class="num-input" style="width:4.5rem;" min="1" max="480" value="60">

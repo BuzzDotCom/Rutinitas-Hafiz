@@ -117,6 +117,16 @@ function tickHeartbeat() {
 function applyLanguagePreference(state = store.getState()) {
   const lang = state && state.language === 'en' ? 'en' : 'id';
   const changed = applyStaticDomTranslations(lang);
+  const sysHeadings = {
+    data: lang === 'en' ? 'DATA & BACKUP' : 'DATA & CADANGAN',
+    display: lang === 'en' ? 'DISPLAY & DEVICE' : 'TAMPILAN & PERANGKAT',
+    alerts: lang === 'en' ? 'LOCK SCREEN, NOTIFICATIONS & ALARM' : 'LAYAR KUNCI, NOTIFIKASI & ALARM',
+    advanced: lang === 'en' ? 'ADVANCED' : 'LANJUTAN'
+  };
+  document.querySelectorAll('[data-sys-cat]').forEach((el) => {
+    const key = el.getAttribute('data-sys-cat');
+    if (sysHeadings[key]) el.textContent = sysHeadings[key];
+  });
   if (dom.languageSelect) dom.languageSelect.value = lang;
   if (changed) syncCustomSelectTriggers(document);
   if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) {
