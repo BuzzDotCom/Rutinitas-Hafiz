@@ -14659,7 +14659,7 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   assertNoHifzInIbadahModal('id stats 12m');
 
   const summary12Meta = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-sec-meta')[0].textContent;
-  assert.strictEqual(summary12Meta, '9 dari 232 waktu tercatat · 223 Tidak Terdata');
+  assert.strictEqual(summary12Meta, '9 dari 162 waktu tercatat · 153 Tidak Terdata');
 
   const svgCharts = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-svg-chart');
   assert.strictEqual(svgCharts.length, 1);

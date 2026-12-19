@@ -1,0 +1,3664 @@
+{
+  "schemaVersion": 10,
+  "exportedAt": "2026-12-19T14:08:47.547Z",
+  "appearanceSettings": {
+    "themePreference": "system",
+    "language": "id",
+    "timeFormat": "12h"
+  },
+  "activeRoutineProfileId": "profile_1",
+  "routineProfiles": {
+    "profile_1": {
+      "name": "Profil 1",
+      "customRoutines": [
+        {
+          "id": "daily_dzuhur_hifz",
+          "title": "Dzuhur + Penguatan Hafalan Siang",
+          "protocol": "Shalat Dzuhur, 15 menit cek hafalan.",
+          "anchor": {
+            "type": "prayer",
+            "prayer": "dzuhur",
+            "offsetMins": 15
+          },
+          "windowMins": 30,
+          "durationMins": 15,
+          "isFlexible": true,
+          "startGated": true,
+          "includeHifzTarget": true,
+          "isCommute": false,
+          "conflictPolicy": "shift",
+          "layer": "custom",
+          "daysOfWeek": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "enabled": true
+        }
+      ]
+    },
+    "profile_2": {
+      "name": "Profil 2",
+      "customRoutines": []
+    },
+    "profile_3": {
+      "name": "Profil 3",
+      "customRoutines": []
+    }
+  },
+  "customRoutines": [
+    {
+      "id": "daily_dzuhur_hifz",
+      "title": "Dzuhur + Penguatan Hafalan Siang",
+      "protocol": "Shalat Dzuhur, 15 menit cek hafalan.",
+      "anchor": {
+        "type": "prayer",
+        "prayer": "dzuhur",
+        "offsetMins": 15
+      },
+      "windowMins": 30,
+      "durationMins": 15,
+      "isFlexible": true,
+      "startGated": true,
+      "includeHifzTarget": true,
+      "isCommute": false,
+      "conflictPolicy": "shift",
+      "layer": "custom",
+      "daysOfWeek": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "enabled": true
+    }
+  ],
+  "hifzProgress": {
+    "hifzEnabled": true,
+    "phaseDay": 1,
+    "sabaqMode": "quarter_page",
+    "targetRange": {
+      "targetJuz": 0,
+      "startPage": 1,
+      "endPage": 604,
+      "startSurah": 1,
+      "startAyah": 1,
+      "endSurah": 114,
+      "endAyah": 6
+    },
+    "pagesPerDay": 2,
+    "ayahsPerDay": 10,
+    "sundayNewSabaq": false,
+    "memorizedUnits": [],
+    "readingCursor": null,
+    "priorJuzList": [
+      30
+    ],
+    "sabaqFrozen": false,
+    "sabaqManualFrozen": false,
+    "lvPace": 10,
+    "lvMaghribEnabled": false,
+    "HighVolumeJuzPerDay": 1,
+    "HighVolumeMaghribOn": false,
+    "manzilCursor": {
+      "kind": "page",
+      "value": 582
+    }
+  },
+  "prayerSettings": {
+    "prayerSource": "manual",
+    "manualPrayerTimes": {
+      "subuh": "04:30",
+      "dzuhur": "11:50",
+      "ashar": "15:10",
+      "maghrib": "17:55",
+      "isya": "19:08"
+    },
+    "gpsLocation": {
+      "lat": -6.9175,
+      "lon": 107.6191,
+      "label": "Default Bandung",
+      "tzOffsetHours": 7,
+      "hasFix": false
+    },
+    "gpsMethod": "kemenag",
+    "subuhOffsetMins": 15
+  },
+  "ibadahData": {
+    "ibadahPresets": {
+      "prayer_5": true,
+      "tahajjud": true,
+      "dzikir_pagi": true,
+      "dhuha": true,
+      "rawatib": true,
+      "dzikir_petang": true,
+      "puasa_senin_kamis": true
+    },
+    "ibadahLogs": {
+      "2026-01-18": {
+        "p": {
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-01-19": {
+        "p": {
+          "subuh": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-01-20": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-01-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-01-23": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "l",
+          "isya": "a"
+        },
+        "n": [
+          "dhuha"
+        ]
+      },
+      "2026-01-24": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        }
+      },
+      "2026-01-27": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "maghrib": "l"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-01-30": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-02-01": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-02-02": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-02-03": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-02-05": {
+        "p": {
+          "subuh": "l",
+          "ashar": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi"
+        ]
+      },
+      "2026-02-06": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-02-10": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-02-11": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-02-12": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-02-13": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-02-14": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-02-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-02-18": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-02-23": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-02-25": {
+        "p": {
+          "subuh": "l",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-02-26": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-02-27": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-02-28": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-03-05": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-03-07": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-03-08": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      },
+      "2026-03-09": {
+        "p": {
+          "dzuhur": "a",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-03-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-03-13": {
+        "p": {
+          "subuh": "a",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-03-15": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi"
+        ]
+      },
+      "2026-03-16": {
+        "p": {
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-03-18": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "j"
+        }
+      },
+      "2026-03-19": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-03-20": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_petang"
+        ]
+      },
+      "2026-03-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-03-23": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-03-24": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_petang"
+        ]
+      },
+      "2026-03-26": {
+        "p": {
+          "subuh": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-03-27": {
+        "p": {
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-03-31": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi"
+        ]
+      },
+      "2026-04-01": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-04-02": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-04-04": {
+        "p": {
+          "subuh": "a",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-04-07": {
+        "p": {
+          "subuh": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        }
+      },
+      "2026-04-09": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-04-10": {
+        "p": {
+          "subuh": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha"
+        ]
+      },
+      "2026-04-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-04-13": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "maghrib": "a"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-04-14": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha"
+        ]
+      },
+      "2026-04-15": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-04-16": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-04-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "isya": "l"
+        }
+      },
+      "2026-04-19": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      },
+      "2026-04-20": {
+        "p": {
+          "subuh": "l",
+          "ashar": "l",
+          "isya": "l"
+        }
+      },
+      "2026-04-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j"
+        }
+      },
+      "2026-04-23": {
+        "p": {
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi"
+        ]
+      },
+      "2026-04-24": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-04-25": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l",
+          "isya": "l"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-04-26": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-04-27": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-04-28": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-04-30": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-05-01": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-06": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "a"
+        }
+      },
+      "2026-05-07": {
+        "p": {
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-05-09": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "l"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-05-10": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-11": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-05-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-13": {
+        "p": {
+          "subuh": "l",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-05-14": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-05-15": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-16": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l",
+          "isya": "j"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-05-17": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-05-20": {
+        "p": {
+          "subuh": "j",
+          "ashar": "l",
+          "maghrib": "l"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-05-21": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-05-23": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-24": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-25": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      },
+      "2026-05-26": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-27": {
+        "p": {
+          "dzuhur": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-05-28": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-05-29": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-05-30": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-05-31": {
+        "p": {
+          "subuh": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-06-01": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-03": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-05": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-06": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-06-07": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-08": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-09": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-06-10": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-11": {
+        "p": {
+          "subuh": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-13": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-06-14": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-15": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        }
+      },
+      "2026-06-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dhuha"
+        ]
+      },
+      "2026-06-18": {
+        "p": {
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-19": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-20": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-21": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-22": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-23": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-25": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-27": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-28": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-06-29": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-06-30": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-01": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-02": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-03": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-04": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        }
+      },
+      "2026-07-06": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-07-08": {
+        "p": {
+          "subuh": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-07-09": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-07-10": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        }
+      },
+      "2026-07-11": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-07-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-13": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-07-16": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-07-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-18": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-07-19": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-20": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-07-23": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-07-24": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-25": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      },
+      "2026-07-26": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-27": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-28": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-07-29": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-07-30": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-08-01": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-08-02": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-08-03": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-04": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-05": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-08-06": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-08-07": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-08-08": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-08-09": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-08-10": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        }
+      },
+      "2026-08-11": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-08-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-13": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-14": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-15": {
+        "p": {
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-08-16": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-17": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-08-18": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-08-19": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-20": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-08-21": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        }
+      },
+      "2026-08-22": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-23": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-24": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-08-25": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-08-26": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-08-28": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-29": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-30": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-08-31": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-01": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-03": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-04": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-05": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-06": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-08": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-09-09": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-09-10": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-11": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-09-12": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-13": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud"
+        ]
+      },
+      "2026-09-14": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-09-18": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-19": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "rawatib"
+        ]
+      },
+      "2026-09-20": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-21": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-09-23": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-24": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-09-25": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-26": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi"
+        ]
+      },
+      "2026-09-27": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-09-28": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-29": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-09-30": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-10-01": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-02": {
+        "p": {
+          "dzuhur": "a",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-03": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-04": {
+        "p": {
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-10-05": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-06": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "a"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-07": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-08": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-09": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-10": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-11": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-13": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      },
+      "2026-10-14": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-10-15": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-16": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-10-17": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-10-18": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-20": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-21": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-24": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-25": {
+        "p": {
+          "subuh": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-10-26": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-10-27": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-29": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-10-30": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-10-31": {
+        "p": {
+          "subuh": "j",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-11-01": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "l",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-02": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-03": {
+        "p": {
+          "dzuhur": "l",
+          "ashar": "l",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-11-04": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-05": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-06": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-07": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "l",
+          "ashar": "j",
+          "isya": "l"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-08": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-09": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-10": {
+        "p": {
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-11": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-13": {
+        "p": {
+          "subuh": "l",
+          "ashar": "j",
+          "maghrib": "l",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-14": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-11-15": {
+        "p": {
+          "subuh": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-18": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "l"
+        },
+        "n": [
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-19": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-20": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-21": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-11-22": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-11-23": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-24": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha"
+        ]
+      },
+      "2026-11-25": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha"
+        ]
+      },
+      "2026-11-26": {
+        "p": {
+          "subuh": "j",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-11-27": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-28": {
+        "p": {
+          "subuh": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-11-29": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-11-30": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "l"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-01": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-02": {
+        "p": {
+          "subuh": "l",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-03": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-04": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-05": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-06": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "rawatib"
+        ]
+      },
+      "2026-12-07": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-08": {
+        "p": {
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-09": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-10": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "a",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-11": {
+        "p": {
+          "dzuhur": "a",
+          "ashar": "a",
+          "maghrib": "a",
+          "isya": "j"
+        },
+        "n": [
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-12": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-13": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-12-14": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-15": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "l",
+          "maghrib": "j",
+          "isya": "a"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib"
+        ]
+      },
+      "2026-12-16": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "a",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib"
+        ]
+      },
+      "2026-12-17": {
+        "p": {
+          "subuh": "j",
+          "dzuhur": "l",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "rawatib",
+          "dzikir_petang",
+          "puasa_senin_kamis"
+        ]
+      },
+      "2026-12-18": {
+        "p": {
+          "subuh": "a",
+          "dzuhur": "j",
+          "ashar": "j",
+          "maghrib": "j",
+          "isya": "j"
+        },
+        "n": [
+          "tahajjud",
+          "dzikir_pagi",
+          "dhuha",
+          "rawatib",
+          "dzikir_petang"
+        ]
+      },
+      "2026-12-19": {
+        "p": {
+          "subuh": "j"
+        },
+        "n": [
+          "dzikir_pagi"
+        ]
+      }
+    }
+  }
+}
