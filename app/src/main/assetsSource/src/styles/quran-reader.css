@@ -83,10 +83,17 @@
       justify-content: space-between;
       gap: 0.5rem;
       text-align: left;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .quran-header-search-btn:active {
-      background: var(--bg-subtle);
+    .quran-header-search-btn:active,
+    .quran-header-search-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.98);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
     }
 
     .quran-header-search-text {
@@ -241,6 +248,21 @@
       font-size: 0.76rem;
       font-weight: 650;
       white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-reader-small-btn:active:not(:disabled),
+    .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.93);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .quran-reader-small-btn:disabled {
+      transform: none;
     }
 
     .quran-jump-input {
@@ -260,12 +282,28 @@
       background: var(--accent-soft);
     }
 
+    .quran-reader-small-btn.is-selected:active:not(:disabled),
+    .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+      border-color: var(--accent);
+    }
+
     .quran-source-link {
       display: inline-block;
       color: var(--accent-text);
       font-size: 0.76rem;
       font-weight: 650;
       text-decoration: none;
+      touch-action: manipulation;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-source-link:active,
+    .quran-source-link[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.97);
+      opacity: 0.72;
     }
 
     .quran-reader-scroll {
@@ -308,6 +346,12 @@
       border-color: var(--accent-border);
       color: var(--accent-text);
       font-weight: 650;
+    }
+
+    .quran-search-modal .cselect-trigger.is-selected:active:not(:disabled),
+    .quran-search-modal .cselect-trigger.is-selected[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .quran-surah-heading {
@@ -499,6 +543,17 @@
       color: var(--text-primary);
       font-size: 0.8rem;
       font-weight: 650;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-retry-btn:active:not(:disabled),
+    .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.96);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
     }
 
     html.low-end-device .quran-header-search-btn,
@@ -620,11 +675,12 @@
       gap: 0.65rem;
       text-align: left;
       box-shadow: var(--shadow-xs);
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
-    .hifz-accordion-trigger:hover {
+    .hifz-accordion-trigger:hover:not(:disabled) {
           border-color: var(--border-strong);
           background-color: var(--bg-subtle);
         }
@@ -632,6 +688,21 @@
     .hifz-accordion-trigger.is-open {
       border-color: var(--accent-border);
       background-color: var(--accent-soft);
+    }
+
+    .hifz-accordion-trigger:active:not(:disabled),
+    .hifz-accordion-trigger[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.985);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+    }
+
+    .hifz-accordion-trigger.is-open:active:not(:disabled),
+    .hifz-accordion-trigger.is-open[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .hifz-accordion-trigger.is-open .cselect-chevron {
@@ -711,7 +782,8 @@
       align-items: center;
       gap: 0.38rem;
       cursor: pointer;
-      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -725,6 +797,21 @@
       border-color: var(--accent-border);
       color: var(--accent-text);
       font-weight: 600;
+    }
+
+    .prior-juz-check-item:active,
+    .prior-juz-check-item[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .prior-juz-check-item.is-checked:active,
+    .prior-juz-check-item.is-checked[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .prior-juz-cb {
@@ -792,12 +879,15 @@
       color: var(--accent-text);
     }
 
-    .quran-hifz-toggle-btn:active {
-      background: var(--bg-subtle);
+    .quran-hifz-toggle-btn:active,
+    .quran-hifz-toggle-btn[data-tactile-pressed="1"] {
+      background: var(--bg-press);
     }
 
-    .quran-hifz-toggle-btn.is-active:active {
-      background: var(--accent-soft);
+    .quran-hifz-toggle-btn.is-active:active,
+    .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"] {
+      background: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .quran-hifz-book-icon {
@@ -845,7 +935,7 @@
       font-weight: 700;
       line-height: 1;
       touch-action: manipulation;
-      transition: background-color 0.14s ease, color 0.14s ease, transform 90ms ease-out;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .quran-hifz-btn.is-reveal-word {
@@ -869,14 +959,40 @@
       color: var(--accent-text);
     }
 
+    .quran-hifz-btn:not(:disabled):active,
+    .quran-hifz-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.92);
+      background: var(--bg-press);
+    }
+
+    .quran-hifz-btn.is-arrow:not(:disabled):active,
+    .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--bg-press);
+    }
+
+    .quran-hifz-btn.is-toggle-active:not(:disabled):active,
+    .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+    }
+
+    .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      background: #08392B;
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    html[data-theme="dark"] .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      background: #A3E7C9;
+    }
+
     .quran-hifz-btn:disabled {
       opacity: 0.36;
       cursor: not-allowed;
       box-shadow: none;
-    }
-
-    .quran-hifz-btn:not(:disabled):active {
-      transform: scale(0.95);
+      transform: none;
     }
 
     .quran-hifz-svg {

@@ -2635,7 +2635,18 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
   });
   hOv.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
   hOv.click('sabaqFreezeToggleBtn');
-  assert.strictEqual(hOv.getState().blockTimers.primary_hifz_step_1.durSecs, 2700);
+  assert.strictEqual(hOv.getState().blockTimers.primary_hifz_step_1.durSecs, 3600);
+  hOv.click('sabaqFreezeToggleBtn');
+  hOv.engine.setState({
+    primarySubStep: 0,
+    hifzCarriedRemainingSecs: null,
+    blockTimers: {
+      primary_hifz_window: { startedAtMs: startMs, durSecs: 5400 },
+      primary_hifz_step_0: { startedAtMs: startMs, durSecs: 1800 }
+    }
+  });
+  hOv.click('sabaqFreezeToggleBtn');
+  assert.strictEqual(hOv.getState().blockTimers.primary_hifz_step_0.durSecs, 2700);
 });
 
 test('19. Daftar Sabqi/Manzil atas untuk <7 Juz & >7 Juz, struktur 3 bagian (Daftar -> Sabaq -> Manzil) & XSS escaping', () => {
@@ -9149,7 +9160,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   h.setNow('2026-11-16T04:40:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').classList.contains('hidden'), false);
   assert.strictEqual(h.el('timerModeLabel').textContent, 'MULAI DALAM');
-  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), false);
+  assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
   assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
   assert.strictEqual(h.el('stepBarFill').style.width, '66.67%');
@@ -10420,7 +10431,7 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(hChv.el('rxStartVal').textContent, 'Hal. 22 Baris 1');
   assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, '>');
   hChv.click('primaryInlineNextBtn');
-  assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, 'SABQI');
+  assert.strictEqual(hChv.el('primaryInlineNextBtn').textContent, 'SABQI >');
   hChv.click('primaryInlineNextBtn');
   assert.strictEqual(hChv.el('prescriptionKicker').textContent, '2. ULANGI SABQI');
   hChv.engine.setState({ sabqiFailedToday: false, sabqiDawnPassedToday: true });
@@ -13405,7 +13416,7 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   h.setNow('2026-11-16T04:40:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').textContent, 'STARTS IN');
   assert.ok(h.el('subStepLabel').textContent.includes('PREVIEW 1/'));
-  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI');
+  assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'LOCKED');
 
   // Gate 21:20 (Active Sabaq, Stopped, Sunday Audit)
@@ -14032,6 +14043,7 @@ test('90. [UNIFIED TIMER, RESET R1 & SMART < MANZIL / < SABQI] Checkpoints 90m, 
     manzilCursor: { kind: 'page', value: 1 },
     sabaqMode: 'one_page',
     sundayNewSabaq: false,
+    targetRange: tRangeFromJuz(h, 29),
     memorizedUnits: [
       tFullPages(h, 565, 565, 'sabqi', 2),
       tFullPages(h, 568, 568, 'sabqi', 1)
@@ -14069,8 +14081,12 @@ test('90. [UNIFIED TIMER, RESET R1 & SMART < MANZIL / < SABQI] Checkpoints 90m, 
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
   h.pickCustomSelect('languageSelect', 'en');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  // Language switch resets spanCtxKey to Span 1: [< SABQI | >]
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
+  h.click('primaryInlineNextBtn'); // Span 2
+  assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '<');
   assert.strictEqual(h.el('primaryActionBtn').textContent, 'DONE AUDIT >');
-  h.click('primaryInlinePrevBtn');
+  h.click('primaryInlinePrevBtn'); // Back to Span 1
   assert.strictEqual(h.el('primaryInlinePrevBtn').textContent, '< SABQI');
   h.setNow('2026-11-22T05:35:00+07:00');
   assert.strictEqual(h.el('timerModeLabel').textContent, 'AUDIT TIME UP · +05:00');

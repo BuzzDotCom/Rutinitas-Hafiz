@@ -546,7 +546,8 @@
       background-color: var(--bg-surface);
       border: 1px dashed var(--border-strong);
       cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -554,6 +555,15 @@
         background-color: var(--bg-subtle);
         border-color: var(--accent);
       }
+    }
+
+    .freeze-banner.is-schedule-warn:active,
+    .freeze-banner.is-schedule-warn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.985);
+      background-color: var(--bg-press);
+      border-color: var(--accent);
     }
 
     .freeze-banner.is-schedule-warn .freeze-day-text {
@@ -683,10 +693,16 @@
       border-style: dashed;
       border-color: var(--border-mid);
       box-shadow: none;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .substep-card.is-preview-tap:active {
-      background-color: var(--bg-subtle);
+    .substep-card.is-preview-tap:active,
+    .substep-card.is-preview-tap[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.985);
+      background-color: var(--bg-press);
     }
 
     .substep-header {
@@ -783,7 +799,8 @@
       width: 100%;
       text-align: left;
       cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -792,9 +809,13 @@
       }
     }
 
-    .sf-pill.is-jumpable:active {
-      background-color: var(--bg-hover);
-      transform: scale(0.99);
+    .sf-pill.is-jumpable:active,
+    .sf-pill.is-jumpable[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      background-color: var(--bg-press);
+      border-color: var(--accent);
+      transform: translateY(1.5px) scale(0.97);
     }
 
     .substep-note {
@@ -820,7 +841,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -830,7 +852,11 @@
       }
     }
 
-    .sabqi-freeze-inline-btn:active {
+    .sabqi-freeze-inline-btn:active,
+    .sabqi-freeze-inline-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.975);
       background-color: var(--bg-press);
     }
 
@@ -838,6 +864,11 @@
       background-color: var(--accent-soft);
       border-color: var(--accent-border);
       color: var(--accent-text);
+    }
+
+    .sabqi-freeze-inline-btn.is-frozen:active,
+    .sabqi-freeze-inline-btn.is-frozen[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
     }
 
     /* Rincian Aktivitas Standar */
@@ -954,7 +985,7 @@
       border-radius: var(--radius-md);
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
-      box-shadow: var(--shadow-xs);
+      box-shadow: 0 3px 0 #B5C3B7, 0 4px 10px rgba(24, 48, 34, 0.06);
       font-family: var(--font-mono);
       font-size: 0.62rem;
       font-weight: 600;
@@ -966,7 +997,12 @@
       align-items: center;
       justify-content: center;
       gap: 0.24rem;
-      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+      touch-action: manipulation;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .btn-reset-timer:not(:disabled) {
+      box-shadow: 0 3px 0 #3A5142, 0 5px 12px rgba(0, 0, 0, 0.4);
     }
 
     .reset-timer-icon {
@@ -981,16 +1017,31 @@
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .btn-reset-timer:hover {
+      .btn-reset-timer:hover:not(:disabled) {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
         border-color: var(--border-strong);
+        box-shadow: 0 3px 0 #9EB0A1, 0 5px 12px rgba(24, 48, 34, 0.08);
+      }
+
+      html[data-theme="dark"] .btn-reset-timer:hover:not(:disabled) {
+        box-shadow: 0 3px 0 #4E6857, 0 5px 14px rgba(0, 0, 0, 0.46);
       }
     }
 
-    .btn-reset-timer:active {
+    .btn-reset-timer:active:not(:disabled),
+    .btn-reset-timer[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      color: var(--text-primary);
       background-color: var(--bg-press);
-      transform: scale(0.98);
+      transform: translateY(2.5px) scale(0.955);
+      box-shadow: 0 0 0 #B5C3B7, 0 1px 2px rgba(24, 48, 34, 0.05), inset 0 2px 4px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-reset-timer:active:not(:disabled),
+    html[data-theme="dark"] .btn-reset-timer[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #3A5142, 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.28);
     }
 
     .live-timer {
@@ -1042,32 +1093,77 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 8px var(--accent-shadow);
-      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 3px 0 #0B4937, 0 5px 12px var(--accent-shadow);
+      touch-action: manipulation;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .btn-primary:not(.is-preview-inspect):not(:disabled) {
+      box-shadow: 0 3px 0 #378D66, 0 5px 14px var(--accent-shadow);
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .btn-primary:hover:not(:disabled) {
+      .btn-primary:not(.is-preview-inspect):hover:not(:disabled) {
         background-color: var(--accent-hover);
-        box-shadow: 0 3px 10px var(--accent-shadow-strong);
+        box-shadow: 0 3px 0 #08392B, 0 6px 14px var(--accent-shadow-strong);
+      }
+
+      html[data-theme="dark"] .btn-primary:not(.is-preview-inspect):hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        box-shadow: 0 3px 0 #3FA074, 0 6px 16px var(--accent-shadow-strong);
       }
     }
 
-    .btn-primary:active:not(:disabled) {
-      transform: scale(0.99);
+    .btn-primary:not(.is-preview-inspect):active:not(:disabled),
+    .btn-primary:not(.is-preview-inspect)[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2.5px) scale(0.965);
+      background-color: #08392B;
+      box-shadow: 0 0 0 #0B4937, 0 1px 2px var(--accent-shadow), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    html[data-theme="dark"] .btn-primary:not(.is-preview-inspect):active:not(:disabled),
+    html[data-theme="dark"] .btn-primary:not(.is-preview-inspect)[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, 0 1px 2px var(--accent-shadow), inset 0 2px 4px rgba(11, 38, 25, 0.18);
     }
 
     .btn-primary.is-preview-inspect {
       background-color: var(--bg-surface);
       color: var(--text-primary);
       border-color: var(--border-mid);
-      box-shadow: var(--shadow-xs);
+      box-shadow: 0 3px 0 #B5C3B7, 0 4px 10px rgba(24, 48, 34, 0.06);
+    }
+
+    html[data-theme="dark"] .btn-primary.is-preview-inspect:not(:disabled) {
+      box-shadow: 0 3px 0 #3A5142, 0 5px 12px rgba(0, 0, 0, 0.4);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .btn-primary.is-preview-inspect:hover:not(:disabled) {
         background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        box-shadow: 0 3px 0 #9EB0A1, 0 5px 12px rgba(24, 48, 34, 0.08);
       }
+
+      html[data-theme="dark"] .btn-primary.is-preview-inspect:hover:not(:disabled) {
+        box-shadow: 0 3px 0 #4E6857, 0 5px 14px rgba(0, 0, 0, 0.46);
+      }
+    }
+
+    .btn-primary.is-preview-inspect:active:not(:disabled),
+    .btn-primary.is-preview-inspect[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2.5px) scale(0.965);
+      background-color: var(--bg-press);
+      box-shadow: 0 0 0 #B5C3B7, 0 1px 2px rgba(24, 48, 34, 0.05), inset 0 2px 4px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-primary.is-preview-inspect:active:not(:disabled),
+    html[data-theme="dark"] .btn-primary.is-preview-inspect[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #3A5142, 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.28);
     }
 
     .btn-primary:disabled {
@@ -1075,6 +1171,7 @@
       color: var(--text-muted);
       border-color: var(--border-hairline);
       box-shadow: none;
+      transform: none;
       cursor: default;
     }
 
@@ -1106,14 +1203,50 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 8px var(--accent-shadow);
-      transition: transform 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 3px 0 #0B4937, 0 5px 12px var(--accent-shadow);
+      touch-action: manipulation;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-   @media (hover: hover) and (pointer: fine) {
-      .btn-gate-pass:hover { background-color: var(--accent-hover); }
+    html[data-theme="dark"] .btn-gate-pass:not(:disabled) {
+      box-shadow: 0 3px 0 #378D66, 0 5px 14px var(--accent-shadow);
     }
-    .btn-gate-pass:active { transform: scale(0.99); }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn-gate-pass:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        box-shadow: 0 3px 0 #08392B, 0 6px 14px var(--accent-shadow-strong);
+      }
+
+      html[data-theme="dark"] .btn-gate-pass:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        box-shadow: 0 3px 0 #3FA074, 0 6px 16px var(--accent-shadow-strong);
+      }
+    }
+
+    .btn-gate-pass:active:not(:disabled),
+    .btn-gate-pass[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2.5px) scale(0.965);
+      background-color: #08392B;
+      box-shadow: 0 0 0 #0B4937, 0 1px 2px var(--accent-shadow), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    html[data-theme="dark"] .btn-gate-pass:active:not(:disabled),
+    html[data-theme="dark"] .btn-gate-pass[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, 0 1px 2px var(--accent-shadow), inset 0 2px 4px rgba(11, 38, 25, 0.18);
+    }
+
+    .btn-gate-pass:disabled {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      border-color: var(--border-hairline);
+      box-shadow: none;
+      transform: none;
+      cursor: default;
+    }
 
     /* [MULTI-SPAN-NAV] Baris navigasi rentang < / > menggantikan tombol SELESAI saat >1 span (serta pratinjau tanpa SELESAI). */
     .span-nav-row {
@@ -1167,20 +1300,39 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: var(--shadow-xs);
-      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      box-shadow: 0 3px 0 #B5C3B7, 0 4px 10px rgba(24, 48, 34, 0.06);
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .btn-span-nav:not(:disabled) {
+      box-shadow: 0 3px 0 #3A5142, 0 5px 12px rgba(0, 0, 0, 0.4);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .btn-span-nav:hover:not(:disabled) {
         background-color: var(--bg-subtle);
         border-color: var(--border-strong);
+        box-shadow: 0 3px 0 #9EB0A1, 0 5px 12px rgba(24, 48, 34, 0.08);
+      }
+
+      html[data-theme="dark"] .btn-span-nav:hover:not(:disabled) {
+        box-shadow: 0 3px 0 #4E6857, 0 5px 14px rgba(0, 0, 0, 0.46);
       }
     }
 
-    .btn-span-nav:active:not(:disabled) {
-      transform: scale(0.98);
+    .btn-span-nav:active:not(:disabled),
+    .btn-span-nav[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2.5px) scale(0.965);
       background-color: var(--bg-press);
+      box-shadow: 0 0 0 #B5C3B7, 0 1px 2px rgba(24, 48, 34, 0.05), inset 0 2px 4px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-span-nav:active:not(:disabled),
+    html[data-theme="dark"] .btn-span-nav[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #3A5142, 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.28);
     }
 
     .btn-span-nav:disabled {
@@ -1188,10 +1340,9 @@
       border-color: var(--disabled-border);
       color: var(--disabled-text);
       box-shadow: none;
+      transform: none;
       cursor: default;
     }
-
-
 
     .btn-gate-freeze {
       width: 100%;
@@ -1213,14 +1364,40 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: var(--shadow-xs);
-      transition: background-color 0.15s ease;
+      box-shadow: 0 3px 0 #B5C3B7, 0 4px 10px rgba(24, 48, 34, 0.06);
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .btn-gate-freeze:not(:disabled) {
+      box-shadow: 0 3px 0 #3A5142, 0 5px 12px rgba(0, 0, 0, 0.4);
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .btn-gate-freeze:hover { background-color: var(--bg-subtle); }
+      .btn-gate-freeze:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        box-shadow: 0 3px 0 #9EB0A1, 0 5px 12px rgba(24, 48, 34, 0.08);
+      }
+
+      html[data-theme="dark"] .btn-gate-freeze:hover:not(:disabled) {
+        box-shadow: 0 3px 0 #4E6857, 0 5px 14px rgba(0, 0, 0, 0.46);
+      }
     }
-    .btn-gate-freeze:active { background-color: var(--bg-press); }
+
+    .btn-gate-freeze:active:not(:disabled),
+    .btn-gate-freeze[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2.5px) scale(0.965);
+      background-color: var(--bg-press);
+      box-shadow: 0 0 0 #B5C3B7, 0 1px 2px rgba(24, 48, 34, 0.05), inset 0 2px 4px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-gate-freeze:active:not(:disabled),
+    html[data-theme="dark"] .btn-gate-freeze[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #3A5142, 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.28);
+    }
 
     .btn-gate-fail {
       width: 100%;
@@ -1264,7 +1441,8 @@
       font-weight: 500;
       color: var(--text-muted);
       border-radius: 9999px;
-      transition: color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+      transition: color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-undo.hidden {
@@ -1279,6 +1457,15 @@
         color: var(--text-primary);
         background-color: var(--bg-subtle);
       }
+    }
+
+    .btn-undo:active:not(:disabled),
+    .btn-undo[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.955);
+      color: var(--text-primary);
+      background-color: var(--bg-press);
     }
 
 /*! === src/styles/settings.css === */
@@ -1359,7 +1546,7 @@
       touch-action: manipulation;
       position: relative;
       z-index: 2;
-      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -1368,6 +1555,16 @@
         background-color: var(--bg-subtle);
         border-color: var(--border-mid);
       }
+    }
+
+    .close-btn:active,
+    .close-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.92);
+      color: var(--text-primary);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
     }
 
     .drawer-scroll {
@@ -1425,6 +1622,16 @@
       cursor: pointer;
       list-style: none;
       margin-bottom: 0;
+      touch-action: manipulation;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .privacy-policy-details summary:active,
+    .privacy-policy-details summary[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.985);
+      opacity: 0.78;
     }
 
     .privacy-policy-details summary::-webkit-details-marker { display: none; }
@@ -1475,7 +1682,8 @@
       text-align: center;
       overflow-wrap: break-word;
       box-shadow: var(--shadow-xs);
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -1486,8 +1694,6 @@
       }
     }
 
-    .opt-btn:active { background-color: var(--bg-press); }
-
     .opt-btn.selected {
       background-color: var(--accent-soft);
       color: var(--accent-text);
@@ -1496,12 +1702,28 @@
       box-shadow: none;
     }
 
+    .opt-btn:active:not(:disabled),
+    .opt-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.965);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .opt-btn.selected:active:not(:disabled),
+    .opt-btn.selected[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
+    }
+
     .opt-btn:disabled {
       opacity: 1;
       color: var(--disabled-text);
       background-color: var(--disabled-bg);
       border-color: var(--disabled-border);
       box-shadow: none;
+      transform: none;
       cursor: not-allowed;
       pointer-events: none;
     }
@@ -1521,7 +1743,8 @@
       text-align: center;
       overflow-wrap: break-word;
       box-shadow: var(--shadow-xs);
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -1540,6 +1763,21 @@
       box-shadow: none;
     }
 
+    .opt-btn-sm:active:not(:disabled),
+    .opt-btn-sm[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.96);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .opt-btn-sm.selected:active:not(:disabled),
+    .opt-btn-sm.selected[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
+    }
+
     #saveUnifiedBlockBtn.selected,
     #confirmDeleteOkBtn.selected,
     #confirmJuzSwitchOkBtn.selected {
@@ -1550,11 +1788,32 @@
       box-shadow: 0 2px 7px var(--accent-shadow);
     }
 
+    #saveUnifiedBlockBtn.selected:active:not(:disabled),
+    #saveUnifiedBlockBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    #confirmDeleteOkBtn.selected:active:not(:disabled),
+    #confirmDeleteOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    #confirmJuzSwitchOkBtn.selected:active:not(:disabled),
+    #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: #08392B;
+      border-color: transparent;
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] #saveUnifiedBlockBtn.selected:active:not(:disabled),
+    html[data-theme="dark"] #saveUnifiedBlockBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] #confirmDeleteOkBtn.selected:active:not(:disabled),
+    html[data-theme="dark"] #confirmDeleteOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"] #confirmJuzSwitchOkBtn.selected:active:not(:disabled),
+    html[data-theme="dark"] #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: #A3E7C9;
+    }
+
     .opt-btn-sm:disabled {
       opacity: 1;
       color: var(--disabled-text);
       background-color: var(--disabled-bg);
       border-color: var(--disabled-border);
+      transform: none;
       cursor: not-allowed;
       pointer-events: none;
     }
@@ -1747,6 +2006,21 @@
       padding: 0 4px;
       cursor: pointer;
       text-align: center;
+      touch-action: manipulation;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+    }
+
+    .day-block-seg:active,
+    .day-block-seg[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.94);
+      filter: brightness(0.86);
+    }
+
+    html[data-theme="dark"] .day-block-seg:active,
+    html[data-theme="dark"] .day-block-seg[data-tactile-pressed="1"] {
+      filter: brightness(1.18);
     }
 
     .day-block-seg.is-lane-top {
@@ -2302,7 +2576,8 @@
       align-items: center;
       justify-content: center;
       gap: 0.45rem;
-      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .mini-chip-btn.has-arrow::after {
@@ -2320,10 +2595,26 @@
       }
     }
 
+    .mini-chip-btn:active,
+    .mini-chip-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      color: var(--text-primary);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
     .mini-chip-btn.is-on {
       background-color: var(--accent-soft);
       color: var(--accent-text);
       border-color: var(--accent-border);
+    }
+
+    .mini-chip-btn.is-on:active,
+    .mini-chip-btn.is-on[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
     }
 
     #openUnifiedBlockEditorBtn.is-on {
@@ -2337,6 +2628,18 @@
       #openUnifiedBlockEditorBtn.is-on:hover {
         background-color: var(--accent-hover);
       }
+    }
+
+    #openUnifiedBlockEditorBtn.is-on:active,
+    #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"] {
+      background-color: #08392B;
+      border-color: transparent;
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] #openUnifiedBlockEditorBtn.is-on:active,
+    html[data-theme="dark"] #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"] {
+      background-color: #A3E7C9;
     }
 
     .timeline-badge {
@@ -2480,13 +2783,22 @@
       font-size: 1.1rem;
       color: var(--text-primary);
       flex-shrink: 0;
-      transition: background-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .stepper-btn:hover { background-color: var(--bg-hover); }
     }
-    .stepper-btn:active { background-color: var(--bg-press); }
+
+    .stepper-btn:active,
+    .stepper-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.93);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
 
     .stepper-center {
       display: flex;
@@ -2665,17 +2977,25 @@
       align-items: center;
       justify-content: center;
       box-shadow: var(--shadow-xs);
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .btn-reset:hover {
+      .btn-reset:hover:not(:disabled) {
         background-color: var(--bg-subtle);
         border-color: var(--border-strong);
       }
     }
 
-    .btn-reset:active { background-color: var(--bg-press); }
+    .btn-reset:active:not(:disabled),
+    .btn-reset[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.97);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+    }
 
     .toast-box {
       text-align: center;
@@ -2722,7 +3042,8 @@
       gap: 0.5rem;
       text-align: left;
       box-shadow: var(--shadow-xs);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -2738,12 +3059,22 @@
       background-color: var(--bg-surface);
     }
 
+    .cselect-trigger:active:not(:disabled),
+    .cselect-trigger[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.975);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+    }
+
     .cselect-trigger:disabled {
       opacity: 1;
       cursor: not-allowed;
       color: var(--disabled-text);
       background-color: var(--disabled-bg);
       border-color: var(--disabled-border);
+      transform: none;
     }
 
     .cselect-trigger-text {
@@ -2817,7 +3148,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      transition: background-color 0.12s ease, color 0.12s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
 
@@ -2837,6 +3169,20 @@
       background-color: var(--accent-soft);
       color: var(--accent-text);
       font-weight: 600;
+    }
+
+    .cselect-option:active,
+    .cselect-option[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.98);
+      background-color: var(--bg-press);
+      color: var(--text-primary);
+    }
+
+    .cselect-option.is-selected:active,
+    .cselect-option.is-selected[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
     }
 
     .cselect-option-label {
@@ -2880,12 +3226,12 @@
     }
 
     /* [FIX-CSELECT-CASCADE-ORDER] Gunakan :not(:disabled):not(:hover) agar .cselect-trigger:disabled dan :hover tetap berlaku saat Perjalanan aktif. */
-    .editor-cat-box .opt-btn-sm,
-    .editor-cat-box .cselect-trigger:not(:disabled):not(:hover) {
+    .editor-cat-box .opt-btn-sm:not(:active):not([data-tactile-pressed="1"]),
+    .editor-cat-box .cselect-trigger:not(:disabled):not(:hover):not(:active):not([data-tactile-pressed="1"]) {
       background-color: var(--bg-surface);
     }
 
-    .editor-cat-box .opt-btn-sm.selected {
+    .editor-cat-box .opt-btn-sm.selected:not(:active):not([data-tactile-pressed="1"]) {
       background-color: var(--accent-soft);
     }
 
@@ -3084,7 +3430,7 @@
       position: relative;
       box-shadow: 0 2px 6px var(--accent-shadow);
       touch-action: manipulation;
-      transition: background-color 0.15s ease, transform 0.1s ease;
+      transition: background-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .help-circle-btn::after {
@@ -3099,8 +3445,18 @@
         }
     }
 
-    .help-circle-btn:active {
-      transform: scale(0.94);
+    .help-circle-btn:active,
+    .help-circle-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.9);
+      background-color: #08392B;
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .help-circle-btn:active,
+    html[data-theme="dark"] .help-circle-btn[data-tactile-pressed="1"] {
+      background-color: #A3E7C9;
     }
 
     /* Modal Panduan Pengguna (Hampir Layar Penuh) */
@@ -3158,7 +3514,8 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -3173,6 +3530,27 @@
       color: var(--accent-ink);
       border-color: transparent;
       box-shadow: 0 2px 6px var(--accent-shadow);
+    }
+
+    .help-book-tab:active,
+    .help-book-tab[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      background-color: var(--bg-press);
+      color: var(--text-primary);
+    }
+
+    .help-book-tab.is-active:active,
+    .help-book-tab.is-active[data-tactile-pressed="1"] {
+      background-color: #08392B;
+      color: var(--accent-ink);
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .help-book-tab.is-active:active,
+    html[data-theme="dark"] .help-book-tab.is-active[data-tactile-pressed="1"] {
+      background-color: #A3E7C9;
     }
 
     .help-manual-scroll {
@@ -3219,13 +3597,22 @@
       gap: 0.65rem;
       text-align: left;
       background-color: transparent;
-      transition: background-color 0.14s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
         .help-chapter-trigger:hover {
           background-color: var(--bg-subtle);
         }
+    }
+
+    .help-chapter-trigger:active,
+    .help-chapter-trigger[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.985);
+      background-color: var(--bg-press);
     }
 
     .help-chapter-trigger.is-open .cselect-chevron {
@@ -3381,7 +3768,7 @@
       contain: layout style;
     }
 
-    /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform & opacity (GPU compositor, nol reflow max-width/padding/gap/shadow). */
+    /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform & opacity (100% GPU compositor, nol reflow & nol per-frame paint). */
     .nav-pill-btn {
       min-height: 44px;
       min-width: 38px;
@@ -3397,7 +3784,8 @@
       font-weight: 600;
       letter-spacing: -0.01em;
       touch-action: manipulation;
-      transition: transform 90ms ease-out;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -3407,10 +3795,13 @@
       }
     }
 
-    .nav-pill-btn:not(.is-active):active {
+    .nav-pill-btn:not(.is-active):active,
+    .nav-pill-btn:not(.is-active)[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
       background-color: var(--bg-press);
       color: var(--text-primary);
-      transform: scale(0.94);
+      transform: translateY(1.5px) scale(0.92);
     }
 
     .nav-pill-btn svg {
@@ -3432,6 +3823,7 @@
       opacity: 0;
       transform: translate3d(-4px, 0, 0);
       white-space: nowrap;
+      will-change: opacity, transform;
       transition: opacity 130ms ease-out, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -3444,10 +3836,6 @@
       box-shadow: 0 2px 8px var(--accent-shadow);
     }
 
-    .nav-pill-btn.is-active:active {
-      transform: scale(0.97);
-    }
-
     .nav-pill-btn.is-active svg {
       transform: scale(1.04);
     }
@@ -3457,6 +3845,20 @@
         background-color: var(--accent-hover);
         color: var(--accent-ink);
       }
+    }
+
+    .nav-pill-btn.is-active:active,
+    .nav-pill-btn.is-active[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      background-color: #08392B;
+      color: var(--accent-ink);
+      transform: translateY(1.5px) scale(0.95);
+    }
+
+    html[data-theme="dark"] .nav-pill-btn.is-active:active,
+    html[data-theme="dark"] .nav-pill-btn.is-active[data-tactile-pressed="1"] {
+      background-color: #A3E7C9;
     }
 
     /* [FIX-NAV-BERANDA-CROP] Beri ruang max-width & 1px padding kanan agar huruf terakhir 'Beranda' tidak terpotong. */
@@ -3609,10 +4011,17 @@
       justify-content: space-between;
       gap: 0.5rem;
       text-align: left;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .quran-header-search-btn:active {
-      background: var(--bg-subtle);
+    .quran-header-search-btn:active,
+    .quran-header-search-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.98);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
     }
 
     .quran-header-search-text {
@@ -3767,6 +4176,21 @@
       font-size: 0.76rem;
       font-weight: 650;
       white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-reader-small-btn:active:not(:disabled),
+    .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.93);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .quran-reader-small-btn:disabled {
+      transform: none;
     }
 
     .quran-jump-input {
@@ -3786,12 +4210,28 @@
       background: var(--accent-soft);
     }
 
+    .quran-reader-small-btn.is-selected:active:not(:disabled),
+    .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+      border-color: var(--accent);
+    }
+
     .quran-source-link {
       display: inline-block;
       color: var(--accent-text);
       font-size: 0.76rem;
       font-weight: 650;
       text-decoration: none;
+      touch-action: manipulation;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-source-link:active,
+    .quran-source-link[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.97);
+      opacity: 0.72;
     }
 
     .quran-reader-scroll {
@@ -3834,6 +4274,12 @@
       border-color: var(--accent-border);
       color: var(--accent-text);
       font-weight: 650;
+    }
+
+    .quran-search-modal .cselect-trigger.is-selected:active:not(:disabled),
+    .quran-search-modal .cselect-trigger.is-selected[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .quran-surah-heading {
@@ -4025,6 +4471,17 @@
       color: var(--text-primary);
       font-size: 0.8rem;
       font-weight: 650;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quran-retry-btn:active:not(:disabled),
+    .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.96);
+      background: var(--bg-press);
+      border-color: var(--border-mid);
     }
 
     html.low-end-device .quran-header-search-btn,
@@ -4146,11 +4603,12 @@
       gap: 0.65rem;
       text-align: left;
       box-shadow: var(--shadow-xs);
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
-    .hifz-accordion-trigger:hover {
+    .hifz-accordion-trigger:hover:not(:disabled) {
           border-color: var(--border-strong);
           background-color: var(--bg-subtle);
         }
@@ -4158,6 +4616,21 @@
     .hifz-accordion-trigger.is-open {
       border-color: var(--accent-border);
       background-color: var(--accent-soft);
+    }
+
+    .hifz-accordion-trigger:active:not(:disabled),
+    .hifz-accordion-trigger[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.985);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+    }
+
+    .hifz-accordion-trigger.is-open:active:not(:disabled),
+    .hifz-accordion-trigger.is-open[data-tactile-pressed="1"]:not(:disabled) {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .hifz-accordion-trigger.is-open .cselect-chevron {
@@ -4237,7 +4710,8 @@
       align-items: center;
       gap: 0.38rem;
       cursor: pointer;
-      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -4251,6 +4725,21 @@
       border-color: var(--accent-border);
       color: var(--accent-text);
       font-weight: 600;
+    }
+
+    .prior-juz-check-item:active,
+    .prior-juz-check-item[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      background-color: var(--bg-press);
+      border-color: var(--border-mid);
+    }
+
+    .prior-juz-check-item.is-checked:active,
+    .prior-juz-check-item.is-checked[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .prior-juz-cb {
@@ -4318,12 +4807,15 @@
       color: var(--accent-text);
     }
 
-    .quran-hifz-toggle-btn:active {
-      background: var(--bg-subtle);
+    .quran-hifz-toggle-btn:active,
+    .quran-hifz-toggle-btn[data-tactile-pressed="1"] {
+      background: var(--bg-press);
     }
 
-    .quran-hifz-toggle-btn.is-active:active {
-      background: var(--accent-soft);
+    .quran-hifz-toggle-btn.is-active:active,
+    .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"] {
+      background: var(--accent-border);
+      border-color: var(--accent);
     }
 
     .quran-hifz-book-icon {
@@ -4371,7 +4863,7 @@
       font-weight: 700;
       line-height: 1;
       touch-action: manipulation;
-      transition: background-color 0.14s ease, color 0.14s ease, transform 90ms ease-out;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .quran-hifz-btn.is-reveal-word {
@@ -4395,14 +4887,40 @@
       color: var(--accent-text);
     }
 
+    .quran-hifz-btn:not(:disabled):active,
+    .quran-hifz-btn[data-tactile-pressed="1"]:not(:disabled) {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.92);
+      background: var(--bg-press);
+    }
+
+    .quran-hifz-btn.is-arrow:not(:disabled):active,
+    .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--bg-press);
+    }
+
+    .quran-hifz-btn.is-toggle-active:not(:disabled):active,
+    .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
+      background: var(--accent-border);
+    }
+
+    .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      background: #08392B;
+      box-shadow: 0 1px 2px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    html[data-theme="dark"] .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      background: #A3E7C9;
+    }
+
     .quran-hifz-btn:disabled {
       opacity: 0.36;
       cursor: not-allowed;
       box-shadow: none;
-    }
-
-    .quran-hifz-btn:not(:disabled):active {
-      transform: scale(0.95);
+      transform: none;
     }
 
     .quran-hifz-svg {
@@ -21072,7 +21590,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       commitPendingSettingsInputs();
     }
     uiStore.patch({ activeSettingsCategory: nextCategory });
-    if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
     if (dom.settingsModalTitle) {
       const lang = normalizeLang(store.getState() && store.getState().language);
       const titleDict = SETTINGS_TAB_TITLES[lang] || SETTINGS_TAB_TITLES.id;
@@ -21081,6 +21598,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     document.querySelectorAll(".protocol-cat-panel").forEach((panel) => {
       panel.classList.toggle("hidden", panel.dataset.catPanel !== uiState.activeSettingsCategory);
     });
+    if (resetScroll && dom.drawerScrollBody) dom.drawerScrollBody.scrollTop = 0;
     if (resetScroll || categoryChanged) {
       if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
       if (typeof closePriorJuzPopover === "function") closePriorJuzPopover();
@@ -25180,30 +25698,60 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         bindQuranSwipeEvents();
       }
       (function initPillNavAndSelects() {
+        let pendingNavRafId = 0;
+        let pendingNavTargetView = null;
+        const applyBottomNavSwitch = (view) => {
+          const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden");
+          const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden");
+          const currentView = quranOpen ? "quran" : overlayOpen ? uiState.activeSettingsCategory : "home";
+          if (view === currentView) {
+            syncBottomNavPill();
+            return;
+          }
+          if (view === "home") {
+            if (quranOpen) closeQuranReader({ skipNavSync: true });
+            if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
+            syncBottomNavPill();
+          } else if (view === "quran") {
+            openQuranReader();
+          } else {
+            if (quranOpen) closeQuranReader({ skipNavSync: true });
+            if (!overlayOpen) {
+              openSettingsDrawer(view);
+            } else {
+              const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
+              setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
+              syncBottomNavPill();
+              syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+              if (view === "system" && !wasSystemDirty) syncAndroidSurfacePreferences();
+            }
+          }
+        };
         document.querySelectorAll("#appBottomNav .nav-pill-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
             const view = btn.dataset.navView;
             const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden");
             const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden");
-            const currentView = quranOpen ? "quran" : overlayOpen ? uiState.activeSettingsCategory : "home";
+            const currentView = pendingNavTargetView || (quranOpen ? "quran" : overlayOpen ? uiState.activeSettingsCategory : "home");
             if (view === currentView) return;
-            if (view === "home") {
-              if (quranOpen) closeQuranReader({ skipNavSync: true });
-              if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
-              syncBottomNavPill();
-            } else if (view === "quran") {
-              openQuranReader();
+            pendingNavTargetView = view;
+            document.querySelectorAll("#appBottomNav .nav-pill-btn").forEach((navBtn) => {
+              navBtn.classList.toggle("is-active", navBtn.dataset.navView === view);
+            });
+            if (pendingNavRafId && typeof cancelAnimationFrame === "function") {
+              cancelAnimationFrame(pendingNavRafId);
+              pendingNavRafId = 0;
+            }
+            const runSwitch = () => {
+              pendingNavRafId = 0;
+              const target = pendingNavTargetView;
+              pendingNavTargetView = null;
+              if (target) applyBottomNavSwitch(target);
+            };
+            if (typeof requestAnimationFrame === "function") {
+              pendingNavRafId = requestAnimationFrame(runSwitch);
             } else {
-              if (quranOpen) closeQuranReader({ skipNavSync: true });
-              if (!overlayOpen) {
-                openSettingsDrawer(view);
-              } else {
-                const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
-                setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
-                syncBottomNavPill();
-                syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
-                if (view === "system" && !wasSystemDirty) syncAndroidSurfacePreferences();
-              }
+              runSwitch();
             }
           });
         });
@@ -25285,6 +25833,115 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       } else if (typeof setTimeout === "function") {
         setTimeout(prewarmScheduleTab, 450);
       }
+      (function initAppTactileButtons() {
+        if (typeof document === "undefined") return;
+        const TACTILE_SELECTOR = [
+          ".btn-primary",
+          ".btn-gate-pass",
+          ".btn-gate-freeze",
+          ".btn-span-nav",
+          ".btn-reset-timer",
+          ".btn-undo",
+          ".sf-pill.is-jumpable",
+          ".substep-card.is-preview-tap",
+          ".freeze-banner.is-schedule-warn",
+          ".sabqi-freeze-inline-btn",
+          ".close-btn",
+          ".opt-btn",
+          ".opt-btn-sm",
+          ".mini-chip-btn",
+          ".stepper-btn",
+          ".btn-reset",
+          ".day-block-seg",
+          ".privacy-policy-details summary",
+          ".cselect-trigger",
+          ".cselect-option",
+          ".help-circle-btn",
+          ".help-book-tab",
+          ".help-chapter-trigger",
+          ".hifz-accordion-trigger",
+          ".prior-juz-check-item",
+          ".quran-header-search-btn",
+          ".quran-reader-small-btn",
+          ".quran-retry-btn",
+          ".quran-hifz-btn",
+          ".quran-source-link",
+          ".nav-pill-btn"
+        ].join(", ");
+        const MIN_PRESS_MS = 105;
+        const pressedSince = /* @__PURE__ */ new WeakMap();
+        const releaseTimers = /* @__PURE__ */ new WeakMap();
+        const isDisabledTarget = (el) => Boolean(el.disabled || el.getAttribute("aria-disabled") === "true");
+        const clearTimer = (btn) => {
+          const tid = releaseTimers.get(btn);
+          if (tid) {
+            clearTimeout(tid);
+            releaseTimers.delete(btn);
+          }
+        };
+        const releaseBtn = (btn, immediate = false) => {
+          if (!btn) return;
+          clearTimer(btn);
+          if (immediate || isDisabledTarget(btn)) {
+            pressedSince.delete(btn);
+            btn.removeAttribute("data-tactile-pressed");
+            return;
+          }
+          const downAt = pressedSince.get(btn) || 0;
+          const remain = MIN_PRESS_MS - (Date.now() - downAt);
+          if (remain > 8) {
+            releaseTimers.set(btn, setTimeout(() => {
+              releaseTimers.delete(btn);
+              pressedSince.delete(btn);
+              btn.removeAttribute("data-tactile-pressed");
+            }, remain));
+          } else {
+            pressedSince.delete(btn);
+            btn.removeAttribute("data-tactile-pressed");
+          }
+        };
+        let activeBtn = null;
+        let activePointerId = null;
+        let startX = 0;
+        let startY = 0;
+        document.addEventListener("pointerdown", (e) => {
+          if (e.button && e.button !== 0) return;
+          const btn = e.target && typeof e.target.closest === "function" ? e.target.closest(TACTILE_SELECTOR) : null;
+          if (!btn || isDisabledTarget(btn)) return;
+          if (activeBtn && activeBtn !== btn) releaseBtn(activeBtn, true);
+          clearTimer(btn);
+          activeBtn = btn;
+          activePointerId = e.pointerId;
+          startX = e.clientX || 0;
+          startY = e.clientY || 0;
+          pressedSince.set(btn, Date.now());
+          btn.setAttribute("data-tactile-pressed", "1");
+        }, { passive: true });
+        document.addEventListener("pointermove", (e) => {
+          if (!activeBtn || activePointerId !== null && e.pointerId !== activePointerId) return;
+          const dx = Math.abs((e.clientX || 0) - startX);
+          const dy = Math.abs((e.clientY || 0) - startY);
+          if (dx > 10 || dy > 10) {
+            const target = activeBtn;
+            activeBtn = null;
+            activePointerId = null;
+            releaseBtn(target, true);
+          }
+        }, { passive: true });
+        const onPointerEnd = (e, immediate) => {
+          if (!activeBtn) return;
+          if (e && activePointerId !== null && e.pointerId !== void 0 && e.pointerId !== activePointerId) return;
+          const target = activeBtn;
+          activeBtn = null;
+          activePointerId = null;
+          releaseBtn(target, immediate);
+        };
+        document.addEventListener("pointerup", (e) => onPointerEnd(e, false), { passive: true });
+        document.addEventListener("pointercancel", (e) => onPointerEnd(e, true), { passive: true });
+        if (typeof window !== "undefined") {
+          window.addEventListener("blur", () => onPointerEnd(null, true), { passive: true });
+        }
+      })();
     }
   });
   require_main();

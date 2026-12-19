@@ -122,7 +122,6 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
     commitPendingSettingsInputs();
   }
   uiStore.patch({ activeSettingsCategory: nextCategory });
-  if (resetScroll && dom.drawerScrollBody && dom.drawerScrollBody.scrollTop !== 0) dom.drawerScrollBody.scrollTop = 0;
   if (dom.settingsModalTitle) {
     const lang = normalizeLang(store.getState() && store.getState().language);
     const titleDict = SETTINGS_TAB_TITLES[lang] || SETTINGS_TAB_TITLES.id;
@@ -131,6 +130,7 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   document.querySelectorAll('.protocol-cat-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.dataset.catPanel !== uiState.activeSettingsCategory);
   });
+  if (resetScroll && dom.drawerScrollBody) dom.drawerScrollBody.scrollTop = 0;
   if (resetScroll || categoryChanged) {
     if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
     if (typeof closePriorJuzPopover === 'function') closePriorJuzPopover();

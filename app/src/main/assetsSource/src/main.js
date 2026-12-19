@@ -1508,31 +1508,65 @@ if (quranReaderDom.surahPicker) {
 }
 
 (function initPillNavAndSelects() {
+  let pendingNavRafId = 0;
+  let pendingNavTargetView = null;
+
+  const applyBottomNavSwitch = (view) => {
+    const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
+    const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
+    const currentView = quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
+    if (view === currentView) {
+      syncBottomNavPill();
+      return;
+    }
+
+    if (view === 'home') {
+      if (quranOpen) closeQuranReader({ skipNavSync: true });
+      if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
+      syncBottomNavPill();
+    } else if (view === 'quran') {
+      openQuranReader();
+    } else {
+      if (quranOpen) closeQuranReader({ skipNavSync: true });
+      if (!overlayOpen) {
+        openSettingsDrawer(view);
+      } else {
+        const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
+        setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
+        syncBottomNavPill();
+        syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
+        if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
+      }
+    }
+  };
+
   document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const view = btn.dataset.navView;
       const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
       const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
-      const currentView = quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
+      const currentView = pendingNavTargetView || (quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home'));
       if (view === currentView) return;
 
-      if (view === 'home') {
-        if (quranOpen) closeQuranReader({ skipNavSync: true });
-        if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
-        syncBottomNavPill();
-      } else if (view === 'quran') {
-        openQuranReader();
+      pendingNavTargetView = view;
+      document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((navBtn) => {
+        navBtn.classList.toggle('is-active', navBtn.dataset.navView === view);
+      });
+
+      if (pendingNavRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pendingNavRafId);
+        pendingNavRafId = 0;
+      }
+      const runSwitch = () => {
+        pendingNavRafId = 0;
+        const target = pendingNavTargetView;
+        pendingNavTargetView = null;
+        if (target) applyBottomNavSwitch(target);
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        pendingNavRafId = requestAnimationFrame(runSwitch);
       } else {
-        if (quranOpen) closeQuranReader({ skipNavSync: true });
-        if (!overlayOpen) {
-          openSettingsDrawer(view);
-        } else {
-          const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
-          setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
-          syncBottomNavPill();
-          syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
-          if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
-        }
+        runSwitch();
       }
     });
   });
@@ -1630,3 +1664,121 @@ if (typeof requestIdleCallback === 'function') {
 } else if (typeof setTimeout === 'function') {
   setTimeout(prewarmScheduleTab, 450);
 }
+
+(function initAppTactileButtons() {
+  if (typeof document === 'undefined') return;
+  const TACTILE_SELECTOR = [
+    '.btn-primary',
+    '.btn-gate-pass',
+    '.btn-gate-freeze',
+    '.btn-span-nav',
+    '.btn-reset-timer',
+    '.btn-undo',
+    '.sf-pill.is-jumpable',
+    '.substep-card.is-preview-tap',
+    '.freeze-banner.is-schedule-warn',
+    '.sabqi-freeze-inline-btn',
+    '.close-btn',
+    '.opt-btn',
+    '.opt-btn-sm',
+    '.mini-chip-btn',
+    '.stepper-btn',
+    '.btn-reset',
+    '.day-block-seg',
+    '.privacy-policy-details summary',
+    '.cselect-trigger',
+    '.cselect-option',
+    '.help-circle-btn',
+    '.help-book-tab',
+    '.help-chapter-trigger',
+    '.hifz-accordion-trigger',
+    '.prior-juz-check-item',
+    '.quran-header-search-btn',
+    '.quran-reader-small-btn',
+    '.quran-retry-btn',
+    '.quran-hifz-btn',
+    '.quran-source-link',
+    '.nav-pill-btn'
+  ].join(', ');
+  const MIN_PRESS_MS = 105;
+  const pressedSince = new WeakMap();
+  const releaseTimers = new WeakMap();
+
+  const isDisabledTarget = (el) => Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true');
+
+  const clearTimer = (btn) => {
+    const tid = releaseTimers.get(btn);
+    if (tid) {
+      clearTimeout(tid);
+      releaseTimers.delete(btn);
+    }
+  };
+
+  const releaseBtn = (btn, immediate = false) => {
+    if (!btn) return;
+    clearTimer(btn);
+    if (immediate || isDisabledTarget(btn)) {
+      pressedSince.delete(btn);
+      btn.removeAttribute('data-tactile-pressed');
+      return;
+    }
+    const downAt = pressedSince.get(btn) || 0;
+    const remain = MIN_PRESS_MS - (Date.now() - downAt);
+    if (remain > 8) {
+      releaseTimers.set(btn, setTimeout(() => {
+        releaseTimers.delete(btn);
+        pressedSince.delete(btn);
+        btn.removeAttribute('data-tactile-pressed');
+      }, remain));
+    } else {
+      pressedSince.delete(btn);
+      btn.removeAttribute('data-tactile-pressed');
+    }
+  };
+
+  let activeBtn = null;
+  let activePointerId = null;
+  let startX = 0;
+  let startY = 0;
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(TACTILE_SELECTOR) : null;
+    if (!btn || isDisabledTarget(btn)) return;
+    if (activeBtn && activeBtn !== btn) releaseBtn(activeBtn, true);
+    clearTimer(btn);
+    activeBtn = btn;
+    activePointerId = e.pointerId;
+    startX = e.clientX || 0;
+    startY = e.clientY || 0;
+    pressedSince.set(btn, Date.now());
+    btn.setAttribute('data-tactile-pressed', '1');
+  }, { passive: true });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!activeBtn || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    const dx = Math.abs((e.clientX || 0) - startX);
+    const dy = Math.abs((e.clientY || 0) - startY);
+    if (dx > 10 || dy > 10) {
+      const target = activeBtn;
+      activeBtn = null;
+      activePointerId = null;
+      releaseBtn(target, true);
+    }
+  }, { passive: true });
+
+  const onPointerEnd = (e, immediate) => {
+    if (!activeBtn) return;
+    if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    const target = activeBtn;
+    activeBtn = null;
+    activePointerId = null;
+    releaseBtn(target, immediate);
+  };
+
+  document.addEventListener('pointerup', (e) => onPointerEnd(e, false), { passive: true });
+  document.addEventListener('pointercancel', (e) => onPointerEnd(e, true), { passive: true });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', () => onPointerEnd(null, true), { passive: true });
+  }
+})();
