@@ -12,11 +12,14 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
@@ -35,6 +38,8 @@ import defpackage.n0;
 import defpackage.o0;
 import com.rutinitas.hafiz.web.RutinitasWebViewClient;
 import com.rutinitas.hafiz.web.RutinitasWebChromeClient;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -64,6 +69,10 @@ public final class MainActivity extends Activity {
     public boolean isDarkTheme;
     private TimerAlarmReceiver timeChangeReceiver;
     private BroadcastReceiver surfaceChangeReceiver;
+    private SoundPool tapSoundPool;
+    private int tapSoundId;
+    private volatile boolean tapSoundLoaded;
+    private long lastTapFeedbackMs;
 
     public static String truncateText(String str, String str2, int i) {
         String strReplaceAll = str == null ? "" : str.trim().replaceAll("\\s+", " ");
@@ -314,6 +323,134 @@ public final class MainActivity extends Activity {
         decorView.setSystemUiVisibility(flags);
     }
 
+    private static void writeLeInt(byte[] buf, int offset, int value) {
+        buf[offset] = (byte) (value & 0xFF);
+        buf[offset + 1] = (byte) ((value >> 8) & 0xFF);
+        buf[offset + 2] = (byte) ((value >> 16) & 0xFF);
+        buf[offset + 3] = (byte) ((value >> 24) & 0xFF);
+    }
+
+    private static void writeLeShort(byte[] buf, int offset, int value) {
+        buf[offset] = (byte) (value & 0xFF);
+        buf[offset + 1] = (byte) ((value >> 8) & 0xFF);
+    }
+
+    private File ensureTapClickWavFile() throws Exception {
+        File outFile = new File(getCacheDir(), "rutinitas_tap_click_v1.wav");
+        final int sampleRate = 44100;
+        final int numSamples = 706;
+        final int dataSize = numSamples * 2;
+        final int totalSize = 44 + dataSize;
+        if (outFile.exists() && outFile.length() == totalSize) {
+            return outFile;
+        }
+        byte[] buf = new byte[totalSize];
+        buf[0] = 'R'; buf[1] = 'I'; buf[2] = 'F'; buf[3] = 'F';
+        writeLeInt(buf, 4, 36 + dataSize);
+        buf[8] = 'W'; buf[9] = 'A'; buf[10] = 'V'; buf[11] = 'E';
+        buf[12] = 'f'; buf[13] = 'm'; buf[14] = 't'; buf[15] = ' ';
+        writeLeInt(buf, 16, 16);
+        writeLeShort(buf, 20, 1);
+        writeLeShort(buf, 22, 1);
+        writeLeInt(buf, 24, sampleRate);
+        writeLeInt(buf, 28, sampleRate * 2);
+        writeLeShort(buf, 32, 2);
+        writeLeShort(buf, 34, 16);
+        buf[36] = 'd'; buf[37] = 'a'; buf[38] = 't'; buf[39] = 'a';
+        writeLeInt(buf, 40, dataSize);
+
+        double phase = 0.0;
+        for (int i = 0; i < numSamples; i++) {
+            double t = (double) i / (double) sampleRate;
+            double attack = Math.min(1.0, t / 0.0012);
+            double release = t > 0.0135 ? Math.max(0.0, (0.016 - t) / 0.0025) : 1.0;
+            double env = attack * release * Math.exp(-t * 360.0);
+            double freq = 260.0 + 690.0 * Math.exp(-t * 420.0);
+            phase += (2.0 * Math.PI * freq) / (double) sampleRate;
+            double wave = (Math.sin(phase) * 0.72 + Math.sin(phase * 0.5) * 0.28) * env * 0.58;
+            int sample = (int) Math.round(Math.max(-1.0, Math.min(1.0, wave)) * 32767.0);
+            writeLeShort(buf, 44 + (i * 2), sample);
+        }
+        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            fos.write(buf);
+        }
+        return outFile;
+    }
+
+    private void initTapSoundPool() {
+        if (this.tapSoundPool != null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            this.tapSoundPool = new SoundPool.Builder()
+                    .setMaxStreams(3)
+                    .setAudioAttributes(attrs)
+                    .build();
+        } else {
+            this.tapSoundPool = new SoundPool(3, AudioManager.STREAM_SYSTEM, 0);
+        }
+        this.tapSoundPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
+            if (status == 0 && sampleId == this.tapSoundId) {
+                this.tapSoundLoaded = true;
+            }
+        });
+        new Thread(() -> {
+            try {
+                File wavFile = ensureTapClickWavFile();
+                if (wavFile != null && this.tapSoundPool != null && !isFinishing() && !isDestroyed()) {
+                    this.tapSoundId = this.tapSoundPool.load(wavFile.getAbsolutePath(), 1);
+                }
+            } catch (Exception ignored) {
+            }
+        }, "rutinitas-sound-init").start();
+    }
+
+    public final void triggerNativeTapFeedback(String mode, boolean isPrimary) {
+        if (mode == null || "off".equals(mode) || !isAppInForeground) {
+            return;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        if (nowMs - this.lastTapFeedbackMs < 24L) {
+            return;
+        }
+        this.lastTapFeedbackMs = nowMs;
+
+        final boolean wantHaptic = "haptic".equals(mode) || "both".equals(mode);
+        final boolean wantSound = "sound".equals(mode) || "both".equals(mode);
+
+        if (wantSound && this.tapSoundLoaded && this.tapSoundPool != null && this.tapSoundId != 0) {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            boolean ringerNormal = am == null || am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+            boolean dndSilent = false;
+            NotificationManager nm = (NotificationManager) getSystemService(NotificationManager.class);
+            if (nm != null && Build.VERSION.SDK_INT >= 23) {
+                int filter = nm.getCurrentInterruptionFilter();
+                dndSilent = filter == NotificationManager.INTERRUPTION_FILTER_NONE
+                        || filter == NotificationManager.INTERRUPTION_FILTER_ALARMS;
+            }
+            if (ringerNormal && !dndSilent) {
+                float vol = isPrimary ? 0.52f : 0.40f;
+                float rate = isPrimary ? 0.96f : 1.04f;
+                this.tapSoundPool.play(this.tapSoundId, vol, vol, 1, 0, rate);
+            }
+        }
+
+        if (wantHaptic && this.webView != null) {
+            final int hapticCode = isPrimary
+                    ? HapticFeedbackConstants.KEYBOARD_TAP
+                    : (Build.VERSION.SDK_INT >= 21 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.KEYBOARD_TAP);
+            runOnUiThread(() -> {
+                if (this.webView != null) {
+                    this.webView.performHapticFeedback(hapticCode, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                }
+            });
+        }
+    }
+
     @Override // android.app.Activity, android.content.ComponentCallbacks
     public final void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -349,6 +486,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(frameLayout);
         setupWebView();
+        initTapSoundPool();
         if (i >= 26) {
             NotificationChannel notificationChannel = new NotificationChannel("active_routine_v2", getString(R.string.lockscreen_channel_name), 3);
             notificationChannel.setDescription(getString(R.string.lockscreen_channel_description));
@@ -414,6 +552,14 @@ public final class MainActivity extends Activity {
         ValueCallback valueCallback = this.filePathCallback;
         if (valueCallback != null) {
             valueCallback.onReceiveValue(null);
+        }
+        if (this.tapSoundPool != null) {
+            try {
+                this.tapSoundPool.release();
+            } catch (Exception ignored) {
+            }
+            this.tapSoundPool = null;
+            this.tapSoundLoaded = false;
         }
         WebView webView = this.webView;
         if (webView != null) {

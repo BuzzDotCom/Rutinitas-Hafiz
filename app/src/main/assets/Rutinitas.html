@@ -3951,6 +3951,7 @@
       min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
+      overflow-anchor: none;
       padding: 0.85rem 0.9rem calc(1.1rem + env(safe-area-inset-bottom));
       scrollbar-width: thin;
       scrollbar-color: var(--border-mid) transparent;
@@ -6993,6 +6994,16 @@
                   </select>
                 </div>
 
+                <div class="sabaq-target-field">
+                  <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
+                  <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
+                    <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
+                    <option value="haptic" selected data-i18n="sys.tapFeedbackHaptic">Getar Ringan</option>
+                    <option value="sound" data-i18n="sys.tapFeedbackSound">Suara Klik</option>
+                    <option value="both" data-i18n="sys.tapFeedbackBoth">Getar + Suara</option>
+                  </select>
+                </div>
+
                 <div class="sys-card-divider"></div>
 
                 <div class="sabaq-target-field">
@@ -9331,6 +9342,11 @@
         "sys.themeSystem": "Follow device",
         "sys.themeLight": "Light",
         "sys.themeDark": "Dark",
+        "sys.tapFeedback": "Button Tap Feedback",
+        "sys.tapFeedbackOff": "Off",
+        "sys.tapFeedbackHaptic": "Soft Haptic",
+        "sys.tapFeedbackSound": "Click Sound",
+        "sys.tapFeedbackBoth": "Haptic + Sound",
         "sys.lockScreen": "Lock Screen",
         "sys.lockHintPrefix": "When active: shows directly when the lock screen wakes. Requires ",
         "sys.lockHintStrong": "Display over other apps",
@@ -9783,6 +9799,11 @@
         "sys.themeSystem": "Ikuti perangkat",
         "sys.themeLight": "Terang",
         "sys.themeDark": "Gelap",
+        "sys.tapFeedback": "Respons Ketukan Tombol",
+        "sys.tapFeedbackOff": "Mati",
+        "sys.tapFeedbackHaptic": "Getar Ringan",
+        "sys.tapFeedbackSound": "Suara Klik",
+        "sys.tapFeedbackBoth": "Getar + Suara",
         "sys.lockScreen": "Layar kunci",
         "sys.lockHintPrefix": "Aktif: tampil langsung saat layar kunci menyala. Butuh izin ",
         "sys.lockHintStrong": "Tampilkan di atas aplikasi lain",
@@ -11874,6 +11895,11 @@
           values: ["24h", "12h"],
           default: "12h"
         },
+        tapFeedbackMode: {
+          type: "enum",
+          values: ["off", "haptic", "sound", "both"],
+          default: "haptic"
+        },
         evalStartTime: {
           type: "string",
           pattern: SCHEMA_HHMM_RE,
@@ -11962,6 +11988,7 @@
         "language",
         "languageSelected",
         "timeFormat",
+        "tapFeedbackMode",
         "evalStartTime",
         "sleepStartTime",
         "autoSubstepDurations",
@@ -12064,7 +12091,8 @@
             fields: {
               themePreference: STATE_FIELDS.themePreference,
               language: STATE_FIELDS.language,
-              timeFormat: STATE_FIELDS.timeFormat
+              timeFormat: STATE_FIELDS.timeFormat,
+              tapFeedbackMode: STATE_FIELDS.tapFeedbackMode
             }
           },
           activeRoutineProfileId: STATE_FIELDS.activeRoutineProfileId,
@@ -18745,6 +18773,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         if (baseState.timeFormat === timeFormat) return baseState;
         return { ...baseState, timeFormat };
       }
+      case "SET_TAP_FEEDBACK": {
+        const tapFeedbackMode = ["off", "haptic", "sound", "both"].includes(action.tapFeedbackMode) ? action.tapFeedbackMode : "haptic";
+        if (baseState.tapFeedbackMode === tapFeedbackMode) return baseState;
+        return { ...baseState, tapFeedbackMode };
+      }
       case "TOGGLE_TIMER_ALARM": {
         return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
       }
@@ -19385,6 +19418,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         pickLangIdBtn: document.getElementById("pickLangIdBtn"),
         pickLangEnBtn: document.getElementById("pickLangEnBtn"),
         themePreferenceSelect: document.getElementById("themePreferenceSelect"),
+        tapFeedbackSelect: document.getElementById("tapFeedbackSelect"),
         openDeviceDateTimeSettingsBtn: document.getElementById("openDeviceDateTimeSettingsBtn"),
         advancedSettingsAccordionSection: document.getElementById("advancedSettingsAccordionSection"),
         advancedSettingsToggleBtn: document.getElementById("advancedSettingsToggleBtn"),
@@ -19958,6 +19992,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (dom.alarmVolumeZeroHint.classList.contains("hidden") !== shouldHide) {
       dom.alarmVolumeZeroHint.classList.toggle("hidden", shouldHide);
+    }
+  }
+  function triggerTapFeedback(mode, isPrimary = false) {
+    if (!mode || mode === "off") return;
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    if (!bridge || typeof bridge.triggerTapFeedback !== "function") return;
+    try {
+      bridge.triggerTapFeedback(String(mode), Boolean(isPrimary));
+    } catch (_) {
     }
   }
   function applyThemePreference() {
@@ -22005,10 +22048,22 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     });
     return btn;
   }
+  function commitPanelContent(panel, frag) {
+    if (!panel || !frag) return;
+    const scroller = dom.ibadahStatsScroll;
+    const prevScrollTop = scroller ? scroller.scrollTop : 0;
+    if (typeof panel.replaceChildren === "function") {
+      panel.replaceChildren(frag);
+    } else {
+      while (panel.firstChild) panel.removeChild(panel.firstChild);
+      panel.appendChild(frag);
+    }
+    if (scroller) scroller.scrollTop = prevScrollTop;
+  }
   function renderTodayTab(state, now) {
     const panel = dom.ibadahTodayPanel;
     if (!panel) return;
-    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    const frag = document.createDocumentFragment();
     const lang = normalizeLang(state && state.language);
     const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     const presets = normalizeIbadahPresets(state && state.ibadahPresets);
@@ -22030,7 +22085,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
       emptyCard.appendChild(noteEl);
       emptyCard.appendChild(jumpBtn);
-      panel.appendChild(emptyCard);
+      frag.appendChild(emptyCard);
+      commitPanelContent(panel, frag);
       return;
     }
     const todayStr = getLocalDateString(now);
@@ -22099,7 +22155,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         activeCard.appendChild(kicker);
         activeCard.appendChild(note);
       }
-      panel.appendChild(activeCard);
+      frag.appendChild(activeCard);
       const prayerSec = document.createElement("div");
       prayerSec.className = "ibadah-sec-block";
       const secLbl = document.createElement("div");
@@ -22162,7 +22218,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         listWrap.appendChild(row);
       });
       prayerSec.appendChild(listWrap);
-      panel.appendChild(prayerSec);
+      frag.appendChild(prayerSec);
     }
     const anySunnahOn = IBADAH_SUNNAH_IDS.some((sid) => Boolean(presets[sid]));
     if (anySunnahOn) {
@@ -22235,8 +22291,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         list.appendChild(lockedBtn);
       }
       sunnahSec.appendChild(list);
-      panel.appendChild(sunnahSec);
+      frag.appendChild(sunnahSec);
     }
+    commitPanelContent(panel, frag);
   }
   function renderSummaryLegend(parent, stats, lang) {
     const sec = document.createElement("div");
@@ -22748,7 +22805,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function renderStatsTab(state, now) {
     const panel = dom.ibadahStatsPanel;
     if (!panel) return;
-    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    const frag = document.createDocumentFragment();
     const lang = normalizeLang(state && state.language);
     const rangeMode = activeStatsRange === "12m" ? "12m" : "30d";
     const stats = computeIbadahStats(state, now, rangeMode);
@@ -22774,15 +22831,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
       rangeRow.appendChild(btn);
     });
-    panel.appendChild(rangeRow);
-    renderSummaryLegend(panel, stats, lang);
+    frag.appendChild(rangeRow);
+    renderSummaryLegend(frag, stats, lang);
     if (rangeMode === "12m") {
-      renderStackedBarChart12Months(panel, stats, lang);
+      renderStackedBarChart12Months(frag, stats, lang);
     } else {
-      renderHeatmap30Days(panel, stats, state, now, lang);
+      renderHeatmap30Days(frag, stats, state, now, lang);
     }
-    renderPerPrayerBars(panel, stats, lang);
-    renderSunnahConsistencyCards(panel, stats, rangeMode, lang);
+    renderPerPrayerBars(frag, stats, lang);
+    renderSunnahConsistencyCards(frag, stats, rangeMode, lang);
+    commitPanelContent(panel, frag);
   }
   function setIbadahStatsUiCallbacks(cbs) {
     ibadahUiCallbacks = { ...ibadahUiCallbacks, ...cbs || {} };
@@ -25726,6 +25784,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.languageSelect) dom.languageSelect.value = state.language === "en" ? "en" : "id";
       if (dom.timeFormatSelect) dom.timeFormatSelect.value = tf;
       if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || "system";
+      if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = state.tapFeedbackMode || "haptic";
       syncAndroidSurfacePreferences();
       const alarmOn = state.timerAlarmEnabled !== false;
       dom.toggleTimerAlarmBtn.classList.toggle("selected", alarmOn);
@@ -26106,6 +26165,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.languageSelect) dom.languageSelect.value = state.language === "en" ? "en" : "id";
       if (dom.timeFormatSelect) dom.timeFormatSelect.value = state.timeFormat === "24h" ? "24h" : "12h";
       if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || "system";
+      if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = state.tapFeedbackMode || "haptic";
     }
     if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(scopeEl || document);
   }
@@ -28801,6 +28861,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.themePreferenceSelect.addEventListener("change", () => {
         store.dispatch({ type: "SET_THEME", themePreference: dom.themePreferenceSelect.value });
       });
+      if (dom.tapFeedbackSelect) {
+        dom.tapFeedbackSelect.addEventListener("change", () => {
+          const nextState = store.dispatch({ type: "SET_TAP_FEEDBACK", tapFeedbackMode: dom.tapFeedbackSelect.value });
+          const mode = nextState && nextState.tapFeedbackMode || "haptic";
+          const isEn = normalizeLang(nextState && nextState.language) === "en";
+          triggerTapFeedback(mode, false);
+          const labels = isEn ? { off: "OFF", haptic: "SOFT HAPTIC", sound: "CLICK SOUND", both: "HAPTIC + SOUND" } : { off: "MATI", haptic: "GETAR RINGAN", sound: "SUARA KLIK", both: "GETAR + SUARA" };
+          showDrawerToast(`${isEn ? "TAP FEEDBACK" : "RESPONS KETUKAN"}: ${labels[mode] || labels.haptic}`);
+        });
+      }
       if (dom.openTimerNotifPermissionBtn) {
         dom.openTimerNotifPermissionBtn.addEventListener("click", () => {
           const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
@@ -29602,6 +29672,15 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             btn.removeAttribute("data-tactile-pressed");
           }
         };
+        const SCROLLABLE_ANCESTOR_SEL = ".drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll";
+        const isInScrollableContainer = (el) => Boolean(el && typeof el.closest === "function" && el.closest(SCROLLABLE_ANCESTOR_SEL));
+        const fireTapFeedbackFor = (el) => {
+          const st = store.getState();
+          const mode = st && st.tapFeedbackMode || "haptic";
+          if (mode === "off") return;
+          const isPrimary = Boolean(el && el.classList && (el.classList.contains("btn-primary") || el.classList.contains("btn-gate-pass")));
+          triggerTapFeedback(mode, isPrimary);
+        };
         let activeBtn = null;
         let activePointerId = null;
         let startX = 0;
@@ -29618,6 +29697,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           startY = e.clientY || 0;
           pressedSince.set(btn, Date.now());
           btn.setAttribute("data-tactile-pressed", "1");
+          if (!isInScrollableContainer(btn)) {
+            fireTapFeedbackFor(btn);
+          }
         }, { passive: true });
         document.addEventListener("pointermove", (e) => {
           if (!activeBtn || activePointerId !== null && e.pointerId !== activePointerId) return;
@@ -29636,6 +29718,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           const target = activeBtn;
           activeBtn = null;
           activePointerId = null;
+          if (!immediate && !isDisabledTarget(target) && isInScrollableContainer(target)) {
+            fireTapFeedbackFor(target);
+          }
           releaseBtn(target, immediate);
         };
         document.addEventListener("pointerup", (e) => onPointerEnd(e, false), { passive: true });

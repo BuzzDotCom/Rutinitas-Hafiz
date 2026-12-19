@@ -52,7 +52,7 @@ import { createDefaultState, normalizeState, validateAndParseBundle, buildExport
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly } from './platform/android-bridge.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
@@ -920,6 +920,19 @@ if (dom.timeFormatSelect) {
 dom.themePreferenceSelect.addEventListener('change', () => {
   store.dispatch({ type: 'SET_THEME', themePreference: dom.themePreferenceSelect.value });
 });
+
+if (dom.tapFeedbackSelect) {
+  dom.tapFeedbackSelect.addEventListener('change', () => {
+    const nextState = store.dispatch({ type: 'SET_TAP_FEEDBACK', tapFeedbackMode: dom.tapFeedbackSelect.value });
+    const mode = (nextState && nextState.tapFeedbackMode) || 'haptic';
+    const isEn = normalizeLang(nextState && nextState.language) === 'en';
+    triggerTapFeedback(mode, false);
+    const labels = isEn
+      ? { off: 'OFF', haptic: 'SOFT HAPTIC', sound: 'CLICK SOUND', both: 'HAPTIC + SOUND' }
+      : { off: 'MATI', haptic: 'GETAR RINGAN', sound: 'SUARA KLIK', both: 'GETAR + SUARA' };
+    showDrawerToast(`${isEn ? 'TAP FEEDBACK' : 'RESPONS KETUKAN'}: ${labels[mode] || labels.haptic}`);
+  });
+}
 
 if (dom.openTimerNotifPermissionBtn) {
   dom.openTimerNotifPermissionBtn.addEventListener('click', () => {
@@ -1812,6 +1825,16 @@ if (typeof requestIdleCallback === 'function') {
     }
   };
 
+  const SCROLLABLE_ANCESTOR_SEL = '.drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll';
+  const isInScrollableContainer = (el) => Boolean(el && typeof el.closest === 'function' && el.closest(SCROLLABLE_ANCESTOR_SEL));
+  const fireTapFeedbackFor = (el) => {
+    const st = store.getState();
+    const mode = (st && st.tapFeedbackMode) || 'haptic';
+    if (mode === 'off') return;
+    const isPrimary = Boolean(el && el.classList && (el.classList.contains('btn-primary') || el.classList.contains('btn-gate-pass')));
+    triggerTapFeedback(mode, isPrimary);
+  };
+
   let activeBtn = null;
   let activePointerId = null;
   let startX = 0;
@@ -1829,6 +1852,9 @@ if (typeof requestIdleCallback === 'function') {
     startY = e.clientY || 0;
     pressedSince.set(btn, Date.now());
     btn.setAttribute('data-tactile-pressed', '1');
+    if (!isInScrollableContainer(btn)) {
+      fireTapFeedbackFor(btn);
+    }
   }, { passive: true });
 
   document.addEventListener('pointermove', (e) => {
@@ -1849,6 +1875,9 @@ if (typeof requestIdleCallback === 'function') {
     const target = activeBtn;
     activeBtn = null;
     activePointerId = null;
+    if (!immediate && !isDisabledTarget(target) && isInScrollableContainer(target)) {
+      fireTapFeedbackFor(target);
+    }
     releaseBtn(target, immediate);
   };
 

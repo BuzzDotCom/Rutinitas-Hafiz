@@ -97,6 +97,7 @@ export const dom = {
   pickLangIdBtn: document.getElementById('pickLangIdBtn'),
   pickLangEnBtn: document.getElementById('pickLangEnBtn'),
   themePreferenceSelect: document.getElementById('themePreferenceSelect'),
+  tapFeedbackSelect: document.getElementById('tapFeedbackSelect'),
   openDeviceDateTimeSettingsBtn: document.getElementById('openDeviceDateTimeSettingsBtn'),
 
   advancedSettingsAccordionSection: document.getElementById('advancedSettingsAccordionSection'),

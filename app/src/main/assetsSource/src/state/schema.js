@@ -1209,6 +1209,11 @@ export const STATE_FIELDS = {
     values: ['24h', '12h'],
     default: '12h'
   },
+  tapFeedbackMode: {
+    type: 'enum',
+    values: ['off', 'haptic', 'sound', 'both'],
+    default: 'haptic'
+  },
   evalStartTime: {
     type: 'string',
     pattern: SCHEMA_HHMM_RE,
@@ -1299,6 +1304,7 @@ const ORDERED_STATE_KEYS = [
   'language',
   'languageSelected',
   'timeFormat',
+  'tapFeedbackMode',
   'evalStartTime',
   'sleepStartTime',
   'autoSubstepDurations',
@@ -1421,7 +1427,8 @@ export const BUNDLE_SCHEMA = {
       fields: {
         themePreference: STATE_FIELDS.themePreference,
         language: STATE_FIELDS.language,
-        timeFormat: STATE_FIELDS.timeFormat
+        timeFormat: STATE_FIELDS.timeFormat,
+        tapFeedbackMode: STATE_FIELDS.tapFeedbackMode
       }
     },
     activeRoutineProfileId: STATE_FIELDS.activeRoutineProfileId,

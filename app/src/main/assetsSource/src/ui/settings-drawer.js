@@ -799,6 +799,7 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
     if (dom.timeFormatSelect) dom.timeFormatSelect.value = tf;
     if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
+    if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = state.tapFeedbackMode || 'haptic';
     syncAndroidSurfacePreferences();
 
     const alarmOn = state.timerAlarmEnabled !== false;
@@ -1254,6 +1255,7 @@ export function syncCompactSelects(scopeEl = null) {
     if (dom.languageSelect) dom.languageSelect.value = state.language === 'en' ? 'en' : 'id';
     if (dom.timeFormatSelect) dom.timeFormatSelect.value = state.timeFormat === '24h' ? '24h' : '12h';
     if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state.themePreference || 'system';
+    if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = state.tapFeedbackMode || 'haptic';
   }
 
   if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(scopeEl || document);

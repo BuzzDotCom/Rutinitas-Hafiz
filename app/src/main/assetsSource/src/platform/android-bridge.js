@@ -233,6 +233,15 @@ export function syncAlarmAudioWarningOnly() {
   }
 }
 
+export function triggerTapFeedback(mode, isPrimary = false) {
+  if (!mode || mode === 'off') return;
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  if (!bridge || typeof bridge.triggerTapFeedback !== 'function') return;
+  try {
+    bridge.triggerTapFeedback(String(mode), Boolean(isPrimary));
+  } catch (_) {}
+}
+
 export function applyThemePreference() {
   const state = store.getState();
   const preference = state && ['system', 'light', 'dark'].includes(state.themePreference)

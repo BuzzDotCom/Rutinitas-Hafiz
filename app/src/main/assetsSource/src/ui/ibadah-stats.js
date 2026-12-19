@@ -79,10 +79,23 @@ function buildQualityPill(code, currentQuality, disabled, lang, onPick) {
   return btn;
 }
 
+function commitPanelContent(panel, frag) {
+  if (!panel || !frag) return;
+  const scroller = dom.ibadahStatsScroll;
+  const prevScrollTop = scroller ? scroller.scrollTop : 0;
+  if (typeof panel.replaceChildren === 'function') {
+    panel.replaceChildren(frag);
+  } else {
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    panel.appendChild(frag);
+  }
+  if (scroller) scroller.scrollTop = prevScrollTop;
+}
+
 function renderTodayTab(state, now) {
   const panel = dom.ibadahTodayPanel;
   if (!panel) return;
-  while (panel.firstChild) panel.removeChild(panel.firstChild);
+  const frag = document.createDocumentFragment();
 
   const lang = normalizeLang(state && state.language);
   const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
@@ -109,7 +122,8 @@ function renderTodayTab(state, now) {
 
     emptyCard.appendChild(noteEl);
     emptyCard.appendChild(jumpBtn);
-    panel.appendChild(emptyCard);
+    frag.appendChild(emptyCard);
+    commitPanelContent(panel, frag);
     return;
   }
 
@@ -194,7 +208,7 @@ function renderTodayTab(state, now) {
       activeCard.appendChild(kicker);
       activeCard.appendChild(note);
     }
-    panel.appendChild(activeCard);
+    frag.appendChild(activeCard);
 
     // 2. Compact 5-Prayer Rows Today (catch up earlier elapsed prayers; disable future prayers today)
     const prayerSec = document.createElement('div');
@@ -272,7 +286,7 @@ function renderTodayTab(state, now) {
     });
 
     prayerSec.appendChild(listWrap);
-    panel.appendChild(prayerSec);
+    frag.appendChild(prayerSec);
   }
 
   // 3. Today's Active Sunnah Checklist
@@ -364,8 +378,9 @@ function renderTodayTab(state, now) {
     }
 
     sunnahSec.appendChild(list);
-    panel.appendChild(sunnahSec);
+    frag.appendChild(sunnahSec);
   }
+  commitPanelContent(panel, frag);
 }
 
 function renderSummaryLegend(parent, stats, lang) {
@@ -997,7 +1012,7 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
 function renderStatsTab(state, now) {
   const panel = dom.ibadahStatsPanel;
   if (!panel) return;
-  while (panel.firstChild) panel.removeChild(panel.firstChild);
+  const frag = document.createDocumentFragment();
 
   const lang = normalizeLang(state && state.language);
   const rangeMode = activeStatsRange === '12m' ? '12m' : '30d';
@@ -1028,18 +1043,19 @@ function renderStatsTab(state, now) {
     rangeRow.appendChild(btn);
   });
 
-  panel.appendChild(rangeRow);
+  frag.appendChild(rangeRow);
 
-  renderSummaryLegend(panel, stats, lang);
+  renderSummaryLegend(frag, stats, lang);
 
   if (rangeMode === '12m') {
-    renderStackedBarChart12Months(panel, stats, lang);
+    renderStackedBarChart12Months(frag, stats, lang);
   } else {
-    renderHeatmap30Days(panel, stats, state, now, lang);
+    renderHeatmap30Days(frag, stats, state, now, lang);
   }
 
-  renderPerPrayerBars(panel, stats, lang);
-  renderSunnahConsistencyCards(panel, stats, rangeMode, lang);
+  renderPerPrayerBars(frag, stats, lang);
+  renderSunnahConsistencyCards(frag, stats, rangeMode, lang);
+  commitPanelContent(panel, frag);
 }
 
 export function setIbadahStatsUiCallbacks(cbs) {

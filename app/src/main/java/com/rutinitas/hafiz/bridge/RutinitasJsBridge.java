@@ -272,6 +272,11 @@ public final class RutinitasJsBridge {
         mainActivity.runOnUiThread(() -> TimerAlarmReceiver.ensureTimerAlarmChannel(mainActivity));
     }
 
+    @JavascriptInterface
+    public void triggerTapFeedback(String mode, boolean isPrimary) {
+        this.a.triggerNativeTapFeedback(mode, isPrimary);
+    }
+
 
 
     @JavascriptInterface

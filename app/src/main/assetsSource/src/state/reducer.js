@@ -1450,6 +1450,14 @@ export function reduce(state, action) {
       return { ...baseState, timeFormat };
     }
 
+    case 'SET_TAP_FEEDBACK': {
+      const tapFeedbackMode = ['off', 'haptic', 'sound', 'both'].includes(action.tapFeedbackMode)
+        ? action.tapFeedbackMode
+        : 'haptic';
+      if (baseState.tapFeedbackMode === tapFeedbackMode) return baseState;
+      return { ...baseState, tapFeedbackMode };
+    }
+
     case 'TOGGLE_TIMER_ALARM': {
       return { ...baseState, timerAlarmEnabled: baseState.timerAlarmEnabled === false ? true : false };
     }

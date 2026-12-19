@@ -605,6 +605,7 @@
       min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
+      overflow-anchor: none;
       padding: 0.85rem 0.9rem calc(1.1rem + env(safe-area-inset-bottom));
       scrollbar-width: thin;
       scrollbar-color: var(--border-mid) transparent;
