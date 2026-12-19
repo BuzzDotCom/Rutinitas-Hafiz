@@ -46,8 +46,8 @@
 2. *Tap **Share** (on newer iOS, tap **`⋯` (More)** first, then select **Share**).*
 3. *Scroll down and select **Add to Home Screen**, ensure **Open as Web App** is enabled if available, and tap **Add**.*
 
-> **Catatan (iOS / PWA):** Berbeda dengan APK Android, versi PWA di iOS tidak memiliki **aplikasi layar kunci**, **notifikasi**, dan **alarm**.  
-> **Note (iOS / PWA):** Unlike the Android APK, the iOS PWA lacks the **lock-screen app**, **notifications**, and **alarms**.
+> **Catatan (iOS / PWA):** Karna Aplikasinya lebih dirancang untuk APK Android, versi PWA di iOS tidak memiliki fitur **Haptic + Suara ketukan**, **Tampilan layar kunci**, dan **notifikasi**.  
+> **Note (iOS / PWA):** since the App is built for Android APK in mind, the iOS PWA lacks the **Haptic + Sound Feedback**, **display in lock-screen**, and**notifications** features.
 ---
 
 <a id="id"></a>
