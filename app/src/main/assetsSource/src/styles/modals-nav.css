@@ -92,7 +92,7 @@
 
     .cselect-popover {
       position: fixed;
-      z-index: 90;
+      z-index: 100;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
@@ -290,19 +290,24 @@
     }
 
     .language-onboarding-modal {
-      max-width: 22rem;
+      max-width: 23rem;
+      max-height: min(90dvh, 100%);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
-    .language-onboarding-actions {
+    .language-onboarding-modal > * {
+      flex-shrink: 0;
+    }
+
+    .onboarding-display-slot {
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.65rem;
     }
 
-    .language-onboarding-btn {
-      min-height: 46px;
-      font-size: 0.9rem;
-      font-weight: 600;
+    .onboarding-save-btn {
+      margin-top: 0.25rem;
     }
 
     @media (prefers-reduced-motion: reduce) {

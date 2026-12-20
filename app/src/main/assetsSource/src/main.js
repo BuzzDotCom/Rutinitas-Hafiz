@@ -141,6 +141,25 @@ function tickHeartbeat() {
   }
 }
 
+function syncOnboardingDisplayPlacement(state = store.getState()) {
+  const showOnboarding = !Boolean(state && state.languageSelected);
+  if (dom.languageOnboardingOverlay) {
+    dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
+    dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
+  }
+  if (dom.sysDisplayControls) {
+    const targetParent = showOnboarding ? dom.onboardingDisplaySlot : dom.sysDisplayControlsHost;
+    if (targetParent && dom.sysDisplayControls.parentElement !== targetParent) {
+      targetParent.appendChild(dom.sysDisplayControls);
+    }
+    if (dom.languageSelect) dom.languageSelect.value = state && state.language === 'en' ? 'en' : 'id';
+    if (dom.timeFormatSelect) dom.timeFormatSelect.value = state && state.timeFormat === '24h' ? '24h' : '12h';
+    if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = (state && state.themePreference) || 'system';
+    if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = (state && state.tapFeedbackMode) || 'haptic';
+    syncCustomSelectTriggers(dom.sysDisplayControls);
+  }
+}
+
 function applyLanguagePreference(state = store.getState()) {
   const lang = state && state.language === 'en' ? 'en' : 'id';
   const changed = applyStaticDomTranslations(lang);
@@ -159,11 +178,7 @@ function applyLanguagePreference(state = store.getState()) {
   if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) {
     renderHelpManual();
   }
-  if (dom.languageOnboardingOverlay) {
-    const showOnboarding = !Boolean(state && state.languageSelected);
-    dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
-    dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
-  }
+  syncOnboardingDisplayPlacement(state);
 }
 
 function applyTimeFormatPreference(state = store.getState()) {
@@ -188,7 +203,7 @@ store.subscribe((nextState, prevState, action) => {
   }
   const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
   const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
-  if (type === 'SET_LANGUAGE' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || langChanged || langSelChanged) {
+  if (type === 'SET_LANGUAGE' || type === 'COMPLETE_ONBOARDING' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || langChanged || langSelChanged) {
     applyLanguagePreference(nextState);
   }
   const tfChanged = (nextState && nextState.timeFormat) !== (prevState && prevState.timeFormat);
@@ -365,9 +380,9 @@ if (dom.confirmJuzSwitchOkBtn) {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
     const customSelectPop = document.getElementById('customSelectPopover');
     if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
+    if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
     if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return; }
     if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return; }
     if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains('hidden')) { closeIbadahStats(); return; }
@@ -888,16 +903,18 @@ dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
   }
 });
 
-if (dom.pickLangIdBtn) {
-  dom.pickLangIdBtn.addEventListener('click', () => {
-    store.dispatch({ type: 'SET_LANGUAGE', language: 'id' });
+if (dom.onboardingSaveBtn) {
+  dom.onboardingSaveBtn.addEventListener('click', () => {
+    if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
+    store.dispatch({ type: 'COMPLETE_ONBOARDING' });
   });
 }
 
-if (dom.pickLangEnBtn) {
-  dom.pickLangEnBtn.addEventListener('click', () => {
-    store.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
-  });
+const languageOnboardingModalEl = document.getElementById('languageOnboardingModal');
+if (languageOnboardingModalEl) {
+  languageOnboardingModalEl.addEventListener('scroll', () => {
+    if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
+  }, { passive: true });
 }
 
 if (dom.languageSelect) {

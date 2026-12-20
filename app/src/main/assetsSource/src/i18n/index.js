@@ -5,6 +5,10 @@ export const SUPPORTED_LANGUAGES = ['id', 'en'];
 const ID_MESSAGES = {
   'app.title': 'Rutinitas Hafiz',
 
+  'onboarding.title': 'Pengaturan Awal',
+  'onboarding.subtitle': 'Atur bahasa, format waktu, tema, dan respons ketukan sebelum memulai.',
+  'onboarding.saveBtn': 'Simpan',
+
   'common.cancel': 'BATAL',
   'common.selectAll': 'PILIH SEMUA',
   'common.clearAll': 'HAPUS SEMUA',

@@ -1,6 +1,10 @@
 export const EN_MESSAGES = {
   'app.title': 'Hafiz Routine',
 
+  'onboarding.title': 'Initial Setup',
+  'onboarding.subtitle': 'Configure language, time format, theme, and tap feedback to begin.',
+  'onboarding.saveBtn': 'Save',
+
   'common.cancel': 'CANCEL',
   'common.selectAll': 'SELECT ALL',
   'common.clearAll': 'CLEAR ALL',

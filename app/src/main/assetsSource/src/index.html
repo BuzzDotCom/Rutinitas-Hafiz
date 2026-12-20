@@ -662,39 +662,43 @@
             <div class="sys-cat-group">
               <div class="sys-cat-heading" data-sys-cat="display">TAMPILAN &amp; PERANGKAT</div>
               <div class="sub-card">
-                <div class="sabaq-target-field">
-                  <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
-                  <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
-                    <option value="id">Bahasa Indonesia</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
+                <div id="sysDisplayControlsHost" class="section-stack">
+                  <div id="sysDisplayControls" class="section-stack">
+                    <div class="sabaq-target-field">
+                      <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
+                      <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
+                        <option value="id">Bahasa Indonesia</option>
+                        <option value="en">English</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
-                  <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
-                    <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
-                    <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
-                  </select>
-                </div>
+                    <div class="sabaq-target-field">
+                      <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
+                      <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                        <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                        <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
-                  <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
-                    <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
-                    <option value="light" data-i18n="sys.themeLight">Terang</option>
-                    <option value="dark" data-i18n="sys.themeDark">Gelap</option>
-                  </select>
-                </div>
+                    <div class="sabaq-target-field">
+                      <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
+                      <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
+                        <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
+                        <option value="light" data-i18n="sys.themeLight">Terang</option>
+                        <option value="dark" data-i18n="sys.themeDark">Gelap</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
-                  <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
-                    <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
-                    <option value="haptic" selected data-i18n="sys.tapFeedbackHaptic">Getar Ringan</option>
-                    <option value="sound" data-i18n="sys.tapFeedbackSound">Suara Klik</option>
-                    <option value="both" data-i18n="sys.tapFeedbackBoth">Getar + Suara</option>
-                  </select>
+                    <div class="sabaq-target-field">
+                      <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
+                      <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
+                        <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
+                        <option value="haptic" selected data-i18n="sys.tapFeedbackHaptic">Getar Ringan</option>
+                        <option value="sound" data-i18n="sys.tapFeedbackSound">Suara Klik</option>
+                        <option value="both" data-i18n="sys.tapFeedbackBoth">Getar + Suara</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="sys-card-divider"></div>
@@ -1007,15 +1011,13 @@
     <div id="priorJuzCheckboxList" class="prior-juz-grid"></div>
   </div>
 
-  <!-- POPUP PILIH BAHASA INSTALASI BARU (MEMBLOKIR LAYAR) -->
+  <!-- POPUP PENGATURAN AWAL INSTALASI BARU (MEMBLOKIR LAYAR) -->
   <div id="languageOnboardingOverlay" class="confirm-overlay language-onboarding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="languageOnboardingHeading" aria-hidden="true">
     <div id="languageOnboardingModal" class="confirm-modal language-onboarding-modal">
-      <div id="languageOnboardingHeading" class="confirm-title">Pilih Bahasa / Choose Language</div>
-      <p id="languageOnboardingSubtitle" class="confirm-body">Pilih bahasa aplikasi untuk memulai / Choose your app language to begin</p>
-      <div class="language-onboarding-actions">
-        <button type="button" id="pickLangIdBtn" class="opt-btn full-width language-onboarding-btn">Bahasa Indonesia</button>
-        <button type="button" id="pickLangEnBtn" class="opt-btn full-width language-onboarding-btn">English</button>
-      </div>
+      <div id="languageOnboardingHeading" class="confirm-title" data-i18n="onboarding.title">Pengaturan Awal</div>
+      <p id="languageOnboardingSubtitle" class="confirm-body" data-i18n="onboarding.subtitle">Atur bahasa, format waktu, tema, dan respons ketukan sebelum memulai.</p>
+      <div id="onboardingDisplaySlot" class="onboarding-display-slot"></div>
+      <button type="button" id="onboardingSaveBtn" class="btn-primary onboarding-save-btn" data-i18n="onboarding.saveBtn">Simpan</button>
     </div>
   </div>
 

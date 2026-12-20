@@ -3438,7 +3438,7 @@
 
     .cselect-popover {
       position: fixed;
-      z-index: 90;
+      z-index: 100;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
@@ -3636,19 +3636,24 @@
     }
 
     .language-onboarding-modal {
-      max-width: 22rem;
+      max-width: 23rem;
+      max-height: min(90dvh, 100%);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
-    .language-onboarding-actions {
+    .language-onboarding-modal > * {
+      flex-shrink: 0;
+    }
+
+    .onboarding-display-slot {
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.65rem;
     }
 
-    .language-onboarding-btn {
-      min-height: 46px;
-      font-size: 0.9rem;
-      font-weight: 600;
+    .onboarding-save-btn {
+      margin-top: 0.25rem;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -7032,39 +7037,43 @@
             <div class="sys-cat-group">
               <div class="sys-cat-heading" data-sys-cat="display">TAMPILAN &amp; PERANGKAT</div>
               <div class="sub-card">
-                <div class="sabaq-target-field">
-                  <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
-                  <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
-                    <option value="id">Bahasa Indonesia</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
+                <div id="sysDisplayControlsHost" class="section-stack">
+                  <div id="sysDisplayControls" class="section-stack">
+                    <div class="sabaq-target-field">
+                      <label for="languageSelect" class="input-row-label" data-i18n="sys.language">Bahasa</label>
+                      <select id="languageSelect" class="dark-select" aria-label="Bahasa" data-i18n-aria="sys.language">
+                        <option value="id">Bahasa Indonesia</option>
+                        <option value="en">English</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
-                  <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
-                    <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
-                    <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
-                  </select>
-                </div>
+                    <div class="sabaq-target-field">
+                      <label for="timeFormatSelect" class="input-row-label" data-i18n="sys.timeFormat">Format Waktu</label>
+                      <select id="timeFormatSelect" class="dark-select" aria-label="Format Waktu" data-i18n-aria="sys.timeFormat">
+                        <option value="24h" data-i18n="sys.timeFormat24">24 Jam (19:15)</option>
+                        <option value="12h" selected data-i18n="sys.timeFormat12">12 Jam (7:15 PM)</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
-                  <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
-                    <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
-                    <option value="light" data-i18n="sys.themeLight">Terang</option>
-                    <option value="dark" data-i18n="sys.themeDark">Gelap</option>
-                  </select>
-                </div>
+                    <div class="sabaq-target-field">
+                      <label for="themePreferenceSelect" class="input-row-label" data-i18n="sys.theme">Tema aplikasi</label>
+                      <select id="themePreferenceSelect" class="dark-select" aria-label="Tema aplikasi" data-i18n-aria="sys.theme">
+                        <option value="system" data-i18n="sys.themeSystem">Ikuti perangkat</option>
+                        <option value="light" data-i18n="sys.themeLight">Terang</option>
+                        <option value="dark" data-i18n="sys.themeDark">Gelap</option>
+                      </select>
+                    </div>
 
-                <div class="sabaq-target-field">
-                  <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
-                  <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
-                    <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
-                    <option value="haptic" selected data-i18n="sys.tapFeedbackHaptic">Getar Ringan</option>
-                    <option value="sound" data-i18n="sys.tapFeedbackSound">Suara Klik</option>
-                    <option value="both" data-i18n="sys.tapFeedbackBoth">Getar + Suara</option>
-                  </select>
+                    <div class="sabaq-target-field">
+                      <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
+                      <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
+                        <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
+                        <option value="haptic" selected data-i18n="sys.tapFeedbackHaptic">Getar Ringan</option>
+                        <option value="sound" data-i18n="sys.tapFeedbackSound">Suara Klik</option>
+                        <option value="both" data-i18n="sys.tapFeedbackBoth">Getar + Suara</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="sys-card-divider"></div>
@@ -7377,15 +7386,13 @@
     <div id="priorJuzCheckboxList" class="prior-juz-grid"></div>
   </div>
 
-  <!-- POPUP PILIH BAHASA INSTALASI BARU (MEMBLOKIR LAYAR) -->
+  <!-- POPUP PENGATURAN AWAL INSTALASI BARU (MEMBLOKIR LAYAR) -->
   <div id="languageOnboardingOverlay" class="confirm-overlay language-onboarding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="languageOnboardingHeading" aria-hidden="true">
     <div id="languageOnboardingModal" class="confirm-modal language-onboarding-modal">
-      <div id="languageOnboardingHeading" class="confirm-title">Pilih Bahasa / Choose Language</div>
-      <p id="languageOnboardingSubtitle" class="confirm-body">Pilih bahasa aplikasi untuk memulai / Choose your app language to begin</p>
-      <div class="language-onboarding-actions">
-        <button type="button" id="pickLangIdBtn" class="opt-btn full-width language-onboarding-btn">Bahasa Indonesia</button>
-        <button type="button" id="pickLangEnBtn" class="opt-btn full-width language-onboarding-btn">English</button>
-      </div>
+      <div id="languageOnboardingHeading" class="confirm-title" data-i18n="onboarding.title">Pengaturan Awal</div>
+      <p id="languageOnboardingSubtitle" class="confirm-body" data-i18n="onboarding.subtitle">Atur bahasa, format waktu, tema, dan respons ketukan sebelum memulai.</p>
+      <div id="onboardingDisplaySlot" class="onboarding-display-slot"></div>
+      <button type="button" id="onboardingSaveBtn" class="btn-primary onboarding-save-btn" data-i18n="onboarding.saveBtn">Simpan</button>
     </div>
   </div>
 
@@ -9289,6 +9296,9 @@
       /*! === src/i18n/en.js === */
       EN_MESSAGES = {
         "app.title": "Hafiz Routine",
+        "onboarding.title": "Initial Setup",
+        "onboarding.subtitle": "Configure language, time format, theme, and tap feedback to begin.",
+        "onboarding.saveBtn": "Save",
         "common.cancel": "CANCEL",
         "common.selectAll": "SELECT ALL",
         "common.clearAll": "CLEAR ALL",
@@ -9750,6 +9760,9 @@
       /*! === src/i18n/index.js === */
       ID_MESSAGES = {
         "app.title": "Rutinitas Hafiz",
+        "onboarding.title": "Pengaturan Awal",
+        "onboarding.subtitle": "Atur bahasa, format waktu, tema, dan respons ketukan sebelum memulai.",
+        "onboarding.saveBtn": "Simpan",
         "common.cancel": "BATAL",
         "common.selectAll": "PILIH SEMUA",
         "common.clearAll": "HAPUS SEMUA",
@@ -18869,8 +18882,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
       case "SET_LANGUAGE": {
         const lang = action.language === "en" ? "en" : "id";
-        if (baseState.language === lang && baseState.languageSelected === true) return baseState;
-        return { ...baseState, language: lang, languageSelected: true };
+        if (baseState.language === lang) return baseState;
+        return { ...baseState, language: lang };
+      }
+      case "COMPLETE_ONBOARDING": {
+        if (baseState.languageSelected === true) return baseState;
+        return { ...baseState, languageSelected: true };
       }
       case "SET_TIME_FORMAT": {
         const timeFormat = action.timeFormat === "24h" ? "24h" : "12h";
@@ -19546,11 +19563,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         ibadahStatsScroll: document.getElementById("ibadahStatsScroll"),
         ibadahTodayPanel: document.getElementById("ibadahTodayPanel"),
         ibadahStatsPanel: document.getElementById("ibadahStatsPanel"),
+        sysDisplayControlsHost: document.getElementById("sysDisplayControlsHost"),
+        sysDisplayControls: document.getElementById("sysDisplayControls"),
         languageSelect: document.getElementById("languageSelect"),
         timeFormatSelect: document.getElementById("timeFormatSelect"),
         languageOnboardingOverlay: document.getElementById("languageOnboardingOverlay"),
-        pickLangIdBtn: document.getElementById("pickLangIdBtn"),
-        pickLangEnBtn: document.getElementById("pickLangEnBtn"),
+        onboardingDisplaySlot: document.getElementById("onboardingDisplaySlot"),
+        onboardingSaveBtn: document.getElementById("onboardingSaveBtn"),
         themePreferenceSelect: document.getElementById("themePreferenceSelect"),
         tapFeedbackSelect: document.getElementById("tapFeedbackSelect"),
         openDeviceDateTimeSettingsBtn: document.getElementById("openDeviceDateTimeSettingsBtn"),
@@ -28403,6 +28422,24 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           syncAlarmAudioWarningOnly();
         }
       }
+      function syncOnboardingDisplayPlacement(state = store.getState()) {
+        const showOnboarding = !Boolean(state && state.languageSelected);
+        if (dom.languageOnboardingOverlay) {
+          dom.languageOnboardingOverlay.classList.toggle("hidden", !showOnboarding);
+          dom.languageOnboardingOverlay.setAttribute("aria-hidden", showOnboarding ? "false" : "true");
+        }
+        if (dom.sysDisplayControls) {
+          const targetParent = showOnboarding ? dom.onboardingDisplaySlot : dom.sysDisplayControlsHost;
+          if (targetParent && dom.sysDisplayControls.parentElement !== targetParent) {
+            targetParent.appendChild(dom.sysDisplayControls);
+          }
+          if (dom.languageSelect) dom.languageSelect.value = state && state.language === "en" ? "en" : "id";
+          if (dom.timeFormatSelect) dom.timeFormatSelect.value = state && state.timeFormat === "24h" ? "24h" : "12h";
+          if (dom.themePreferenceSelect) dom.themePreferenceSelect.value = state && state.themePreference || "system";
+          if (dom.tapFeedbackSelect) dom.tapFeedbackSelect.value = state && state.tapFeedbackMode || "haptic";
+          syncCustomSelectTriggers(dom.sysDisplayControls);
+        }
+      }
       function applyLanguagePreference(state = store.getState()) {
         const lang = state && state.language === "en" ? "en" : "id";
         const changed = applyStaticDomTranslations(lang);
@@ -28421,11 +28458,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
           renderHelpManual();
         }
-        if (dom.languageOnboardingOverlay) {
-          const showOnboarding = !Boolean(state && state.languageSelected);
-          dom.languageOnboardingOverlay.classList.toggle("hidden", !showOnboarding);
-          dom.languageOnboardingOverlay.setAttribute("aria-hidden", showOnboarding ? "false" : "true");
-        }
+        syncOnboardingDisplayPlacement(state);
       }
       function applyTimeFormatPreference(state = store.getState()) {
         const fmt = state && state.timeFormat === "24h" ? "24h" : "12h";
@@ -28447,7 +28480,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
         const langSelChanged = Boolean(nextState && nextState.languageSelected) !== Boolean(prevState && prevState.languageSelected);
-        if (type === "SET_LANGUAGE" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE" || type === "RESET_ENGINE_STATE" || langChanged || langSelChanged) {
+        if (type === "SET_LANGUAGE" || type === "COMPLETE_ONBOARDING" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE" || type === "RESET_ENGINE_STATE" || langChanged || langSelChanged) {
           applyLanguagePreference(nextState);
         }
         const tfChanged = (nextState && nextState.timeFormat) !== (prevState && prevState.timeFormat);
@@ -28593,12 +28626,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) return;
           const customSelectPop = document.getElementById("customSelectPopover");
           if (customSelectPop && !customSelectPop.classList.contains("hidden")) {
             closeCustomSelectPopover();
             return;
           }
+          if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) return;
           if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains("hidden")) {
             closePriorJuzPopover();
             return;
@@ -29052,15 +29085,17 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           showDrawerToast(isEn ? "OPEN ANDROID SETTINGS \xB7 DATE & TIME" : "BUKA SETELAN ANDROID \xB7 TANGGAL & WAKTU");
         }
       });
-      if (dom.pickLangIdBtn) {
-        dom.pickLangIdBtn.addEventListener("click", () => {
-          store.dispatch({ type: "SET_LANGUAGE", language: "id" });
+      if (dom.onboardingSaveBtn) {
+        dom.onboardingSaveBtn.addEventListener("click", () => {
+          if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
+          store.dispatch({ type: "COMPLETE_ONBOARDING" });
         });
       }
-      if (dom.pickLangEnBtn) {
-        dom.pickLangEnBtn.addEventListener("click", () => {
-          store.dispatch({ type: "SET_LANGUAGE", language: "en" });
-        });
+      var languageOnboardingModalEl = document.getElementById("languageOnboardingModal");
+      if (languageOnboardingModalEl) {
+        languageOnboardingModalEl.addEventListener("scroll", () => {
+          if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
+        }, { passive: true });
       }
       if (dom.languageSelect) {
         dom.languageSelect.addEventListener("change", () => {

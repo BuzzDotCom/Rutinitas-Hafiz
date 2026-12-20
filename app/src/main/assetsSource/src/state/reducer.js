@@ -1441,8 +1441,13 @@ export function reduce(state, action) {
 
     case 'SET_LANGUAGE': {
       const lang = action.language === 'en' ? 'en' : 'id';
-      if (baseState.language === lang && baseState.languageSelected === true) return baseState;
-      return { ...baseState, language: lang, languageSelected: true };
+      if (baseState.language === lang) return baseState;
+      return { ...baseState, language: lang };
+    }
+
+    case 'COMPLETE_ONBOARDING': {
+      if (baseState.languageSelected === true) return baseState;
+      return { ...baseState, languageSelected: true };
     }
 
     case 'SET_TIME_FORMAT': {

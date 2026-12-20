@@ -1140,7 +1140,8 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'timerNotifPermissionHint', 'openTimerNotifPermissionBtn',
     'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn',
     'alarmVolumeZeroHint',
-    'languageOnboardingOverlay', 'pickLangIdBtn', 'pickLangEnBtn', 'languageSelect', 'timeFormatSelect'
+    'languageOnboardingOverlay', 'onboardingDisplaySlot', 'onboardingSaveBtn',
+    'sysDisplayControlsHost', 'sysDisplayControls', 'languageSelect', 'timeFormatSelect'
   ]) {
     assert.ok(htmlIds.includes(reqId), `Elemen wajib #${reqId} tidak ada di HTML`);
   }
@@ -13103,7 +13104,7 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(listEl.querySelectorAll('.quran-verse-marker.is-hifz-hidden').length, 0);
 });
 
-test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & Escape), Pemilih Bahasa di Sistem, Persistensi Reload, Ekspor/Impor, IDB & isSundayAudit', async () => {
+test('87. [I18N LANGKAH 1] Onboarding Awal (Bahasa, Format Waktu, Tema, Ketukan; Memblokir Backdrop & Escape Hingga Simpan), Reuse di Sistem, Reload, Ekspor/Impor, IDB & isSundayAudit', async () => {
   // 1. Fresh install (createDefaultState & empty initialStorage)
   const h = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
   const def = h.ctx.createDefaultState();
@@ -13118,8 +13119,8 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   const onb = h.el('languageOnboardingOverlay');
   assert.strictEqual(onb.classList.contains('hidden'), false);
   assert.strictEqual(onb.getAttribute('aria-hidden'), 'false');
-  assert.strictEqual(h.el('pickLangIdBtn').tagName, 'BUTTON');
-  assert.strictEqual(h.el('pickLangEnBtn').tagName, 'BUTTON');
+  assert.strictEqual(h.el('sysDisplayControls').parentElement, h.el('onboardingDisplaySlot'));
+  assert.strictEqual(h.el('onboardingSaveBtn').textContent, 'Simpan');
 
   // Clicking backdrop or pressing Escape MUST NOT dismiss #languageOnboardingOverlay
   onb.click();
@@ -13128,12 +13129,37 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   assert.strictEqual(onb.classList.contains('hidden'), false);
   assert.strictEqual(h.getState().languageSelected, false);
 
-  // Choose English
-  h.click('pickLangEnBtn');
+  // Opening a dropdown inside onboarding and pressing Escape closes only the popover, NOT onboarding
+  h.el('themePreferenceSelect')._cselectTrigger.click();
+  assert.strictEqual(h.el('customSelectPopover').classList.contains('hidden'), false);
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('customSelectPopover').classList.contains('hidden'), true);
+  assert.strictEqual(onb.classList.contains('hidden'), false);
+
+  // Changing language, time format, theme, and tap feedback updates live WITHOUT closing onboarding
+  h.pickCustomSelect('languageSelect', 'en');
   assert.strictEqual(h.getState().language, 'en');
+  assert.strictEqual(h.getState().languageSelected, false);
+  assert.strictEqual(onb.classList.contains('hidden'), false);
+  assert.strictEqual(h.document.getElementById('languageOnboardingHeading').textContent, 'Initial Setup');
+  assert.strictEqual(h.el('onboardingSaveBtn').textContent, 'Save');
+
+  h.pickCustomSelect('timeFormatSelect', '24h');
+  h.pickCustomSelect('themePreferenceSelect', 'dark');
+  h.pickCustomSelect('tapFeedbackSelect', 'sound');
+  assert.strictEqual(h.getState().timeFormat, '24h');
+  assert.strictEqual(h.getState().themePreference, 'dark');
+  assert.strictEqual(h.document.documentElement.getAttribute('data-theme'), 'dark');
+  assert.strictEqual(h.getState().tapFeedbackMode, 'sound');
+  assert.strictEqual(onb.classList.contains('hidden'), false);
+  assert.strictEqual(h.getState().languageSelected, false);
+
+  // Pressing Save completes onboarding and moves #sysDisplayControls back to Tampilan & Perangkat
+  h.click('onboardingSaveBtn');
   assert.strictEqual(h.getState().languageSelected, true);
   assert.strictEqual(onb.classList.contains('hidden'), true);
   assert.strictEqual(onb.getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(h.el('sysDisplayControls').parentElement, h.el('sysDisplayControlsHost'));
   assert.strictEqual(h.document.documentElement.lang, 'en');
   assert.strictEqual(h.document.documentElement.getAttribute('lang'), 'en');
   assert.strictEqual(h.document.title, 'Hafiz Routine');
@@ -13155,12 +13181,17 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   assert.strictEqual(h.el('selPrayerSource').options[0].textContent, 'Manual Input');
   assert.strictEqual(h.el('selUnifiedPrayer').options[0].textContent, 'AT FAJR');
 
-  // Reload persists English & keeps onboarding hidden
+  // Reload persists all 4 display choices, keeps onboarding hidden, and keeps #sysDisplayControls in System tab
   const hReload = h.reload();
   assert.strictEqual(hReload.getState().language, 'en');
+  assert.strictEqual(hReload.getState().timeFormat, '24h');
+  assert.strictEqual(hReload.getState().themePreference, 'dark');
+  assert.strictEqual(hReload.getState().tapFeedbackMode, 'sound');
   assert.strictEqual(hReload.getState().languageSelected, true);
   assert.strictEqual(hReload.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(hReload.el('sysDisplayControls').parentElement, hReload.el('sysDisplayControlsHost'));
   assert.strictEqual(hReload.document.documentElement.lang, 'en');
+  assert.strictEqual(hReload.document.documentElement.getAttribute('data-theme'), 'dark');
   assert.strictEqual(hReload.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Home');
 
   // 2. Switch via #languageSelect in Sistem tab & verify order right below Waktu perangkat
@@ -13224,6 +13255,7 @@ test('87. [I18N LANGKAH 1] Onboarding Bahasa Pertama Kali (Memblokir Backdrop & 
   hImportFresh.engine.resetState({});
   assert.strictEqual(hImportFresh.getState().languageSelected, false);
   assert.strictEqual(hImportFresh.el('languageOnboardingOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(hImportFresh.el('sysDisplayControls').parentElement, hImportFresh.el('onboardingDisplaySlot'));
 
   const idbStored = JSON.stringify({
     schemaVersion: 10,
@@ -13322,8 +13354,9 @@ test('88. [I18N LANGKAH 2] Audit Penuh Bahasa Inggris ("en"): Beranda (Semua Sta
   });
   h.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
 
-  // Pilih English saat onboarding
-  h.click('pickLangEnBtn');
+  // Pilih English saat onboarding lalu tekan Simpan
+  h.pickCustomSelect('languageSelect', 'en');
+  h.click('onboardingSaveBtn');
   assert.strictEqual(h.getState().language, 'en');
   assert.strictEqual(h.document.title, 'Hafiz Routine');
 
@@ -14523,7 +14556,7 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   };
 
   const h = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' }); // Senin
-  h.click('pickLangIdBtn');
+  h.click('onboardingSaveBtn');
 
   // 1. Chip header tetap dapat diklik saat semua 7 preset NONAKTIF -> otomatis membuka tab Statistik
   assert.strictEqual(h.el('openIbadahStatsBtn').disabled, false);
