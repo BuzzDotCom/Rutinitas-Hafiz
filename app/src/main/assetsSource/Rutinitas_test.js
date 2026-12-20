@@ -14765,9 +14765,9 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN 3D] Chip Header, Hari
   assert.ok(barCharts[0].querySelectorAll('.ibadah-bar-seg.is-seg-u').length >= 1);
 
   const octHit = monthHits.find((m) => m.getAttribute('data-month-key') === '2026-10');
-  octHit.dispatchEvent({ type: 'pointerdown', pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  h.document.dispatchEvent({ type: 'pointerdown', target: octHit, pointerId: 1, button: 0, clientX: 10, clientY: 10 });
   assert.strictEqual(octHit.getAttribute('data-tactile-pressed'), '1');
-  octHit.dispatchEvent({ type: 'pointerup', pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  h.document.dispatchEvent({ type: 'pointerup', target: octHit, pointerId: 1, button: 0, clientX: 10, clientY: 10 });
   h.flushTimeouts(150);
   assert.strictEqual(octHit.getAttribute('data-tactile-pressed'), null);
   octHit.click();
@@ -14925,42 +14925,25 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Hafalan');
 
-  // 2. Aktifkan seluruh 7 preset Ibadah -> beralih ke 3-jalur, pil Sunnah & Shalat muncul, dan matikan kembali mereset filter ke 'all'
-  h.engine.setState({
-    ibadahPresets: {
-      prayer_5: true,
-      tahajjud: true,
-      dzikir_pagi: true,
-      dhuha: true,
-      rawatib: true,
-      dzikir_petang: true,
-      puasa_senin_kamis: true
-    }
-  });
+  // 2. Aktifkan preset dari tab Ibadah -> pindah ke tab Jadwal -> beralih ke 3-jalur & pil Sunnah & Shalat muncul
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  h.click('toggleIbadahPrayer5Btn');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(track.classList.contains('is-three-lanes'), true);
   assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('hidden'), false);
   assert.strictEqual(h.el('schedFilterIbadahBtn').textContent, 'Sunnah & Shalat');
 
-  // Uji reset otomatis filter 'ibadah' -> 'all' saat semua preset dimatikan kembali
+  // Uji reset otomatis filter 'ibadah' -> 'all' saat semua preset dimatikan kembali dari tab Ibadah
   h.click('schedFilterIbadahBtn');
   assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('is-selected'), true);
-  h.engine.setState({
-    ibadahPresets: {
-      prayer_5: false,
-      tahajjud: false,
-      dzikir_pagi: false,
-      dhuha: false,
-      rawatib: false,
-      dzikir_petang: false,
-      puasa_senin_kamis: false
-    }
-  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
+  h.click('toggleIbadahPrayer5Btn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.strictEqual(track.classList.contains('is-three-lanes'), false);
   assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('hidden'), true);
   assert.strictEqual(h.el('schedFilterAllBtn').classList.contains('is-selected'), true);
 
-  // Aktifkan kembali semua 7 preset dan tambahkan 1 aktivitas non-Hifz agar ketiga jalur terisi penuh
+  // Aktifkan semua 7 preset dan tambahkan 1 aktivitas non-Hifz agar ketiga jalur terisi penuh
   h.engine.setState({
     ibadahPresets: {
       prayer_5: true,
@@ -15002,6 +14985,8 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
       }
     ]
   });
+  h.engine.syncSettingsDrawerUI();
+  assert.strictEqual(track.classList.contains('is-three-lanes'), true);
 
   // Verifikasi semua anak #dayBlockTrack tetap langsung berada di #dayBlockTrack & segmen tanpa teks (Test 28 & 79)
   assert.strictEqual(
@@ -15096,11 +15081,12 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
   assert.strictEqual(rawatibCard.classList.contains('is-flash-highlight'), false);
 
   // Tactile check pada .sched-filter-pill
-  h.el('schedFilterCustomBtn').dispatchEvent({ type: 'pointerdown', pointerId: 2, button: 0, clientX: 10, clientY: 10 });
-  assert.strictEqual(h.el('schedFilterCustomBtn').getAttribute('data-tactile-pressed'), '1');
-  h.el('schedFilterCustomBtn').dispatchEvent({ type: 'pointerup', pointerId: 2, button: 0, clientX: 10, clientY: 10 });
+  const customFilterEl = h.el('schedFilterCustomBtn');
+  h.document.dispatchEvent({ type: 'pointerdown', target: customFilterEl, pointerId: 2, button: 0, clientX: 10, clientY: 10 });
+  assert.strictEqual(customFilterEl.getAttribute('data-tactile-pressed'), '1');
+  h.document.dispatchEvent({ type: 'pointerup', target: customFilterEl, pointerId: 2, button: 0, clientX: 10, clientY: 10 });
   h.flushTimeouts(150);
-  assert.strictEqual(h.el('schedFilterCustomBtn').getAttribute('data-tactile-pressed'), null);
+  assert.strictEqual(customFilterEl.getAttribute('data-tactile-pressed'), null);
 
   // 5. Quick-log langsung di kartu Jadwal hari ini + pelestarian scrollTop #drawerScrollBody
   const rowByBlockId = (id) => h.el('unifiedTimelineList').children.find((r) => r.dataset.blockId === id);

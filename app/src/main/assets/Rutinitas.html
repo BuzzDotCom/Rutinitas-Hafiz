@@ -2272,12 +2272,13 @@
     .day-block-seg.is-hifz {
       background-color: var(--accent);
       color: var(--accent-ink);
+      border: 1px solid var(--text-primary);
     }
 
     .day-block-seg.is-custom {
       background-color: var(--bg-surface);
       color: var(--text-secondary);
-      border: 1px solid var(--border-mid);
+      border: 1px solid var(--accent);
     }
 
     .day-block-seg.is-custom-hifz {
@@ -2308,6 +2309,7 @@
     .day-block-seg.is-gate {
       background-color: var(--text-primary);
       color: var(--bg-surface);
+      border: 1px solid var(--accent);
     }
 
     .day-block-track.is-three-lanes {
@@ -2359,12 +2361,14 @@
     .day-block-seg.is-ibadah {
       z-index: 2;
       padding: 0;
-      border: none;
-      background-color: var(--ibadah-ontime);
+      background-color: var(--border-strong);
+      border: 1px solid var(--text-primary);
+      border-radius: 0;
     }
 
     .day-block-seg.is-ibadah.is-ibadah-done {
       background-color: var(--accent);
+      border: 1px solid var(--text-primary);
     }
 
     .day-block-seg.is-ibadah.is-ibadah-spanning {
@@ -2381,14 +2385,15 @@
       z-index: 3;
       min-width: 2.5px;
       padding: 0;
-      border: none;
-      border-radius: 2px;
+      border: 1px solid var(--text-primary);
+      border-radius: 0;
       background-color: var(--border-strong);
       box-shadow: 0 0 0 1px var(--bg-subtle);
     }
 
     .day-block-seg.is-ibadah.is-rawatib-pip.is-rawatib-done {
       background-color: var(--accent);
+      border: 1px solid var(--text-primary);
     }
 
     .day-block-seg.is-lane-dimmed {
