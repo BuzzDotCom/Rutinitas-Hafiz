@@ -33,7 +33,7 @@ import { syncAndroidSurfacePreferences } from '../platform/android-bridge.js';
 import { firedAlarmKeys } from '../platform/alarm-wakelock.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
 import { closeHelpManual } from './help-manual.js';
-import { getRenderMinuteKey } from './home-renderer.js';
+import { getRenderMinuteKey, flushHomeRenderIfDirty } from './home-renderer.js';
 import { lastSyncedScheduleKey, unifiedEditorAnchorType, closeUnifiedBlockEditor, renderUnifiedScheduleTab } from './schedule-editor.js';
 
 const SETTINGS_TAB_TITLES = {
@@ -54,6 +54,12 @@ const SETTINGS_TAB_TITLES = {
 export let toastTimeout = null;
 
 let lastSurahDropdownLang = null;
+
+let lastHifzCorpusCacheKey = '';
+
+let lastQuarterSlotCacheKey = '';
+
+let lastPriorJuzCacheKey = '';
 
 let settingsDrawerUiCallbacks = {
   onSyncBottomNavPill: () => {}
@@ -79,15 +85,22 @@ export function populateSurahDropdown(langOverride = null) {
       });
       return;
     }
-    select.innerHTML = '';
+    // [PERF-BATCH-SURAH-OPTIONS] Build all 114 surah options inside 1 DocumentFragment.
+    const frag = document.createDocumentFragment();
     SURAHS_114.forEach((s) => {
       const opt = document.createElement('option');
       opt.value = String(s.n);
       opt.textContent = isEn
         ? `${s.n}. ${s.name} (${s.ayahs} ${s.ayahs === 1 ? 'Ayah' : 'Ayahs'} · page ${s.page})`
         : `${s.n}. ${s.name} (${s.ayahs} Ayat · halaman ${s.page})`;
-      select.appendChild(opt);
+      frag.appendChild(opt);
     });
+    if (typeof select.replaceChildren === 'function') {
+      select.replaceChildren(frag);
+    } else {
+      select.innerHTML = '';
+      select.appendChild(frag);
+    }
   });
   lastSurahDropdownLang = lang;
 }
@@ -238,8 +251,18 @@ function buildManzilCardSpansHtml(spans, showJuzPrefix, overrideAyahText = null)
   return `<div class="hv-span-list">${itemsHtml}</div>`;
 }
 
-export function renderHifzCorpusList(schedule) {
-  if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return;
+function commitCorpusListFrag(frag) {
+  if (!dom.hifzCorpusListBox) return;
+  if (typeof dom.hifzCorpusListBox.replaceChildren === 'function') {
+    dom.hifzCorpusListBox.replaceChildren(frag);
+  } else {
+    dom.hifzCorpusListBox.innerHTML = '';
+    dom.hifzCorpusListBox.appendChild(frag);
+  }
+}
+
+export function renderHifzCorpusList(schedule, precomputedLvCtx = null) {
+  if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return false;
   const state = store.getState();
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
@@ -249,14 +272,22 @@ export function renderHifzCorpusList(schedule) {
   if (manzilCycleSec) {
     manzilCycleSec.classList.toggle('hidden', !Boolean(state && state.hifzEnabled) || uiState.activeHifzListTab !== 'manzil');
   }
-  dom.hifzCorpusListBox.innerHTML = '';
 
-  const p = resolveAutoHifzPhase(state);
+  const p = (schedule && schedule.hifz && schedule.hifz.phase) || resolveAutoHifzPhase(state);
   const hintEl = dom.hifzCorpusHint;
+  const memUnitsSig = Array.isArray(state && state.memorizedUnits)
+    ? state.memorizedUnits.map((u) => `${u.kind}:${u.status}:${u.sabqiPasses}:${u.startLineIdx ?? u.startCum}-${u.endLineIdx ?? u.endCum}:${u.unitMode || ''}`).join(';')
+    : '';
+  const tr = (state && state.targetRange) || {};
+  const trSig = `${tr.targetJuz || 0}:${tr.startPage || 1}-${tr.endPage || 604}:${tr.startSurah || 1}:${tr.startAyah || 1}-${tr.endSurah || 114}:${tr.endAyah || 6}`;
 
   if (uiState.activeHifzListTab === 'sabqi') {
     if (hintEl) hintEl.textContent = isEn ? "Today's Sabqi: items 1–7." : 'Sabqi hari ini: nomor 1-7.';
+    const sabqiKey = `sabqi|${lang}|${trSig}|${memUnitsSig}`;
+    if (sabqiKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
+
     const list = getSabqiUnits(state);
+    const sabqiFrag = document.createDocumentFragment();
     if (list.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'field-hint';
@@ -264,12 +295,13 @@ export function renderHifzCorpusList(schedule) {
       empty.textContent = isEn
         ? 'No 7-day Sabqi yet. Complete Sabaq today to start filling items 1–7.'
         : 'Belum ada Sabqi 7 hari. Selesaikan Sabaq hari ini untuk mulai mengisi daftar 1–7.';
-      dom.hifzCorpusListBox.appendChild(empty);
-      return;
+      sabqiFrag.appendChild(empty);
+      commitCorpusListFrag(sabqiFrag);
+      lastHifzCorpusCacheKey = sabqiKey;
+      return true;
     }
 
     //! [PERF-CORPUS-FRAGMENT] Batch .hv-row insertions into a single DocumentFragment append.
-    const sabqiFrag = document.createDocumentFragment();
     list.forEach((item, idx) => {
       const pg = getSabqiUnitPageSpan(item).startPage;
       const juzNo = getJuzNumberForPage(pg);
@@ -282,21 +314,35 @@ export function renderHifzCorpusList(schedule) {
       div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} · ${dayLbl} ${ageDays + 1}/7${latestTag}</span><span>JUZ ${juzNo} · ${pgLbl} ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item, true, lang))}</div></div></div>`;
       sabqiFrag.appendChild(div);
     });
-    dom.hifzCorpusListBox.appendChild(sabqiFrag);
-    return;
+    commitCorpusListFrag(sabqiFrag);
+    lastHifzCorpusCacheKey = sabqiKey;
+    return true;
   }
 
   // [FIX-MANZIL-CARD-SPANS] Bangun kartu Manzil memakai buildLineGroupSpans(...) agar halaman penuh + parsial
   // yang bersambung otomatis tergabung dan tiap segmen terpisah dirender pada sub-barisnya sendiri tanpa panah "→" lintas celah.
+  const priorSig = Array.isArray(state && state.priorJuzList) ? state.priorJuzList.join(',') : '';
+  const todayPagesArr = (schedule && schedule.hifz && schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages) || [];
+  const hvFirstJuz = (schedule && schedule.hifz && schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz) || '';
+  const dispDay = (schedule && schedule.hifz && schedule.hifz.displayDay) || 1;
+  const manzilKey = `manzil|${lang}|${p}|${getActiveLVPace(state)}|${Boolean(state.lvMaghribEnabled)}|${hvPace(state)}|${Boolean(state.HighVolumeMaghribOn)}|${dispDay}|${hvFirstJuz}|${todayPagesArr.join(',')}|${priorSig}|${trSig}|${memUnitsSig}`;
+
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(state, lang);
+    const lvCtx = precomputedLvCtx || getLVManzilContext(state, lang);
     const pace = getActiveLVPace(state);
+    if (hintEl) {
+      hintEl.textContent = lvCtx.pool.length === 0
+        ? (isEn
+            ? 'Manzil List (< 7 Juz): no pages yet. Pages enter Manzil after passing 7 days of Sabqi or after selecting Previously Memorized Juz.'
+            : 'Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.')
+        : (isEn
+            ? `Manzil List < 7 Juz (${pace} pages/day): cycling ${lvCtx.pool.length} ${lvCtx.pool.length === 1 ? 'page' : 'pages'} graduated from 7-day Sabqi & Previously Memorized Juz.`
+            : `Daftar Manzil < 7 Juz (${pace} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`);
+    }
+    if (manzilKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
+
+    const lvFrag = document.createDocumentFragment();
     if (lvCtx.pool.length === 0) {
-      if (hintEl) {
-        hintEl.textContent = isEn
-          ? 'Manzil List (< 7 Juz): no pages yet. Pages enter Manzil after passing 7 days of Sabqi or after selecting Previously Memorized Juz.'
-          : 'Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.';
-      }
       const emptyPartials = (lvCtx.partials && lvCtx.partials.length) ? lvCtx.partials : (lvCtx.partial ? [lvCtx.partial] : []);
       if (emptyPartials.length) {
         const spans = buildLineGroupSpans([], emptyPartials, lang);
@@ -306,7 +352,7 @@ export function renderHifzCorpusList(schedule) {
         const div = document.createElement('div');
         div.className = 'hv-row is-current-hv';
         div.innerHTML = `<div class="hv-row-top"><span>${isEn ? 'DAY' : 'HARI'} 1/1 · ${escapeHtml(juzHeader)} · ${isEn ? 'PARTIAL' : 'PARSIAL'}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
-        dom.hifzCorpusListBox.appendChild(div);
+        lvFrag.appendChild(div);
       } else {
         const empty = document.createElement('div');
         empty.className = 'field-hint';
@@ -314,17 +360,15 @@ export function renderHifzCorpusList(schedule) {
         empty.textContent = isEn
           ? 'No pages in Manzil (< 7 Juz) yet. Select Previously Memorized Juz above or complete 7 days of Sabqi.'
           : 'Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.';
-        dom.hifzCorpusListBox.appendChild(empty);
+        lvFrag.appendChild(empty);
       }
-      return;
+      commitCorpusListFrag(lvFrag);
+      lastHifzCorpusCacheKey = manzilKey;
+      return true;
     }
-    if (hintEl) {
-      hintEl.textContent = isEn
-        ? `Manzil List < 7 Juz (${pace} pages/day): cycling ${lvCtx.pool.length} ${lvCtx.pool.length === 1 ? 'page' : 'pages'} graduated from 7-day Sabqi & Previously Memorized Juz.`
-        : `Daftar Manzil < 7 Juz (${pace} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
-    }
+
     const totalDays = Math.max(1, Math.ceil(lvCtx.pool.length / pace));
-    const todayPages = new Set((schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages) || []);
+    const todayPages = new Set(todayPagesArr);
     const unlistedPs = (lvCtx.partials || (lvCtx.partial ? [lvCtx.partial] : [])).filter((ps) => ps && !lvCtx.pool.includes(ps.page));
     const attachOf = (psPage) => {
       let anchor = null;
@@ -334,11 +378,10 @@ export function renderHifzCorpusList(schedule) {
       }
       return anchor !== null ? anchor : lvCtx.pool[0];
     };
-    const lvFrag = document.createDocumentFragment();
     for (let dIdx = 0; dIdx < totalDays; dIdx += 1) {
       const chunk = lvCtx.pool.slice(dIdx * pace, (dIdx + 1) * pace);
       if (!chunk.length) continue;
-      const isToday = chunk.some((pg) => todayPages.has(pg)) && (dIdx + 1 === schedule.hifz.displayDay);
+      const isToday = chunk.some((pg) => todayPages.has(pg)) && (dIdx + 1 === dispDay);
       const chunkPartials = unlistedPs.filter((ps) => chunk.includes(attachOf(ps.page)));
       const spans = buildLineGroupSpans(chunk, chunkPartials, lang);
       const juzList = collectDistinctJuzFromSpans(spans);
@@ -349,8 +392,9 @@ export function renderHifzCorpusList(schedule) {
       div.innerHTML = `<div class="hv-row-top"><span>${isEn ? 'DAY' : 'HARI'} ${dIdx + 1}/${totalDays} · ${escapeHtml(juzSpan)}${isToday ? (isEn ? ' · TODAY' : ' · HARI INI') : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
       lvFrag.appendChild(div);
     }
-    dom.hifzCorpusListBox.appendChild(lvFrag);
-    return;
+    commitCorpusListFrag(lvFrag);
+    lastHifzCorpusCacheKey = manzilKey;
+    return true;
   }
 
   if (hintEl) {
@@ -358,8 +402,11 @@ export function renderHifzCorpusList(schedule) {
       ? 'Manzil List (> 7 Juz): cycling through memorized juz.'
       : 'Daftar Manzil (> 7 Juz): mengulang juz yang sudah hafal.';
   }
+  if (manzilKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
+
   const hvc = getHVContext(state, lang);
   const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange, lang);
+  const hvFrag = document.createDocumentFragment();
   if (roster.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'field-hint';
@@ -367,17 +414,18 @@ export function renderHifzCorpusList(schedule) {
     empty.textContent = isEn
       ? 'No Juz graduated to Manzil yet. Complete Sabaq & 7-day Sabqi or select Previously Memorized Juz.'
       : 'Belum ada Juz yang lulus ke Manzil. Selesaikan Sabaq & Sabqi 7 hari atau isi Juz Hafalan Lama.';
-    dom.hifzCorpusListBox.appendChild(empty);
-    return;
+    hvFrag.appendChild(empty);
+    commitCorpusListFrag(hvFrag);
+    lastHifzCorpusCacheKey = manzilKey;
+    return true;
   }
   const pace = hvPace(state);
-  const curIdx = Math.max(0, roster.findIndex((j) => j.juz === (schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz)));
+  const curIdx = Math.max(0, roster.findIndex((j) => j.juz === hvFirstJuz));
   const activeSet = new Set();
-  if (schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz) {
+  if (hvFirstJuz) {
     activeSet.add(roster[curIdx].juz);
     if (pace === 2 && roster.length >= 2) activeSet.add(roster[(curIdx + 1) % roster.length].juz);
   }
-  const hvFrag = document.createDocumentFragment();
   roster.forEach((item) => {
     const isToday = activeSet.has(item.juz);
     const ps = (Array.isArray(item.partialSpans) && item.partialSpans.length) ? item.partialSpans : (item.partialSpan ? [item.partialSpan] : []);
@@ -390,7 +438,23 @@ export function renderHifzCorpusList(schedule) {
     div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? (isEn ? ' · PARTIAL' : ' · PARSIAL') : ''}${isToday ? (isEn ? ' · TODAY' : ' · HARI INI') : ''}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
     hvFrag.appendChild(div);
   });
-  dom.hifzCorpusListBox.appendChild(hvFrag);
+  commitCorpusListFrag(hvFrag);
+  lastHifzCorpusCacheKey = manzilKey;
+  return true;
+}
+
+export function refreshHifzCorpusTab() {
+  const state = store.getState();
+  if (!state || !state.hifzEnabled) {
+    syncSettingsDrawerUI({ activeOnly: true });
+    return;
+  }
+  const now = new Date();
+  const schedule = {
+    prayerTimes: getActivePrayerTimes(state, now),
+    hifz: getHifzPrescription(state, now, 0, false)
+  };
+  renderHifzCorpusList(schedule);
 }
 
 export function syncSettingsDrawerUI(opts = {}) {
@@ -534,8 +598,9 @@ export function syncSettingsDrawerUI(opts = {}) {
     dom.btnShowSabqiList.disabled = !isHifzActive;
     dom.btnShowManzilList.disabled = !isHifzActive;
     if (isHifzActive) {
-      renderHifzCorpusList(schedule);
+      renderHifzCorpusList(schedule, lvCtx);
     } else {
+      lastHifzCorpusCacheKey = '';
       const manzilCycleSec = document.getElementById('manzilCycleSection');
       if (manzilCycleSec) manzilCycleSec.classList.add('hidden');
       dom.hifzCorpusListBox.innerHTML = `<div class="field-hint" style="margin-top:0;">${isEn ? 'Sabqi &amp; Manzil lists are disabled in Reading Mode.' : 'Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.'}</div>`;
@@ -578,11 +643,13 @@ export function syncSettingsDrawerUI(opts = {}) {
       dom.sabaqHalfSlotRow.classList.toggle('hidden', s.mode !== 'half_page');
       dom.sabaqQuarterSlotRow.classList.toggle('hidden', s.mode !== 'quarter_page');
       const qSelEl = document.getElementById('selSabaqQuarterSlot');
-      if (qSelEl && qSelEl.options) {
+      const nextQSlotKey = `${s.currentPage}|${lang}`;
+      if (qSelEl && qSelEl.options && nextQSlotKey !== lastQuarterSlotCacheKey) {
         Array.from(qSelEl.options).forEach((opt, idx) => {
           const div = getPageDivisionLineRange(s.currentPage, 'quarter_page', idx);
           opt.textContent = formatBarisSpanText(div.startLine, div.endLine, lang);
         });
+        lastQuarterSlotCacheKey = nextQSlotKey;
       }
       dom.sabaqMultiPageRow.classList.toggle('hidden', s.mode !== 'multi_page');
       if (s.mode === 'multi_page' && document.activeElement !== dom.inpSabaqPagesPerDay) dom.inpSabaqPagesPerDay.value = String(s.pagesPerDay);
@@ -917,7 +984,7 @@ export function syncSettingsDrawerUI(opts = {}) {
     const activePanel = activeOnly ? document.querySelector(`.protocol-cat-panel[data-cat-panel="${targetCat}"]`) : null;
     syncCompactSelects(activePanel);
   }
-  if (scrollEl && prevScrollTop > 0 && scrollEl.scrollTop !== prevScrollTop) scrollEl.scrollTop = prevScrollTop;
+  if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll)) scrollEl.scrollTop = prevScrollTop;
 }
 
 export function applySabqiFreezeToggle(targetState) {
@@ -989,13 +1056,13 @@ export function commitPendingSettingsInputs() {
   });
 }
 
-export function openSettingsDrawer(initialTab = 'schedule') {
+export function openSettingsDrawer(initialTab = 'schedule', opts = {}) {
   uiStore.patch({ selectedScheduleDay: new Date().getDay() });
   if (dom.settingsSheetModal && dom.settingsSheetModal.style.transform) dom.settingsSheetModal.style.transform = '';
   if (typeof clearDrawerToast === 'function') clearDrawerToast();
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
   dom.settingsOverlay.classList.remove('hidden');
-  settingsDrawerUiCallbacks.onSyncBottomNavPill();
+  if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
   const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
   syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
   if (uiState.activeSettingsCategory === 'system' && !wasSystemDirty) {
@@ -1010,7 +1077,9 @@ export function closeJuzSwitchConfirmModal(restoreDropdown = true) {
   if (restoreDropdown && dom.selSabaqTargetJuz) {
     const curJuz = pending ? pending.prevJuz : normalizeTargetRange(store.getState().targetRange).targetJuz;
     dom.selSabaqTargetJuz.value = String(curJuz);
-    if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers();
+    if (typeof syncCustomSelectTriggers === 'function') {
+      syncCustomSelectTriggers(dom.selSabaqTargetJuz.parentNode || document);
+    }
   }
 }
 
@@ -1054,6 +1123,7 @@ export function closeSettingsDrawer(opts = {}) {
   if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
   if (typeof closePriorJuzPopover === 'function') closePriorJuzPopover();
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
+  flushHomeRenderIfDirty(new Date());
 }
 
 export let sabaqAccordionOpen = false;
@@ -1112,17 +1182,22 @@ export function formatPriorJuzSummary(rawList, lang = 'id') {
 export function syncPriorJuzCheckboxesUI() {
   const state = store.getState();
   const lang = normalizeLang(state && state.language);
-  const activeSet = new Set(parsePriorJuzList(state && state.priorJuzList));
+  const activeList = parsePriorJuzList(state && state.priorJuzList);
+  const nextKey = `${activeList.join(',')}|${lang}|${priorJuzCheckboxEls.length}`;
+  if (nextKey === lastPriorJuzCacheKey) return;
+  lastPriorJuzCacheKey = nextKey;
+
+  const activeSet = new Set(activeList);
   priorJuzCheckboxEls.forEach((cb) => {
     const jNum = Number(cb.value);
     const isChecked = activeSet.has(jNum);
-    cb.checked = isChecked;
+    if (cb.checked !== isChecked) cb.checked = isChecked;
     if (cb.parentElement && cb.parentElement.classList) {
       cb.parentElement.classList.toggle('is-checked', isChecked);
     }
   });
   if (dom.priorJuzDropdownText) {
-    dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(Array.from(activeSet).sort((a, b) => a - b), lang);
+    dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(activeList, lang);
   }
 }
 

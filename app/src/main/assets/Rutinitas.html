@@ -1667,6 +1667,8 @@
       display: flex;
       flex-direction: column;
       gap: 1rem;
+      /* [PERF-CSS-CONTAIN] Isolate layout & style recalcs between settings panels. */
+      contain: layout style;
     }
     .protocol-cat-panel.hidden { display: none !important; }
 
@@ -2575,6 +2577,7 @@
       flex-direction: column;
       align-items: stretch;
       gap: 0.6rem;
+      contain: layout style;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
@@ -3411,6 +3414,7 @@
       font-size: 0.76rem;
       line-height: 1.45;
       min-width: 0;
+      contain: layout style;
     }
 
     .hv-row.is-current-hv {
@@ -18538,7 +18542,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const prevSubStep = state.primarySubStep;
     const prevDay = state.phaseDay;
     const prevTargetRange = normalizeTargetRange(state.targetRange);
-    const prevMemorizedUnits = JSON.parse(JSON.stringify(state.memorizedUnits || []));
+    const cloneUnits = (units) => Array.isArray(units) ? units.map((u) => ({ ...u })) : [];
+    const prevMemorizedUnits = cloneUnits(state.memorizedUnits);
     const prevPriorJuzList = [...state.priorJuzList || []];
     const prevFrozen = Boolean(state.sabaqFrozen);
     const prevFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
@@ -18556,7 +18561,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const alreadyCompletedGate = completedBase.includes("presleep_gate");
     let next = {
       ...state,
-      memorizedUnits: JSON.parse(JSON.stringify(state.memorizedUnits || [])),
+      memorizedUnits: cloneUnits(state.memorizedUnits),
       priorJuzList: [...state.priorJuzList || []],
       completedBlocksToday: alreadyCompletedGate ? [...completedBase] : [...completedBase, "presleep_gate"]
     };
@@ -19330,7 +19335,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         return reduceUpdateSabaq(baseState, action);
       case "UPDATE_PRIOR_JUZ": {
         const nextPrior = parsePriorJuzList(action.priorJuzList);
-        if (JSON.stringify(nextPrior) === JSON.stringify(parsePriorJuzList(baseState.priorJuzList))) {
+        const curPrior = parsePriorJuzList(baseState.priorJuzList);
+        if (nextPrior.length === curPrior.length && nextPrior.every((v, i) => v === curPrior[i])) {
           return baseState;
         }
         let next = syncManzilAndCursorState({ ...baseState, priorJuzList: nextPrior });
@@ -19373,9 +19379,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const nextId = ROUTINE_PROFILE_IDS.includes(action.profileId) ? action.profileId : "profile_1";
         if (nextId === baseState.activeRoutineProfileId) return baseState;
         const synced = syncActiveRoutineProfileStore(baseState);
-        const nextCustom = JSON.parse(JSON.stringify(
-          synced.routineProfiles[nextId] && synced.routineProfiles[nextId].customRoutines || []
-        )).map(normalizeCustomRoutine);
+        const rawProfRoutines = synced.routineProfiles[nextId] && synced.routineProfiles[nextId].customRoutines || [];
+        const nextCustom = rawProfRoutines.map((r) => normalizeCustomRoutine({
+          ...r,
+          anchor: r && r.anchor ? { ...r.anchor } : void 0,
+          daysOfWeek: r && Array.isArray(r.daysOfWeek) ? [...r.daysOfWeek] : void 0
+        }));
         return {
           ...synced,
           activeRoutineProfileId: nextId,
@@ -19868,6 +19877,27 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }).catch(() => {
     });
   }
+  function flushPendingIDBBackup() {
+    if (pendingIdbTimer !== null) {
+      clearTimeout(pendingIdbTimer);
+      pendingIdbTimer = null;
+    }
+    if (typeof pendingIdbSerialized === "string") {
+      const payload = pendingIdbSerialized;
+      pendingIdbSerialized = null;
+      writeBackupIDB(payload);
+    }
+  }
+  function scheduleBackupIDB(serialized) {
+    pendingIdbSerialized = serialized;
+    if (pendingIdbTimer !== null) clearTimeout(pendingIdbTimer);
+    pendingIdbTimer = setTimeout(() => {
+      pendingIdbTimer = null;
+      const payload = pendingIdbSerialized;
+      pendingIdbSerialized = null;
+      if (typeof payload === "string") writeBackupIDB(payload);
+    }, IDB_BACKUP_DEBOUNCE_MS);
+  }
   function readCanonicalPersistedObject() {
     const candidates = [];
     try {
@@ -19915,12 +19945,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       if (typeof window !== "undefined") window.name = WINDOW_NAME_PREFIX + serialized;
     } catch (e) {
     }
-    if (idbHydrationComplete || toPersist.updatedAt > 0) writeBackupIDB(serialized);
+    if (idbHydrationComplete || toPersist.updatedAt > 0) scheduleBackupIDB(serialized);
     try {
       localStorage.setItem(STORAGE_KEY, serialized);
-      const verified = localStorage.getItem(STORAGE_KEY);
-      uiStore.patch({ storageWarning: !verified });
-      return Boolean(verified);
+      uiStore.patch({ storageWarning: false });
+      return true;
     } catch (err) {
       uiStore.patch({ storageWarning: true });
       return false;
@@ -19958,6 +19987,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             const curTs = Number(curState && curState.updatedAt) || 0;
             const idbTs = Number(idbHydrated.updatedAt) || 0;
             if (curTs === 0 || idbTs > curTs) {
+              if (pendingIdbTimer !== null) {
+                clearTimeout(pendingIdbTimer);
+                pendingIdbTimer = null;
+              }
+              pendingIdbSerialized = null;
               const nextState = store.dispatch({
                 type: "RESTORE_IDB_STATE",
                 hydratedState: idbHydrated,
@@ -19988,7 +20022,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       idbHydrationComplete = true;
     });
   }
-  var idbHydrationComplete;
+  var idbHydrationComplete, IDB_BACKUP_DEBOUNCE_MS, pendingIdbTimer, pendingIdbSerialized;
   var init_persistence = __esm({
     "src/state/persistence.js"() {
       init_constants();
@@ -19998,6 +20032,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_rollover();
       /*! === src/state/persistence.js === */
       idbHydrationComplete = false;
+      IDB_BACKUP_DEBOUNCE_MS = 250;
+      pendingIdbTimer = null;
+      pendingIdbSerialized = null;
     }
   });
 
@@ -20618,7 +20655,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function syncAndroidSurfacePreferences() {
     const bridge = window.RutinitasAndroid;
     const st = store.getState();
-    const isEn = normalizeLang(st && st.language) === "en";
+    const lang = normalizeLang(st && st.language);
+    const isEn = lang === "en";
+    lastSurfaceSyncBridgeRef = bridge;
+    lastSurfaceSyncAtMs = Date.now();
+    lastSurfaceSyncLang = lang;
     try {
       if (bridge && typeof bridge.isLockScreenSurfaceEnabled === "function") {
         uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
@@ -20663,6 +20704,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     syncAlarmAudioWarningOnly();
   }
+  function syncAndroidSurfacePreferencesThrottled() {
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const st = store.getState();
+    const curLang = normalizeLang(st && st.language);
+    const nowMs = Date.now();
+    if (bridge === lastSurfaceSyncBridgeRef && curLang === lastSurfaceSyncLang && nowMs - lastSurfaceSyncAtMs < SURFACE_SYNC_DEDUPE_MS) {
+      return;
+    }
+    syncAndroidSurfacePreferences();
+  }
   function syncAlarmAudioWarningOnly() {
     if (!dom.alarmVolumeZeroHint) return;
     const bridge = window.RutinitasAndroid;
@@ -20705,15 +20756,22 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
       dom.themePreferenceSelect.value = preference;
     }
-    if (androidBridge && typeof androidBridge.setThemePreference === "function") {
-      androidBridge.setThemePreference(preference);
-    }
-    if (androidBridge && typeof androidBridge.setSystemTheme === "function") {
-      androidBridge.setSystemTheme(isDark);
+    if (androidBridge) {
+      const themeSig = `${preference}|${isDark ? 1 : 0}`;
+      if (lastSyncedThemeBridgeRef !== androidBridge || lastSyncedThemeSig !== themeSig) {
+        lastSyncedThemeBridgeRef = androidBridge;
+        lastSyncedThemeSig = themeSig;
+        if (typeof androidBridge.setThemePreference === "function") {
+          androidBridge.setThemePreference(preference);
+        }
+        if (typeof androidBridge.setSystemTheme === "function") {
+          androidBridge.setSystemTheme(isDark);
+        }
+      }
     }
     return effectiveTheme;
   }
-  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs;
+  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs, SURFACE_SYNC_DEDUPE_MS, lastSurfaceSyncBridgeRef, lastSurfaceSyncAtMs, lastSurfaceSyncLang, lastSyncedThemeBridgeRef, lastSyncedThemeSig;
   var init_android_bridge = __esm({
     "src/platform/android-bridge.js"() {
       init_constants();
@@ -20726,6 +20784,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       hasInitializedAlarmSync = false;
       lastSyncedAlarmEnabled = null;
       lastSyncedAlarmSpecs = /* @__PURE__ */ new Map();
+      SURFACE_SYNC_DEDUPE_MS = 250;
+      lastSurfaceSyncBridgeRef = null;
+      lastSurfaceSyncAtMs = 0;
+      lastSurfaceSyncLang = "";
+      lastSyncedThemeBridgeRef = null;
+      lastSyncedThemeSig = "";
       //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
     }
   });
@@ -20946,30 +21010,66 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     activeCustomSelect = null;
     activeCustomTrigger = null;
   }
+  function createCheckIconNode() {
+    if (!checkIconTemplate) {
+      const tmp = document.createElement("span");
+      tmp.innerHTML = '<svg class="cselect-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      checkIconTemplate = tmp.firstChild;
+    }
+    return checkIconTemplate ? checkIconTemplate.cloneNode(true) : null;
+  }
+  function syncCustomSelectTrigger(sel) {
+    if (!sel) return;
+    const trigger = sel._cselectTrigger;
+    if (!trigger) return;
+    const labelEl = trigger._cselectLabelEl || trigger.querySelector(".cselect-trigger-text");
+    if (labelEl && !trigger._cselectLabelEl) trigger._cselectLabelEl = labelEl;
+    const opts = sel.options;
+    let matched = opts && sel.selectedIndex >= 0 ? opts[sel.selectedIndex] : null;
+    if (!matched || String(matched.value) !== String(sel.value)) {
+      matched = null;
+      if (opts) {
+        for (let i = 0; i < opts.length; i += 1) {
+          if (String(opts[i].value) === String(sel.value)) {
+            matched = opts[i];
+            break;
+          }
+        }
+        if (!matched) matched = opts[0] || null;
+      }
+    }
+    const nextText = matched ? matched.textContent : "";
+    if (labelEl && labelEl.textContent !== nextText) labelEl.textContent = nextText;
+    const nextDisabled = Boolean(sel.disabled);
+    if (trigger.disabled !== nextDisabled) trigger.disabled = nextDisabled;
+  }
   function syncCustomSelectTriggers(scopeEl = document) {
     const root = scopeEl && typeof scopeEl.querySelectorAll === "function" ? scopeEl : document;
     root.querySelectorAll('select[data-cselect-ready="1"]').forEach((sel) => {
-      const trigger = sel._cselectTrigger;
-      if (!trigger) return;
-      const labelEl = trigger.querySelector(".cselect-trigger-text");
-      const opts = sel.options;
-      let matched = opts && sel.selectedIndex >= 0 ? opts[sel.selectedIndex] : null;
-      if (!matched || String(matched.value) !== String(sel.value)) {
-        matched = null;
-        if (opts) {
-          for (let i = 0; i < opts.length; i += 1) {
-            if (String(opts[i].value) === String(sel.value)) {
-              matched = opts[i];
-              break;
-            }
-          }
-          if (!matched) matched = opts[0] || null;
-        }
+      syncCustomSelectTrigger(sel);
+    });
+  }
+  function bindCustomSelectPopoverDelegation(pop) {
+    if (!pop || pop._cselectClickBound) return;
+    pop._cselectClickBound = true;
+    pop.addEventListener("click", (ev) => {
+      const item = ev && ev.target && typeof ev.target.closest === "function" ? ev.target.closest(".cselect-option") : null;
+      if (!item || !activeCustomSelect) return;
+      ev.stopPropagation();
+      const sel = activeCustomSelect;
+      const trigger = activeCustomTrigger;
+      const optIdx = Number(item.dataset && item.dataset.optIndex);
+      const opt = sel.options && Number.isInteger(optIdx) ? sel.options[optIdx] : null;
+      if (!opt) return;
+      sel.value = opt.value;
+      try {
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (_) {
+        if (typeof sel.onchange === "function") sel.onchange();
       }
-      const nextText = matched ? matched.textContent : "";
-      if (labelEl && labelEl.textContent !== nextText) labelEl.textContent = nextText;
-      const nextDisabled = Boolean(sel.disabled);
-      if (trigger.disabled !== nextDisabled) trigger.disabled = nextDisabled;
+      syncCustomSelectTrigger(sel);
+      closeCustomSelectPopover();
+      if (trigger && typeof trigger.focus === "function") trigger.focus();
     });
   }
   function openCustomSelectPopover(sel, trigger) {
@@ -20981,19 +21081,28 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     closeCustomSelectPopover();
     if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+    bindCustomSelectPopoverDelegation(pop);
+    const rect = typeof trigger.getBoundingClientRect === "function" ? trigger.getBoundingClientRect() : null;
+    const inModalOverlay = Boolean(rect && trigger.closest && trigger.closest(".confirm-overlay"));
     activeCustomSelect = sel;
     activeCustomTrigger = trigger;
     trigger.classList.add("is-open");
     trigger.setAttribute("aria-expanded", "true");
-    pop.innerHTML = "";
     const opts = sel.options ? Array.from(sel.options) : [];
+    const curVal = String(sel.value);
     let selectedItemEl = null;
-    opts.forEach((opt) => {
-      if (opt.dataset && opt.dataset.placeholder === "1" || opt.getAttribute("data-placeholder") === "1") return;
+    const frag = document.createDocumentFragment();
+    const visibleOpts = [];
+    for (let idx = 0; idx < opts.length; idx += 1) {
+      const opt = opts[idx];
+      if (opt.dataset && opt.dataset.placeholder === "1" || opt.getAttribute("data-placeholder") === "1") continue;
+      visibleOpts.push(opt);
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "option");
-      const isSel = String(opt.value) === String(sel.value);
+      if (item.dataset) item.dataset.optIndex = String(idx);
+      else item.setAttribute("data-opt-index", String(idx));
+      const isSel = String(opt.value) === curVal;
       item.className = `cselect-option${isSel ? " is-selected" : ""}`;
       item.setAttribute("aria-selected", isSel ? "true" : "false");
       const lbl = document.createElement("span");
@@ -21001,29 +21110,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lbl.textContent = opt.textContent;
       item.appendChild(lbl);
       if (isSel) {
-        const check = document.createElement("span");
-        check.innerHTML = '<svg class="cselect-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-        item.appendChild(check.firstChild);
+        const checkNode = createCheckIconNode();
+        if (checkNode) item.appendChild(checkNode);
         selectedItemEl = item;
       }
-      item.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        sel.value = opt.value;
-        try {
-          sel.dispatchEvent(new Event("change", { bubbles: true }));
-        } catch (_) {
-          if (typeof sel.onchange === "function") sel.onchange();
-        }
-        syncCustomSelectTriggers();
-        closeCustomSelectPopover();
-        if (typeof trigger.focus === "function") trigger.focus();
-      });
-      pop.appendChild(item);
-    });
-    pop.scrollTop = 0;
-    pop.classList.remove("hidden");
-    if (typeof trigger.getBoundingClientRect === "function") {
-      const rect = trigger.getBoundingClientRect();
+      frag.appendChild(item);
+    }
+    if (rect) {
       const vh = window.innerHeight || 720;
       const vw = window.innerWidth || 420;
       const sideGap = 12;
@@ -21032,19 +21125,25 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const clampedLeft = Math.max(sideGap, Math.min(rect.left, vw - menuW - sideGap));
       pop.style.width = `${menuW}px`;
       pop.style.left = `${clampedLeft}px`;
-      const inModalOverlay = Boolean(trigger.closest && trigger.closest(".confirm-overlay"));
+      pop.style.maxHeight = "";
+      if (typeof pop.replaceChildren === "function") {
+        pop.replaceChildren(frag);
+      } else {
+        pop.innerHTML = "";
+        pop.appendChild(frag);
+      }
+      pop.scrollTop = 0;
+      pop.classList.remove("hidden");
       const bottomReserve = inModalOverlay ? 16 : 88;
       const spaceBelow = Math.max(0, vh - rect.bottom - bottomReserve);
       const spaceAbove = Math.max(0, rect.top - 16);
       const charsPerLine = Math.max(12, Math.floor((menuW - 58) / 8));
-      const visibleOpts = opts.filter(
-        (opt) => !(opt.dataset && opt.dataset.placeholder === "1" || opt.getAttribute("data-placeholder") === "1")
-      );
-      const estimatedContentHeight = visibleOpts.reduce((height, opt) => {
-        const lineCount = Math.max(1, Math.ceil(String(opt.textContent || "").length / charsPerLine));
-        return height + Math.max(40, lineCount * 19 + 18) + 4;
-      }, 12);
-      pop.style.maxHeight = "";
+      let estimatedContentHeight = 12;
+      for (let i = 0; i < visibleOpts.length; i += 1) {
+        const lineCount = Math.max(1, Math.ceil(String(visibleOpts[i].textContent || "").length / charsPerLine));
+        estimatedContentHeight += Math.max(40, lineCount * 19 + 18) + 4;
+        if (estimatedContentHeight >= 256) break;
+      }
       const renderedContentHeight = Number(pop.scrollHeight) || 0;
       const estHeight = Math.min(256, Math.max(renderedContentHeight, estimatedContentHeight));
       if (spaceBelow < estHeight && spaceAbove > spaceBelow) {
@@ -21058,6 +21157,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         pop.style.bottom = "auto";
         pop.style.top = `${rect.bottom + 6}px`;
       }
+    } else {
+      if (typeof pop.replaceChildren === "function") {
+        pop.replaceChildren(frag);
+      } else {
+        pop.innerHTML = "";
+        pop.appendChild(frag);
+      }
+      pop.scrollTop = 0;
+      pop.classList.remove("hidden");
     }
     if (selectedItemEl && typeof selectedItemEl.scrollIntoView === "function") {
       selectedItemEl.scrollIntoView({ block: "nearest" });
@@ -21174,7 +21282,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         ev.stopPropagation();
         openCustomSelectPopover(sel, trigger);
       });
-      sel.addEventListener("change", () => syncCustomSelectTriggers());
+      sel.addEventListener("change", () => syncCustomSelectTrigger(sel));
     });
     syncCustomSelectTriggers();
     if (!window._cselectGlobalsBound) {
@@ -21185,30 +21293,36 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           const insideSelect = pop.contains && pop.contains(ev.target) || activeCustomTrigger && activeCustomTrigger.contains && activeCustomTrigger.contains(ev.target);
           if (!insideSelect) closeCustomSelectPopover();
         }
-        const pjPop = document.getElementById("priorJuzPopover");
+        const pjPop = dom.priorJuzPopover || document.getElementById("priorJuzPopover");
         if (pjPop && !pjPop.classList.contains("hidden")) {
           const insidePj = pjPop.contains && pjPop.contains(ev.target) || dom.priorJuzDropdownBtn && dom.priorJuzDropdownBtn.contains && dom.priorJuzDropdownBtn.contains(ev.target);
           if (!insidePj && priorJuzPopoverCloser) priorJuzPopoverCloser();
         }
       });
       document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape") closeCustomSelectPopover();
+        if (ev.key === "Escape" && (activeCustomSelect || activeCustomTrigger)) closeCustomSelectPopover();
       });
       if (dom.drawerScrollBody) {
         dom.drawerScrollBody.addEventListener("scroll", () => {
-          closeCustomSelectPopover();
-          if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+          if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+          const pjPop = dom.priorJuzPopover;
+          if (pjPop && !pjPop.classList.contains("hidden") && priorJuzPopoverCloser) priorJuzPopoverCloser();
         }, { passive: true });
       }
       const quranScroll = document.getElementById("quranReaderScroll");
-      if (quranScroll) quranScroll.addEventListener("scroll", () => closeCustomSelectPopover(), { passive: true });
+      if (quranScroll) {
+        quranScroll.addEventListener("scroll", () => {
+          if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+        }, { passive: true });
+      }
       window.addEventListener("resize", () => {
-        closeCustomSelectPopover();
-        if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+        if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+        const pjPop = dom.priorJuzPopover;
+        if (pjPop && !pjPop.classList.contains("hidden") && priorJuzPopoverCloser) priorJuzPopoverCloser();
       });
     }
   }
-  var priorJuzPopoverCloser, activeCustomSelect, activeCustomTrigger;
+  var priorJuzPopoverCloser, activeCustomSelect, activeCustomTrigger, checkIconTemplate;
   var init_custom_select = __esm({
     "src/ui/custom-select.js"() {
       init_dom_refs();
@@ -21216,6 +21330,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       priorJuzPopoverCloser = null;
       activeCustomSelect = null;
       activeCustomTrigger = null;
+      checkIconTemplate = null;
     }
   });
 
@@ -21841,6 +21956,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   });
 
   // src/ui/help-manual.js
+  function createHelpChevronNode() {
+    if (!helpChevTemplate) {
+      const chevWrap = document.createElement("span");
+      chevWrap.innerHTML = '<svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+      helpChevTemplate = chevWrap.firstChild;
+    }
+    return helpChevTemplate ? helpChevTemplate.cloneNode(true) : null;
+  }
   function setHelpManualUiCallbacks(cbs) {
     helpManualCallbacks = { ...helpManualCallbacks, ...cbs || {} };
   }
@@ -21939,9 +22062,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
     }
     if (!dom.helpChaptersList) return;
-    while (dom.helpChaptersList.firstChild) {
-      dom.helpChaptersList.removeChild(dom.helpChaptersList.firstChild);
-    }
+    const listFrag = document.createDocumentFragment();
     book.chapters.forEach((ch, idx) => {
       const isOpen = expandedChapterIndices.has(idx);
       const card = document.createElement("div");
@@ -21963,10 +22084,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       subEl.className = "help-chapter-sub";
       subEl.textContent = ch.subtitle;
       head.appendChild(subEl);
-      const chevWrap = document.createElement("span");
-      chevWrap.innerHTML = '<svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
       trigger.appendChild(head);
-      if (chevWrap.firstChild) trigger.appendChild(chevWrap.firstChild);
+      const chevNode = createHelpChevronNode();
+      if (chevNode) trigger.appendChild(chevNode);
       const body = document.createElement("div");
       body.id = bodyId;
       body.className = `help-chapter-body${isOpen ? "" : " hidden"}`;
@@ -21979,8 +22099,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
       card.appendChild(trigger);
       card.appendChild(body);
-      dom.helpChaptersList.appendChild(card);
+      listFrag.appendChild(card);
     });
+    if (typeof dom.helpChaptersList.replaceChildren === "function") {
+      dom.helpChaptersList.replaceChildren(listFrag);
+    } else {
+      while (dom.helpChaptersList.firstChild) {
+        dom.helpChaptersList.removeChild(dom.helpChaptersList.firstChild);
+      }
+      dom.helpChaptersList.appendChild(listFrag);
+    }
   }
   function toggleHelpChapter(chapterIdx) {
     const idx = Number(chapterIdx);
@@ -22049,7 +22177,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
     }
   }
-  var HELP_BOOKS, SETTINGS_TO_HELP_BOOK, activeHelpBookId, expandedChapterIndices, helpManualCallbacks, helpEventsBound;
+  var HELP_BOOKS, SETTINGS_TO_HELP_BOOK, activeHelpBookId, expandedChapterIndices, helpManualCallbacks, helpEventsBound, helpChevTemplate;
   var init_help_manual = __esm({
     "src/ui/help-manual.js"() {
       init_dom_refs();
@@ -22683,6 +22811,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         onBeforeOpen: null
       };
       helpEventsBound = false;
+      helpChevTemplate = null;
     }
   });
 
@@ -22746,7 +22875,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       clearPanelContent(panel);
       panel.appendChild(frag);
     }
-    if (scroller) scroller.scrollTop = prevScrollTop;
+    if (scroller && prevScrollTop > 0) scroller.scrollTop = prevScrollTop;
   }
   function renderTodayTab(state, now) {
     const panel = dom.ibadahTodayPanel;
@@ -23229,6 +23358,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         grid.appendChild(sp);
       }
     }
+    const detailBox = document.createElement("div");
+    detailBox.className = "ibadah-detail-box";
+    renderDayDetailBox(detailBox, matchedDay, state, now, lang);
     days.forEach((day) => {
       const isSel = matchedDay && day.dateStr === matchedDay.dateStr;
       const cell = document.createElement("button");
@@ -23239,15 +23371,18 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       cell.setAttribute("aria-pressed", isSel ? "true" : "false");
       cell.setAttribute("aria-label", `${formatDateBadgeText(day.dateStr, day.dow, lang)} \xB7 ${day.loggedCount}/${day.elapsedCount}`);
       cell.addEventListener("click", () => {
+        if (!day.dateStr || selectedDayStr === day.dateStr) return;
         selectedDayStr = day.dateStr;
-        renderStatsTab(store.getState(), /* @__PURE__ */ new Date());
+        grid.querySelectorAll(".ibadah-heatmap-cell").forEach((cBtn) => {
+          const active = cBtn.dataset.dateStr === selectedDayStr;
+          cBtn.classList.toggle("is-selected", active);
+          cBtn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        renderDayDetailBox(detailBox, day, store.getState(), /* @__PURE__ */ new Date(), lang);
       });
       grid.appendChild(cell);
     });
     card.appendChild(grid);
-    const detailBox = document.createElement("div");
-    detailBox.className = "ibadah-detail-box";
-    renderDayDetailBox(detailBox, matchedDay, state, now, lang);
     card.appendChild(detailBox);
     sec.appendChild(card);
     parent.appendChild(sec);
@@ -23744,6 +23879,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   });
 
   // src/ui/home-renderer.js
+  function flushHomeRenderIfDirty(now = /* @__PURE__ */ new Date()) {
+    if (!homeRenderDirtyWhileOverlay) return;
+    homeRenderDirtyWhileOverlay = false;
+    renderHome(now);
+  }
   function computeHomeViewData(state, ui, now) {
     const schedule = buildDailySchedule(state, now);
     const selection = getCurrentOrNextBlock(state, now, schedule);
@@ -24337,9 +24477,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         }
       } else {
         const { sleepReadPreview, effTarget } = plan;
-        const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
+        const needReadSabaqCheck = !isHifzActive && (block.id === "primary_hifz" || sleepReadPreview);
+        const readSabaqNorm = needReadSabaqCheck ? deriveActiveFrontier(state) : null;
         const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm, lang) : null;
-        const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === "primary_hifz" || sleepReadPreview));
+        const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted);
         dom.blockProtocol.classList.toggle("is-preview-box", isStdPreview && !effTarget);
         dom.blockProtocol.textContent = isReadBlockDone ? readSabaqDesc.cue || block.protocol : block.protocol;
         if (effTarget) {
@@ -24510,12 +24651,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         dom.liveTimer.textContent = formatHMS(selection.targetSecs);
       }
     }
-    const curSabaqGate = deriveActiveFrontier(state);
-    const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
-    const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
-    const mGateFooterStatus = getDailyManzilStatus(state, now);
-    const sGateFooterStatus = getDailySabqiStatus(state);
-    const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
     const hasMultiSpan = currentDisplaySpans.length > 1;
     const isLastSpan = !hasMultiSpan || activeSpanIdx >= currentDisplaySpans.length - 1;
     const isPreviewFooterState = isSleepLock || !isActive;
@@ -24569,6 +24704,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.dawnSpanNextBtn) dom.dawnSpanNextBtn.classList.add("hidden");
     if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.disabled = false;
     if (block.id === "presleep_gate" && isActive) {
+      const curSabaqGate = deriveActiveFrontier(state);
+      const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
+      const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
+      const mGateFooterStatus = getDailyManzilStatus(state, now);
+      const sGateFooterStatus = getDailySabqiStatus(state);
+      const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
       if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add("hidden");
       if (sabaqStoppedAtGate) {
         dom.gateActionGroup.classList.add("hidden");
@@ -24871,6 +25012,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       timerDurSecs: timerStartRec ? Number(timerStartRec.durSecs) : 0
     };
     lastRenderedMinuteKey = getRenderMinuteKey(now);
+    homeRenderDirtyWhileOverlay = false;
   }
   function renderHome(now = /* @__PURE__ */ new Date()) {
     const state = store.getState();
@@ -24900,11 +25042,23 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       else renderHome(now);
       return;
     }
+    const settingsCovered = Boolean(dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden"));
+    const quranCovered = Boolean(quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden"));
+    if (settingsCovered || quranCovered) {
+      homeRenderDirtyWhileOverlay = true;
+      return;
+    }
+    const setTextIfChanged = (el, txt) => {
+      if (el && el.textContent !== txt) el.textContent = txt;
+    };
+    const setClassIfChanged = (el, cls, on) => {
+      if (!el || !el.classList) return;
+      if (el.classList.contains(cls) !== Boolean(on)) el.classList.toggle(cls, Boolean(on));
+    };
     const stNow = store.getState();
     if (dom.topLiveClock) {
       const tfNow = stNow && stNow.timeFormat === "24h" ? "24h" : "12h";
-      const liveClockText = formatDisplayTime(now, tfNow, true);
-      if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
+      setTextIfChanged(dom.topLiveClock, formatDisplayTime(now, tfNow, true));
     }
     if (context.continuousProgress && context.continuousProgress.active && dom.stepBarFill) {
       let pct;
@@ -24914,52 +25068,62 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       } else {
         pct = Math.max(0, Math.min(1, targetSecs / Math.max(1, context.continuousProgress.totalSecs)));
       }
-      dom.stepBarFill.style.width = `${(pct * 100).toFixed(2)}%`;
+      const nextWidth = `${(pct * 100).toFixed(2)}%`;
+      if (dom.stepBarFill.style.width !== nextWidth) dom.stepBarFill.style.width = nextWidth;
     }
     if (context.isPrimaryHifzActive) {
       const hbLang = normalizeLang(stNow && stNow.language);
       const hbIsEn = hbLang === "en";
       const hbWinMins = context.windowMins || 90;
       if (context.isReadyFlex) {
-        dom.liveTimer.textContent = formatHMS(context.milestoneStartRemSecs);
-        dom.liveTimer.classList.remove("is-expired");
-        dom.timerModeLabel.classList.remove("is-expired");
-        dom.timerModeLabel.classList.remove("hidden");
-        dom.timerModeLabel.textContent = context.isWindowRunning ? hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT` : hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`;
+        setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneStartRemSecs));
+        setClassIfChanged(dom.liveTimer, "is-expired", false);
+        setClassIfChanged(dom.timerModeLabel, "is-expired", false);
+        setClassIfChanged(dom.timerModeLabel, "hidden", false);
+        setTextIfChanged(
+          dom.timerModeLabel,
+          context.isWindowRunning ? hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT` : hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`
+        );
       } else if (context.isRunningFlex) {
-        dom.timerModeLabel.classList.remove("hidden");
+        setClassIfChanged(dom.timerModeLabel, "hidden", false);
         if (targetSecs > 0) {
-          dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs + targetSecs);
-          dom.liveTimer.classList.remove("is-expired");
-          dom.timerModeLabel.classList.remove("is-expired");
-          dom.timerModeLabel.textContent = hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`;
+          setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneEndSecs + targetSecs));
+          setClassIfChanged(dom.liveTimer, "is-expired", false);
+          setClassIfChanged(dom.timerModeLabel, "is-expired", false);
+          setTextIfChanged(
+            dom.timerModeLabel,
+            hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`
+          );
         } else {
           const curOverrun = context.timerStartedAtMs !== null ? Math.max(0, Math.floor((now.getTime() - context.timerStartedAtMs) / 1e3) - context.timerDurSecs) : Math.max(0, elapsedSecs);
-          dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs);
-          dom.liveTimer.classList.add("is-expired");
-          dom.timerModeLabel.classList.add("is-expired");
-          dom.timerModeLabel.textContent = formatHifzOverrunLabel(
-            context.milestoneStepIdx,
-            context.isSundayAuditStep,
-            curOverrun,
-            hbLang
+          setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneEndSecs));
+          setClassIfChanged(dom.liveTimer, "is-expired", true);
+          setClassIfChanged(dom.timerModeLabel, "is-expired", true);
+          setTextIfChanged(
+            dom.timerModeLabel,
+            formatHifzOverrunLabel(
+              context.milestoneStepIdx,
+              context.isSundayAuditStep,
+              curOverrun,
+              hbLang
+            )
           );
         }
       }
     } else {
       if (!context.isReadyFlex) {
-        dom.liveTimer.textContent = formatHMS(targetSecs);
+        setTextIfChanged(dom.liveTimer, formatHMS(targetSecs));
       }
       const isTimerExpired = context.isRunningFlex && targetSecs === 0;
-      dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
-      dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
+      setClassIfChanged(dom.liveTimer, "is-expired", isTimerExpired);
+      setClassIfChanged(dom.timerModeLabel, "is-expired", isTimerExpired);
       if (context.isRunningFlex) {
-        dom.timerModeLabel.classList.add("hidden");
-        dom.timerModeLabel.textContent = "";
+        setClassIfChanged(dom.timerModeLabel, "hidden", true);
+        setTextIfChanged(dom.timerModeLabel, "");
       }
     }
   }
-  var lastRenderedDomBlockId, lastRenderContext, lastRenderedMinuteKey, lastAndroidLockFingerprint;
+  var lastRenderedDomBlockId, lastRenderContext, lastRenderedMinuteKey, lastAndroidLockFingerprint, homeRenderDirtyWhileOverlay;
   var init_home_renderer = __esm({
     "src/ui/home-renderer.js"() {
       init_time();
@@ -24977,6 +25141,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastRenderContext = null;
       lastRenderedMinuteKey = "";
       lastAndroidLockFingerprint = "";
+      homeRenderDirtyWhileOverlay = false;
       //! [PERF-SINGLE-HOME-PLAN] Reuse precomputed plan from reconcileUiState so computeHomeViewData runs once per render.
     }
   });
@@ -25195,7 +25360,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         summaryEl.textContent = `${durDesc} ${polDesc} ${timerDesc}${hifzDesc}`;
       }
     }
-    if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers();
+    if (typeof syncCustomSelectTriggers === "function") {
+      syncCustomSelectTriggers(document.getElementById("unifiedBlockEditorCard") || document);
+    }
   }
   function openUnifiedBlockEditor(opts = null) {
     const state = store.getState();
@@ -25663,8 +25830,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const nowRef = /* @__PURE__ */ new Date();
     const dow = uiState.selectedScheduleDay;
     const isToday = dow === nowRef.getDay();
-    const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
-    const schedule = isToday && prebuiltTodaySchedule ? prebuiltTodaySchedule : buildDailySchedule(state, targetDate, 0, !isToday);
+    const todayStr = getLocalDateString(nowRef);
+    const minuteOrPreviewKey = isToday ? getRenderMinuteKey(nowRef) : "preview";
+    const computeCacheKey = `${dow}|${todayStr}|${minuteOrPreviewKey}|${lang}|${tf}`;
+    const isHifzActive = Boolean(state && state.hifzEnabled);
+    const hasIbadah = hasAnyIbadahPresetEnabled(state);
+    if (!hasIbadah && activeScheduleFilter === "ibadah") {
+      activeScheduleFilter = "all";
+    }
     const scrollEl = dom.drawerScrollBody;
     const prevScrollTop = scrollEl && !(opts && opts.resetScroll) ? scrollEl.scrollTop : 0;
     const selUnifiedDayEl = document.getElementById("selUnifiedDay");
@@ -25673,33 +25846,116 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const schedPanel = document.querySelector('.protocol-cat-panel[data-cat-panel="schedule"]');
       syncCustomSelectTriggers(schedPanel || document);
     }
-    const resolvedMap = {};
-    schedule.blocks.forEach((b) => {
-      resolvedMap[b.id] = b;
-    });
-    const previewMap = { ...resolvedMap };
-    const mutedPending = (state.customRoutines || []).map(normalizeCustomRoutine).filter((r) => !r.enabled && r.daysOfWeek.includes(dow));
-    const mutedOrdered = [];
-    const remMuted = [...mutedPending];
-    const mutedKnown = new Set(Object.keys(previewMap));
-    while (remMuted.length > 0) {
-      const idx = remMuted.findIndex((r) => !r.anchor || r.anchor.type !== "after_block" || mutedKnown.has(r.anchor.blockId) || r.anchor.blockId === "hv_maghrib_manzil" && mutedKnown.has("lv_maghrib_manzil"));
-      const picked = idx >= 0 ? remMuted.splice(idx, 1)[0] : remMuted.shift();
-      mutedOrdered.push(picked);
-      mutedKnown.add(picked.id);
-    }
-    const mutedDisabledCustom = mutedOrdered.map((r) => {
-      const disp = getEffectiveRoutineDisplay(state, r);
-      const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
-      const endMins = startMins + r.windowMins;
-      const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
-      previewMap[r.id] = mObj;
-      return mObj;
-    });
-    const isHifzActive = Boolean(state && state.hifzEnabled);
-    const hasIbadah = hasAnyIbadahPresetEnabled(state);
-    if (!hasIbadah && activeScheduleFilter === "ibadah") {
-      activeScheduleFilter = "all";
+    let schedule;
+    let mutedDisabledCustom;
+    let ibadahItems;
+    let bounds;
+    let dayActiveBlocks;
+    let gateBlock;
+    let sleepBlk;
+    let combinedItems;
+    const canReuseCompute = !prebuiltTodaySchedule && lastScheduleComputeCache && lastScheduleComputeCache.stateRef === state && lastScheduleComputeCache.mutationEpoch === uiState.stateMutationEpoch && lastScheduleComputeCache.key === computeCacheKey;
+    if (canReuseCompute) {
+      ({
+        schedule,
+        mutedDisabledCustom,
+        ibadahItems,
+        bounds,
+        dayActiveBlocks,
+        gateBlock,
+        sleepBlk,
+        combinedItems
+      } = lastScheduleComputeCache);
+    } else {
+      const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
+      schedule = isToday && prebuiltTodaySchedule ? prebuiltTodaySchedule : buildDailySchedule(state, targetDate, 0, !isToday);
+      const resolvedMap = {};
+      schedule.blocks.forEach((b) => {
+        resolvedMap[b.id] = b;
+      });
+      const previewMap = { ...resolvedMap };
+      const mutedPending = (state.customRoutines || []).map(normalizeCustomRoutine).filter((r) => !r.enabled && r.daysOfWeek.includes(dow));
+      const mutedOrdered = [];
+      const remMuted = [...mutedPending];
+      const mutedKnown = new Set(Object.keys(previewMap));
+      while (remMuted.length > 0) {
+        const idx = remMuted.findIndex((r) => !r.anchor || r.anchor.type !== "after_block" || mutedKnown.has(r.anchor.blockId) || r.anchor.blockId === "hv_maghrib_manzil" && mutedKnown.has("lv_maghrib_manzil"));
+        const picked = idx >= 0 ? remMuted.splice(idx, 1)[0] : remMuted.shift();
+        mutedOrdered.push(picked);
+        mutedKnown.add(picked.id);
+      }
+      mutedDisabledCustom = mutedOrdered.map((r) => {
+        const disp = getEffectiveRoutineDisplay(state, r);
+        const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
+        const endMins = startMins + r.windowMins;
+        const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
+        previewMap[r.id] = mObj;
+        return mObj;
+      });
+      ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
+      bounds = getDayBounds(state);
+      dayActiveBlocks = schedule.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
+      gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === "presleep_gate") : null;
+      sleepBlk = schedule.blocks.find((b) => b.id === "sleep_block");
+      const getRoutineCategory = (b) => b.layer === "hifz" || Boolean(b.includeHifzTarget) ? "hifz" : "custom";
+      combinedItems = [
+        ...dayActiveBlocks.map((b) => ({ kind: "active", category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
+        ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", category: getRoutineCategory(d), start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
+        ...mutedDisabledCustom.map((m) => ({ kind: "muted", category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
+        ...schedule.skippedBlocks.map((s) => {
+          const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
+          const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
+          return { kind: "skipped", category: isHifzSkipped ? "hifz" : "custom", start: toMinutes(s.origStart), sortOrder: 0, data: s };
+        }),
+        ...ibadahItems.map((ib) => ({
+          kind: "ibadah",
+          category: "ibadah",
+          start: ib.startMins,
+          sortOrder: ib.isSpanning ? -1 : 0,
+          data: ib
+        }))
+      ];
+      if (isHifzActive) {
+        combinedItems.push({
+          kind: "gate",
+          category: "hifz",
+          start: bounds.evalStartMins,
+          sortOrder: 0,
+          data: {
+            ...gateBlock || {},
+            id: "presleep_gate",
+            layer: "hifz",
+            title: isEn ? "Pre-Sleep Evaluation & Sleep Lock" : "Evaluasi Sebelum Tidur & Kunci Tidur",
+            origStart: bounds.evalStartTime,
+            origEnd: bounds.sleepStartTime,
+            start: bounds.evalStartTime,
+            end: bounds.sleepStartTime,
+            windowMins: bounds.gateWindowMins,
+            origWindowMins: bounds.gateWindowMins,
+            effectiveDurationMins: bounds.gateWindowMins,
+            shiftMins: 0,
+            compressedFromMins: null,
+            isDeferred: false,
+            isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
+            conflictPolicy: "strict",
+            isFlexible: false
+          }
+        });
+      }
+      combinedItems.sort((a, b) => a.start - b.start || (a.sortOrder || 0) - (b.sortOrder || 0));
+      lastScheduleComputeCache = {
+        stateRef: state,
+        mutationEpoch: uiState.stateMutationEpoch,
+        key: computeCacheKey,
+        schedule,
+        mutedDisabledCustom,
+        ibadahItems,
+        bounds,
+        dayActiveBlocks,
+        gateBlock,
+        sleepBlk,
+        combinedItems
+      };
     }
     const allFilterBtn = dom.schedFilterAllBtn || document.getElementById("schedFilterAllBtn");
     const hifzFilterBtn = dom.schedFilterHifzBtn || document.getElementById("schedFilterHifzBtn");
@@ -25730,20 +25986,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       customFilterBtn.classList.toggle("is-selected", isSel);
       customFilterBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
     }
-    const ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
-    const todayStr = getLocalDateString(nowRef);
     const logs = hasIbadah && isToday ? normalizeIbadahLogs(state && state.ibadahLogs) : {};
     const todayEntry = isToday ? logs[todayStr] || null : null;
     const todayPrayers = todayEntry && todayEntry.p ? todayEntry.p : {};
     const todaySunnah = todayEntry && Array.isArray(todayEntry.n) ? todayEntry.n : [];
     const todayRawatib = todayEntry && Number.isInteger(todayEntry.r) ? todayEntry.r : 0;
     const activePrayerKey = hasIbadah && isToday ? getActivePrayerWindowKey(schedule.prayerTimes, nowRef) : null;
-    const elapsedSet = hasIbadah && isToday ? new Set(getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef)) : null;
-    const bounds = getDayBounds(state);
+    const elapsedKeys = hasIbadah && isToday ? getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef) : [];
+    const elapsedSet = hasIbadah && isToday ? new Set(elapsedKeys) : null;
     const ceilingMins = bounds.dayCeilingMins;
-    const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
-    const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === "presleep_gate") : null;
-    const sleepBlk = schedule.blocks.find((b) => b.id === "sleep_block");
     const trackEl = document.getElementById("dayBlockTrack");
     const vizLabelEl = document.getElementById("vizDayLabel");
     const vizBadgeEl = document.getElementById("vizLoadBadge");
@@ -25797,130 +26048,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     if (trackEl) {
       trackEl.classList.toggle("is-three-lanes", hasIbadah);
-      trackEl.innerHTML = "";
-      const trackFrag = document.createDocumentFragment();
       const spanStart = 0;
       const spanEnd = 1440;
       const spanTotal = spanEnd - spanStart;
       const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes("04:30");
-      const dimHifz = activeScheduleFilter !== "all" && activeScheduleFilter !== "hifz";
-      const dimIbadah = activeScheduleFilter !== "all" && activeScheduleFilter !== "ibadah";
-      const dimCustom = activeScheduleFilter !== "all" && activeScheduleFilter !== "custom";
-      const addSleepZone = (startM, endM, edgeCls = "") => {
-        const s = Math.max(spanStart, Math.min(spanEnd, startM));
-        const e = Math.max(s, Math.min(spanEnd, endM));
-        if (e <= s) return;
-        const leftPct = (s - spanStart) / spanTotal * 100;
-        const widthPct = (e - s) / spanTotal * 100;
-        const zone = document.createElement("div");
-        zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ""}`;
-        zone.style.left = `${leftPct.toFixed(2)}%`;
-        zone.style.width = `${widthPct.toFixed(2)}%`;
-        zone.setAttribute("aria-label", isEn ? "Bedtime" : "Waktu Tidur");
-        trackFrag.appendChild(zone);
-      };
-      addSleepZone(0, wakeMins, "is-sleep-morning");
-      addSleepZone(bounds.sleepStartMins, 1440, "is-sleep-night");
-      const scrollToTimelineCard = (blockId) => {
-        if (!blockId) return;
-        let timelineListEl = document.getElementById("unifiedTimelineList");
-        if (!timelineListEl) return;
-        let cards = Array.from(timelineListEl.children || []);
-        let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
-        if (!targetRow && activeScheduleFilter !== "all") {
-          activeScheduleFilter = "all";
-          renderUnifiedScheduleTab();
-          timelineListEl = document.getElementById("unifiedTimelineList");
-          if (!timelineListEl) return;
-          cards = Array.from(timelineListEl.children || []);
-          targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
-        }
-        if (!targetRow) return;
-        cards.forEach((c) => c.classList && c.classList.remove("is-flash-highlight"));
-        if (timelineFlashTimeout) {
-          clearTimeout(timelineFlashTimeout);
-          timelineFlashTimeout = null;
-        }
-        if (typeof targetRow.scrollIntoView === "function") {
-          targetRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-        targetRow.classList.add("is-flash-highlight");
-        timelineFlashTimeout = setTimeout(() => {
-          targetRow.classList.remove("is-flash-highlight");
-          timelineFlashTimeout = null;
-        }, 1400);
-      };
-      const addSeg = (startM, endM, cls, blockId = null, titleHint = "", styleOverrides = null, extraAttrs = null) => {
-        const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
-        const e = Math.max(s + 4, Math.min(spanEnd, endM));
-        const leftPct = (s - spanStart) / spanTotal * 100;
-        const widthPct = (e - s) / spanTotal * 100;
-        const seg = document.createElement("button");
-        seg.type = "button";
-        seg.className = `day-block-seg ${cls}`;
-        seg.style.left = `${leftPct.toFixed(2)}%`;
-        seg.style.width = `${widthPct.toFixed(2)}%`;
-        if (styleOverrides) {
-          if (styleOverrides.top !== void 0) seg.style.top = styleOverrides.top;
-          if (styleOverrides.height !== void 0) seg.style.height = styleOverrides.height;
-        }
-        if (blockId) seg.dataset.blockId = String(blockId);
-        if (extraAttrs) {
-          Object.entries(extraAttrs).forEach(([k, v]) => {
-            seg.dataset[k] = String(v);
-          });
-        }
-        if (titleHint) seg.setAttribute("aria-label", titleHint);
-        if (blockId) seg.addEventListener("click", () => scrollToTimelineCard(String(blockId)));
-        trackFrag.appendChild(seg);
-        return seg;
-      };
-      const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
-        const prepared = items.map((b) => {
-          const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
-          const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
-          return { block: b, rawS, rawE, laneIdx: 0 };
-        }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
-        const clusters = [];
-        prepared.forEach((item) => {
-          const lastCluster = clusters[clusters.length - 1];
-          if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
-            clusters.push({ items: [item], maxEnd: item.rawE });
-          } else {
-            lastCluster.items.push(item);
-            lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
-          }
-        });
-        clusters.forEach((cluster) => {
-          const laneEnds = [];
-          cluster.items.forEach((item) => {
-            let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
-            if (assigned < 0) {
-              assigned = laneEnds.length;
-              laneEnds.push(item.rawE);
-            } else {
-              laneEnds[assigned] = item.rawE;
-            }
-            item.laneIdx = assigned;
-          });
-          const totalLanes = laneEnds.length;
-          cluster.items.forEach((item) => {
-            const b = item.block;
-            const clsList = [...buildItemClasses(b), laneCls];
-            if (totalLanes > 1) clsList.push("split-lane");
-            let styleOv = null;
-            let extraAttrs = null;
-            if (totalLanes > 1) {
-              const gap = 1;
-              const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
-              const topPx = laneTopPx + item.laneIdx * (subH + gap);
-              styleOv = { top: `${topPx}px`, height: `${subH}px` };
-              extraAttrs = { sublane: item.laneIdx, sublanes: totalLanes };
-            }
-            addSeg(b.startMins, b.endMins, clsList.join(" "), b.id, b.title, styleOv, extraAttrs);
-          });
-        });
-      };
       const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
       const topLaneItems = [
         ...allDayAndDeferred.filter((b) => isHifzLoadBlock(b)),
@@ -25936,70 +26067,235 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
         });
       }
-      layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, "is-lane-top", (b) => {
-        if (b.isGate) {
-          return ["is-gate", ...b.isCompleted ? ["is-completed"] : [], ...dimHifz ? ["is-lane-dimmed"] : []];
-        }
-        const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
-        const cls = b.layer === "hifz" ? ["is-hifz"] : ["is-custom", "is-custom-hifz"];
-        if (b.isMutedDisabled) cls.push("is-disabled");
-        if (isOverflow) cls.push("is-deferred");
-        if (b.isCompleted) cls.push("is-completed");
-        if (dimHifz) cls.push("is-lane-dimmed");
-        return cls;
-      });
-      if (hasIbadah) {
-        const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
-        const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
-        ibadahItems.forEach((item) => {
-          if (item.id === "puasa_senin_kamis") {
-            const isDone2 = isToday && todaySunnah.includes("puasa_senin_kamis");
-            const cls2 = ["is-ibadah", "is-ibadah-spanning", "is-lane-mid"];
-            if (isDone2) cls2.push("is-ibadah-done");
-            if (dimIbadah) cls2.push("is-lane-dimmed");
-            addSeg(item.startMins, item.endMins, cls2.join(" "), "ibadah_puasa_senin_kamis", item.title);
-            return;
-          }
-          if (item.id === "rawatib") {
-            rawatibSlots.forEach((slot, slotIdx) => {
-              const isDone2 = isToday && slotIdx < rawatibDoneCount;
-              const cls2 = ["is-ibadah", "is-rawatib-pip", "is-lane-mid"];
-              if (isDone2) cls2.push("is-rawatib-done");
-              if (dimIbadah) cls2.push("is-lane-dimmed");
-              addSeg(slot.startMins, slot.endMins, cls2.join(" "), "ibadah_rawatib", item.title, null, { rawatibSlot: slotIdx });
-            });
-            return;
-          }
-          const isDone = item.kind === "prayer" ? isToday && Boolean(todayPrayers[item.prayerKey]) : isToday && todaySunnah.includes(item.id);
-          const cls = ["is-ibadah", "is-lane-mid"];
-          if (isDone) cls.push("is-ibadah-done");
-          if (dimIbadah) cls.push("is-lane-dimmed");
-          addSeg(item.startMins, item.endMins, cls.join(" "), `ibadah_${item.id}`, item.title);
-        });
-      }
       const bottomLaneItems = [
         ...allDayAndDeferred.filter((b) => b.layer === "custom" && !b.includeHifzTarget),
         ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
       ];
-      layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, "is-lane-bottom", (b) => {
-        const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
-        const cls = ["is-custom"];
-        if (b.isMutedDisabled) cls.push("is-disabled");
-        if (isOverflow) cls.push("is-deferred");
-        if (b.isCompleted) cls.push("is-completed");
-        if (dimCustom) cls.push("is-lane-dimmed");
-        return cls;
-      });
-      if (isToday) {
-        const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
-        if (nowMins >= spanStart && nowMins <= spanEnd) {
-          const pin = document.createElement("div");
-          pin.className = "day-block-now-pin";
-          pin.style.left = `${((nowMins - spanStart) / spanTotal * 100).toFixed(2)}%`;
-          trackFrag.appendChild(pin);
+      const trackSig = [
+        hasIbadah ? 1 : 0,
+        isHifzActive ? 1 : 0,
+        isToday ? 1 : 0,
+        isEn ? "en" : "id",
+        wakeMins,
+        bounds.sleepStartMins,
+        ceilingMins,
+        topLaneItems.map((b) => `${b.id}:${b.startMins}-${b.endMins}:${b.isCompleted ? 1 : 0}:${b.isDeferred ? 1 : 0}:${b.isMutedDisabled ? 1 : 0}:${b.layer || ""}`).join(","),
+        bottomLaneItems.map((b) => `${b.id}:${b.startMins}-${b.endMins}:${b.isCompleted ? 1 : 0}:${b.isDeferred ? 1 : 0}:${b.isMutedDisabled ? 1 : 0}`).join(","),
+        hasIbadah ? `${todayRawatib}|${todaySunnah.join(",")}|${Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(",")}|${ibadahItems.map((i) => `${i.id}:${i.startMins}-${i.endMins}`).join(",")}` : ""
+      ].join("|");
+      const dimByCat = {
+        hifz: activeScheduleFilter !== "all" && activeScheduleFilter !== "hifz",
+        ibadah: activeScheduleFilter !== "all" && activeScheduleFilter !== "ibadah",
+        custom: activeScheduleFilter !== "all" && activeScheduleFilter !== "custom"
+      };
+      if (trackSig === lastScheduleTrackBaseSig && trackEl.children.length > 0) {
+        trackEl.querySelectorAll(".day-block-seg").forEach((segEl) => {
+          const cat = segEl.dataset && segEl.dataset.schedCat;
+          if (cat) segEl.classList.toggle("is-lane-dimmed", Boolean(dimByCat[cat]));
+        });
+        const existingPin = trackEl.querySelector(".day-block-now-pin");
+        if (isToday) {
+          const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
+          const pinLeft = `${((nowMins - spanStart) / spanTotal * 100).toFixed(2)}%`;
+          if (existingPin) {
+            if (existingPin.style.left !== pinLeft) existingPin.style.left = pinLeft;
+          } else {
+            const pin = document.createElement("div");
+            pin.className = "day-block-now-pin";
+            pin.style.left = pinLeft;
+            trackEl.appendChild(pin);
+          }
+        } else if (existingPin && existingPin.parentNode) {
+          existingPin.parentNode.removeChild(existingPin);
+        }
+      } else {
+        lastScheduleTrackBaseSig = trackSig;
+        const trackFrag = document.createDocumentFragment();
+        const dimHifz = dimByCat.hifz;
+        const dimIbadah = dimByCat.ibadah;
+        const dimCustom = dimByCat.custom;
+        const addSleepZone = (startM, endM, edgeCls = "") => {
+          const s = Math.max(spanStart, Math.min(spanEnd, startM));
+          const e = Math.max(s, Math.min(spanEnd, endM));
+          if (e <= s) return;
+          const leftPct = (s - spanStart) / spanTotal * 100;
+          const widthPct = (e - s) / spanTotal * 100;
+          const zone = document.createElement("div");
+          zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ""}`;
+          zone.style.left = `${leftPct.toFixed(2)}%`;
+          zone.style.width = `${widthPct.toFixed(2)}%`;
+          zone.setAttribute("aria-label", isEn ? "Bedtime" : "Waktu Tidur");
+          trackFrag.appendChild(zone);
+        };
+        addSleepZone(0, wakeMins, "is-sleep-morning");
+        addSleepZone(bounds.sleepStartMins, 1440, "is-sleep-night");
+        const scrollToTimelineCard = (blockId) => {
+          if (!blockId) return;
+          let timelineListEl = document.getElementById("unifiedTimelineList");
+          if (!timelineListEl) return;
+          let cards = Array.from(timelineListEl.children || []);
+          let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+          if (!targetRow && activeScheduleFilter !== "all") {
+            activeScheduleFilter = "all";
+            renderUnifiedScheduleTab();
+            timelineListEl = document.getElementById("unifiedTimelineList");
+            if (!timelineListEl) return;
+            cards = Array.from(timelineListEl.children || []);
+            targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+          }
+          if (!targetRow) return;
+          cards.forEach((c) => c.classList && c.classList.remove("is-flash-highlight"));
+          if (timelineFlashTimeout) {
+            clearTimeout(timelineFlashTimeout);
+            timelineFlashTimeout = null;
+          }
+          if (typeof targetRow.scrollIntoView === "function") {
+            targetRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+          targetRow.classList.add("is-flash-highlight");
+          timelineFlashTimeout = setTimeout(() => {
+            targetRow.classList.remove("is-flash-highlight");
+            timelineFlashTimeout = null;
+          }, 1400);
+        };
+        const addSeg = (startM, endM, cls, blockId = null, titleHint = "", styleOverrides = null, extraAttrs = null) => {
+          const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
+          const e = Math.max(s + 4, Math.min(spanEnd, endM));
+          const leftPct = (s - spanStart) / spanTotal * 100;
+          const widthPct = (e - s) / spanTotal * 100;
+          const seg = document.createElement("button");
+          seg.type = "button";
+          seg.className = `day-block-seg ${cls}`;
+          seg.style.left = `${leftPct.toFixed(2)}%`;
+          seg.style.width = `${widthPct.toFixed(2)}%`;
+          if (styleOverrides) {
+            if (styleOverrides.top !== void 0) seg.style.top = styleOverrides.top;
+            if (styleOverrides.height !== void 0) seg.style.height = styleOverrides.height;
+          }
+          if (blockId) seg.dataset.blockId = String(blockId);
+          if (extraAttrs) {
+            Object.entries(extraAttrs).forEach(([k, v]) => {
+              seg.dataset[k] = String(v);
+            });
+          }
+          if (titleHint) seg.setAttribute("aria-label", titleHint);
+          if (blockId) seg.addEventListener("click", () => scrollToTimelineCard(String(blockId)));
+          trackFrag.appendChild(seg);
+          return seg;
+        };
+        const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, schedCat, buildItemClasses) => {
+          const prepared = items.map((b) => {
+            const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
+            const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
+            return { block: b, rawS, rawE, laneIdx: 0 };
+          }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
+          const clusters = [];
+          prepared.forEach((item) => {
+            const lastCluster = clusters[clusters.length - 1];
+            if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
+              clusters.push({ items: [item], maxEnd: item.rawE });
+            } else {
+              lastCluster.items.push(item);
+              lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
+            }
+          });
+          clusters.forEach((cluster) => {
+            const laneEnds = [];
+            cluster.items.forEach((item) => {
+              let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
+              if (assigned < 0) {
+                assigned = laneEnds.length;
+                laneEnds.push(item.rawE);
+              } else {
+                laneEnds[assigned] = item.rawE;
+              }
+              item.laneIdx = assigned;
+            });
+            const totalLanes = laneEnds.length;
+            cluster.items.forEach((item) => {
+              const b = item.block;
+              const clsList = [...buildItemClasses(b), laneCls];
+              if (totalLanes > 1) clsList.push("split-lane");
+              let styleOv = null;
+              const extraAttrs = { schedCat };
+              if (totalLanes > 1) {
+                const gap = 1;
+                const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
+                const topPx = laneTopPx + item.laneIdx * (subH + gap);
+                styleOv = { top: `${topPx}px`, height: `${subH}px` };
+                extraAttrs.sublane = item.laneIdx;
+                extraAttrs.sublanes = totalLanes;
+              }
+              addSeg(b.startMins, b.endMins, clsList.join(" "), b.id, b.title, styleOv, extraAttrs);
+            });
+          });
+        };
+        layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, "is-lane-top", "hifz", (b) => {
+          if (b.isGate) {
+            return ["is-gate", ...b.isCompleted ? ["is-completed"] : [], ...dimHifz ? ["is-lane-dimmed"] : []];
+          }
+          const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
+          const cls = b.layer === "hifz" ? ["is-hifz"] : ["is-custom", "is-custom-hifz"];
+          if (b.isMutedDisabled) cls.push("is-disabled");
+          if (isOverflow) cls.push("is-deferred");
+          if (b.isCompleted) cls.push("is-completed");
+          if (dimHifz) cls.push("is-lane-dimmed");
+          return cls;
+        });
+        if (hasIbadah) {
+          const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
+          const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
+          ibadahItems.forEach((item) => {
+            if (item.id === "puasa_senin_kamis") {
+              const isDone2 = isToday && todaySunnah.includes("puasa_senin_kamis");
+              const cls2 = ["is-ibadah", "is-ibadah-spanning", "is-lane-mid"];
+              if (isDone2) cls2.push("is-ibadah-done");
+              if (dimIbadah) cls2.push("is-lane-dimmed");
+              addSeg(item.startMins, item.endMins, cls2.join(" "), "ibadah_puasa_senin_kamis", item.title, null, { schedCat: "ibadah" });
+              return;
+            }
+            if (item.id === "rawatib") {
+              rawatibSlots.forEach((slot, slotIdx) => {
+                const isDone2 = isToday && slotIdx < rawatibDoneCount;
+                const cls2 = ["is-ibadah", "is-rawatib-pip", "is-lane-mid"];
+                if (isDone2) cls2.push("is-rawatib-done");
+                if (dimIbadah) cls2.push("is-lane-dimmed");
+                addSeg(slot.startMins, slot.endMins, cls2.join(" "), "ibadah_rawatib", item.title, null, { rawatibSlot: slotIdx, schedCat: "ibadah" });
+              });
+              return;
+            }
+            const isDone = item.kind === "prayer" ? isToday && Boolean(todayPrayers[item.prayerKey]) : isToday && todaySunnah.includes(item.id);
+            const cls = ["is-ibadah", "is-lane-mid"];
+            if (isDone) cls.push("is-ibadah-done");
+            if (dimIbadah) cls.push("is-lane-dimmed");
+            addSeg(item.startMins, item.endMins, cls.join(" "), `ibadah_${item.id}`, item.title, null, { schedCat: "ibadah" });
+          });
+        }
+        layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, "is-lane-bottom", "custom", (b) => {
+          const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
+          const cls = ["is-custom"];
+          if (b.isMutedDisabled) cls.push("is-disabled");
+          if (isOverflow) cls.push("is-deferred");
+          if (b.isCompleted) cls.push("is-completed");
+          if (dimCustom) cls.push("is-lane-dimmed");
+          return cls;
+        });
+        if (isToday) {
+          const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
+          if (nowMins >= spanStart && nowMins <= spanEnd) {
+            const pin = document.createElement("div");
+            pin.className = "day-block-now-pin";
+            pin.style.left = `${((nowMins - spanStart) / spanTotal * 100).toFixed(2)}%`;
+            trackFrag.appendChild(pin);
+          }
+        }
+        if (typeof trackEl.replaceChildren === "function") {
+          trackEl.replaceChildren(trackFrag);
+        } else {
+          trackEl.innerHTML = "";
+          trackEl.appendChild(trackFrag);
         }
       }
-      trackEl.appendChild(trackFrag);
     }
     const conflictBox = document.getElementById("unifiedConflictBox");
     if (conflictBox) {
@@ -26016,278 +26312,257 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     const listEl = document.getElementById("unifiedTimelineList");
     if (!listEl) return;
-    const listFrag = document.createDocumentFragment();
-    const getRoutineCategory = (b) => b.layer === "hifz" || Boolean(b.includeHifzTarget) ? "hifz" : "custom";
-    const combinedItems = [
-      ...dayActiveBlocks.map((b) => ({ kind: "active", category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
-      ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", category: getRoutineCategory(d), start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
-      ...mutedDisabledCustom.map((m) => ({ kind: "muted", category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
-      ...schedule.skippedBlocks.map((s) => {
-        const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
-        const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
-        return { kind: "skipped", category: isHifzSkipped ? "hifz" : "custom", start: toMinutes(s.origStart), sortOrder: 0, data: s };
-      }),
-      ...ibadahItems.map((ib) => ({
-        kind: "ibadah",
-        category: "ibadah",
-        start: ib.startMins,
-        sortOrder: ib.isSpanning ? -1 : 0,
-        data: ib
-      }))
-    ];
-    if (isHifzActive) {
-      combinedItems.push({
-        kind: "gate",
-        category: "hifz",
-        start: bounds.evalStartMins,
-        sortOrder: 0,
-        data: {
-          ...gateBlock || {},
-          id: "presleep_gate",
-          layer: "hifz",
-          title: isEn ? "Pre-Sleep Evaluation & Sleep Lock" : "Evaluasi Sebelum Tidur & Kunci Tidur",
-          origStart: bounds.evalStartTime,
-          origEnd: bounds.sleepStartTime,
-          start: bounds.evalStartTime,
-          end: bounds.sleepStartTime,
-          windowMins: bounds.gateWindowMins,
-          origWindowMins: bounds.gateWindowMins,
-          effectiveDurationMins: bounds.gateWindowMins,
-          shiftMins: 0,
-          compressedFromMins: null,
-          isDeferred: false,
-          isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
-          conflictPolicy: "strict",
-          isFlexible: false
-        }
-      });
-    }
-    combinedItems.sort((a, b) => a.start - b.start || (a.sortOrder || 0) - (b.sortOrder || 0));
     const visibleItems = activeScheduleFilter === "all" ? combinedItems : combinedItems.filter((item) => item.category === activeScheduleFilter);
-    const ibadahRenderCtx = {
+    const listSig = [
+      activeScheduleFilter,
+      isToday ? 1 : 0,
+      todayStr,
       lang,
       tf,
       dow,
-      isToday,
-      todayStr,
-      todayPrayers,
-      todaySunnah,
+      ceilingMins,
+      activePrayerKey || "",
+      elapsedKeys.join(","),
       todayRawatib,
-      activePrayerKey,
-      elapsedSet
-    };
-    visibleItems.forEach((item) => {
-      if (item.kind === "ibadah") {
-        listFrag.appendChild(buildIbadahCardEl(item.data, ibadahRenderCtx));
-        return;
-      }
-      const b = item.data;
-      const row = document.createElement("div");
-      const isMuted = item.kind === "muted";
-      const isSkip = item.kind === "skipped";
-      const isGate = item.kind === "gate";
-      const isDef = Boolean(b.isDeferred);
-      row.className = `routine-item timeline-row${isMuted ? " is-muted-disabled" : ""}${isDef ? " is-deferred" : ""}${isSkip ? " is-skipped" : ""}${b.isCompleted ? " is-completed" : ""}`;
-      if (b.id) row.dataset.blockId = String(b.id);
-      const rawRoutine = b.layer === "custom" ? (state.customRoutines || []).find((r) => r.id === b.id) : null;
-      const normRaw = rawRoutine ? normalizeCustomRoutine(rawRoutine) : null;
-      const clsInfo = getRoutineScheduleClassification(state, b, normRaw, schedule.prayerTimes);
-      const origStart = b.origStart || b.start || "00:00";
-      const origEnd = b.origEnd || b.end || "00:00";
-      const actualStart = isSkip ? origStart : b.start || origStart;
-      const actualEnd = isSkip ? origEnd : b.end || origEnd;
-      const origWin = Number(b.origWindowMins || b.windowMins || normRaw && normRaw.windowMins || Math.max(0, toMinutes(origEnd) - toMinutes(origStart)));
-      const actualWin = Number(b.windowMins || origWin);
-      const effDur = Number(b.effectiveDurationMins || b.durationMins || normRaw && normRaw.durationMins || actualWin);
-      const shiftMins = Math.max(0, Number(b.shiftMins) || 0);
-      const compFrom = b.compressedFromMins ? Number(b.compressedFromMins) : null;
-      const isTimeChanged = !isSkip && !isMuted && (isDef || shiftMins > 0 || Boolean(compFrom) || actualStart !== origStart || actualEnd !== origEnd);
-      const headEl = document.createElement("div");
-      headEl.className = "routine-card-head";
-      const titleEl = document.createElement("div");
-      titleEl.className = "routine-item-title timeline-name";
-      if (b.isCompleted) {
-        titleEl.classList.add("is-completed");
-        const mark = document.createElement("span");
-        mark.className = "completion-mark";
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = "\u2713";
-        const titleText = document.createElement("span");
-        titleText.className = "routine-item-title-text";
-        titleText.textContent = b.title;
-        titleEl.appendChild(mark);
-        titleEl.appendChild(titleText);
-      } else {
-        titleEl.textContent = b.title;
-      }
-      const headRight = document.createElement("div");
-      headRight.className = "routine-card-head-right";
-      const durEl = document.createElement("span");
-      durEl.className = "routine-dur-text";
-      if (isSkip || isMuted) {
-        durEl.textContent = formatDurationMins(origWin, lang, "upper");
-      } else if (compFrom) {
-        durEl.textContent = `${compFrom} \u2192 ${formatDurationMins(actualWin, lang, "upper")}`;
-      } else if (b.isPrimaryHifz && actualWin !== origWin) {
-        durEl.textContent = `TARGET ${effDur}M \xB7 ${isEn ? "WINDOW" : "RENTANG"} ${actualWin}M`;
-      } else if (effDur !== actualWin) {
-        durEl.textContent = `${formatDurationMins(actualWin, lang, "upper")} \xB7 TIMER ${effDur}M`;
-      } else {
-        durEl.textContent = formatDurationMins(actualWin, lang, "upper");
-      }
-      headRight.appendChild(durEl);
-      if (isGate) {
-        const gateTag = document.createElement("span");
-        gateTag.className = "layer-tag";
-        gateTag.textContent = isEn ? "EVALUATION" : "EVALUASI";
-        headRight.appendChild(gateTag);
-      }
-      if (isMuted) {
-        const st = document.createElement("span");
-        st.className = "rcat-pill is-status-muted";
-        st.textContent = isEn ? "DISABLED" : "NONAKTIF";
-        headRight.appendChild(st);
-      }
-      if (isDef) {
-        const st = document.createElement("span");
-        st.className = "rcat-pill is-status-warn";
-        st.textContent = isEn ? "Exceeds Bedtime" : "Melebihi Waktu Tidur";
-        headRight.appendChild(st);
-      }
-      if (isSkip) {
-        const st = document.createElement("span");
-        st.className = "rcat-pill is-status-muted";
-        st.textContent = isEn ? b.isParentSkipped ? "SKIPPED (PARENT)" : "SKIPPED (BUSY)" : b.isParentSkipped ? "DILEWATI (INDUK)" : "DILEWATI (SIBUK)";
-        headRight.appendChild(st);
-      }
-      if (!isDef && !isSkip && !isMuted && !isGate && !b.isCompleted && typeof b.endMins === "number" && b.endMins > ceilingMins) {
-        const st = document.createElement("span");
-        st.className = "rcat-pill is-status-warn";
-        st.textContent = isEn ? "Exceeds Bedtime" : "Melebihi Waktu Tidur";
-        headRight.appendChild(st);
-      }
-      headEl.appendChild(titleEl);
-      headEl.appendChild(headRight);
-      row.appendChild(headEl);
-      const catRow = document.createElement("div");
-      catRow.className = "routine-cat-pills routine-item-meta";
-      const typePill = document.createElement("span");
-      const typeCls = clsInfo.scheduleTypeKey === "prayer" ? "is-type-prayer" : clsInfo.scheduleTypeKey === "after_block" ? "is-type-after" : "is-type-fixed";
-      typePill.className = `rcat-pill ${typeCls}`;
-      typePill.textContent = clsInfo.scheduleType;
-      catRow.appendChild(typePill);
-      const policyPill = document.createElement("span");
-      const polCls = clsInfo.policyKey === "strict" ? "is-policy-strict" : clsInfo.policyKey === "skip_if_busy" ? "is-policy-skip" : "";
-      policyPill.className = `rcat-pill${polCls ? ` ${polCls}` : ""}`;
-      policyPill.textContent = clsInfo.conflictPolicyLabel;
-      catRow.appendChild(policyPill);
-      const flexPill = document.createElement("span");
-      flexPill.className = "rcat-pill";
-      flexPill.textContent = clsInfo.flexibilityLabel;
-      catRow.appendChild(flexPill);
-      if (clsInfo.timerModeLabel) {
-        const timerPill = document.createElement("span");
-        timerPill.className = "rcat-pill";
-        timerPill.textContent = clsInfo.timerModeLabel;
-        catRow.appendChild(timerPill);
-      }
-      if (clsInfo.isCommute) {
-        const commPill = document.createElement("span");
-        commPill.className = "rcat-pill";
-        commPill.textContent = isEn ? "Commute" : "Perjalanan";
-        catRow.appendChild(commPill);
-      }
-      row.appendChild(catRow);
-      const timeGrid = document.createElement("div");
-      const showRightCompare = isTimeChanged || isSkip || isMuted;
-      timeGrid.className = `routine-time-grid${showRightCompare ? "" : " is-single"}`;
-      const leftClasses = ["rt-pill", "is-intended"];
-      if (showRightCompare) leftClasses.push("is-overridden");
-      else leftClasses.push("is-ontime");
-      const leftKicker = showRightCompare ? isEn ? "PLANNED SCHEDULE" : "JADWAL RENCANA" : b.isCompleted ? isEn ? "SCHEDULE \xB7 DONE" : "JADWAL \xB7 SELESAI" : isEn ? "SCHEDULE" : "JADWAL";
-      timeGrid.appendChild(buildRoutineTimePillEl(
-        leftClasses,
-        leftKicker,
-        { start: formatDisplayTime(origStart, tf), end: formatDisplayTime(origEnd, tf) },
-        clsInfo.leftSubNote,
-        isGate ? "timeline-time" : ""
-      ));
-      if (showRightCompare) {
-        const rightClasses = ["rt-pill", "is-actual"];
-        let rightKicker = isEn ? "RUNNING TIME" : "WAKTU BERJALAN";
-        let rightVal = { start: formatDisplayTime(actualStart, tf), end: formatDisplayTime(actualEnd, tf) };
-        let rightSub = "";
-        if (isSkip) {
-          rightClasses.push("is-skipped");
-          rightKicker = isToday ? isEn ? "TODAY'S STATUS" : "STATUS HARI INI" : isEn ? "SCHEDULE STATUS" : "STATUS JADWAL";
-          rightVal = isEn ? "Skipped" : "Dilewati";
-          rightSub = b.reason || (isEn ? "Conflicts with fixed schedule" : "Bentrok dengan jadwal tetap");
-        } else if (isMuted) {
-          rightClasses.push("is-muted");
-          rightKicker = isEn ? "ACTIVITY STATUS" : "STATUS AKTIVITAS";
-          rightVal = isEn ? "Disabled" : "Nonaktif";
-          rightSub = isEn ? "Inactive in schedule" : "Tidak aktif pada jadwal";
+      todaySunnah.join(","),
+      Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(","),
+      visibleItems.map((it) => {
+        const d = it.data;
+        if (it.kind === "ibadah") return `ib:${d.id}:${d.start}-${d.end}:${d.title}`;
+        return `${it.kind}:${d.id}:${d.title}:${d.origStart}-${d.origEnd}:${d.start}-${d.end}:${d.shiftMins || 0}:${d.compressedFromMins || ""}:${d.effectiveDurationMins || ""}:${d.isCompleted ? 1 : 0}:${d.isDeferred ? 1 : 0}:${d.isParentSkipped ? 1 : 0}:${d.reason || ""}`;
+      }).join(";")
+    ].join("|");
+    const canSkipListRebuild = lastScheduleListStateRef === state && lastScheduleListMutationEpoch === uiState.stateMutationEpoch && listSig === lastScheduleListSig && listEl.children.length === visibleItems.length;
+    if (!canSkipListRebuild) {
+      lastScheduleListStateRef = state;
+      lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
+      lastScheduleListSig = listSig;
+      const listFrag = document.createDocumentFragment();
+      const ibadahRenderCtx = {
+        lang,
+        tf,
+        dow,
+        isToday,
+        todayStr,
+        todayPrayers,
+        todaySunnah,
+        todayRawatib,
+        activePrayerKey,
+        elapsedSet
+      };
+      visibleItems.forEach((item) => {
+        if (item.kind === "ibadah") {
+          listFrag.appendChild(buildIbadahCardEl(item.data, ibadahRenderCtx));
+          return;
+        }
+        const b = item.data;
+        const row = document.createElement("div");
+        const isMuted = item.kind === "muted";
+        const isSkip = item.kind === "skipped";
+        const isGate = item.kind === "gate";
+        const isDef = Boolean(b.isDeferred);
+        row.className = `routine-item timeline-row${isMuted ? " is-muted-disabled" : ""}${isDef ? " is-deferred" : ""}${isSkip ? " is-skipped" : ""}${b.isCompleted ? " is-completed" : ""}`;
+        if (b.id) row.dataset.blockId = String(b.id);
+        const rawRoutine = b.layer === "custom" ? (state.customRoutines || []).find((r) => r.id === b.id) : null;
+        const normRaw = rawRoutine ? normalizeCustomRoutine(rawRoutine) : null;
+        const clsInfo = getRoutineScheduleClassification(state, b, normRaw, schedule.prayerTimes);
+        const origStart = b.origStart || b.start || "00:00";
+        const origEnd = b.origEnd || b.end || "00:00";
+        const actualStart = isSkip ? origStart : b.start || origStart;
+        const actualEnd = isSkip ? origEnd : b.end || origEnd;
+        const origWin = Number(b.origWindowMins || b.windowMins || normRaw && normRaw.windowMins || Math.max(0, toMinutes(origEnd) - toMinutes(origStart)));
+        const actualWin = Number(b.windowMins || origWin);
+        const effDur = Number(b.effectiveDurationMins || b.durationMins || normRaw && normRaw.durationMins || actualWin);
+        const shiftMins = Math.max(0, Number(b.shiftMins) || 0);
+        const compFrom = b.compressedFromMins ? Number(b.compressedFromMins) : null;
+        const isTimeChanged = !isSkip && !isMuted && (isDef || shiftMins > 0 || Boolean(compFrom) || actualStart !== origStart || actualEnd !== origEnd);
+        const headEl = document.createElement("div");
+        headEl.className = "routine-card-head";
+        const titleEl = document.createElement("div");
+        titleEl.className = "routine-item-title timeline-name";
+        if (b.isCompleted) {
+          titleEl.classList.add("is-completed");
+          const mark = document.createElement("span");
+          mark.className = "completion-mark";
+          mark.setAttribute("aria-hidden", "true");
+          mark.textContent = "\u2713";
+          const titleText = document.createElement("span");
+          titleText.className = "routine-item-title-text";
+          titleText.textContent = b.title;
+          titleEl.appendChild(mark);
+          titleEl.appendChild(titleText);
         } else {
-          rightClasses.push(isDef ? "is-deferred" : "is-shifted");
-          if (shiftMins > 0 && compFrom) rightKicker = isEn ? "TIME SHIFTED & TRIMMED" : "WAKTU BERGESER & DIPANGKAS";
-          else if (shiftMins > 0) rightKicker = isEn ? "TIME SHIFTED" : "WAKTU BERGESER";
-          else if (compFrom) rightKicker = isEn ? "DURATION TRIMMED" : "DURASI DIPANGKAS";
-          else rightKicker = isDef ? isEn ? "RUNNING TIME" : "WAKTU BERJALAN" : isEn ? "ACTUAL TIME" : "WAKTU AKTUAL";
-          if (shiftMins > 0) {
-            rightSub = isEn ? `Shifted ${formatDurationMins(shiftMins, lang, "lower")}` : `Geser ${shiftMins} menit`;
-          }
+          titleEl.textContent = b.title;
         }
+        const headRight = document.createElement("div");
+        headRight.className = "routine-card-head-right";
+        const durEl = document.createElement("span");
+        durEl.className = "routine-dur-text";
+        if (isSkip || isMuted) {
+          durEl.textContent = formatDurationMins(origWin, lang, "upper");
+        } else if (compFrom) {
+          durEl.textContent = `${compFrom} \u2192 ${formatDurationMins(actualWin, lang, "upper")}`;
+        } else if (b.isPrimaryHifz && actualWin !== origWin) {
+          durEl.textContent = `TARGET ${effDur}M \xB7 ${isEn ? "WINDOW" : "RENTANG"} ${actualWin}M`;
+        } else if (effDur !== actualWin) {
+          durEl.textContent = `${formatDurationMins(actualWin, lang, "upper")} \xB7 TIMER ${effDur}M`;
+        } else {
+          durEl.textContent = formatDurationMins(actualWin, lang, "upper");
+        }
+        headRight.appendChild(durEl);
+        if (isGate) {
+          const gateTag = document.createElement("span");
+          gateTag.className = "layer-tag";
+          gateTag.textContent = isEn ? "EVALUATION" : "EVALUASI";
+          headRight.appendChild(gateTag);
+        }
+        if (isMuted) {
+          const st = document.createElement("span");
+          st.className = "rcat-pill is-status-muted";
+          st.textContent = isEn ? "DISABLED" : "NONAKTIF";
+          headRight.appendChild(st);
+        }
+        if (isDef) {
+          const st = document.createElement("span");
+          st.className = "rcat-pill is-status-warn";
+          st.textContent = isEn ? "Exceeds Bedtime" : "Melebihi Waktu Tidur";
+          headRight.appendChild(st);
+        }
+        if (isSkip) {
+          const st = document.createElement("span");
+          st.className = "rcat-pill is-status-muted";
+          st.textContent = isEn ? b.isParentSkipped ? "SKIPPED (PARENT)" : "SKIPPED (BUSY)" : b.isParentSkipped ? "DILEWATI (INDUK)" : "DILEWATI (SIBUK)";
+          headRight.appendChild(st);
+        }
+        if (!isDef && !isSkip && !isMuted && !isGate && !b.isCompleted && typeof b.endMins === "number" && b.endMins > ceilingMins) {
+          const st = document.createElement("span");
+          st.className = "rcat-pill is-status-warn";
+          st.textContent = isEn ? "Exceeds Bedtime" : "Melebihi Waktu Tidur";
+          headRight.appendChild(st);
+        }
+        headEl.appendChild(titleEl);
+        headEl.appendChild(headRight);
+        row.appendChild(headEl);
+        const catRow = document.createElement("div");
+        catRow.className = "routine-cat-pills routine-item-meta";
+        const typePill = document.createElement("span");
+        const typeCls = clsInfo.scheduleTypeKey === "prayer" ? "is-type-prayer" : clsInfo.scheduleTypeKey === "after_block" ? "is-type-after" : "is-type-fixed";
+        typePill.className = `rcat-pill ${typeCls}`;
+        typePill.textContent = clsInfo.scheduleType;
+        catRow.appendChild(typePill);
+        const policyPill = document.createElement("span");
+        const polCls = clsInfo.policyKey === "strict" ? "is-policy-strict" : clsInfo.policyKey === "skip_if_busy" ? "is-policy-skip" : "";
+        policyPill.className = `rcat-pill${polCls ? ` ${polCls}` : ""}`;
+        policyPill.textContent = clsInfo.conflictPolicyLabel;
+        catRow.appendChild(policyPill);
+        const flexPill = document.createElement("span");
+        flexPill.className = "rcat-pill";
+        flexPill.textContent = clsInfo.flexibilityLabel;
+        catRow.appendChild(flexPill);
+        if (clsInfo.timerModeLabel) {
+          const timerPill = document.createElement("span");
+          timerPill.className = "rcat-pill";
+          timerPill.textContent = clsInfo.timerModeLabel;
+          catRow.appendChild(timerPill);
+        }
+        if (clsInfo.isCommute) {
+          const commPill = document.createElement("span");
+          commPill.className = "rcat-pill";
+          commPill.textContent = isEn ? "Commute" : "Perjalanan";
+          catRow.appendChild(commPill);
+        }
+        row.appendChild(catRow);
+        const timeGrid = document.createElement("div");
+        const showRightCompare = isTimeChanged || isSkip || isMuted;
+        timeGrid.className = `routine-time-grid${showRightCompare ? "" : " is-single"}`;
+        const leftClasses = ["rt-pill", "is-intended"];
+        if (showRightCompare) leftClasses.push("is-overridden");
+        else leftClasses.push("is-ontime");
+        const leftKicker = showRightCompare ? isEn ? "PLANNED SCHEDULE" : "JADWAL RENCANA" : b.isCompleted ? isEn ? "SCHEDULE \xB7 DONE" : "JADWAL \xB7 SELESAI" : isEn ? "SCHEDULE" : "JADWAL";
         timeGrid.appendChild(buildRoutineTimePillEl(
-          rightClasses,
-          rightKicker,
-          rightVal,
-          rightSub
+          leftClasses,
+          leftKicker,
+          { start: formatDisplayTime(origStart, tf), end: formatDisplayTime(origEnd, tf) },
+          clsInfo.leftSubNote,
+          isGate ? "timeline-time" : ""
         ));
-      }
-      row.appendChild(timeGrid);
-      if (!isGate) {
-        const actions = document.createElement("div");
-        actions.className = "routine-item-actions";
-        if (b.layer === "hifz") {
-          const jumpBtn = document.createElement("button");
-          jumpBtn.type = "button";
-          jumpBtn.className = "mini-chip-btn";
-          jumpBtn.textContent = isEn ? "EDIT" : "ATUR";
-          jumpBtn.classList.add("has-arrow");
-          jumpBtn.addEventListener("click", () => scheduleEditorUiCallbacks.onOpenHifzSettings());
-          actions.appendChild(jumpBtn);
-        } else if (b.layer === "custom" && rawRoutine) {
-          const toggleBtn = document.createElement("button");
-          toggleBtn.type = "button";
-          toggleBtn.className = `mini-chip-btn${rawRoutine.enabled ? " is-on" : ""}`;
-          toggleBtn.textContent = isEn ? rawRoutine.enabled ? "ACTIVE" : "ENABLE" : rawRoutine.enabled ? "AKTIF" : "AKTIFKAN";
-          toggleBtn.addEventListener("click", () => store.dispatch({ type: "TOGGLE_ROUTINE", id: rawRoutine.id }));
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "mini-chip-btn";
-          editBtn.textContent = isEn ? "EDIT" : "UBAH";
-          editBtn.addEventListener("click", () => openUnifiedBlockEditor({ routine: rawRoutine }));
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "mini-chip-btn";
-          delBtn.textContent = isEn ? "DELETE" : "HAPUS";
-          delBtn.addEventListener("click", () => openDeleteConfirmModal(rawRoutine));
-          actions.appendChild(toggleBtn);
-          actions.appendChild(editBtn);
-          actions.appendChild(delBtn);
+        if (showRightCompare) {
+          const rightClasses = ["rt-pill", "is-actual"];
+          let rightKicker = isEn ? "RUNNING TIME" : "WAKTU BERJALAN";
+          let rightVal = { start: formatDisplayTime(actualStart, tf), end: formatDisplayTime(actualEnd, tf) };
+          let rightSub = "";
+          if (isSkip) {
+            rightClasses.push("is-skipped");
+            rightKicker = isToday ? isEn ? "TODAY'S STATUS" : "STATUS HARI INI" : isEn ? "SCHEDULE STATUS" : "STATUS JADWAL";
+            rightVal = isEn ? "Skipped" : "Dilewati";
+            rightSub = b.reason || (isEn ? "Conflicts with fixed schedule" : "Bentrok dengan jadwal tetap");
+          } else if (isMuted) {
+            rightClasses.push("is-muted");
+            rightKicker = isEn ? "ACTIVITY STATUS" : "STATUS AKTIVITAS";
+            rightVal = isEn ? "Disabled" : "Nonaktif";
+            rightSub = isEn ? "Inactive in schedule" : "Tidak aktif pada jadwal";
+          } else {
+            rightClasses.push(isDef ? "is-deferred" : "is-shifted");
+            if (shiftMins > 0 && compFrom) rightKicker = isEn ? "TIME SHIFTED & TRIMMED" : "WAKTU BERGESER & DIPANGKAS";
+            else if (shiftMins > 0) rightKicker = isEn ? "TIME SHIFTED" : "WAKTU BERGESER";
+            else if (compFrom) rightKicker = isEn ? "DURATION TRIMMED" : "DURASI DIPANGKAS";
+            else rightKicker = isDef ? isEn ? "RUNNING TIME" : "WAKTU BERJALAN" : isEn ? "ACTUAL TIME" : "WAKTU AKTUAL";
+            if (shiftMins > 0) {
+              rightSub = isEn ? `Shifted ${formatDurationMins(shiftMins, lang, "lower")}` : `Geser ${shiftMins} menit`;
+            }
+          }
+          timeGrid.appendChild(buildRoutineTimePillEl(
+            rightClasses,
+            rightKicker,
+            rightVal,
+            rightSub
+          ));
         }
-        if (actions.children.length > 0) row.appendChild(actions);
+        row.appendChild(timeGrid);
+        if (!isGate) {
+          const actions = document.createElement("div");
+          actions.className = "routine-item-actions";
+          if (b.layer === "hifz") {
+            const jumpBtn = document.createElement("button");
+            jumpBtn.type = "button";
+            jumpBtn.className = "mini-chip-btn";
+            jumpBtn.textContent = isEn ? "EDIT" : "ATUR";
+            jumpBtn.classList.add("has-arrow");
+            jumpBtn.addEventListener("click", () => scheduleEditorUiCallbacks.onOpenHifzSettings());
+            actions.appendChild(jumpBtn);
+          } else if (b.layer === "custom" && rawRoutine) {
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = `mini-chip-btn${rawRoutine.enabled ? " is-on" : ""}`;
+            toggleBtn.textContent = isEn ? rawRoutine.enabled ? "ACTIVE" : "ENABLE" : rawRoutine.enabled ? "AKTIF" : "AKTIFKAN";
+            toggleBtn.addEventListener("click", () => store.dispatch({ type: "TOGGLE_ROUTINE", id: rawRoutine.id }));
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "mini-chip-btn";
+            editBtn.textContent = isEn ? "EDIT" : "UBAH";
+            editBtn.addEventListener("click", () => openUnifiedBlockEditor({ routine: rawRoutine }));
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "mini-chip-btn";
+            delBtn.textContent = isEn ? "DELETE" : "HAPUS";
+            delBtn.addEventListener("click", () => openDeleteConfirmModal(rawRoutine));
+            actions.appendChild(toggleBtn);
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+          }
+          if (actions.children.length > 0) row.appendChild(actions);
+        }
+        listFrag.appendChild(row);
+      });
+      if (typeof listEl.replaceChildren === "function") {
+        listEl.replaceChildren(listFrag);
+      } else {
+        listEl.innerHTML = "";
+        listEl.appendChild(listFrag);
       }
-      listFrag.appendChild(row);
-    });
-    if (typeof listEl.replaceChildren === "function") {
-      listEl.replaceChildren(listFrag);
-    } else {
-      listEl.innerHTML = "";
-      listEl.appendChild(listFrag);
-    }
-    if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll) && scrollEl.scrollTop !== prevScrollTop) {
-      scrollEl.scrollTop = prevScrollTop;
+      if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll)) {
+        scrollEl.scrollTop = prevScrollTop;
+      }
     }
     const selProf = document.getElementById("selRoutineProfile");
     const hintProf = document.getElementById("routineProfileHint");
@@ -26304,7 +26579,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     uiState.dirtySettingsPanels.schedule = false;
     lastSyncedScheduleKey = `${getRenderMinuteKey(nowRef)}|${dow}|${lang}|${tf}`;
   }
-  var timelineFlashTimeout, activeScheduleFilter, lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
+  var timelineFlashTimeout, activeScheduleFilter, lastSyncedScheduleKey, lastScheduleComputeCache, lastScheduleTrackBaseSig, lastScheduleListSig, lastScheduleListStateRef, lastScheduleListMutationEpoch, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
   var init_schedule_editor = __esm({
     "src/ui/schedule-editor.js"() {
       init_time();
@@ -26321,6 +26596,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       timelineFlashTimeout = null;
       activeScheduleFilter = "all";
       lastSyncedScheduleKey = "";
+      lastScheduleComputeCache = null;
+      lastScheduleTrackBaseSig = "";
+      lastScheduleListSig = "";
+      lastScheduleListStateRef = null;
+      lastScheduleListMutationEpoch = -1;
       unifiedEditingBlockId = null;
       unifiedEditorAnchorType = "fixed";
       unifiedEditorFlexible = true;
@@ -26358,13 +26638,19 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
         return;
       }
-      select.innerHTML = "";
+      const frag = document.createDocumentFragment();
       SURAHS_114.forEach((s) => {
         const opt = document.createElement("option");
         opt.value = String(s.n);
         opt.textContent = isEn ? `${s.n}. ${s.name} (${s.ayahs} ${s.ayahs === 1 ? "Ayah" : "Ayahs"} \xB7 page ${s.page})` : `${s.n}. ${s.name} (${s.ayahs} Ayat \xB7 halaman ${s.page})`;
-        select.appendChild(opt);
+        frag.appendChild(opt);
       });
+      if (typeof select.replaceChildren === "function") {
+        select.replaceChildren(frag);
+      } else {
+        select.innerHTML = "";
+        select.appendChild(frag);
+      }
     });
     lastSurahDropdownLang = lang;
   }
@@ -26500,8 +26786,17 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }).join("");
     return `<div class="hv-span-list">${itemsHtml}</div>`;
   }
-  function renderHifzCorpusList(schedule) {
-    if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return;
+  function commitCorpusListFrag(frag) {
+    if (!dom.hifzCorpusListBox) return;
+    if (typeof dom.hifzCorpusListBox.replaceChildren === "function") {
+      dom.hifzCorpusListBox.replaceChildren(frag);
+    } else {
+      dom.hifzCorpusListBox.innerHTML = "";
+      dom.hifzCorpusListBox.appendChild(frag);
+    }
+  }
+  function renderHifzCorpusList(schedule, precomputedLvCtx = null) {
+    if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return false;
     const state = store.getState();
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
@@ -26511,22 +26806,28 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (manzilCycleSec) {
       manzilCycleSec.classList.toggle("hidden", !Boolean(state && state.hifzEnabled) || uiState.activeHifzListTab !== "manzil");
     }
-    dom.hifzCorpusListBox.innerHTML = "";
-    const p = resolveAutoHifzPhase(state);
+    const p = schedule && schedule.hifz && schedule.hifz.phase || resolveAutoHifzPhase(state);
     const hintEl = dom.hifzCorpusHint;
+    const memUnitsSig = Array.isArray(state && state.memorizedUnits) ? state.memorizedUnits.map((u) => `${u.kind}:${u.status}:${u.sabqiPasses}:${u.startLineIdx ?? u.startCum}-${u.endLineIdx ?? u.endCum}:${u.unitMode || ""}`).join(";") : "";
+    const tr = state && state.targetRange || {};
+    const trSig = `${tr.targetJuz || 0}:${tr.startPage || 1}-${tr.endPage || 604}:${tr.startSurah || 1}:${tr.startAyah || 1}-${tr.endSurah || 114}:${tr.endAyah || 6}`;
     if (uiState.activeHifzListTab === "sabqi") {
       if (hintEl) hintEl.textContent = isEn ? "Today's Sabqi: items 1\u20137." : "Sabqi hari ini: nomor 1-7.";
+      const sabqiKey = `sabqi|${lang}|${trSig}|${memUnitsSig}`;
+      if (sabqiKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
       const list = getSabqiUnits(state);
+      const sabqiFrag = document.createDocumentFragment();
       if (list.length === 0) {
         const empty = document.createElement("div");
         empty.className = "field-hint";
         empty.style.marginTop = "0";
         empty.textContent = isEn ? "No 7-day Sabqi yet. Complete Sabaq today to start filling items 1\u20137." : "Belum ada Sabqi 7 hari. Selesaikan Sabaq hari ini untuk mulai mengisi daftar 1\u20137.";
-        dom.hifzCorpusListBox.appendChild(empty);
-        return;
+        sabqiFrag.appendChild(empty);
+        commitCorpusListFrag(sabqiFrag);
+        lastHifzCorpusCacheKey = sabqiKey;
+        return true;
       }
       //! [PERF-CORPUS-FRAGMENT] Batch .hv-row insertions into a single DocumentFragment append.
-      const sabqiFrag = document.createDocumentFragment();
       list.forEach((item, idx) => {
         const pg = getSabqiUnitPageSpan(item).startPage;
         const juzNo = getJuzNumberForPage(pg);
@@ -26539,16 +26840,24 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         div.innerHTML = `<div class="hv-row-top"><span>SABQI #${idx + 1} \xB7 ${dayLbl} ${ageDays + 1}/7${latestTag}</span><span>JUZ ${juzNo} \xB7 ${pgLbl} ${pg}</span></div><div class="hv-span-list"><div class="hv-span-row"><div class="hv-span-ayah">${escapeHtml(formatMemorizedUnitShort(item, true, lang))}</div></div></div>`;
         sabqiFrag.appendChild(div);
       });
-      dom.hifzCorpusListBox.appendChild(sabqiFrag);
-      return;
+      commitCorpusListFrag(sabqiFrag);
+      lastHifzCorpusCacheKey = sabqiKey;
+      return true;
     }
+    const priorSig = Array.isArray(state && state.priorJuzList) ? state.priorJuzList.join(",") : "";
+    const todayPagesArr = schedule && schedule.hifz && schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages || [];
+    const hvFirstJuz = schedule && schedule.hifz && schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz || "";
+    const dispDay = schedule && schedule.hifz && schedule.hifz.displayDay || 1;
+    const manzilKey = `manzil|${lang}|${p}|${getActiveLVPace(state)}|${Boolean(state.lvMaghribEnabled)}|${hvPace(state)}|${Boolean(state.HighVolumeMaghribOn)}|${dispDay}|${hvFirstJuz}|${todayPagesArr.join(",")}|${priorSig}|${trSig}|${memUnitsSig}`;
     if (p === "low") {
-      const lvCtx = getLVManzilContext(state, lang);
+      const lvCtx = precomputedLvCtx || getLVManzilContext(state, lang);
       const pace2 = getActiveLVPace(state);
+      if (hintEl) {
+        hintEl.textContent = lvCtx.pool.length === 0 ? isEn ? "Manzil List (< 7 Juz): no pages yet. Pages enter Manzil after passing 7 days of Sabqi or after selecting Previously Memorized Juz." : "Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama." : isEn ? `Manzil List < 7 Juz (${pace2} pages/day): cycling ${lvCtx.pool.length} ${lvCtx.pool.length === 1 ? "page" : "pages"} graduated from 7-day Sabqi & Previously Memorized Juz.` : `Daftar Manzil < 7 Juz (${pace2} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
+      }
+      if (manzilKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
+      const lvFrag = document.createDocumentFragment();
       if (lvCtx.pool.length === 0) {
-        if (hintEl) {
-          hintEl.textContent = isEn ? "Manzil List (< 7 Juz): no pages yet. Pages enter Manzil after passing 7 days of Sabqi or after selecting Previously Memorized Juz." : "Daftar Manzil (< 7 Juz): belum ada halaman. Halaman masuk Manzil setelah lulus Sabqi 7 hari atau setelah mengisi Juz Hafalan Lama.";
-        }
         const emptyPartials = lvCtx.partials && lvCtx.partials.length ? lvCtx.partials : lvCtx.partial ? [lvCtx.partial] : [];
         if (emptyPartials.length) {
           const spans = buildLineGroupSpans([], emptyPartials, lang);
@@ -26558,21 +26867,20 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           const div = document.createElement("div");
           div.className = "hv-row is-current-hv";
           div.innerHTML = `<div class="hv-row-top"><span>${isEn ? "DAY" : "HARI"} 1/1 \xB7 ${escapeHtml(juzHeader)} \xB7 ${isEn ? "PARTIAL" : "PARSIAL"}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
-          dom.hifzCorpusListBox.appendChild(div);
+          lvFrag.appendChild(div);
         } else {
           const empty = document.createElement("div");
           empty.className = "field-hint";
           empty.style.marginTop = "0";
           empty.textContent = isEn ? "No pages in Manzil (< 7 Juz) yet. Select Previously Memorized Juz above or complete 7 days of Sabqi." : "Belum ada halaman di daftar Manzil (< 7 Juz). Isi Juz Hafalan Lama di atas atau selesaikan 7 hari Sabqi.";
-          dom.hifzCorpusListBox.appendChild(empty);
+          lvFrag.appendChild(empty);
         }
-        return;
-      }
-      if (hintEl) {
-        hintEl.textContent = isEn ? `Manzil List < 7 Juz (${pace2} pages/day): cycling ${lvCtx.pool.length} ${lvCtx.pool.length === 1 ? "page" : "pages"} graduated from 7-day Sabqi & Previously Memorized Juz.` : `Daftar Manzil < 7 Juz (${pace2} halaman/hari): memutar ${lvCtx.pool.length} halaman lulus Sabqi 7 hari & Juz Hafalan Lama.`;
+        commitCorpusListFrag(lvFrag);
+        lastHifzCorpusCacheKey = manzilKey;
+        return true;
       }
       const totalDays = Math.max(1, Math.ceil(lvCtx.pool.length / pace2));
-      const todayPages = new Set(schedule.hifz.manzilSlice && schedule.hifz.manzilSlice.pages || []);
+      const todayPages = new Set(todayPagesArr);
       const unlistedPs = (lvCtx.partials || (lvCtx.partial ? [lvCtx.partial] : [])).filter((ps) => ps && !lvCtx.pool.includes(ps.page));
       const attachOf = (psPage) => {
         let anchor = null;
@@ -26582,11 +26890,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         return anchor !== null ? anchor : lvCtx.pool[0];
       };
-      const lvFrag = document.createDocumentFragment();
       for (let dIdx = 0; dIdx < totalDays; dIdx += 1) {
         const chunk = lvCtx.pool.slice(dIdx * pace2, (dIdx + 1) * pace2);
         if (!chunk.length) continue;
-        const isToday = chunk.some((pg) => todayPages.has(pg)) && dIdx + 1 === schedule.hifz.displayDay;
+        const isToday = chunk.some((pg) => todayPages.has(pg)) && dIdx + 1 === dispDay;
         const chunkPartials = unlistedPs.filter((ps) => chunk.includes(attachOf(ps.page)));
         const spans = buildLineGroupSpans(chunk, chunkPartials, lang);
         const juzList = collectDistinctJuzFromSpans(spans);
@@ -26597,30 +26904,34 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         div.innerHTML = `<div class="hv-row-top"><span>${isEn ? "DAY" : "HARI"} ${dIdx + 1}/${totalDays} \xB7 ${escapeHtml(juzSpan)}${isToday ? isEn ? " \xB7 TODAY" : " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, juzList.length > 1)}`;
         lvFrag.appendChild(div);
       }
-      dom.hifzCorpusListBox.appendChild(lvFrag);
-      return;
+      commitCorpusListFrag(lvFrag);
+      lastHifzCorpusCacheKey = manzilKey;
+      return true;
     }
     if (hintEl) {
       hintEl.textContent = isEn ? "Manzil List (> 7 Juz): cycling through memorized juz." : "Daftar Manzil (> 7 Juz): mengulang juz yang sudah hafal.";
     }
+    if (manzilKey === lastHifzCorpusCacheKey && dom.hifzCorpusListBox.children.length > 0) return false;
     const hvc = getHVContext(state, lang);
     const roster = getHighVolumeMemorizedJuzList(hvc.fullPages, hvc.partial, hvc.priorList, hvc.targetRange, lang);
+    const hvFrag = document.createDocumentFragment();
     if (roster.length === 0) {
       const empty = document.createElement("div");
       empty.className = "field-hint";
       empty.style.marginTop = "0";
       empty.textContent = isEn ? "No Juz graduated to Manzil yet. Complete Sabaq & 7-day Sabqi or select Previously Memorized Juz." : "Belum ada Juz yang lulus ke Manzil. Selesaikan Sabaq & Sabqi 7 hari atau isi Juz Hafalan Lama.";
-      dom.hifzCorpusListBox.appendChild(empty);
-      return;
+      hvFrag.appendChild(empty);
+      commitCorpusListFrag(hvFrag);
+      lastHifzCorpusCacheKey = manzilKey;
+      return true;
     }
     const pace = hvPace(state);
-    const curIdx = Math.max(0, roster.findIndex((j) => j.juz === (schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz)));
+    const curIdx = Math.max(0, roster.findIndex((j) => j.juz === hvFirstJuz));
     const activeSet = /* @__PURE__ */ new Set();
-    if (schedule.hifz.hvRange && schedule.hifz.hvRange.firstJuz) {
+    if (hvFirstJuz) {
       activeSet.add(roster[curIdx].juz);
       if (pace === 2 && roster.length >= 2) activeSet.add(roster[(curIdx + 1) % roster.length].juz);
     }
-    const hvFrag = document.createDocumentFragment();
     roster.forEach((item) => {
       const isToday = activeSet.has(item.juz);
       const ps = Array.isArray(item.partialSpans) && item.partialSpans.length ? item.partialSpans : item.partialSpan ? [item.partialSpan] : [];
@@ -26633,7 +26944,22 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       div.innerHTML = `<div class="hv-row-top"><span>JUZ ${item.juz}${item.isPartial ? isEn ? " \xB7 PARTIAL" : " \xB7 PARSIAL" : ""}${isToday ? isEn ? " \xB7 TODAY" : " \xB7 HARI INI" : ""}</span><span>${escapeHtml(pagesHeader)}</span></div>${buildManzilCardSpansHtml(spans, false, overrideAyahText)}`;
       hvFrag.appendChild(div);
     });
-    dom.hifzCorpusListBox.appendChild(hvFrag);
+    commitCorpusListFrag(hvFrag);
+    lastHifzCorpusCacheKey = manzilKey;
+    return true;
+  }
+  function refreshHifzCorpusTab() {
+    const state = store.getState();
+    if (!state || !state.hifzEnabled) {
+      syncSettingsDrawerUI({ activeOnly: true });
+      return;
+    }
+    const now = /* @__PURE__ */ new Date();
+    const schedule = {
+      prayerTimes: getActivePrayerTimes(state, now),
+      hifz: getHifzPrescription(state, now, 0, false)
+    };
+    renderHifzCorpusList(schedule);
   }
   function syncSettingsDrawerUI(opts = {}) {
     //! [PERF-SKIP-HIDDEN-SETTINGS] Only mark panels dirty when #settingsOverlay is closed unless opts.force === true.
@@ -26736,8 +27062,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.btnShowSabqiList.disabled = !isHifzActive;
       dom.btnShowManzilList.disabled = !isHifzActive;
       if (isHifzActive) {
-        renderHifzCorpusList(schedule);
+        renderHifzCorpusList(schedule, lvCtx);
       } else {
+        lastHifzCorpusCacheKey = "";
         const manzilCycleSec = document.getElementById("manzilCycleSection");
         if (manzilCycleSec) manzilCycleSec.classList.add("hidden");
         dom.hifzCorpusListBox.innerHTML = `<div class="field-hint" style="margin-top:0;">${isEn ? "Sabqi &amp; Manzil lists are disabled in Reading Mode." : "Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan."}</div>`;
@@ -26775,11 +27102,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.sabaqHalfSlotRow.classList.toggle("hidden", s.mode !== "half_page");
         dom.sabaqQuarterSlotRow.classList.toggle("hidden", s.mode !== "quarter_page");
         const qSelEl = document.getElementById("selSabaqQuarterSlot");
-        if (qSelEl && qSelEl.options) {
+        const nextQSlotKey = `${s.currentPage}|${lang}`;
+        if (qSelEl && qSelEl.options && nextQSlotKey !== lastQuarterSlotCacheKey) {
           Array.from(qSelEl.options).forEach((opt, idx) => {
             const div = getPageDivisionLineRange(s.currentPage, "quarter_page", idx);
             opt.textContent = formatBarisSpanText(div.startLine, div.endLine, lang);
           });
+          lastQuarterSlotCacheKey = nextQSlotKey;
         }
         dom.sabaqMultiPageRow.classList.toggle("hidden", s.mode !== "multi_page");
         if (s.mode === "multi_page" && document.activeElement !== dom.inpSabaqPagesPerDay) dom.inpSabaqPagesPerDay.value = String(s.pagesPerDay);
@@ -27031,7 +27360,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const activePanel = activeOnly ? document.querySelector(`.protocol-cat-panel[data-cat-panel="${targetCat}"]`) : null;
       syncCompactSelects(activePanel);
     }
-    if (scrollEl && prevScrollTop > 0 && scrollEl.scrollTop !== prevScrollTop) scrollEl.scrollTop = prevScrollTop;
+    if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll)) scrollEl.scrollTop = prevScrollTop;
   }
   function applySabqiFreezeToggle(targetState) {
     const prevSt = store.getState();
@@ -27096,13 +27425,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       el.dispatchEvent(typeof Event === "function" ? new Event("change") : { type: "change" });
     });
   }
-  function openSettingsDrawer(initialTab = "schedule") {
+  function openSettingsDrawer(initialTab = "schedule", opts = {}) {
     uiStore.patch({ selectedScheduleDay: (/* @__PURE__ */ new Date()).getDay() });
     if (dom.settingsSheetModal && dom.settingsSheetModal.style.transform) dom.settingsSheetModal.style.transform = "";
     if (typeof clearDrawerToast === "function") clearDrawerToast();
     setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
     dom.settingsOverlay.classList.remove("hidden");
-    settingsDrawerUiCallbacks.onSyncBottomNavPill();
+    if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
     const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
     syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
     if (uiState.activeSettingsCategory === "system" && !wasSystemDirty) {
@@ -27116,7 +27445,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (restoreDropdown && dom.selSabaqTargetJuz) {
       const curJuz = pending ? pending.prevJuz : normalizeTargetRange(store.getState().targetRange).targetJuz;
       dom.selSabaqTargetJuz.value = String(curJuz);
-      if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers();
+      if (typeof syncCustomSelectTriggers === "function") {
+        syncCustomSelectTriggers(dom.selSabaqTargetJuz.parentNode || document);
+      }
     }
   }
   function openJuzSwitchConfirmModal(curFrontier, nextJuz, sabqiCount) {
@@ -27152,6 +27483,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
     if (typeof closePriorJuzPopover === "function") closePriorJuzPopover();
     if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
+    flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
   }
   function setHifzAccordion(which, open) {
     if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
@@ -27199,17 +27531,21 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
   function syncPriorJuzCheckboxesUI() {
     const state = store.getState();
     const lang = normalizeLang(state && state.language);
-    const activeSet = new Set(parsePriorJuzList(state && state.priorJuzList));
+    const activeList = parsePriorJuzList(state && state.priorJuzList);
+    const nextKey = `${activeList.join(",")}|${lang}|${priorJuzCheckboxEls.length}`;
+    if (nextKey === lastPriorJuzCacheKey) return;
+    lastPriorJuzCacheKey = nextKey;
+    const activeSet = new Set(activeList);
     priorJuzCheckboxEls.forEach((cb) => {
       const jNum = Number(cb.value);
       const isChecked = activeSet.has(jNum);
-      cb.checked = isChecked;
+      if (cb.checked !== isChecked) cb.checked = isChecked;
       if (cb.parentElement && cb.parentElement.classList) {
         cb.parentElement.classList.toggle("is-checked", isChecked);
       }
     });
     if (dom.priorJuzDropdownText) {
-      dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(Array.from(activeSet).sort((a, b) => a - b), lang);
+      dom.priorJuzDropdownText.textContent = formatPriorJuzSummary(activeList, lang);
     }
   }
   function applyPriorJuzList(rawList, silent = false) {
@@ -27325,7 +27661,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     if (typeof syncCustomSelectTriggers === "function") syncCustomSelectTriggers(scopeEl || document);
   }
-  var SETTINGS_TAB_TITLES, toastTimeout, lastSurahDropdownLang, settingsDrawerUiCallbacks, pendingJuzSwitch, sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls;
+  var SETTINGS_TAB_TITLES, toastTimeout, lastSurahDropdownLang, lastHifzCorpusCacheKey, lastQuarterSlotCacheKey, lastPriorJuzCacheKey, settingsDrawerUiCallbacks, pendingJuzSwitch, sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls;
   var init_settings_drawer = __esm({
     "src/ui/settings-drawer.js"() {
       init_time();
@@ -27364,6 +27700,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       };
       toastTimeout = null;
       lastSurahDropdownLang = null;
+      lastHifzCorpusCacheKey = "";
+      lastQuarterSlotCacheKey = "";
+      lastPriorJuzCacheKey = "";
       settingsDrawerUiCallbacks = {
         onSyncBottomNavPill: () => {
         }
@@ -29407,9 +29746,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (type === "SET_TIME_FORMAT" || type === "IMPORT_STATE" || type === "RESTORE_IDB_STATE" || type === "RESET_ENGINE_STATE" || tfChanged) {
           applyTimeFormatPreference(nextState);
         }
-        //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
+        //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding hidden settings tabs; markSettingsPanelsDirty() handles lazy sync on tab switch.
         if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
-          syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+          syncSettingsDrawerUI({ activeOnly: !(action && action.meta && action.meta.activeOnlySettings === false) });
         } else {
           uiStore.markSettingsPanelsDirty();
         }
@@ -29574,6 +29913,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
               return;
             }
             closeQuranReader();
+            flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
             return;
           }
           if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains("hidden")) {
@@ -29594,11 +29934,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       dom.btnShowSabqiList.addEventListener("click", () => {
         uiStore.patch({ activeHifzListTab: "sabqi" });
-        syncSettingsDrawerUI();
+        refreshHifzCorpusTab();
       });
       dom.btnShowManzilList.addEventListener("click", () => {
         uiStore.patch({ activeHifzListTab: "manzil" });
-        syncSettingsDrawerUI();
+        refreshHifzCorpusTab();
       });
       if (dom.sabaqDropdownToggleBtn) {
         dom.sabaqDropdownToggleBtn.addEventListener("click", () => setHifzAccordion("sabaq", !sabaqAccordionOpen));
@@ -29608,6 +29948,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       (function populatePriorJuzCheckboxes() {
         if (!dom.priorJuzCheckboxList) return;
+        const frag = document.createDocumentFragment();
         for (let j = 1; j <= 30; j += 1) {
           const lbl = document.createElement("label");
           lbl.className = "prior-juz-check-item";
@@ -29619,18 +29960,21 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           cb.setAttribute("id", `priorJuzCheckbox_${j}`);
           cb.className = "prior-juz-cb";
           cb.value = String(j);
-          cb.addEventListener("change", () => {
-            const picked = priorJuzCheckboxEls.filter((el) => el.checked).map((el) => Number(el.value));
-            applyPriorJuzList(picked, false);
-          });
           const txt = document.createElement("span");
           txt.className = "prior-juz-cb-text";
           txt.textContent = `Juz ${j}`;
           lbl.appendChild(cb);
           lbl.appendChild(txt);
-          dom.priorJuzCheckboxList.appendChild(lbl);
+          frag.appendChild(lbl);
           priorJuzCheckboxEls.push(cb);
         }
+        dom.priorJuzCheckboxList.appendChild(frag);
+        dom.priorJuzCheckboxList.addEventListener("change", (ev) => {
+          const tgt = ev && ev.target;
+          if (!tgt || !tgt.classList || !tgt.classList.contains("prior-juz-cb")) return;
+          const picked = priorJuzCheckboxEls.filter((el) => el.checked).map((el) => Number(el.value));
+          applyPriorJuzList(picked, false);
+        });
         if (dom.priorJuzDropdownBtn) {
           dom.priorJuzDropdownBtn.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -30276,12 +30620,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
       }
       if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-        window.addEventListener("pagehide", commitPendingSettingsInputs);
-        window.addEventListener("beforeunload", commitPendingSettingsInputs);
+        window.addEventListener("pagehide", () => {
+          commitPendingSettingsInputs();
+          flushPendingIDBBackup();
+        });
+        window.addEventListener("beforeunload", () => {
+          commitPendingSettingsInputs();
+          flushPendingIDBBackup();
+        });
       }
       if (typeof window !== "undefined") {
         window.__onAndroidSurfaceCheck = () => {
-          if (window.RutinitasAndroid) syncAndroidSurfacePreferences();
+          if (window.RutinitasAndroid) syncAndroidSurfacePreferencesThrottled();
         };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
@@ -30290,7 +30640,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           consumeAndroidFiredAlarms();
           syncTime(now);
           syncTimerAlarmsToAndroid(store.getState(), now);
-          syncAndroidSurfacePreferences();
+          syncAndroidSurfacePreferencesThrottled();
           renderHome(now);
         };
       }
@@ -30302,15 +30652,19 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           consumeAndroidFiredAlarms();
           syncTime(now);
           syncTimerAlarmsToAndroid(store.getState(), now);
-          syncAndroidSurfacePreferences();
+          syncAndroidSurfacePreferencesThrottled();
           renderHome(now);
         } else {
           commitPendingSettingsInputs();
+          flushPendingIDBBackup();
           syncWakeLock(false);
         }
       });
       (function applyDevicePerformanceClass() {
         if (typeof document === "undefined" || !document.documentElement) return;
+        if (typeof window !== "undefined" && window.RutinitasAndroid) {
+          document.documentElement.classList.add("android-webview");
+        }
         const isCoarseTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
         if (!isCoarseTouch) return;
         const mem = Number(navigator && navigator.deviceMemory) || 0;
@@ -30601,7 +30955,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener("click", revealNextQuranHifzAyah);
         if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener("click", revealNextQuranHifzWord);
         if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener("click", rewindPrevQuranHifzAyah);
-        quranReaderDom.close.addEventListener("click", closeQuranReader);
+        quranReaderDom.close.addEventListener("click", () => {
+          closeQuranReader();
+          flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
+        });
         quranReaderDom.root.addEventListener("keydown", (event) => {
           if (event.key === "Escape") {
             if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) return;
@@ -30620,6 +30977,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
               return;
             }
             closeQuranReader();
+            flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
           }
         });
         window.addEventListener("resize", () => {
@@ -30651,16 +31009,17 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             if (quranOpen) closeQuranReader({ skipNavSync: true });
             if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
             syncBottomNavPill();
+            flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
           } else if (view === "quran") {
             openQuranReader();
           } else {
             if (quranOpen) closeQuranReader({ skipNavSync: true });
             if (!overlayOpen) {
-              openSettingsDrawer(view);
+              openSettingsDrawer(view, { skipNavSync: !quranOpen });
             } else {
               const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
               setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
-              syncBottomNavPill();
+              if (quranOpen) syncBottomNavPill();
               syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
               if (view === "system" && !wasSystemDirty) syncAndroidSurfacePreferences();
             }
@@ -30767,11 +31126,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       enhanceAllCustomSelects();
       var prewarmScheduleTab = () => {
-        if (!uiState.dirtySettingsPanels || !uiState.dirtySettingsPanels.schedule) return;
         if (document.visibilityState !== "visible") return;
         if (unifiedEditingBlockId !== null) return;
-        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "schedule") return;
-        renderUnifiedScheduleTab();
+        if (uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.schedule && !(dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "schedule")) {
+          renderUnifiedScheduleTab();
+        }
+        const st = store.getState();
+        populateSurahDropdown(st && st.language);
       };
       if (typeof requestIdleCallback === "function") {
         requestIdleCallback(prewarmScheduleTab, { timeout: 600 });

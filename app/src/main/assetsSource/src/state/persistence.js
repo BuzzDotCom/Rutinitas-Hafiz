@@ -6,6 +6,10 @@ import { rolloverIfNewDay, getDefaultState, hydrateCanonicalState } from '../dom
 
 export let idbHydrationComplete = false;
 
+const IDB_BACKUP_DEBOUNCE_MS = 250;
+let pendingIdbTimer = null;
+let pendingIdbSerialized = null;
+
 export function openBackupIDB() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB unavailable')); return; }
@@ -28,6 +32,30 @@ export function writeBackupIDB(serialized) {
       tx.onerror = () => db.close();
     })
     .catch(() => {});
+}
+
+// [PERF-IDB-DEBOUNCE] Debounce IndexedDB writes during rapid taps and flush on page hide/unload.
+export function flushPendingIDBBackup() {
+  if (pendingIdbTimer !== null) {
+    clearTimeout(pendingIdbTimer);
+    pendingIdbTimer = null;
+  }
+  if (typeof pendingIdbSerialized === 'string') {
+    const payload = pendingIdbSerialized;
+    pendingIdbSerialized = null;
+    writeBackupIDB(payload);
+  }
+}
+
+function scheduleBackupIDB(serialized) {
+  pendingIdbSerialized = serialized;
+  if (pendingIdbTimer !== null) clearTimeout(pendingIdbTimer);
+  pendingIdbTimer = setTimeout(() => {
+    pendingIdbTimer = null;
+    const payload = pendingIdbSerialized;
+    pendingIdbSerialized = null;
+    if (typeof payload === 'string') writeBackupIDB(payload);
+  }, IDB_BACKUP_DEBOUNCE_MS);
 }
 
 export function readCanonicalPersistedObject() {
@@ -74,12 +102,12 @@ export function saveState(state = store.getState()) {
   };
   const serialized = JSON.stringify(toPersist);
   try { if (typeof window !== 'undefined') window.name = WINDOW_NAME_PREFIX + serialized; } catch (e) {}
-  if (idbHydrationComplete || toPersist.updatedAt > 0) writeBackupIDB(serialized);
+  if (idbHydrationComplete || toPersist.updatedAt > 0) scheduleBackupIDB(serialized);
   try {
     localStorage.setItem(STORAGE_KEY, serialized);
-    const verified = localStorage.getItem(STORAGE_KEY);
-    uiStore.patch({ storageWarning: !verified });
-    return Boolean(verified);
+    // [PERF-PERSIST-NO-READBACK] Treat non-throwing setItem as persisted without synchronous getItem read-back.
+    uiStore.patch({ storageWarning: false });
+    return true;
   } catch (err) {
     uiStore.patch({ storageWarning: true });
     return false;
@@ -120,6 +148,11 @@ export function restoreFromIndexedDBIfNeeded(onHydrated = null) {
             const curTs = Number(curState && curState.updatedAt) || 0;
             const idbTs = Number(idbHydrated.updatedAt) || 0;
             if (curTs === 0 || idbTs > curTs) {
+              if (pendingIdbTimer !== null) {
+                clearTimeout(pendingIdbTimer);
+                pendingIdbTimer = null;
+              }
+              pendingIdbSerialized = null;
               const nextState = store.dispatch({
                 type: 'RESTORE_IDB_STATE',
                 hydratedState: idbHydrated,

@@ -631,6 +631,16 @@ let helpManualCallbacks = {
   onBeforeOpen: null
 };
 let helpEventsBound = false;
+let helpChevTemplate = null;
+
+function createHelpChevronNode() {
+  if (!helpChevTemplate) {
+    const chevWrap = document.createElement('span');
+    chevWrap.innerHTML = '<svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    helpChevTemplate = chevWrap.firstChild;
+  }
+  return helpChevTemplate ? helpChevTemplate.cloneNode(true) : null;
+}
 
 export function setHelpManualUiCallbacks(cbs) {
   helpManualCallbacks = { ...helpManualCallbacks, ...(cbs || {}) };
@@ -738,9 +748,8 @@ export function renderHelpManual() {
   }
 
   if (!dom.helpChaptersList) return;
-  while (dom.helpChaptersList.firstChild) {
-    dom.helpChaptersList.removeChild(dom.helpChaptersList.firstChild);
-  }
+  // [PERF-HELP-FRAGMENT] Batch chapter cards into 1 DocumentFragment.
+  const listFrag = document.createDocumentFragment();
 
   book.chapters.forEach((ch, idx) => {
     const isOpen = expandedChapterIndices.has(idx);
@@ -768,11 +777,9 @@ export function renderHelpManual() {
     subEl.textContent = ch.subtitle;
     head.appendChild(subEl);
 
-    const chevWrap = document.createElement('span');
-    chevWrap.innerHTML = '<svg class="cselect-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-
     trigger.appendChild(head);
-    if (chevWrap.firstChild) trigger.appendChild(chevWrap.firstChild);
+    const chevNode = createHelpChevronNode();
+    if (chevNode) trigger.appendChild(chevNode);
 
     const body = document.createElement('div');
     body.id = bodyId;
@@ -788,8 +795,17 @@ export function renderHelpManual() {
 
     card.appendChild(trigger);
     card.appendChild(body);
-    dom.helpChaptersList.appendChild(card);
+    listFrag.appendChild(card);
   });
+
+  if (typeof dom.helpChaptersList.replaceChildren === 'function') {
+    dom.helpChaptersList.replaceChildren(listFrag);
+  } else {
+    while (dom.helpChaptersList.firstChild) {
+      dom.helpChaptersList.removeChild(dom.helpChaptersList.firstChild);
+    }
+    dom.helpChaptersList.appendChild(listFrag);
+  }
 }
 
 export function toggleHelpChapter(chapterIdx) {

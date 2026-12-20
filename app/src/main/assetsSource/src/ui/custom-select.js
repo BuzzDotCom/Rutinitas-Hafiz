@@ -22,27 +22,70 @@ export function closeCustomSelectPopover() {
   activeCustomTrigger = null;
 }
 
+let checkIconTemplate = null;
+
+function createCheckIconNode() {
+  if (!checkIconTemplate) {
+    const tmp = document.createElement('span');
+    tmp.innerHTML = '<svg class="cselect-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    checkIconTemplate = tmp.firstChild;
+  }
+  return checkIconTemplate ? checkIconTemplate.cloneNode(true) : null;
+}
+
+export function syncCustomSelectTrigger(sel) {
+  if (!sel) return;
+  const trigger = sel._cselectTrigger;
+  if (!trigger) return;
+  const labelEl = trigger._cselectLabelEl || trigger.querySelector('.cselect-trigger-text');
+  if (labelEl && !trigger._cselectLabelEl) trigger._cselectLabelEl = labelEl;
+  const opts = sel.options;
+  let matched = (opts && sel.selectedIndex >= 0) ? opts[sel.selectedIndex] : null;
+  if (!matched || String(matched.value) !== String(sel.value)) {
+    matched = null;
+    if (opts) {
+      for (let i = 0; i < opts.length; i += 1) {
+        if (String(opts[i].value) === String(sel.value)) { matched = opts[i]; break; }
+      }
+      if (!matched) matched = opts[0] || null;
+    }
+  }
+  const nextText = matched ? matched.textContent : '';
+  if (labelEl && labelEl.textContent !== nextText) labelEl.textContent = nextText;
+  const nextDisabled = Boolean(sel.disabled);
+  if (trigger.disabled !== nextDisabled) trigger.disabled = nextDisabled;
+}
+
 export function syncCustomSelectTriggers(scopeEl = document) {
   const root = scopeEl && typeof scopeEl.querySelectorAll === 'function' ? scopeEl : document;
   root.querySelectorAll('select[data-cselect-ready="1"]').forEach((sel) => {
-    const trigger = sel._cselectTrigger;
-    if (!trigger) return;
-    const labelEl = trigger.querySelector('.cselect-trigger-text');
-    const opts = sel.options;
-    let matched = (opts && sel.selectedIndex >= 0) ? opts[sel.selectedIndex] : null;
-    if (!matched || String(matched.value) !== String(sel.value)) {
-      matched = null;
-      if (opts) {
-        for (let i = 0; i < opts.length; i += 1) {
-          if (String(opts[i].value) === String(sel.value)) { matched = opts[i]; break; }
-        }
-        if (!matched) matched = opts[0] || null;
-      }
+    syncCustomSelectTrigger(sel);
+  });
+}
+
+function bindCustomSelectPopoverDelegation(pop) {
+  if (!pop || pop._cselectClickBound) return;
+  pop._cselectClickBound = true;
+  pop.addEventListener('click', (ev) => {
+    const item = ev && ev.target && typeof ev.target.closest === 'function'
+      ? ev.target.closest('.cselect-option')
+      : null;
+    if (!item || !activeCustomSelect) return;
+    ev.stopPropagation();
+    const sel = activeCustomSelect;
+    const trigger = activeCustomTrigger;
+    const optIdx = Number(item.dataset && item.dataset.optIndex);
+    const opt = (sel.options && Number.isInteger(optIdx)) ? sel.options[optIdx] : null;
+    if (!opt) return;
+    sel.value = opt.value;
+    try {
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (_) {
+      if (typeof sel.onchange === 'function') sel.onchange();
     }
-    const nextText = matched ? matched.textContent : '';
-    if (labelEl && labelEl.textContent !== nextText) labelEl.textContent = nextText;
-    const nextDisabled = Boolean(sel.disabled);
-    if (trigger.disabled !== nextDisabled) trigger.disabled = nextDisabled;
+    syncCustomSelectTrigger(sel);
+    closeCustomSelectPopover();
+    if (trigger && typeof trigger.focus === 'function') trigger.focus();
   });
 }
 
@@ -57,21 +100,36 @@ export function openCustomSelectPopover(sel, trigger) {
 
   closeCustomSelectPopover();
   if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+  bindCustomSelectPopoverDelegation(pop);
+
+  // [PERF-CSELECT-READ-BEFORE-WRITE] Read trigger bounds before mutating popover DOM to avoid forced reflows.
+  const rect = typeof trigger.getBoundingClientRect === 'function' ? trigger.getBoundingClientRect() : null;
+  const inModalOverlay = Boolean(rect && trigger.closest && trigger.closest('.confirm-overlay'));
+
   activeCustomSelect = sel;
   activeCustomTrigger = trigger;
   trigger.classList.add('is-open');
   trigger.setAttribute('aria-expanded', 'true');
 
-  pop.innerHTML = '';
   const opts = sel.options ? Array.from(sel.options) : [];
+  const curVal = String(sel.value);
   let selectedItemEl = null;
+  // [PERF-CSELECT-FRAGMENT] Batch option buttons in 1 DocumentFragment with 1 delegated click handler.
+  const frag = document.createDocumentFragment();
+  const visibleOpts = [];
 
-  opts.forEach((opt) => {
-    if ((opt.dataset && opt.dataset.placeholder === '1') || opt.getAttribute('data-placeholder') === '1') return;
+  for (let idx = 0; idx < opts.length; idx += 1) {
+    const opt = opts[idx];
+    if ((opt.dataset && opt.dataset.placeholder === '1') || opt.getAttribute('data-placeholder') === '1') continue;
+    visibleOpts.push(opt);
+
     const item = document.createElement('button');
     item.type = 'button';
     item.setAttribute('role', 'option');
-    const isSel = String(opt.value) === String(sel.value);
+    if (item.dataset) item.dataset.optIndex = String(idx);
+    else item.setAttribute('data-opt-index', String(idx));
+
+    const isSel = String(opt.value) === curVal;
     item.className = `cselect-option${isSel ? ' is-selected' : ''}`;
     item.setAttribute('aria-selected', isSel ? 'true' : 'false');
 
@@ -81,34 +139,15 @@ export function openCustomSelectPopover(sel, trigger) {
     item.appendChild(lbl);
 
     if (isSel) {
-      const check = document.createElement('span');
-      check.innerHTML = '<svg class="cselect-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-      item.appendChild(check.firstChild);
+      const checkNode = createCheckIconNode();
+      if (checkNode) item.appendChild(checkNode);
       selectedItemEl = item;
     }
 
-    item.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      sel.value = opt.value;
-      try {
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-      } catch (_) {
-        if (typeof sel.onchange === 'function') sel.onchange();
-      }
-      syncCustomSelectTriggers();
-      closeCustomSelectPopover();
-      if (typeof trigger.focus === 'function') trigger.focus();
-    });
+    frag.appendChild(item);
+  }
 
-    pop.appendChild(item);
-  });
-
-  // [FIX-CSELECT-SCROLL-RESET] Kembalikan scrollTop ke awal saat membuka popover agar daftar pendek tidak mewarisi posisi gulir daftar sebelumnya.
-  pop.scrollTop = 0;
-  pop.classList.remove('hidden');
-
-  if (typeof trigger.getBoundingClientRect === 'function') {
-    const rect = trigger.getBoundingClientRect();
+  if (rect) {
     const vh = window.innerHeight || 720;
     const vw = window.innerWidth || 420;
     const sideGap = 12;
@@ -117,23 +156,31 @@ export function openCustomSelectPopover(sel, trigger) {
     const clampedLeft = Math.max(sideGap, Math.min(rect.left, vw - menuW - sideGap));
     pop.style.width = `${menuW}px`;
     pop.style.left = `${clampedLeft}px`;
+    pop.style.maxHeight = '';
+
+    if (typeof pop.replaceChildren === 'function') {
+      pop.replaceChildren(frag);
+    } else {
+      pop.innerHTML = '';
+      pop.appendChild(frag);
+    }
+    // [FIX-CSELECT-SCROLL-RESET] Kembalikan scrollTop ke awal saat membuka popover agar daftar pendek tidak mewarisi posisi gulir daftar sebelumnya.
+    pop.scrollTop = 0;
+    pop.classList.remove('hidden');
 
     // [FIX-LONG-AFTER-DROPDOWN] Di dalam modal (.confirm-overlay seperti #unifiedBlockEditorOverlay),
     // overlay berada di atas navbar bawah sehingga hanya menyisakan margin 16px, bukan 88px.
     // Pembagi lebar karakter 8px + tinggi hasil render nyata (pop.scrollHeight) mencegah popover salah memposisikan diri.
-    const inModalOverlay = Boolean(trigger.closest && trigger.closest('.confirm-overlay'));
     const bottomReserve = inModalOverlay ? 16 : 88;
     const spaceBelow = Math.max(0, vh - rect.bottom - bottomReserve);
     const spaceAbove = Math.max(0, rect.top - 16);
     const charsPerLine = Math.max(12, Math.floor((menuW - 58) / 8));
-    const visibleOpts = opts.filter(
-      (opt) => !((opt.dataset && opt.dataset.placeholder === '1') || opt.getAttribute('data-placeholder') === '1')
-    );
-    const estimatedContentHeight = visibleOpts.reduce((height, opt) => {
-      const lineCount = Math.max(1, Math.ceil(String(opt.textContent || '').length / charsPerLine));
-      return height + Math.max(40, lineCount * 19 + 18) + 4;
-    }, 12);
-    pop.style.maxHeight = '';
+    let estimatedContentHeight = 12;
+    for (let i = 0; i < visibleOpts.length; i += 1) {
+      const lineCount = Math.max(1, Math.ceil(String(visibleOpts[i].textContent || '').length / charsPerLine));
+      estimatedContentHeight += Math.max(40, lineCount * 19 + 18) + 4;
+      if (estimatedContentHeight >= 256) break;
+    }
     const renderedContentHeight = Number(pop.scrollHeight) || 0;
     const estHeight = Math.min(256, Math.max(renderedContentHeight, estimatedContentHeight));
 
@@ -148,6 +195,15 @@ export function openCustomSelectPopover(sel, trigger) {
       pop.style.bottom = 'auto';
       pop.style.top = `${rect.bottom + 6}px`;
     }
+  } else {
+    if (typeof pop.replaceChildren === 'function') {
+      pop.replaceChildren(frag);
+    } else {
+      pop.innerHTML = '';
+      pop.appendChild(frag);
+    }
+    pop.scrollTop = 0;
+    pop.classList.remove('hidden');
   }
 
   if (selectedItemEl && typeof selectedItemEl.scrollIntoView === 'function') {
@@ -289,7 +345,7 @@ export function enhanceAllCustomSelects() {
       openCustomSelectPopover(sel, trigger);
     });
 
-    sel.addEventListener('change', () => syncCustomSelectTriggers());
+    sel.addEventListener('change', () => syncCustomSelectTrigger(sel));
   });
 
   syncCustomSelectTriggers();
@@ -302,26 +358,33 @@ export function enhanceAllCustomSelects() {
         const insideSelect = (pop.contains && pop.contains(ev.target))|| (activeCustomTrigger && activeCustomTrigger.contains && activeCustomTrigger.contains(ev.target));
         if (!insideSelect) closeCustomSelectPopover();
       }
-      const pjPop = document.getElementById('priorJuzPopover');
+      const pjPop = dom.priorJuzPopover || document.getElementById('priorJuzPopover');
       if (pjPop && !pjPop.classList.contains('hidden')) {
         const insidePj = (pjPop.contains && pjPop.contains(ev.target))|| (dom.priorJuzDropdownBtn && dom.priorJuzDropdownBtn.contains && dom.priorJuzDropdownBtn.contains(ev.target));
         if (!insidePj && priorJuzPopoverCloser) priorJuzPopoverCloser();
       }
     });
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') closeCustomSelectPopover();
+      if (ev.key === 'Escape' && (activeCustomSelect || activeCustomTrigger)) closeCustomSelectPopover();
     });
+    // [PERF-SCROLL-EARLY-EXIT] Skip DOM queries during scrolling when popovers are closed.
     if (dom.drawerScrollBody) {
       dom.drawerScrollBody.addEventListener('scroll', () => {
-        closeCustomSelectPopover();
-        if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+        if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+        const pjPop = dom.priorJuzPopover;
+        if (pjPop && !pjPop.classList.contains('hidden') && priorJuzPopoverCloser) priorJuzPopoverCloser();
       }, { passive: true });
     }
     const quranScroll = document.getElementById('quranReaderScroll');
-    if (quranScroll) quranScroll.addEventListener('scroll', () => closeCustomSelectPopover(), { passive: true });
+    if (quranScroll) {
+      quranScroll.addEventListener('scroll', () => {
+        if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+      }, { passive: true });
+    }
     window.addEventListener('resize', () => {
-      closeCustomSelectPopover();
-      if (priorJuzPopoverCloser) priorJuzPopoverCloser();
+      if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
+      const pjPop = dom.priorJuzPopover;
+      if (pjPop && !pjPop.classList.contains('hidden') && priorJuzPopoverCloser) priorJuzPopoverCloser();
     });
   }
 }

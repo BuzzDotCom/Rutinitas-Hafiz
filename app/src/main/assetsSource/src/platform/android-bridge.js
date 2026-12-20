@@ -9,6 +9,14 @@ let hasInitializedAlarmSync = false;
 let lastSyncedAlarmEnabled = null;
 const lastSyncedAlarmSpecs = new Map();
 
+const SURFACE_SYNC_DEDUPE_MS = 250;
+let lastSurfaceSyncBridgeRef = null;
+let lastSurfaceSyncAtMs = 0;
+let lastSurfaceSyncLang = '';
+
+let lastSyncedThemeBridgeRef = null;
+let lastSyncedThemeSig = '';
+
 export function forgetSyncedTimerAlarm(tKey) {
   if (tKey) lastSyncedAlarmSpecs.delete(tKey);
 }
@@ -155,7 +163,11 @@ export function renderLockScreenActivationHint(enabled, langOverride = null) {
 export function syncAndroidSurfacePreferences() {
   const bridge = window.RutinitasAndroid;
   const st = store.getState();
-  const isEn = normalizeLang(st && st.language) === 'en';
+  const lang = normalizeLang(st && st.language);
+  const isEn = lang === 'en';
+  lastSurfaceSyncBridgeRef = bridge;
+  lastSurfaceSyncAtMs = Date.now();
+  lastSurfaceSyncLang = lang;
   try {
     // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
     if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
@@ -208,6 +220,20 @@ export function syncAndroidSurfacePreferences() {
   }
 
   syncAlarmAudioWarningOnly();
+}
+
+// [PERF-SURFACE-DEDUPE] Cooldown for back-to-back onResume + onWindowFocusChanged(true) lifecycle callbacks.
+export function syncAndroidSurfacePreferencesThrottled() {
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const st = store.getState();
+  const curLang = normalizeLang(st && st.language);
+  const nowMs = Date.now();
+  if (bridge === lastSurfaceSyncBridgeRef
+      && curLang === lastSurfaceSyncLang
+      && (nowMs - lastSurfaceSyncAtMs) < SURFACE_SYNC_DEDUPE_MS) {
+    return;
+  }
+  syncAndroidSurfacePreferences();
 }
 
 //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
@@ -265,11 +291,19 @@ export function applyThemePreference() {
   if (dom.themePreferenceSelect && dom.themePreferenceSelect.value !== preference) {
     dom.themePreferenceSelect.value = preference;
   }
-  if (androidBridge && typeof androidBridge.setThemePreference === 'function') {
-    androidBridge.setThemePreference(preference);
-  }
-  if (androidBridge && typeof androidBridge.setSystemTheme === 'function') {
-    androidBridge.setSystemTheme(isDark);
+  // [PERF-THEME-BRIDGE-CACHE] Only cross the JS->Java bridge when theme preference or dark state changed.
+  if (androidBridge) {
+    const themeSig = `${preference}|${isDark ? 1 : 0}`;
+    if (lastSyncedThemeBridgeRef !== androidBridge || lastSyncedThemeSig !== themeSig) {
+      lastSyncedThemeBridgeRef = androidBridge;
+      lastSyncedThemeSig = themeSig;
+      if (typeof androidBridge.setThemePreference === 'function') {
+        androidBridge.setThemePreference(preference);
+      }
+      if (typeof androidBridge.setSystemTheme === 'function') {
+        androidBridge.setSystemTheme(isDark);
+      }
+    }
   }
   return effectiveTheme;
 }

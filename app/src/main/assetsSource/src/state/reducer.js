@@ -475,7 +475,9 @@ function reduceGateDecision(state, action) {
   const prevSubStep = state.primarySubStep;
   const prevDay = state.phaseDay;
   const prevTargetRange = normalizeTargetRange(state.targetRange);
-  const prevMemorizedUnits = JSON.parse(JSON.stringify(state.memorizedUnits || []));
+  // [PERF-SHALLOW-UNIT-CLONE] Avoid JSON.parse(JSON.stringify(...)) for flat memorizedUnit records (minSdk 24 safe).
+  const cloneUnits = (units) => (Array.isArray(units) ? units.map((u) => ({ ...u })) : []);
+  const prevMemorizedUnits = cloneUnits(state.memorizedUnits);
   const prevPriorJuzList = [...(state.priorJuzList || [])];
   const prevFrozen = Boolean(state.sabaqFrozen);
   const prevFrozenForNextDay = Boolean(state.sabaqFrozenForNextDay);
@@ -494,7 +496,7 @@ function reduceGateDecision(state, action) {
   const alreadyCompletedGate = completedBase.includes('presleep_gate');
   let next = {
     ...state,
-    memorizedUnits: JSON.parse(JSON.stringify(state.memorizedUnits || [])),
+    memorizedUnits: cloneUnits(state.memorizedUnits),
     priorJuzList: [...(state.priorJuzList || [])],
     completedBlocksToday: alreadyCompletedGate ? [...completedBase] : [...completedBase, 'presleep_gate']
   };
@@ -1354,7 +1356,8 @@ export function reduce(state, action) {
 
     case 'UPDATE_PRIOR_JUZ': {
       const nextPrior = parsePriorJuzList(action.priorJuzList);
-      if (JSON.stringify(nextPrior) === JSON.stringify(parsePriorJuzList(baseState.priorJuzList))) {
+      const curPrior = parsePriorJuzList(baseState.priorJuzList);
+      if (nextPrior.length === curPrior.length && nextPrior.every((v, i) => v === curPrior[i])) {
         return baseState;
       }
       let next = syncManzilAndCursorState({ ...baseState, priorJuzList: nextPrior });
@@ -1403,9 +1406,12 @@ export function reduce(state, action) {
       const nextId = ROUTINE_PROFILE_IDS.includes(action.profileId) ? action.profileId : 'profile_1';
       if (nextId === baseState.activeRoutineProfileId) return baseState;
       const synced = syncActiveRoutineProfileStore(baseState);
-      const nextCustom = JSON.parse(JSON.stringify(
-        (synced.routineProfiles[nextId] && synced.routineProfiles[nextId].customRoutines) || []
-      )).map(normalizeCustomRoutine);
+      const rawProfRoutines = (synced.routineProfiles[nextId] && synced.routineProfiles[nextId].customRoutines) || [];
+      const nextCustom = rawProfRoutines.map((r) => normalizeCustomRoutine({
+        ...r,
+        anchor: r && r.anchor ? { ...r.anchor } : undefined,
+        daysOfWeek: r && Array.isArray(r.daysOfWeek) ? [...r.daysOfWeek] : undefined
+      }));
       return {
         ...synced,
         activeRoutineProfileId: nextId,

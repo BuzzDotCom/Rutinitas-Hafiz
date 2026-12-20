@@ -93,7 +93,7 @@ function commitPanelContent(panel, frag) {
     clearPanelContent(panel);
     panel.appendChild(frag);
   }
-  if (scroller) scroller.scrollTop = prevScrollTop;
+  if (scroller && prevScrollTop > 0) scroller.scrollTop = prevScrollTop;
 }
 
 function renderTodayTab(state, now) {
@@ -694,6 +694,10 @@ function renderHeatmap30Days(parent, stats, state, now, lang) {
     }
   }
 
+  const detailBox = document.createElement('div');
+  detailBox.className = 'ibadah-detail-box';
+  renderDayDetailBox(detailBox, matchedDay, state, now, lang);
+
   days.forEach((day) => {
     const isSel = matchedDay && day.dateStr === matchedDay.dateStr;
     const cell = document.createElement('button');
@@ -704,17 +708,20 @@ function renderHeatmap30Days(parent, stats, state, now, lang) {
     cell.setAttribute('aria-pressed', isSel ? 'true' : 'false');
     cell.setAttribute('aria-label', `${formatDateBadgeText(day.dateStr, day.dow, lang)} · ${day.loggedCount}/${day.elapsedCount}`);
     cell.addEventListener('click', () => {
+      // [PERF-HEATMAP-INPLACE] Update selected day highlight and detailBox in place without rebuilding the Stats tab.
+      if (!day.dateStr || selectedDayStr === day.dateStr) return;
       selectedDayStr = day.dateStr;
-      renderStatsTab(store.getState(), new Date());
+      grid.querySelectorAll('.ibadah-heatmap-cell').forEach((cBtn) => {
+        const active = cBtn.dataset.dateStr === selectedDayStr;
+        cBtn.classList.toggle('is-selected', active);
+        cBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      renderDayDetailBox(detailBox, day, store.getState(), new Date(), lang);
     });
     grid.appendChild(cell);
   });
 
   card.appendChild(grid);
-
-  const detailBox = document.createElement('div');
-  detailBox.className = 'ibadah-detail-box';
-  renderDayDetailBox(detailBox, matchedDay, state, now, lang);
   card.appendChild(detailBox);
 
   sec.appendChild(card);

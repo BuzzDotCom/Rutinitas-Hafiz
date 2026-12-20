@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     public boolean hasRequestedTimerAlarmPerm;
     public String lastNotificationSignature = "";
     public boolean isDarkTheme;
+    private boolean hasAppliedNativeTheme;
     private TimerAlarmReceiver timeChangeReceiver;
     private BroadcastReceiver surfaceChangeReceiver;
     private SoundPool tapSoundPool;
@@ -295,6 +296,11 @@ public final class MainActivity extends Activity {
     }
 
     public final void applyNativeTheme(boolean isDark) {
+        // [PERF-NATIVE-THEME-GUARD] Skip redundant window/View/SystemUiVisibility updates when theme has not changed.
+        if (this.hasAppliedNativeTheme && this.isDarkTheme == isDark) {
+            return;
+        }
+        this.hasAppliedNativeTheme = true;
         this.isDarkTheme = isDark;
         int color = isDark ? -15788526 : -657421;
         getWindow().setBackgroundDrawable(new ColorDrawable(color));

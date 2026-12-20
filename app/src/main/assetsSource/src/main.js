@@ -47,20 +47,20 @@ import {
   normalizeIbadahPresets,
   normalizeIbadahLogs
 } from './domain/ibadah.js';
-import { saveState, loadState, restoreFromIndexedDBIfNeeded } from './state/persistence.js';
+import { saveState, loadState, restoreFromIndexedDBIfNeeded, flushPendingIDBBackup } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesThrottled, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
 import { bindHelpManualEvents, openHelpManual, closeHelpManual, renderHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahStatsIfOpen, setIbadahStatsUiCallbacks } from './ui/ibadah-stats.js';
-import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
+import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
-import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
+import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, refreshHifzCorpusTab, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
@@ -210,9 +210,9 @@ store.subscribe((nextState, prevState, action) => {
   if (type === 'SET_TIME_FORMAT' || type === 'IMPORT_STATE' || type === 'RESTORE_IDB_STATE' || type === 'RESET_ENGINE_STATE' || tfChanged) {
     applyTimeFormatPreference(nextState);
   }
-  //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding settings tabs while #settingsOverlay is hidden.
+  //! [PERF-SKIP-HIDDEN-SETTINGS] Skip rebuilding hidden settings tabs; markSettingsPanelsDirty() handles lazy sync on tab switch.
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
-    syncSettingsDrawerUI({ activeOnly: Boolean(action && action.meta && action.meta.activeOnlySettings) });
+    syncSettingsDrawerUI({ activeOnly: !(action && action.meta && action.meta.activeOnlySettings === false) });
   } else {
     uiStore.markSettingsPanelsDirty();
   }
@@ -393,6 +393,7 @@ document.addEventListener('keydown', (e) => {
         return;
       }
       closeQuranReader();
+      flushHomeRenderIfDirty(new Date());
       return;
     }
     if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains('hidden')) { closeJuzSwitchConfirmModal(true); return; }
@@ -403,9 +404,10 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-dom.btnShowSabqiList.addEventListener('click', () => { uiStore.patch({ activeHifzListTab: 'sabqi' }); syncSettingsDrawerUI(); });
+// [PERF-CORPUS-TAB-ONLY] Only refresh Sabqi/Manzil corpus list without rebuilding all 4 settings tabs.
+dom.btnShowSabqiList.addEventListener('click', () => { uiStore.patch({ activeHifzListTab: 'sabqi' }); refreshHifzCorpusTab(); });
 
-dom.btnShowManzilList.addEventListener('click', () => { uiStore.patch({ activeHifzListTab: 'manzil' }); syncSettingsDrawerUI(); });
+dom.btnShowManzilList.addEventListener('click', () => { uiStore.patch({ activeHifzListTab: 'manzil' }); refreshHifzCorpusTab(); });
 
 if (dom.sabaqDropdownToggleBtn) {
   dom.sabaqDropdownToggleBtn.addEventListener('click', () => setHifzAccordion('sabaq', !sabaqAccordionOpen));
@@ -417,6 +419,8 @@ if (dom.manzilDropdownToggleBtn) {
 
 (function populatePriorJuzCheckboxes() {
   if (!dom.priorJuzCheckboxList) return;
+  // [PERF-BATCH-PRIOR-JUZ] Batch 30 Prior Juz checkboxes in 1 fragment with a single delegated change listener.
+  const frag = document.createDocumentFragment();
   for (let j = 1; j <= 30; j += 1) {
     const lbl = document.createElement('label');
     lbl.className = 'prior-juz-check-item';
@@ -429,10 +433,6 @@ if (dom.manzilDropdownToggleBtn) {
     cb.setAttribute('id', `priorJuzCheckbox_${j}`);
     cb.className = 'prior-juz-cb';
     cb.value = String(j);
-    cb.addEventListener('change', () => {
-      const picked = priorJuzCheckboxEls.filter((el) => el.checked).map((el) => Number(el.value));
-      applyPriorJuzList(picked, false);
-    });
 
     const txt = document.createElement('span');
     txt.className = 'prior-juz-cb-text';
@@ -440,9 +440,16 @@ if (dom.manzilDropdownToggleBtn) {
 
     lbl.appendChild(cb);
     lbl.appendChild(txt);
-    dom.priorJuzCheckboxList.appendChild(lbl);
+    frag.appendChild(lbl);
     priorJuzCheckboxEls.push(cb);
   }
+  dom.priorJuzCheckboxList.appendChild(frag);
+  dom.priorJuzCheckboxList.addEventListener('change', (ev) => {
+    const tgt = ev && ev.target;
+    if (!tgt || !tgt.classList || !tgt.classList.contains('prior-juz-cb')) return;
+    const picked = priorJuzCheckboxEls.filter((el) => el.checked).map((el) => Number(el.value));
+    applyPriorJuzList(picked, false);
+  });
   if (dom.priorJuzDropdownBtn) {
     dom.priorJuzDropdownBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -1232,13 +1239,19 @@ if (dom.resetAdvancedSettingsBtn) {
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('pagehide', commitPendingSettingsInputs);
-  window.addEventListener('beforeunload', commitPendingSettingsInputs);
+  window.addEventListener('pagehide', () => {
+    commitPendingSettingsInputs();
+    flushPendingIDBBackup();
+  });
+  window.addEventListener('beforeunload', () => {
+    commitPendingSettingsInputs();
+    flushPendingIDBBackup();
+  });
 }
 
 if (typeof window !== 'undefined') {
   window.__onAndroidSurfaceCheck = () => {
-    if (window.RutinitasAndroid) syncAndroidSurfacePreferences();
+    if (window.RutinitasAndroid) syncAndroidSurfacePreferencesThrottled();
   };
   window.__onAndroidAppResume = () => {
     const now = new Date();
@@ -1247,7 +1260,7 @@ if (typeof window !== 'undefined') {
     consumeAndroidFiredAlarms();
     syncTime(now);
     syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferences();
+    syncAndroidSurfacePreferencesThrottled();
     renderHome(now);
   };
 }
@@ -1260,16 +1273,21 @@ document.addEventListener('visibilitychange', () => {
     consumeAndroidFiredAlarms();
     syncTime(now);
     syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferences();
+    syncAndroidSurfacePreferencesThrottled();
     renderHome(now);
   } else {
     commitPendingSettingsInputs();
+    flushPendingIDBBackup();
     syncWakeLock(false);
   }
 });
 
 (function applyDevicePerformanceClass() {
   if (typeof document === 'undefined' || !document.documentElement) return;
+  // [PERF-ANDROID-WEBVIEW-CLASS] Activate android-webview CSS fast paths whenever RutinitasAndroid is present.
+  if (typeof window !== 'undefined' && window.RutinitasAndroid) {
+    document.documentElement.classList.add('android-webview');
+  }
   const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   if (!isCoarseTouch) return;
   const mem = Number(navigator && navigator.deviceMemory) || 0;
@@ -1579,7 +1597,10 @@ if (quranReaderDom.surahPicker) {
   if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
   if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
   if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
-  quranReaderDom.close.addEventListener('click', closeQuranReader);
+  quranReaderDom.close.addEventListener('click', () => {
+    closeQuranReader();
+    flushHomeRenderIfDirty(new Date());
+  });
   quranReaderDom.root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
@@ -1592,6 +1613,7 @@ if (quranReaderDom.surahPicker) {
         return;
       }
       closeQuranReader();
+      flushHomeRenderIfDirty(new Date());
     }
   });
   window.addEventListener('resize', () => {
@@ -1625,16 +1647,18 @@ if (quranReaderDom.surahPicker) {
       if (quranOpen) closeQuranReader({ skipNavSync: true });
       if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
       syncBottomNavPill();
+      flushHomeRenderIfDirty(new Date());
     } else if (view === 'quran') {
       openQuranReader();
     } else {
       if (quranOpen) closeQuranReader({ skipNavSync: true });
       if (!overlayOpen) {
-        openSettingsDrawer(view);
+        // [PERF-SKIP-REDUNDANT-NAV-SYNC] Click handler already updated .is-active unless switching from Quran reader.
+        openSettingsDrawer(view, { skipNavSync: !quranOpen });
       } else {
         const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
         setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
-        syncBottomNavPill();
+        if (quranOpen) syncBottomNavPill();
         syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
         if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
       }
@@ -1759,12 +1783,16 @@ if (quranReaderDom.surahPicker) {
 enhanceAllCustomSelects();
 
 const prewarmScheduleTab = () => {
-  if (!uiState.dirtySettingsPanels || !uiState.dirtySettingsPanels.schedule) return;
   if (document.visibilityState !== 'visible') return;
   if (unifiedEditingBlockId !== null) return;
-  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
-      && uiState.activeSettingsCategory === 'schedule') return;
-  renderUnifiedScheduleTab();
+  if (uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.schedule
+      && !(dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
+        && uiState.activeSettingsCategory === 'schedule')) {
+    renderUnifiedScheduleTab();
+  }
+  // [PERF-PREWARM-SURAH] Populate 114-surah dropdowns during idle so opening Hifz tab is instant.
+  const st = store.getState();
+  populateSurahDropdown(st && st.language);
 };
 
 if (typeof requestIdleCallback === 'function') {

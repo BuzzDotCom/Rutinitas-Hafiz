@@ -6,7 +6,7 @@ import { getActivePrayerWindowKey } from '../domain/ibadah.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
 import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
-import { dom } from './dom-refs.js';
+import { dom, quranReaderDom } from './dom-refs.js';
 import { syncCustomSelectTriggers } from './custom-select.js';
 
 let lastRenderedDomBlockId = null;
@@ -16,6 +16,14 @@ export let lastRenderContext = null;
 export let lastRenderedMinuteKey = '';
 
 let lastAndroidLockFingerprint = '';
+
+let homeRenderDirtyWhileOverlay = false;
+
+export function flushHomeRenderIfDirty(now = new Date()) {
+  if (!homeRenderDirtyWhileOverlay) return;
+  homeRenderDirtyWhileOverlay = false;
+  renderHome(now);
+}
 
 /**
  * Pure selector deriving the active span/step/prescription view data from (state, ui, now).
@@ -704,9 +712,11 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       }
     } else {
       const { sleepReadPreview, effTarget } = plan;
-      const readSabaqNorm = !isHifzActive ? deriveActiveFrontier(state) : null;
+      // [PERF-SKIP-READ-CHECK] Only derive reading frontier when rendering Bacaan Subuh or sleep preview.
+      const needReadSabaqCheck = !isHifzActive && (block.id === 'primary_hifz' || sleepReadPreview);
+      const readSabaqNorm = needReadSabaqCheck ? deriveActiveFrontier(state) : null;
       const readSabaqDesc = readSabaqNorm ? describeCurrentSabaqUnit(readSabaqNorm, lang) : null;
-      const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted && (block.id === 'primary_hifz' || sleepReadPreview));
+      const isReadBlockDone = Boolean(readSabaqDesc && readSabaqDesc.isCompleted);
 
       dom.blockProtocol.classList.toggle('is-preview-box', isStdPreview && !effTarget);
       dom.blockProtocol.textContent = isReadBlockDone ? (readSabaqDesc.cue || block.protocol) : block.protocol;
@@ -930,13 +940,6 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     }
   }
 
-  const curSabaqGate = deriveActiveFrontier(state);
-  const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
-  const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
-  const mGateFooterStatus = getDailyManzilStatus(state, now);
-  const sGateFooterStatus = getDailySabqiStatus(state);
-  const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
-
   const hasMultiSpan = currentDisplaySpans.length > 1;
   const isLastSpan = !hasMultiSpan || activeSpanIdx >= currentDisplaySpans.length - 1;
   const isPreviewFooterState = isSleepLock || !isActive;
@@ -994,6 +997,13 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   if (dom.dawnStepPassBtn) dom.dawnStepPassBtn.disabled = false;
 
   if (block.id === 'presleep_gate' && isActive) {
+    // [PERF-SCOPE-GATE-CHECKS] Gate flags are only needed while rendering the active presleep_gate block.
+    const curSabaqGate = deriveActiveFrontier(state);
+    const curSabaqDescGate = describeCurrentSabaqUnit(curSabaqGate);
+    const sunAuditGate = now.getDay() === 0 && !curSabaqGate.sundayNewSabaq;
+    const mGateFooterStatus = getDailyManzilStatus(state, now);
+    const sGateFooterStatus = getDailySabqiStatus(state);
+    const sabaqStoppedAtGate = Boolean(mGateFooterStatus.manzilNotPassed || sGateFooterStatus.sabqiNotPassed || state.sabaqFrozen);
     if (dom.dawnStepChoiceGroup) dom.dawnStepChoiceGroup.classList.add('hidden');
     if (sabaqStoppedAtGate) {
       dom.gateActionGroup.classList.add('hidden');
@@ -1342,6 +1352,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     timerDurSecs: timerStartRec ? Number(timerStartRec.durSecs) : 0
   };
   lastRenderedMinuteKey = getRenderMinuteKey(now);
+  homeRenderDirtyWhileOverlay = false;
 }
 
 export function renderHome(now = new Date()) {
@@ -1378,11 +1389,24 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     return;
   }
 
+  // [PERF-SKIP-COVERED-HEARTBEAT] Skip 1s Home DOM writes while #settingsOverlay or #quranReader covers Home; flushed on return.
+  const settingsCovered = Boolean(dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden'));
+  const quranCovered = Boolean(quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden'));
+  if (settingsCovered || quranCovered) {
+    homeRenderDirtyWhileOverlay = true;
+    return;
+  }
+
+  const setTextIfChanged = (el, txt) => { if (el && el.textContent !== txt) el.textContent = txt; };
+  const setClassIfChanged = (el, cls, on) => {
+    if (!el || !el.classList) return;
+    if (el.classList.contains(cls) !== Boolean(on)) el.classList.toggle(cls, Boolean(on));
+  };
+
   const stNow = store.getState();
   if (dom.topLiveClock) {
     const tfNow = (stNow && stNow.timeFormat === '24h') ? '24h' : '12h';
-    const liveClockText = formatDisplayTime(now, tfNow, true);
-    if (dom.topLiveClock.textContent !== liveClockText) dom.topLiveClock.textContent = liveClockText;
+    setTextIfChanged(dom.topLiveClock, formatDisplayTime(now, tfNow, true));
   }
 
   if (context.continuousProgress && context.continuousProgress.active && dom.stepBarFill) {
@@ -1395,7 +1419,8 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     } else {
       pct = Math.max(0, Math.min(1, targetSecs / Math.max(1, context.continuousProgress.totalSecs)));
     }
-    dom.stepBarFill.style.width = `${(pct * 100).toFixed(2)}%`;
+    const nextWidth = `${(pct * 100).toFixed(2)}%`;
+    if (dom.stepBarFill.style.width !== nextWidth) dom.stepBarFill.style.width = nextWidth;
   }
 
       if (context.isPrimaryHifzActive) {
@@ -1403,48 +1428,55 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
           const hbIsEn = hbLang === 'en';
           const hbWinMins = context.windowMins || 90;
           if (context.isReadyFlex) {
-            dom.liveTimer.textContent = formatHMS(context.milestoneStartRemSecs);
-            dom.liveTimer.classList.remove('is-expired');
-            dom.timerModeLabel.classList.remove('is-expired');
-            dom.timerModeLabel.classList.remove('hidden');
-            dom.timerModeLabel.textContent = context.isWindowRunning
-              ? (hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`)
-              : (hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`);
+            setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneStartRemSecs));
+            setClassIfChanged(dom.liveTimer, 'is-expired', false);
+            setClassIfChanged(dom.timerModeLabel, 'is-expired', false);
+            setClassIfChanged(dom.timerModeLabel, 'hidden', false);
+            setTextIfChanged(
+              dom.timerModeLabel,
+              context.isWindowRunning
+                ? (hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`)
+                : (hbIsEn ? `${hbWinMins}-MIN WINDOW` : `RENTANG ${hbWinMins} MENIT`)
+            );
           } else if (context.isRunningFlex) {
-            dom.timerModeLabel.classList.remove('hidden');
+            setClassIfChanged(dom.timerModeLabel, 'hidden', false);
             if (targetSecs > 0) {
-              dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs + targetSecs);
-              dom.liveTimer.classList.remove('is-expired');
-              dom.timerModeLabel.classList.remove('is-expired');
-              dom.timerModeLabel.textContent = hbIsEn
-                ? `${hbWinMins}-MIN WINDOW LEFT`
-                : `SISA RENTANG ${hbWinMins} MENIT`;
+              setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneEndSecs + targetSecs));
+              setClassIfChanged(dom.liveTimer, 'is-expired', false);
+              setClassIfChanged(dom.timerModeLabel, 'is-expired', false);
+              setTextIfChanged(
+                dom.timerModeLabel,
+                hbIsEn ? `${hbWinMins}-MIN WINDOW LEFT` : `SISA RENTANG ${hbWinMins} MENIT`
+              );
             } else {
               const curOverrun = context.timerStartedAtMs !== null
                 ? Math.max(0, Math.floor((now.getTime() - context.timerStartedAtMs) / 1000) - context.timerDurSecs)
                 : Math.max(0, elapsedSecs);
-              dom.liveTimer.textContent = formatHMS(context.milestoneEndSecs);
-              dom.liveTimer.classList.add('is-expired');
-              dom.timerModeLabel.classList.add('is-expired');
-              dom.timerModeLabel.textContent = formatHifzOverrunLabel(
-                context.milestoneStepIdx,
-                context.isSundayAuditStep,
-                curOverrun,
-                hbLang
+              setTextIfChanged(dom.liveTimer, formatHMS(context.milestoneEndSecs));
+              setClassIfChanged(dom.liveTimer, 'is-expired', true);
+              setClassIfChanged(dom.timerModeLabel, 'is-expired', true);
+              setTextIfChanged(
+                dom.timerModeLabel,
+                formatHifzOverrunLabel(
+                  context.milestoneStepIdx,
+                  context.isSundayAuditStep,
+                  curOverrun,
+                  hbLang
+                )
               );
             }
           }
      }
      else {
         if (!context.isReadyFlex) {
-          dom.liveTimer.textContent = formatHMS(targetSecs);
+          setTextIfChanged(dom.liveTimer, formatHMS(targetSecs));
         }
         const isTimerExpired = context.isRunningFlex && targetSecs === 0;
-        dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
-        dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
+        setClassIfChanged(dom.liveTimer, 'is-expired', isTimerExpired);
+        setClassIfChanged(dom.timerModeLabel, 'is-expired', isTimerExpired);
         if (context.isRunningFlex) {
-          dom.timerModeLabel.classList.add('hidden');
-          dom.timerModeLabel.textContent = '';
+          setClassIfChanged(dom.timerModeLabel, 'hidden', true);
+          setTextIfChanged(dom.timerModeLabel, '');
         }
       }
 }

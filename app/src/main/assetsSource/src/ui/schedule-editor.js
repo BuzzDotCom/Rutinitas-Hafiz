@@ -82,6 +82,16 @@ import { getRenderMinuteKey } from './home-renderer.js';
 
 export let lastSyncedScheduleKey = '';
 
+let lastScheduleComputeCache = null;
+
+let lastScheduleTrackBaseSig = '';
+
+let lastScheduleListSig = '';
+
+let lastScheduleListStateRef = null;
+
+let lastScheduleListMutationEpoch = -1;
+
 export let unifiedEditingBlockId = null;
 
 export let unifiedEditorAnchorType = 'fixed';
@@ -314,7 +324,9 @@ export function syncUnifiedEditorSubUI() {
       summaryEl.textContent = `${durDesc} ${polDesc} ${timerDesc}${hifzDesc}`;
     }
   }
-  if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers();
+  if (typeof syncCustomSelectTriggers === 'function') {
+    syncCustomSelectTriggers(document.getElementById('unifiedBlockEditorCard') || document);
+  }
 }
 
 export function openUnifiedBlockEditor(opts = null) {
@@ -863,10 +875,14 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const nowRef = new Date();
   const dow = uiState.selectedScheduleDay;
   const isToday = dow === nowRef.getDay();
-  const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
-  const schedule = (isToday && prebuiltTodaySchedule)
-    ? prebuiltTodaySchedule
-    : buildDailySchedule(state, targetDate, 0, !isToday);
+  const todayStr = getLocalDateString(nowRef);
+  const minuteOrPreviewKey = isToday ? getRenderMinuteKey(nowRef) : 'preview';
+  const computeCacheKey = `${dow}|${todayStr}|${minuteOrPreviewKey}|${lang}|${tf}`;
+  const isHifzActive = Boolean(state && state.hifzEnabled);
+  const hasIbadah = hasAnyIbadahPresetEnabled(state);
+  if (!hasIbadah && activeScheduleFilter === 'ibadah') {
+    activeScheduleFilter = 'all';
+  }
 
   const scrollEl = dom.drawerScrollBody;
   const prevScrollTop = (scrollEl && !(opts && opts.resetScroll)) ? scrollEl.scrollTop : 0;
@@ -878,35 +894,132 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     syncCustomSelectTriggers(schedPanel || document);
   }
 
-  const resolvedMap = {};
-  schedule.blocks.forEach((b) => { resolvedMap[b.id] = b; });
+  // [PERF-CACHE-SCHED-COMPUTE] Reuse computed schedule & combinedItems when filtering or viewing static days on unchanged state.
+  let schedule;
+  let mutedDisabledCustom;
+  let ibadahItems;
+  let bounds;
+  let dayActiveBlocks;
+  let gateBlock;
+  let sleepBlk;
+  let combinedItems;
 
-  const previewMap = { ...resolvedMap };
-  const mutedPending = (state.customRoutines || [])
-    .map(normalizeCustomRoutine)
-    .filter((r) => !r.enabled && r.daysOfWeek.includes(dow));
-  const mutedOrdered = [];
-  const remMuted = [...mutedPending];
-  const mutedKnown = new Set(Object.keys(previewMap));
-  while (remMuted.length > 0) {
-    const idx = remMuted.findIndex((r) => !r.anchor || r.anchor.type !== 'after_block' || mutedKnown.has(r.anchor.blockId) || (r.anchor.blockId === 'hv_maghrib_manzil' && mutedKnown.has('lv_maghrib_manzil')));
-    const picked = idx >= 0 ? remMuted.splice(idx, 1)[0] : remMuted.shift();
-    mutedOrdered.push(picked);
-    mutedKnown.add(picked.id);
-  }
-  const mutedDisabledCustom = mutedOrdered.map((r) => {
-    const disp = getEffectiveRoutineDisplay(state, r);
-    const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
-    const endMins = startMins + r.windowMins;
-    const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
-    previewMap[r.id] = mObj;
-    return mObj;
-  });
+  const canReuseCompute = !prebuiltTodaySchedule
+    && lastScheduleComputeCache
+    && lastScheduleComputeCache.stateRef === state
+    && lastScheduleComputeCache.mutationEpoch === uiState.stateMutationEpoch
+    && lastScheduleComputeCache.key === computeCacheKey;
 
-  const isHifzActive = Boolean(state && state.hifzEnabled);
-  const hasIbadah = hasAnyIbadahPresetEnabled(state);
-  if (!hasIbadah && activeScheduleFilter === 'ibadah') {
-    activeScheduleFilter = 'all';
+  if (canReuseCompute) {
+    ({
+      schedule,
+      mutedDisabledCustom,
+      ibadahItems,
+      bounds,
+      dayActiveBlocks,
+      gateBlock,
+      sleepBlk,
+      combinedItems
+    } = lastScheduleComputeCache);
+  } else {
+    const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
+    schedule = (isToday && prebuiltTodaySchedule)
+      ? prebuiltTodaySchedule
+      : buildDailySchedule(state, targetDate, 0, !isToday);
+
+    const resolvedMap = {};
+    schedule.blocks.forEach((b) => { resolvedMap[b.id] = b; });
+
+    const previewMap = { ...resolvedMap };
+    const mutedPending = (state.customRoutines || [])
+      .map(normalizeCustomRoutine)
+      .filter((r) => !r.enabled && r.daysOfWeek.includes(dow));
+    const mutedOrdered = [];
+    const remMuted = [...mutedPending];
+    const mutedKnown = new Set(Object.keys(previewMap));
+    while (remMuted.length > 0) {
+      const idx = remMuted.findIndex((r) => !r.anchor || r.anchor.type !== 'after_block' || mutedKnown.has(r.anchor.blockId) || (r.anchor.blockId === 'hv_maghrib_manzil' && mutedKnown.has('lv_maghrib_manzil')));
+      const picked = idx >= 0 ? remMuted.splice(idx, 1)[0] : remMuted.shift();
+      mutedOrdered.push(picked);
+      mutedKnown.add(picked.id);
+    }
+    mutedDisabledCustom = mutedOrdered.map((r) => {
+      const disp = getEffectiveRoutineDisplay(state, r);
+      const startMins = resolveAnchorStartMins(r, schedule.prayerTimes, previewMap, 390);
+      const endMins = startMins + r.windowMins;
+      const mObj = { ...r, title: disp.title, protocol: disp.protocol, startMins, endMins, start: minutesToHHMM(startMins), end: minutesToHHMM(endMins), origStart: minutesToHHMM(startMins), origEnd: minutesToHHMM(endMins), origWindowMins: r.windowMins, isMutedDisabled: true };
+      previewMap[r.id] = mObj;
+      return mObj;
+    });
+
+    ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
+    bounds = getDayBounds(state);
+    dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
+    gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
+    sleepBlk = schedule.blocks.find((b) => b.id === 'sleep_block');
+    const getRoutineCategory = (b) => ((b.layer === 'hifz' || Boolean(b.includeHifzTarget)) ? 'hifz' : 'custom');
+
+    combinedItems = [
+      ...dayActiveBlocks.map((b) => ({ kind: 'active', category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
+      ...schedule.deferredBlocks.map((d) => ({ kind: 'deferred', category: getRoutineCategory(d), start: typeof d.startMins === 'number' ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
+      ...mutedDisabledCustom.map((m) => ({ kind: 'muted', category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
+      ...schedule.skippedBlocks.map((s) => {
+        const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
+        const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
+        return { kind: 'skipped', category: isHifzSkipped ? 'hifz' : 'custom', start: toMinutes(s.origStart), sortOrder: 0, data: s };
+      }),
+      ...ibadahItems.map((ib) => ({
+        kind: 'ibadah',
+        category: 'ibadah',
+        start: ib.startMins,
+        sortOrder: ib.isSpanning ? -1 : 0,
+        data: ib
+      }))
+    ];
+
+    if (isHifzActive) {
+      combinedItems.push({
+        kind: 'gate',
+        category: 'hifz',
+        start: bounds.evalStartMins,
+        sortOrder: 0,
+        data: {
+          ...(gateBlock || {}),
+          id: 'presleep_gate',
+          layer: 'hifz',
+          title: isEn ? 'Pre-Sleep Evaluation & Sleep Lock' : 'Evaluasi Sebelum Tidur & Kunci Tidur',
+          origStart: bounds.evalStartTime,
+          origEnd: bounds.sleepStartTime,
+          start: bounds.evalStartTime,
+          end: bounds.sleepStartTime,
+          windowMins: bounds.gateWindowMins,
+          origWindowMins: bounds.gateWindowMins,
+          effectiveDurationMins: bounds.gateWindowMins,
+          shiftMins: 0,
+          compressedFromMins: null,
+          isDeferred: false,
+          isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
+          conflictPolicy: 'strict',
+          isFlexible: false
+        }
+      });
+    }
+
+    combinedItems.sort((a, b) => (a.start - b.start) || ((a.sortOrder || 0) - (b.sortOrder || 0)));
+
+    lastScheduleComputeCache = {
+      stateRef: state,
+      mutationEpoch: uiState.stateMutationEpoch,
+      key: computeCacheKey,
+      schedule,
+      mutedDisabledCustom,
+      ibadahItems,
+      bounds,
+      dayActiveBlocks,
+      gateBlock,
+      sleepBlk,
+      combinedItems
+    };
   }
 
   const allFilterBtn = dom.schedFilterAllBtn || document.getElementById('schedFilterAllBtn');
@@ -940,23 +1053,17 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     customFilterBtn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
   }
 
-  const ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
-  const todayStr = getLocalDateString(nowRef);
   const logs = hasIbadah && isToday ? normalizeIbadahLogs(state && state.ibadahLogs) : {};
   const todayEntry = isToday ? (logs[todayStr] || null) : null;
   const todayPrayers = (todayEntry && todayEntry.p) ? todayEntry.p : {};
   const todaySunnah = (todayEntry && Array.isArray(todayEntry.n)) ? todayEntry.n : [];
   const todayRawatib = (todayEntry && Number.isInteger(todayEntry.r)) ? todayEntry.r : 0;
   const activePrayerKey = (hasIbadah && isToday) ? getActivePrayerWindowKey(schedule.prayerTimes, nowRef) : null;
-  const elapsedSet = (hasIbadah && isToday)
-    ? new Set(getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef))
-    : null;
-
-  const bounds = getDayBounds(state);
+  const elapsedKeys = (hasIbadah && isToday)
+    ? getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef)
+    : [];
+  const elapsedSet = (hasIbadah && isToday) ? new Set(elapsedKeys) : null;
   const ceilingMins = bounds.dayCeilingMins;
-  const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
-  const gateBlock = isHifzActive ? schedule.blocks.find((b) => b.id === 'presleep_gate') : null;
-  const sleepBlk = schedule.blocks.find((b) => b.id === 'sleep_block');
   const trackEl = document.getElementById('dayBlockTrack');
   const vizLabelEl = document.getElementById('vizDayLabel');
   const vizBadgeEl = document.getElementById('vizLoadBadge');
@@ -1024,142 +1131,14 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   if (trackEl) {
     trackEl.classList.toggle('is-three-lanes', hasIbadah);
-    trackEl.innerHTML = '';
-    const trackFrag = document.createDocumentFragment();
     // [TIMELINE-24H-2LANE / 3LANE] Sumbu penuh 24 jam (00:00..23:59) tanpa teks di dalam segmen:
     // Mode 2-jalur saat preset Ibadah mati; mode 3-jalur saat minimal 1 preset Ibadah aktif.
     const spanStart = 0;
     const spanEnd = 1440;
     const spanTotal = spanEnd - spanStart;
     const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes('04:30');
-
-    const dimHifz = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'hifz';
-    const dimIbadah = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'ibadah';
-    const dimCustom = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'custom';
-
-    const addSleepZone = (startM, endM, edgeCls = '') => {
-      const s = Math.max(spanStart, Math.min(spanEnd, startM));
-      const e = Math.max(s, Math.min(spanEnd, endM));
-      if (e <= s) return;
-      const leftPct = ((s - spanStart) / spanTotal) * 100;
-      const widthPct = ((e - s) / spanTotal) * 100;
-      const zone = document.createElement('div');
-      zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ''}`;
-      zone.style.left = `${leftPct.toFixed(2)}%`;
-      zone.style.width = `${widthPct.toFixed(2)}%`;
-      zone.setAttribute('aria-label', isEn ? 'Bedtime' : 'Waktu Tidur');
-      trackFrag.appendChild(zone);
-    };
-    addSleepZone(0, wakeMins, 'is-sleep-morning');
-    addSleepZone(bounds.sleepStartMins, 1440, 'is-sleep-night');
-
-    const scrollToTimelineCard = (blockId) => {
-      if (!blockId) return;
-      let timelineListEl = document.getElementById('unifiedTimelineList');
-      if (!timelineListEl) return;
-      let cards = Array.from(timelineListEl.children || []);
-      let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
-      if (!targetRow && activeScheduleFilter !== 'all') {
-        activeScheduleFilter = 'all';
-        renderUnifiedScheduleTab();
-        timelineListEl = document.getElementById('unifiedTimelineList');
-        if (!timelineListEl) return;
-        cards = Array.from(timelineListEl.children || []);
-        targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
-      }
-      if (!targetRow) return;
-      cards.forEach((c) => c.classList && c.classList.remove('is-flash-highlight'));
-      if (timelineFlashTimeout) {
-        clearTimeout(timelineFlashTimeout);
-        timelineFlashTimeout = null;
-      }
-      if (typeof targetRow.scrollIntoView === 'function') {
-        targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-      targetRow.classList.add('is-flash-highlight');
-      timelineFlashTimeout = setTimeout(() => {
-        targetRow.classList.remove('is-flash-highlight');
-        timelineFlashTimeout = null;
-      }, 1400);
-    };
-
-    const addSeg = (startM, endM, cls, blockId = null, titleHint = '', styleOverrides = null, extraAttrs = null) => {
-      const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
-      const e = Math.max(s + 4, Math.min(spanEnd, endM));
-      const leftPct = ((s - spanStart) / spanTotal) * 100;
-      const widthPct = ((e - s) / spanTotal) * 100;
-      const seg = document.createElement('button');
-      seg.type = 'button';
-      seg.className = `day-block-seg ${cls}`;
-      seg.style.left = `${leftPct.toFixed(2)}%`;
-      seg.style.width = `${widthPct.toFixed(2)}%`;
-      if (styleOverrides) {
-        if (styleOverrides.top !== undefined) seg.style.top = styleOverrides.top;
-        if (styleOverrides.height !== undefined) seg.style.height = styleOverrides.height;
-      }
-      if (blockId) seg.dataset.blockId = String(blockId);
-      if (extraAttrs) {
-        Object.entries(extraAttrs).forEach(([k, v]) => { seg.dataset[k] = String(v); });
-      }
-      if (titleHint) seg.setAttribute('aria-label', titleHint);
-      if (blockId) seg.addEventListener('click', () => scrollToTimelineCard(String(blockId)));
-      trackFrag.appendChild(seg);
-      return seg;
-    };
-
-    const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, buildItemClasses) => {
-      const prepared = items.map((b) => {
-        const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
-        const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
-        return { block: b, rawS, rawE, laneIdx: 0 };
-      }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
-
-      const clusters = [];
-      prepared.forEach((item) => {
-        const lastCluster = clusters[clusters.length - 1];
-        if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
-          clusters.push({ items: [item], maxEnd: item.rawE });
-        } else {
-          lastCluster.items.push(item);
-          lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
-        }
-      });
-
-      clusters.forEach((cluster) => {
-        const laneEnds = [];
-        cluster.items.forEach((item) => {
-          let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
-          if (assigned < 0) {
-            assigned = laneEnds.length;
-            laneEnds.push(item.rawE);
-          } else {
-            laneEnds[assigned] = item.rawE;
-          }
-          item.laneIdx = assigned;
-        });
-        const totalLanes = laneEnds.length;
-        cluster.items.forEach((item) => {
-          const b = item.block;
-          const clsList = [...buildItemClasses(b), laneCls];
-          if (totalLanes > 1) clsList.push('split-lane');
-
-          let styleOv = null;
-          let extraAttrs = null;
-          if (totalLanes > 1) {
-            const gap = 1;
-            const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
-            const topPx = laneTopPx + item.laneIdx * (subH + gap);
-            styleOv = { top: `${topPx}px`, height: `${subH}px` };
-            extraAttrs = { sublane: item.laneIdx, sublanes: totalLanes };
-          }
-          addSeg(b.startMins, b.endMins, clsList.join(' '), b.id, b.title, styleOv, extraAttrs);
-        });
-      });
-    };
-
     const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
 
-    // Jalur Atas (Lane 1): Blok Hafalan/Bacaan bawaan + kustom bertarget hafalan (includeHifzTarget) + Evaluasi
     const topLaneItems = [
       ...allDayAndDeferred.filter((b) => isHifzLoadBlock(b)),
       ...mutedDisabledCustom.filter((m) => Boolean(m.includeHifzTarget))
@@ -1174,78 +1153,254 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
       });
     }
-    layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, 'is-lane-top', (b) => {
-      if (b.isGate) {
-        return ['is-gate', ...(b.isCompleted ? ['is-completed'] : []), ...(dimHifz ? ['is-lane-dimmed'] : [])];
-      }
-      const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
-      const cls = b.layer === 'hifz' ? ['is-hifz'] : ['is-custom', 'is-custom-hifz'];
-      if (b.isMutedDisabled) cls.push('is-disabled');
-      if (isOverflow) cls.push('is-deferred');
-      if (b.isCompleted) cls.push('is-completed');
-      if (dimHifz) cls.push('is-lane-dimmed');
-      return cls;
-    });
-
-    // Jalur Tengah (Lane 2): Sunnah & Shalat saat mode 3-jalur aktif
-    if (hasIbadah) {
-      const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
-      const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
-
-      ibadahItems.forEach((item) => {
-        if (item.id === 'puasa_senin_kamis') {
-          const isDone = isToday && todaySunnah.includes('puasa_senin_kamis');
-          const cls = ['is-ibadah', 'is-ibadah-spanning', 'is-lane-mid'];
-          if (isDone) cls.push('is-ibadah-done');
-          if (dimIbadah) cls.push('is-lane-dimmed');
-          addSeg(item.startMins, item.endMins, cls.join(' '), 'ibadah_puasa_senin_kamis', item.title);
-          return;
-        }
-        if (item.id === 'rawatib') {
-          rawatibSlots.forEach((slot, slotIdx) => {
-            const isDone = isToday && slotIdx < rawatibDoneCount;
-            const cls = ['is-ibadah', 'is-rawatib-pip', 'is-lane-mid'];
-            if (isDone) cls.push('is-rawatib-done');
-            if (dimIbadah) cls.push('is-lane-dimmed');
-            addSeg(slot.startMins, slot.endMins, cls.join(' '), 'ibadah_rawatib', item.title, null, { rawatibSlot: slotIdx });
-          });
-          return;
-        }
-        const isDone = item.kind === 'prayer'
-          ? (isToday && Boolean(todayPrayers[item.prayerKey]))
-          : (isToday && todaySunnah.includes(item.id));
-        const cls = ['is-ibadah', 'is-lane-mid'];
-        if (isDone) cls.push('is-ibadah-done');
-        if (dimIbadah) cls.push('is-lane-dimmed');
-        addSeg(item.startMins, item.endMins, cls.join(' '), `ibadah_${item.id}`, item.title);
-      });
-    }
-
-    // Jalur Bawah: Aktivitas kustom non-Hafalan (aktif + tertunda + nonaktif)
     const bottomLaneItems = [
       ...allDayAndDeferred.filter((b) => b.layer === 'custom' && !b.includeHifzTarget),
       ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
     ];
-    layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, 'is-lane-bottom', (b) => {
-      const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
-      const cls = ['is-custom'];
-      if (b.isMutedDisabled) cls.push('is-disabled');
-      if (isOverflow) cls.push('is-deferred');
-      if (b.isCompleted) cls.push('is-completed');
-      if (dimCustom) cls.push('is-lane-dimmed');
-      return cls;
-    });
 
-    if (isToday) {
-      const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
-      if (nowMins >= spanStart && nowMins <= spanEnd) {
-        const pin = document.createElement('div');
-        pin.className = 'day-block-now-pin';
-        pin.style.left = `${(((nowMins - spanStart) / spanTotal) * 100).toFixed(2)}%`;
-        trackFrag.appendChild(pin);
+    const trackSig = [
+      hasIbadah ? 1 : 0,
+      isHifzActive ? 1 : 0,
+      isToday ? 1 : 0,
+      isEn ? 'en' : 'id',
+      wakeMins,
+      bounds.sleepStartMins,
+      ceilingMins,
+      topLaneItems.map((b) => `${b.id}:${b.startMins}-${b.endMins}:${b.isCompleted ? 1 : 0}:${b.isDeferred ? 1 : 0}:${b.isMutedDisabled ? 1 : 0}:${b.layer || ''}`).join(','),
+      bottomLaneItems.map((b) => `${b.id}:${b.startMins}-${b.endMins}:${b.isCompleted ? 1 : 0}:${b.isDeferred ? 1 : 0}:${b.isMutedDisabled ? 1 : 0}`).join(','),
+      hasIbadah ? `${todayRawatib}|${todaySunnah.join(',')}|${Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(',')}|${ibadahItems.map((i) => `${i.id}:${i.startMins}-${i.endMins}`).join(',')}` : ''
+    ].join('|');
+
+    const dimByCat = {
+      hifz: activeScheduleFilter !== 'all' && activeScheduleFilter !== 'hifz',
+      ibadah: activeScheduleFilter !== 'all' && activeScheduleFilter !== 'ibadah',
+      custom: activeScheduleFilter !== 'all' && activeScheduleFilter !== 'custom'
+    };
+
+    if (trackSig === lastScheduleTrackBaseSig && trackEl.children.length > 0) {
+      // [PERF-TRACK-INPLACE] When segments are unchanged (filter switch or minute tick), update dimming and now-pin in place.
+      trackEl.querySelectorAll('.day-block-seg').forEach((segEl) => {
+        const cat = segEl.dataset && segEl.dataset.schedCat;
+        if (cat) segEl.classList.toggle('is-lane-dimmed', Boolean(dimByCat[cat]));
+      });
+      const existingPin = trackEl.querySelector('.day-block-now-pin');
+      if (isToday) {
+        const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
+        const pinLeft = `${(((nowMins - spanStart) / spanTotal) * 100).toFixed(2)}%`;
+        if (existingPin) {
+          if (existingPin.style.left !== pinLeft) existingPin.style.left = pinLeft;
+        } else {
+          const pin = document.createElement('div');
+          pin.className = 'day-block-now-pin';
+          pin.style.left = pinLeft;
+          trackEl.appendChild(pin);
+        }
+      } else if (existingPin && existingPin.parentNode) {
+        existingPin.parentNode.removeChild(existingPin);
+      }
+    } else {
+      lastScheduleTrackBaseSig = trackSig;
+      const trackFrag = document.createDocumentFragment();
+      const dimHifz = dimByCat.hifz;
+      const dimIbadah = dimByCat.ibadah;
+      const dimCustom = dimByCat.custom;
+
+      const addSleepZone = (startM, endM, edgeCls = '') => {
+        const s = Math.max(spanStart, Math.min(spanEnd, startM));
+        const e = Math.max(s, Math.min(spanEnd, endM));
+        if (e <= s) return;
+        const leftPct = ((s - spanStart) / spanTotal) * 100;
+        const widthPct = ((e - s) / spanTotal) * 100;
+        const zone = document.createElement('div');
+        zone.className = `day-block-sleep-zone${edgeCls ? ` ${edgeCls}` : ''}`;
+        zone.style.left = `${leftPct.toFixed(2)}%`;
+        zone.style.width = `${widthPct.toFixed(2)}%`;
+        zone.setAttribute('aria-label', isEn ? 'Bedtime' : 'Waktu Tidur');
+        trackFrag.appendChild(zone);
+      };
+      addSleepZone(0, wakeMins, 'is-sleep-morning');
+      addSleepZone(bounds.sleepStartMins, 1440, 'is-sleep-night');
+
+      const scrollToTimelineCard = (blockId) => {
+        if (!blockId) return;
+        let timelineListEl = document.getElementById('unifiedTimelineList');
+        if (!timelineListEl) return;
+        let cards = Array.from(timelineListEl.children || []);
+        let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        if (!targetRow && activeScheduleFilter !== 'all') {
+          activeScheduleFilter = 'all';
+          renderUnifiedScheduleTab();
+          timelineListEl = document.getElementById('unifiedTimelineList');
+          if (!timelineListEl) return;
+          cards = Array.from(timelineListEl.children || []);
+          targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        }
+        if (!targetRow) return;
+        cards.forEach((c) => c.classList && c.classList.remove('is-flash-highlight'));
+        if (timelineFlashTimeout) {
+          clearTimeout(timelineFlashTimeout);
+          timelineFlashTimeout = null;
+        }
+        if (typeof targetRow.scrollIntoView === 'function') {
+          targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        targetRow.classList.add('is-flash-highlight');
+        timelineFlashTimeout = setTimeout(() => {
+          targetRow.classList.remove('is-flash-highlight');
+          timelineFlashTimeout = null;
+        }, 1400);
+      };
+
+      const addSeg = (startM, endM, cls, blockId = null, titleHint = '', styleOverrides = null, extraAttrs = null) => {
+        const s = Math.max(spanStart, Math.min(spanEnd - 4, startM));
+        const e = Math.max(s + 4, Math.min(spanEnd, endM));
+        const leftPct = ((s - spanStart) / spanTotal) * 100;
+        const widthPct = ((e - s) / spanTotal) * 100;
+        const seg = document.createElement('button');
+        seg.type = 'button';
+        seg.className = `day-block-seg ${cls}`;
+        seg.style.left = `${leftPct.toFixed(2)}%`;
+        seg.style.width = `${widthPct.toFixed(2)}%`;
+        if (styleOverrides) {
+          if (styleOverrides.top !== undefined) seg.style.top = styleOverrides.top;
+          if (styleOverrides.height !== undefined) seg.style.height = styleOverrides.height;
+        }
+        if (blockId) seg.dataset.blockId = String(blockId);
+        if (extraAttrs) {
+          Object.entries(extraAttrs).forEach(([k, v]) => { seg.dataset[k] = String(v); });
+        }
+        if (titleHint) seg.setAttribute('aria-label', titleHint);
+        if (blockId) seg.addEventListener('click', () => scrollToTimelineCard(String(blockId)));
+        trackFrag.appendChild(seg);
+        return seg;
+      };
+
+      const layoutLaneSegments = (items, laneTopPx, laneHeightPx, laneCls, schedCat, buildItemClasses) => {
+        const prepared = items.map((b) => {
+          const rawS = Math.max(spanStart, Math.min(spanEnd - 4, b.startMins));
+          const rawE = Math.max(rawS + 4, Math.min(spanEnd, b.endMins));
+          return { block: b, rawS, rawE, laneIdx: 0 };
+        }).sort((a, b) => a.rawS - b.rawS || a.rawE - b.rawE);
+
+        const clusters = [];
+        prepared.forEach((item) => {
+          const lastCluster = clusters[clusters.length - 1];
+          if (!lastCluster || item.rawS >= lastCluster.maxEnd) {
+            clusters.push({ items: [item], maxEnd: item.rawE });
+          } else {
+            lastCluster.items.push(item);
+            lastCluster.maxEnd = Math.max(lastCluster.maxEnd, item.rawE);
+          }
+        });
+
+        clusters.forEach((cluster) => {
+          const laneEnds = [];
+          cluster.items.forEach((item) => {
+            let assigned = laneEnds.findIndex((endVal) => endVal <= item.rawS);
+            if (assigned < 0) {
+              assigned = laneEnds.length;
+              laneEnds.push(item.rawE);
+            } else {
+              laneEnds[assigned] = item.rawE;
+            }
+            item.laneIdx = assigned;
+          });
+          const totalLanes = laneEnds.length;
+          cluster.items.forEach((item) => {
+            const b = item.block;
+            const clsList = [...buildItemClasses(b), laneCls];
+            if (totalLanes > 1) clsList.push('split-lane');
+
+            let styleOv = null;
+            const extraAttrs = { schedCat };
+            if (totalLanes > 1) {
+              const gap = 1;
+              const subH = Math.max(4, Math.floor((laneHeightPx - gap * (totalLanes - 1)) / totalLanes));
+              const topPx = laneTopPx + item.laneIdx * (subH + gap);
+              styleOv = { top: `${topPx}px`, height: `${subH}px` };
+              extraAttrs.sublane = item.laneIdx;
+              extraAttrs.sublanes = totalLanes;
+            }
+            addSeg(b.startMins, b.endMins, clsList.join(' '), b.id, b.title, styleOv, extraAttrs);
+          });
+        });
+      };
+
+      // Jalur Atas (Lane 1): Blok Hafalan/Bacaan bawaan + kustom bertarget hafalan (includeHifzTarget) + Evaluasi
+      layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, 'is-lane-top', 'hifz', (b) => {
+        if (b.isGate) {
+          return ['is-gate', ...(b.isCompleted ? ['is-completed'] : []), ...(dimHifz ? ['is-lane-dimmed'] : [])];
+        }
+        const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
+        const cls = b.layer === 'hifz' ? ['is-hifz'] : ['is-custom', 'is-custom-hifz'];
+        if (b.isMutedDisabled) cls.push('is-disabled');
+        if (isOverflow) cls.push('is-deferred');
+        if (b.isCompleted) cls.push('is-completed');
+        if (dimHifz) cls.push('is-lane-dimmed');
+        return cls;
+      });
+
+      // Jalur Tengah (Lane 2): Sunnah & Shalat saat mode 3-jalur aktif
+      if (hasIbadah) {
+        const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
+        const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
+
+        ibadahItems.forEach((item) => {
+          if (item.id === 'puasa_senin_kamis') {
+            const isDone = isToday && todaySunnah.includes('puasa_senin_kamis');
+            const cls = ['is-ibadah', 'is-ibadah-spanning', 'is-lane-mid'];
+            if (isDone) cls.push('is-ibadah-done');
+            if (dimIbadah) cls.push('is-lane-dimmed');
+            addSeg(item.startMins, item.endMins, cls.join(' '), 'ibadah_puasa_senin_kamis', item.title, null, { schedCat: 'ibadah' });
+            return;
+          }
+          if (item.id === 'rawatib') {
+            rawatibSlots.forEach((slot, slotIdx) => {
+              const isDone = isToday && slotIdx < rawatibDoneCount;
+              const cls = ['is-ibadah', 'is-rawatib-pip', 'is-lane-mid'];
+              if (isDone) cls.push('is-rawatib-done');
+              if (dimIbadah) cls.push('is-lane-dimmed');
+              addSeg(slot.startMins, slot.endMins, cls.join(' '), 'ibadah_rawatib', item.title, null, { rawatibSlot: slotIdx, schedCat: 'ibadah' });
+            });
+            return;
+          }
+          const isDone = item.kind === 'prayer'
+            ? (isToday && Boolean(todayPrayers[item.prayerKey]))
+            : (isToday && todaySunnah.includes(item.id));
+          const cls = ['is-ibadah', 'is-lane-mid'];
+          if (isDone) cls.push('is-ibadah-done');
+          if (dimIbadah) cls.push('is-lane-dimmed');
+          addSeg(item.startMins, item.endMins, cls.join(' '), `ibadah_${item.id}`, item.title, null, { schedCat: 'ibadah' });
+        });
+      }
+
+      // Jalur Bawah: Aktivitas kustom non-Hafalan (aktif + tertunda + nonaktif)
+      layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, 'is-lane-bottom', 'custom', (b) => {
+        const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
+        const cls = ['is-custom'];
+        if (b.isMutedDisabled) cls.push('is-disabled');
+        if (isOverflow) cls.push('is-deferred');
+        if (b.isCompleted) cls.push('is-completed');
+        if (dimCustom) cls.push('is-lane-dimmed');
+        return cls;
+      });
+
+      if (isToday) {
+        const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
+        if (nowMins >= spanStart && nowMins <= spanEnd) {
+          const pin = document.createElement('div');
+          pin.className = 'day-block-now-pin';
+          pin.style.left = `${(((nowMins - spanStart) / spanTotal) * 100).toFixed(2)}%`;
+          trackFrag.appendChild(pin);
+        }
+      }
+      if (typeof trackEl.replaceChildren === 'function') {
+        trackEl.replaceChildren(trackFrag);
+      } else {
+        trackEl.innerHTML = '';
+        trackEl.appendChild(trackFrag);
       }
     }
-    trackEl.appendChild(trackFrag);
   }
 
   const conflictBox = document.getElementById('unifiedConflictBox');
@@ -1265,75 +1420,56 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   const listEl = document.getElementById('unifiedTimelineList');
   if (!listEl) return;
-  const listFrag = document.createDocumentFragment();
-  const getRoutineCategory = (b) => ((b.layer === 'hifz' || Boolean(b.includeHifzTarget)) ? 'hifz' : 'custom');
-
-  const combinedItems = [
-    ...dayActiveBlocks.map((b) => ({ kind: 'active', category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
-    ...schedule.deferredBlocks.map((d) => ({ kind: 'deferred', category: getRoutineCategory(d), start: typeof d.startMins === 'number' ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
-    ...mutedDisabledCustom.map((m) => ({ kind: 'muted', category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
-    ...schedule.skippedBlocks.map((s) => {
-      const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
-      const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
-      return { kind: 'skipped', category: isHifzSkipped ? 'hifz' : 'custom', start: toMinutes(s.origStart), sortOrder: 0, data: s };
-    }),
-    ...ibadahItems.map((ib) => ({
-      kind: 'ibadah',
-      category: 'ibadah',
-      start: ib.startMins,
-      sortOrder: ib.isSpanning ? -1 : 0,
-      data: ib
-    }))
-  ];
-
-  if (isHifzActive) {
-    combinedItems.push({
-      kind: 'gate',
-      category: 'hifz',
-      start: bounds.evalStartMins,
-      sortOrder: 0,
-      data: {
-        ...(gateBlock || {}),
-        id: 'presleep_gate',
-        layer: 'hifz',
-        title: isEn ? 'Pre-Sleep Evaluation & Sleep Lock' : 'Evaluasi Sebelum Tidur & Kunci Tidur',
-        origStart: bounds.evalStartTime,
-        origEnd: bounds.sleepStartTime,
-        start: bounds.evalStartTime,
-        end: bounds.sleepStartTime,
-        windowMins: bounds.gateWindowMins,
-        origWindowMins: bounds.gateWindowMins,
-        effectiveDurationMins: bounds.gateWindowMins,
-        shiftMins: 0,
-        compressedFromMins: null,
-        isDeferred: false,
-        isCompleted: Boolean(isToday && gateBlock && gateBlock.isCompleted),
-        conflictPolicy: 'strict',
-        isFlexible: false
-      }
-    });
-  }
-
-  combinedItems.sort((a, b) => (a.start - b.start) || ((a.sortOrder || 0) - (b.sortOrder || 0)));
 
   const visibleItems = activeScheduleFilter === 'all'
     ? combinedItems
     : combinedItems.filter((item) => item.category === activeScheduleFilter);
 
-  const ibadahRenderCtx = {
+  const listSig = [
+    activeScheduleFilter,
+    isToday ? 1 : 0,
+    todayStr,
     lang,
     tf,
     dow,
-    isToday,
-    todayStr,
-    todayPrayers,
-    todaySunnah,
+    ceilingMins,
+    activePrayerKey || '',
+    elapsedKeys.join(','),
     todayRawatib,
-    activePrayerKey,
-    elapsedSet
-  };
+    todaySunnah.join(','),
+    Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(','),
+    visibleItems.map((it) => {
+      const d = it.data;
+      if (it.kind === 'ibadah') return `ib:${d.id}:${d.start}-${d.end}:${d.title}`;
+      return `${it.kind}:${d.id}:${d.title}:${d.origStart}-${d.origEnd}:${d.start}-${d.end}:${d.shiftMins || 0}:${d.compressedFromMins || ''}:${d.effectiveDurationMins || ''}:${d.isCompleted ? 1 : 0}:${d.isDeferred ? 1 : 0}:${d.isParentSkipped ? 1 : 0}:${d.reason || ''}`;
+    }).join(';')
+  ].join('|');
 
-  visibleItems.forEach((item) => {
+  const canSkipListRebuild = lastScheduleListStateRef === state
+    && lastScheduleListMutationEpoch === uiState.stateMutationEpoch
+    && listSig === lastScheduleListSig
+    && listEl.children.length === visibleItems.length;
+
+  if (!canSkipListRebuild) {
+    lastScheduleListStateRef = state;
+    lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
+    lastScheduleListSig = listSig;
+
+    const listFrag = document.createDocumentFragment();
+    const ibadahRenderCtx = {
+      lang,
+      tf,
+      dow,
+      isToday,
+      todayStr,
+      todayPrayers,
+      todaySunnah,
+      todayRawatib,
+      activePrayerKey,
+      elapsedSet
+    };
+
+    visibleItems.forEach((item) => {
     if (item.kind === 'ibadah') {
       listFrag.appendChild(buildIbadahCardEl(item.data, ibadahRenderCtx));
       return;
@@ -1587,17 +1723,18 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       if (actions.children.length > 0) row.appendChild(actions);
     }
 
-    listFrag.appendChild(row);
-  });
+      listFrag.appendChild(row);
+    });
 
-  if (typeof listEl.replaceChildren === 'function') {
-    listEl.replaceChildren(listFrag);
-  } else {
-    listEl.innerHTML = '';
-    listEl.appendChild(listFrag);
-  }
-  if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll) && scrollEl.scrollTop !== prevScrollTop) {
-    scrollEl.scrollTop = prevScrollTop;
+    if (typeof listEl.replaceChildren === 'function') {
+      listEl.replaceChildren(listFrag);
+    } else {
+      listEl.innerHTML = '';
+      listEl.appendChild(listFrag);
+    }
+    if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll)) {
+      scrollEl.scrollTop = prevScrollTop;
+    }
   }
 
   const selProf = document.getElementById('selRoutineProfile');
