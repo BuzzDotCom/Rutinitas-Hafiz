@@ -4592,6 +4592,65 @@
       line-height: 1.3;
     }
 
+    .ibadah-rawatib-row {
+      width: 100%;
+      min-height: 46px;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .ibadah-rawatib-row.is-checked {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .ibadah-rawatib-row .ibadah-sunnah-text {
+      flex: 1 1 auto;
+    }
+
+    .ibadah-rawatib-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .ibadah-rawatib-counter .ibadah-rawatib-step-btn {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+      padding: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .ibadah-rawatib-counter .ibadah-rawatib-step-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .ibadah-rawatib-val {
+      min-width: 2.9rem;
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .manzil-cycle-in-corpus {
+      margin-top: 1.15rem;
+    }
+
     .ibadah-range-tabs {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6624,6 +6683,20 @@
             <p id="hifzCorpusHint" class="field-hint" style="margin-top:0.5rem;">
               Sabqi hari ini: nomor 1-7.
             </p>
+
+            <!-- Siklus Manzil Hari Ke- (tampil hanya saat tab Daftar Manzil aktif) -->
+            <div id="manzilCycleSection" class="manzil-cycle-in-corpus hidden">
+              <label class="field-label" data-i18n="hifz.manzilCycleDay">Siklus Manzil Hari Ke-</label>
+              <div class="day-stepper">
+                <button id="decDayBtn" type="button" class="stepper-btn">−</button>
+                <div class="stepper-center">
+                  <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil" data-i18n-aria="hifz.manzilCycleAria">
+                  <span id="settingsPhaseDayMax" class="stepper-max">/ 1</span>
+                </div>
+                <button id="incDayBtn" type="button" class="stepper-btn">+</button>
+              </div>
+            </div>
+
           </div>
 
           <!-- 2. Hafalan Baru (Sabaq) / Target Bacaan (Mode Non-Hifz) — Dropdown -->
@@ -6731,17 +6804,18 @@
                   </div>
                 </div>
 
+                <div id="sabaqFreezeSection" style="margin-top:0.45rem;">
+                  <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
+                  <p id="sabaqProgressHint" class="field-hint"></p>
+                </div>
+
                 <div style="margin-top:0.5rem;">
                   <button type="button" id="toggleSundaySabaqBtn" class="opt-btn is-toggle-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
                 </div>
               </div>
 
-              <div id="sabaqFreezeSection" class="settings-section-block">
-                <label class="field-label" data-i18n="hifz.stopNewLabel">Stop Hafalan Baru</label>
-                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
-                <p id="sabaqProgressHint" class="field-hint">
-                </p>
-              </div>
+
+
             </div>
           </div>
 
@@ -6779,18 +6853,7 @@
                 </p>
               </div>
 
-              <!-- Siklus Manzil Hari Ke- -->
-              <div id="manzilCycleSection" class="settings-section-block">
-                <label class="field-label" data-i18n="hifz.manzilCycleDay">Siklus Manzil Hari Ke-</label>
-                <div class="day-stepper">
-                  <button id="decDayBtn" type="button" class="stepper-btn">−</button>
-                  <div class="stepper-center">
-                    <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil" data-i18n-aria="hifz.manzilCycleAria">
-                    <span id="settingsPhaseDayMax" class="stepper-max">/ 1</span>
-                  </div>
-                  <button id="incDayBtn" type="button" class="stepper-btn">+</button>
-                </div>
-              </div>
+
 
               <!-- Kontrol Manzil < 7 Juz (10 vs 20 Halaman/Hari & Sesi Maghrib) -->
               <div id="LowVolumeControlsSection" class="settings-section-block">
@@ -9514,7 +9577,7 @@
         "ibadah.preset.dhuha": "DHUHA PRAYER",
         "ibadah.presetSub.dhuha": "Morning 08:30 \xB7 15 mins",
         "ibadah.preset.rawatib": "RAWATIB SUNNAH",
-        "ibadah.presetSub.rawatib": "Daily checklist \xB7 midday reminder 12:15",
+        "ibadah.presetSub.rawatib": "Daily counter (0\u20139) \xB7 midday reminder 12:15",
         "ibadah.preset.dzikir_petang": "EVENING ADHKAR",
         "ibadah.presetSub.dzikir_petang": "After Asr (+15 mins) \xB7 15 mins",
         "ibadah.preset.puasa_senin_kamis": "MON & THU FASTING",
@@ -9548,7 +9611,7 @@
         "ibadahModal.sunnahTimeTahajjud": "Before Fajr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDzikirPagi": "After Fajr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDhuha": "Morning \xB7 {start}\u2013{end}",
-        "ibadahModal.sunnahTimeRawatib": "Daily checklist \xB7 {start}",
+        "ibadahModal.sunnahTimeRawatib": "Daily count (0\u20139) \xB7 {start}",
         "ibadahModal.sunnahTimeDzikirPetang": "After Asr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimePuasa": "Fajr\u2013Maghrib \xB7 {start}\u2013{end}",
         "ibadahModal.rangeTabsAria": "Select statistics timeframe",
@@ -9571,6 +9634,10 @@
         "ibadahModal.sunnahStatsKicker": "SUNNAH CONSISTENCY",
         "ibadahModal.noSunnahRecords": "No sunnah records in this timeframe yet.",
         "ibadahModal.sunnahRatio": "{done}/{applicable} days ({pct}%)",
+        "ibadahModal.rawatibRatio": "{done}/{target} ({pct}%)",
+        "ibadahModal.rawatibDetailChip": "Rawatib {count}/{max}",
+        "ibadahModal.rawatibStepMinusAria": "Decrease Rawatib count",
+        "ibadahModal.rawatibStepPlusAria": "Increase Rawatib count",
         "ibadahModal.trend12mLabel": "12-month trend"
       };
     }
@@ -9971,7 +10038,7 @@
         "ibadah.preset.dhuha": "SHALAT DHUHA",
         "ibadah.presetSub.dhuha": "Pagi 08:30 \xB7 15 menit",
         "ibadah.preset.rawatib": "SHALAT RAWATIB",
-        "ibadah.presetSub.rawatib": "Daftar cek harian \xB7 pengingat tengah hari 12:15",
+        "ibadah.presetSub.rawatib": "Hitung harian (0\u20139) \xB7 pengingat tengah hari 12:15",
         "ibadah.preset.dzikir_petang": "DZIKIR PETANG",
         "ibadah.presetSub.dzikir_petang": "Setelah Ashar (+15 menit) \xB7 15 menit",
         "ibadah.preset.puasa_senin_kamis": "PUASA SENIN-KAMIS",
@@ -10005,7 +10072,7 @@
         "ibadahModal.sunnahTimeTahajjud": "Sebelum Subuh \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDzikirPagi": "Setelah Subuh \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDhuha": "Pagi \xB7 {start}\u2013{end}",
-        "ibadahModal.sunnahTimeRawatib": "Checklist harian \xB7 {start}",
+        "ibadahModal.sunnahTimeRawatib": "Hitung harian (0\u20139) \xB7 {start}",
         "ibadahModal.sunnahTimeDzikirPetang": "Setelah Ashar \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimePuasa": "Subuh\u2013Maghrib \xB7 {start}\u2013{end}",
         "ibadahModal.rangeTabsAria": "Pilih rentang waktu statistik",
@@ -10028,6 +10095,10 @@
         "ibadahModal.sunnahStatsKicker": "KONSISTENSI SUNNAH",
         "ibadahModal.noSunnahRecords": "Belum ada catatan sunnah pada rentang ini.",
         "ibadahModal.sunnahRatio": "{done}/{applicable} hari ({pct}%)",
+        "ibadahModal.rawatibRatio": "{done}/{target} ({pct}%)",
+        "ibadahModal.rawatibDetailChip": "Rawatib {count}/{max}",
+        "ibadahModal.rawatibStepMinusAria": "Kurangi hitungan Rawatib",
+        "ibadahModal.rawatibStepPlusAria": "Tambah hitungan Rawatib",
         "ibadahModal.trend12mLabel": "Tren 12 bulan"
       };
       lastAppliedDomLang = null;
@@ -10170,16 +10241,21 @@
     const nextN = [];
     if (Array.isArray(raw.n)) {
       raw.n.forEach((sid) => {
-        if (IBADAH_SUNNAH_IDS.includes(sid) && !seenN.has(sid)) {
+        if (IBADAH_BOOLEAN_SUNNAH_IDS.includes(sid) && !seenN.has(sid)) {
           seenN.add(sid);
           nextN.push(sid);
         }
       });
     }
-    if (Object.keys(nextP).length === 0 && nextN.length === 0) return null;
+    let nextR = 0;
+    if (typeof raw.r === "number" && Number.isFinite(raw.r)) {
+      nextR = Math.max(0, Math.min(IBADAH_RAWATIB_MAX, Math.round(raw.r)));
+    }
+    if (Object.keys(nextP).length === 0 && nextN.length === 0 && nextR === 0) return null;
     const out = {};
     if (Object.keys(nextP).length > 0) out.p = nextP;
     if (nextN.length > 0) out.n = nextN;
+    if (nextR > 0) out.r = nextR;
     return out;
   }
   function normalizeIbadahLogs(raw) {
@@ -10440,6 +10516,7 @@
       };
       const sunnahRaw = entry && Array.isArray(entry.n) ? entry.n : [];
       const sunnahChecked = sunnahRaw.filter((sid) => sid !== "puasa_senin_kamis" || dow === 1 || dow === 4);
+      const rawatibCount = entry && Number.isInteger(entry.r) ? entry.r : 0;
       const counts = { j: 0, a: 0, l: 0, unrecorded: 0 };
       let elapsedCount = 0;
       let loggedCount = 0;
@@ -10464,7 +10541,8 @@
         loggedCount,
         counts,
         prayers,
-        sunnahChecked
+        sunnahChecked,
+        rawatibCount
       });
     }
     const monthSpecs = listCalendarMonthsEndingAt(todayStr, 12);
@@ -10538,9 +10616,13 @@
     }
     const sunnahStats = [];
     IBADAH_SUNNAH_IDS.forEach((sid) => {
+      const isRawatib = sid === "rawatib";
+      const unitPerDay = isRawatib ? IBADAH_RAWATIB_MAX : 1;
       const loggedDatesForSid = allLogDates.filter((dStr) => {
         const entry = logs[dStr];
-        if (!entry || !Array.isArray(entry.n) || !entry.n.includes(sid)) return false;
+        if (!entry) return false;
+        if (isRawatib) return Number.isInteger(entry.r) && entry.r > 0;
+        if (!Array.isArray(entry.n) || !entry.n.includes(sid)) return false;
         if (sid === "puasa_senin_kamis") {
           const dow = getDowForDateStr(dStr);
           return dow === 1 || dow === 4;
@@ -10556,6 +10638,11 @@
         const dow = getDowForDateStr(dStr);
         return dow === 1 || dow === 4;
       };
+      const getDayContribution = (entry) => {
+        if (!entry) return 0;
+        if (isRawatib) return Number.isInteger(entry.r) && entry.r > 0 ? entry.r : 0;
+        return Array.isArray(entry.n) && entry.n.includes(sid) ? 1 : 0;
+      };
       const monthlySeries = monthSpecs.map((spec) => {
         let doneCount2 = 0;
         let applicableDays2 = 0;
@@ -10569,7 +10656,7 @@
             const entry = logs[dStr];
             if (entry) {
               recordedDays2 += 1;
-              if (Array.isArray(entry.n) && entry.n.includes(sid)) doneCount2 += 1;
+              doneCount2 += getDayContribution(entry);
             }
           }
         }
@@ -10579,6 +10666,7 @@
           monthIdx: spec.monthIdx,
           doneCount: doneCount2,
           applicableDays: applicableDays2,
+          targetTotal: applicableDays2 * unitPerDay,
           recordedDays: recordedDays2
         };
       });
@@ -10600,7 +10688,7 @@
           const entry = logs[dStr];
           if (entry) {
             recordedDays += 1;
-            if (Array.isArray(entry.n) && entry.n.includes(sid)) doneCount += 1;
+            doneCount += getDayContribution(entry);
           }
         }
       }
@@ -10608,6 +10696,8 @@
         id: sid,
         doneCount,
         applicableDays,
+        unitPerDay,
+        targetTotal: applicableDays * unitPerDay,
         recordedDays,
         monthlySeries
       });
@@ -10620,7 +10710,7 @@
       sunnahStats
     };
   }
-  var IBADAH_PRAYER_KEYS, IBADAH_QUALITY_CODES, IBADAH_SUNNAH_IDS, IBADAH_PRESET_IDS, IBADAH_MAX_LOG_DAYS, IBADAH_PRESETS, DATE_STR_RE, PRAYER_DISPLAY_NAMES;
+  var IBADAH_PRAYER_KEYS, IBADAH_QUALITY_CODES, IBADAH_RAWATIB_MAX, IBADAH_BOOLEAN_SUNNAH_IDS, IBADAH_SUNNAH_IDS, IBADAH_PRESET_IDS, IBADAH_MAX_LOG_DAYS, IBADAH_PRESETS, DATE_STR_RE, PRAYER_DISPLAY_NAMES;
   var init_ibadah = __esm({
     "src/domain/ibadah.js"() {
       init_time();
@@ -10630,6 +10720,14 @@
       /*! === src/domain/ibadah.js === */
       IBADAH_PRAYER_KEYS = ["subuh", "dzuhur", "ashar", "maghrib", "isya"];
       IBADAH_QUALITY_CODES = ["j", "a", "l"];
+      IBADAH_RAWATIB_MAX = 9;
+      IBADAH_BOOLEAN_SUNNAH_IDS = [
+        "tahajjud",
+        "dzikir_pagi",
+        "dhuha",
+        "dzikir_petang",
+        "puasa_senin_kamis"
+      ];
       IBADAH_SUNNAH_IDS = [
         "tahajjud",
         "dzikir_pagi",
@@ -10679,6 +10777,7 @@
           defaultEnabled: false,
           fixedTime: "12:15",
           durationMins: 10,
+          maxCount: IBADAH_RAWATIB_MAX,
           isSubtleMarker: true,
           titleKey: "ibadah.preset.rawatib",
           subKey: "ibadah.presetSub.rawatib"
@@ -11672,7 +11771,12 @@
             type: "array",
             minLength: 1,
             unique: true,
-            itemSchema: { type: "enum", values: IBADAH_SUNNAH_IDS }
+            itemSchema: { type: "enum", values: IBADAH_BOOLEAN_SUNNAH_IDS }
+          },
+          r: {
+            type: "int",
+            min: 1,
+            max: IBADAH_RAWATIB_MAX
           }
         }
       };
@@ -18810,6 +18914,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const nextEntry = {};
         if (Object.keys(nextP).length > 0) nextEntry.p = nextP;
         if (existing && Array.isArray(existing.n) && existing.n.length > 0) nextEntry.n = [...existing.n];
+        if (existing && Number.isInteger(existing.r) && existing.r > 0) nextEntry.r = existing.r;
         const draftLogs = { ...curLogs };
         if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
         else draftLogs[dStr] = nextEntry;
@@ -18820,7 +18925,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
       case "TOGGLE_SUNNAH_LOG": {
         const sid = action.sunnahId;
-        if (!IBADAH_SUNNAH_IDS.includes(sid)) return baseState;
+        if (!IBADAH_BOOLEAN_SUNNAH_IDS.includes(sid)) return baseState;
         const todayRef = action.now ? getLocalDateString(action.now) : baseState.completedDate || getLocalDateString();
         const dStr = typeof action.dateStr === "string" && isValidDateStr(action.dateStr) ? action.dateStr : todayRef;
         const dow = getDowForDateStr(dStr);
@@ -18835,6 +18940,35 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const nextEntry = {};
         if (existing && existing.p && Object.keys(existing.p).length > 0) nextEntry.p = { ...existing.p };
         if (nextN.length > 0) nextEntry.n = nextN;
+        if (existing && Number.isInteger(existing.r) && existing.r > 0) nextEntry.r = existing.r;
+        const draftLogs = { ...curLogs };
+        if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
+        else draftLogs[dStr] = nextEntry;
+        return {
+          ...baseState,
+          ibadahLogs: pruneIbadahLogs(draftLogs, todayRef, IBADAH_MAX_LOG_DAYS)
+        };
+      }
+      case "STEP_RAWATIB_LOG": {
+        const todayRef = action.now ? getLocalDateString(action.now) : baseState.completedDate || getLocalDateString();
+        const dStr = typeof action.dateStr === "string" && isValidDateStr(action.dateStr) ? action.dateStr : todayRef;
+        const curLogs = baseState.ibadahLogs && typeof baseState.ibadahLogs === "object" && !Array.isArray(baseState.ibadahLogs) ? baseState.ibadahLogs : {};
+        const existing = normalizeIbadahLogEntry(curLogs[dStr]);
+        const curR = existing && Number.isInteger(existing.r) ? existing.r : 0;
+        let rawNext;
+        if (typeof action.count === "number" && Number.isFinite(action.count)) {
+          rawNext = Math.round(action.count);
+        } else if (typeof action.delta === "number" && Number.isFinite(action.delta)) {
+          rawNext = curR + Math.round(action.delta);
+        } else {
+          return baseState;
+        }
+        const nextR = Math.max(0, Math.min(IBADAH_RAWATIB_MAX, rawNext));
+        if (nextR === curR) return baseState;
+        const nextEntry = {};
+        if (existing && existing.p && Object.keys(existing.p).length > 0) nextEntry.p = { ...existing.p };
+        if (existing && Array.isArray(existing.n) && existing.n.length > 0) nextEntry.n = [...existing.n];
+        if (nextR > 0) nextEntry.r = nextR;
         const draftLogs = { ...curLogs };
         if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
         else draftLogs[dStr] = nextEntry;
@@ -20635,15 +20769,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ol",
                   items: [
-                    [["b", "Step 1 \xB7 Manzil:"], " reviewing older memorization (30 min when < 7 Juz; when > 7 Juz it is 45 min, or 40 min with Maghrib Manzil enabled). While the timer is running, tap ", ["b", "MANZIL PASSED"], " if fluent or ", ["b", "REPEAT MANZIL TOMORROW"], " if it needs more work."],
-                    [["b", "Step 2 \xB7 Sabqi:"], " reviewing the last 7 days of memorization (30 min when < 7 Juz; 20 min when > 7 Juz). While the timer is running, tap ", ["b", "SABQI PASSED"], " or ", ["b", "REPEAT SABQI TOMORROW"], "."],
-                    [["b", "Step 3 \xB7 Sabaq:"], " memorizing today's new portion (30 min when < 7 Juz; when > 7 Juz it is 25 min, or 30 min with Maghrib Manzil enabled)."]
+                    [["b", "Step 1 \xB7 Manzil:"], " reviewing older memorization (30 min when < 7 Juz; when > 7 Juz it is 45 min, or 40 min with Maghrib Manzil enabled). Tap ", ["b", "START MANZIL >"], " to begin, then tap ", ["b", "DONE MANZIL >"], " if fluent or ", ["b", "REPEAT MANZIL TOMORROW"], " if it needs more work."],
+                    [["b", "Step 2 \xB7 Sabqi:"], " reviewing the last 7 days of memorization (30 min when < 7 Juz; 20 min when > 7 Juz). Tap ", ["b", "START SABQI >"], " (or ", ["b", "< MANZIL"], " to step back), then tap ", ["b", "DONE SABQI >"], " or ", ["b", "REPEAT SABQI TOMORROW"], "."],
+                    [["b", "Step 3 \xB7 Sabaq:"], " memorizing today's new portion (30 min when < 7 Juz; when > 7 Juz it is 25 min, or 30 min with Maghrib Manzil enabled). Tap ", ["b", "START SABAQ >"], " (or ", ["b", "< SABQI"], " to step back), then tap ", ["b", "DONE SABAQ >"], " (or ", ["b", "DONE AUDIT >"], " on Sunday audit)."]
                   ]
                 },
                 {
                   type: "ul",
                   items: [
-                    [["b", "90-minute window & overrun counter:"], " the second timer box starts counting down from ", ["b", "01:30:00"], " when you tap ", ["b", "START STEP 1"], ". If you pass 90 minutes, its label switches to ", ["b", "90-MIN WINDOW \xB7 OVERRUN"], " (e.g., ", ["b", "+00:01"], ") and flexible activities after it shift automatically to avoid overlap."],
+                    [["b", "Unified 90-minute timer, RESET, & overrun:"], " a single timer card displays the ", ["b", "90-MIN WINDOW"], " countdown from ", ["b", "01:30:00"], " alongside a ", ["b", "RESET"], " button once started. Remaining time carries smoothly across steps. Passing a step checkpoint switches its label to ", ["b", "MANZIL TIME UP"], " / ", ["b", "SABQI TIME UP"], " / ", ["b", "SABAQ TIME UP"], " (e.g., ", ["b", "+00:01"], ") and shifts flexible activities afterward to avoid overlap."],
                     [["b", "Multi-part targets:"], " when Manzil or Sabqi spans multiple separate ranges, ", ["b", "<"], " and ", ["b", ">"], " buttons appear once the timer starts so you can step through each part up to the final one. Tapping the ", ["b", "START"], " box jumps directly to that page in the Qur'an Reader."],
                     [["b", "Checking upcoming targets (Preview):"], " before Fajr or after bedtime, tap the step card or ", ["b", "<"], " / ", ["b", ">"], " / ", ["b", "SABQI"], " / ", ["b", "SABAQ"], " to preview tomorrow's portions."]
                   ]
@@ -20705,7 +20839,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "When Sabqi ages by 1 day:"], " every item in Sabqi advances by 1 day when you complete Sabqi fluently (tapping ", ["b", "SABQI PASSED"], " or finishing the Fajr block without repeating) and close the day at ", ["b", "Pre-Sleep Evaluation"], ". An item completing Day 7/7 automatically graduates into ", ["b", "Manzil"], "."],
+                    [["b", "When Sabqi ages by 1 day:"], " every item in Sabqi advances by 1 day when you complete Sabqi fluently (tapping ", ["b", "DONE SABQI >"], " or finishing the Fajr block without repeating) and close the day at ", ["b", "Pre-Sleep Evaluation"], ". An item completing Day 7/7 automatically graduates into ", ["b", "Manzil"], "."],
                     [["b", "When Sabqi holds steady:"], " if you tap ", ["b", "REPEAT SABQI TOMORROW"], " or leave Sabqi unfinished, every Sabqi item keeps its current day count and nothing graduates to Manzil."],
                     [["b", "Partial pages:"], " in 1/4-page, 1/2-page, or Ayah Target modes, a page counts as a full Manzil page only after every line or ayah on that page has graduated to Manzil. Earlier parts that graduate first are preserved accurately as partial spans so nothing is lost or miscounted."],
                     [["b", "Auto-graduating a full Juz to Manzil:"], " when targeting a single Juz preset (such as Juz 30), once every page in that Juz is memorized and its entire Sabqi queue finishes graduating (0 Sabqi remaining), that Juz is automatically checked in ", ["b", "Previously Memorized Juz"], "."]
@@ -21040,9 +21174,112 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "What is saved in the backup file?"], " Language and theme appearance, all activity lists across ", ["b", "Profiles 1\u20133"], " plus which profile is active, full Qur'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, and Advanced Settings."],
+                    [["b", "What is saved in the backup file?"], ["b", "Your Display & Device"], " Preferences, all activity lists across ", ["b", "Profiles 1\u20133"], " plus which profile is active, full Qur'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0\u20139), and Advanced Settings."],
                     [["b", "Why might an uploaded backup file be rejected?"], " Before applying a file, the app validates its full structure and consistency. If the file comes from an unknown source, is corrupted/incomplete, or contains invalid rules (such as reversed page bounds, empty active days, duplicate activity IDs, or more than 7 Sabqi items), the upload is rejected automatically and your current schedule ", ["b", "remains safely untouched"], "."],
                     [["b", "Today's status after a successful Upload:"], " your activity lists and long-term progress are restored immediately from the backup file. Today's completion checkmarks, running timers, temporary repeat flags, and Undo history start clean for today's date so your schedule is ready to run."]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "ibadah",
+          tabLabel: "Worship",
+          title: "Worship Guide",
+          chapters: [
+            {
+              id: "ibadah_aktivasi",
+              title: "Enabling Prayer & Sunnah Tracking",
+              subtitle: "Choosing daily worship practices to log without shifting your schedule",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "In the ",
+                    ["b", "Worship"],
+                    " tab inside Settings, seven optional tracking presets are available and all start off so you only track what helps you:"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "5 Daily Prayers:"], " enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (", ["b", "Congregation"], ", ", ["b", "On Time"], ", or ", ["b", "End Time"], ")."],
+                    [["b", "Four Daily Sunnah Toggles:"], " ", ["b", "Tahajjud & Witr"], ", ", ["b", "Morning Adhkar"], ", ", ["b", "Dhuha Prayer"], ", and ", ["b", "Evening Adhkar"], "."],
+                    [["b", "Rawatib Sunnah (0\u20139):"], " tracks daily Rawatib Sunnah units from ", ["b", "0"], " to ", ["b", "9"], " rather than a single yes/no mark."],
+                    [["b", "Mon & Thu Fasting:"], " unlocks on Mondays and Thursdays from Fajr to Maghrib."]
+                  ]
+                },
+                {
+                  type: "note",
+                  parts: [
+                    ["b", "Never shifts your schedule: "],
+                    "Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact."
+                  ]
+                }
+              ]
+            },
+            {
+              id: "ibadah_catatan",
+              title: "Logging Prayers & Sunnah from Home",
+              subtitle: "Using the top prayer chip, Rawatib 0\u20139 counter, & catching up earlier prayers",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "In the top bar on Home, tap the rectangular prayer chip next to the clock to open ",
+                    ["b", "Worship & Statistics"],
+                    ". It stays clickable even when all seven tracking presets are off."
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Smart default tab:"], " when any tracking preset is on, the window opens directly to ", ["b", "Today"], "; when all seven are off, it opens to ", ["b", "Statistics"], " so your saved history stays accessible anytime."],
+                    [["b", "Active prayer & earlier catch-up:"], " the current prayer window is highlighted at the top with three options (", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], "). Tap an active option again to clear it back to ", ["b", "Not Recorded"], ". Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives."],
+                    [["b", "Daily Sunnah & Rawatib counter:"], " enabled Sunnah practices appear in chronological order. Use ", ["b", "\u2212"], " and ", ["b", "+"], " on ", ["b", "Rawatib Sunnah"], " to count ", ["b", "0 / 9"], " to ", ["b", "9 / 9"], ", while ", ["b", "Mon & Thu Fasting"], " is interactive only on Mondays and Thursdays."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "ibadah_statistik",
+              title: "30-Day Calendar & 12-Month Chart",
+              subtitle: "Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends",
+              blocks: [
+                {
+                  type: "p",
+                  parts: [
+                    "Inside the ",
+                    ["b", "Statistics"],
+                    " tab, switch between ",
+                    ["b", "30 Days"],
+                    " and ",
+                    ["b", "12 Months"],
+                    ":"
+                  ]
+                },
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "30-Day Calendar (Mon\u2013Sun):"], " each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers, completed Sunnah practices, and any ", ["b", "Rawatib"], " count (", ["b", "x/9"], ") recorded on that day."],
+                    [["b", "12-Month Stacked Chart:"], " each monthly bar stacks from bottom to top: ", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], ", and ", ["b", "Not Recorded"], " at the top up to the month capacity. Tap any month bar to view exact counts and percentages below."],
+                    [["b", "Per-prayer bars & Sunnah cards:"], " horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with ", ["b", "Rawatib Sunnah"], " scored out of ", ["b", "9 units per day"], " and a 12-month dot trend in ", ["b", "12 Months"], " mode)."]
+                  ]
+                }
+              ]
+            },
+            {
+              id: "ibadah_adil",
+              title: 'Fair Scoring, "Not Recorded", & Retention',
+              subtitle: "Why unrecorded prayers are neutral, fair denominators, & backup retention",
+              blocks: [
+                {
+                  type: "ul",
+                  items: [
+                    [["b", "Not Recorded is neutral:"], " unlogged prayer windows appear with calm dashed borders (", ["b", "Not Recorded"], ") rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them."],
+                    [["b", "Fair counting rules:"], " dates before your earliest record and future prayers today are excluded, ", ["b", "Mon & Thu Fasting"], " counts only Mondays and Thursdays in its denominator, and ", ["b", "Rawatib Sunnah"], " compares total logged units against 9 units per applicable day."],
+                    [["b", "Kept across daily resets:"], " resetting today in System does not erase your Worship history. Logs are kept for up to ", ["b", "370 days"], " and included automatically in your downloaded and uploaded backup files."]
                   ]
                 }
               ]
@@ -21127,12 +21364,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function getActiveHelpBooks(langOverride = null) {
     const lang = normalizeLang(langOverride || store.getState() && store.getState().language);
-    if (lang !== "en") return HELP_BOOKS;
-    const base = Array.isArray(HELP_BOOKS_EN) ? [...HELP_BOOKS_EN] : [];
-    if (!base.some((b) => b && b.id === "ibadah")) {
-      base.push(HELP_BOOK_IBADAH_EN);
-    }
-    return base;
+    return lang === "en" ? HELP_BOOKS_EN : HELP_BOOKS;
   }
   function renderHelpManual() {
     const lang = normalizeLang(store.getState() && store.getState().language);
@@ -21267,7 +21499,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
     }
   }
-  var HELP_BOOKS, HELP_BOOK_IBADAH_EN, SETTINGS_TO_HELP_BOOK, activeHelpBookId, expandedChapterIndices, helpManualCallbacks, helpEventsBound;
+  var HELP_BOOKS, SETTINGS_TO_HELP_BOOK, activeHelpBookId, expandedChapterIndices, helpManualCallbacks, helpEventsBound;
   var init_help_manual = __esm({
     "src/ui/help-manual.js"() {
       init_dom_refs();
@@ -21371,15 +21603,15 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ol",
                   items: [
-                    [["b", "Langkah 1 \xB7 Manzil:"], " menjaga hafalan lama (30 menit saat Hafalan < 7 Juz; pada > 7 Juz menjadi 45 menit, atau 40 menit bila memakai Manzil Maghrib). Setelah timer berjalan, pilih ", ["b", "MANZIL SELESAI"], " jika lancar atau ", ["b", "ULANGI MANZIL BESOK"], " jika belum lancar."],
-                    [["b", "Langkah 2 \xB7 Sabqi:"], " mengulang hafalan 7 hari terakhir (30 menit saat < 7 Juz; 20 menit saat > 7 Juz). Setelah timer berjalan, pilih ", ["b", "SABQI SELESAI"], " atau ", ["b", "ULANGI SABQI BESOK"], "."],
-                    [["b", "Langkah 3 \xB7 Sabaq:"], " menambah hafalan baru (30 menit saat < 7 Juz; pada > 7 Juz menjadi 25 menit, atau 30 menit bila memakai Manzil Maghrib)."]
+                    [["b", "Langkah 1 \xB7 Manzil:"], " menjaga hafalan lama (30 menit saat Hafalan < 7 Juz; pada > 7 Juz menjadi 45 menit, atau 40 menit bila memakai Manzil Maghrib). Ketuk ", ["b", "MULAI MANZIL >"], " untuk memulai, lalu pilih ", ["b", "SELESAI MANZIL >"], " jika lancar atau ", ["b", "ULANGI MANZIL BESOK"], " jika belum lancar."],
+                    [["b", "Langkah 2 \xB7 Sabqi:"], " mengulang hafalan 7 hari terakhir (30 menit saat < 7 Juz; 20 menit saat > 7 Juz). Ketuk ", ["b", "MULAI SABQI >"], " (atau ", ["b", "< MANZIL"], " untuk kembali ke langkah Manzil), lalu pilih ", ["b", "SELESAI SABQI >"], " atau ", ["b", "ULANGI SABQI BESOK"], "."],
+                    [["b", "Langkah 3 \xB7 Sabaq:"], " menambah hafalan baru (30 menit saat < 7 Juz; pada > 7 Juz menjadi 25 menit, atau 30 menit bila memakai Manzil Maghrib). Ketuk ", ["b", "MULAI SABAQ >"], " (atau ", ["b", "< SABQI"], " untuk kembali ke Sabqi), lalu pilih ", ["b", "SELESAI SABAQ >"], " (atau ", ["b", "SELESAI AUDIT >"], " saat Audit Minggu)."]
                   ]
                 },
                 {
                   type: "ul",
                   items: [
-                    [["b", "Rentang 90 menit & hitungan lewat waktu:"], " kotak timer di sebelah kanan mulai menghitung mundur dari ", ["b", "01:30:00"], " saat Anda mengetuk ", ["b", "MULAI LANGKAH 1"], ". Jika melebihi 90 menit, label berubah menjadi ", ["b", "RENTANG 90 MENIT \xB7 LEWAT"], " (seperti ", ["b", "+00:01"], ") dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan."],
+                    [["b", "Timer terpadu 90 menit, RESET, & lewat batas:"], " satu kotak timer utama menampilkan hitungan mundur ", ["b", "RENTANG 90 MENIT"], " dari ", ["b", "01:30:00"], " bersama tombol ", ["b", "RESET"], " di sebelahnya saat berjalan. Sisa waktu langkah dibawa otomatis ke langkah berikutnya. Jika melewati batas langkah, label berubah menjadi ", ["b", "BATAS MANZIL HABIS"], " / ", ["b", "BATAS SABQI HABIS"], " / ", ["b", "BATAS SABAQ HABIS"], " (seperti ", ["b", "+00:01"], ") dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan."],
                     [["b", "Target lebih dari satu bagian:"], " bila target Manzil atau Sabqi terpecah di beberapa lokasi terpisah, tombol ", ["b", "<"], " dan ", ["b", ">"], " muncul setelah timer berjalan untuk meninjau setiap bagian sampai bagian terakhir. Mengetuk kotak ", ["b", "MULAI"], " akan langsung membuka halaman tersebut di Al-Qur'an."],
                     [["b", "Mengintip target besok (Pratinjau):"], " sebelum waktu Subuh atau setelah waktu tidur, ketuk kartu langkah atau tombol ", ["b", "<"], " / ", ["b", ">"], " / ", ["b", "SABQI"], " / ", ["b", "SABAQ"], " untuk meninjau target hari berikutnya."]
                   ]
@@ -21441,7 +21673,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Syarat usia Sabqi bertambah:"], " usia setiap item di Sabqi naik 1 hari apabila hari itu Anda menyelesaikan Sabqi dengan lancar (mengetuk ", ["b", "SABQI SELESAI"], " atau menuntaskan blok Subuh tanpa memilih ulang besok) lalu menutup hari melalui ", ["b", "Evaluasi Sebelum Tidur"], ". Item yang sudah menuntaskan hari ke-7 otomatis lulus masuk ke ", ["b", "Manzil"], "."],
+                    [["b", "Syarat usia Sabqi bertambah:"], " usia setiap item di Sabqi naik 1 hari apabila hari itu Anda menyelesaikan Sabqi dengan lancar (mengetuk ", ["b", "SELESAI SABQI >"], " atau menuntaskan blok Subuh tanpa memilih ulang besok) lalu menutup hari melalui ", ["b", "Evaluasi Sebelum Tidur"], ". Item yang sudah menuntaskan hari ke-7 otomatis lulus masuk ke ", ["b", "Manzil"], "."],
                     [["b", "Kapan usia Sabqi tertahan?"], " Jika Anda memilih ", ["b", "ULANGI SABQI BESOK"], " atau Sabqi hari itu belum ditandai selesai, seluruh item Sabqi tetap berada di usia yang sama dan tidak ada yang dipindahkan ke Manzil."],
                     [["b", "Halaman sebagian (parsial):"], " pada mode 1/4 halaman, 1/2 halaman, atau Target Ayat, halaman baru dihitung penuh di Manzil setelah seluruh baris atau ayat pada halaman tersebut lulus ke Manzil. Bagian yang lulus lebih dulu tetap dijaga sebagai halaman parsial di Manzil agar tidak hilang maupun tertukar sebagai halaman penuh."],
                     [["b", "Otomatis lulus 1 Juz ke Manzil:"], " bila Anda memilih cakupan target satu Juz (misalnya Juz 30), setelah semua halaman Juz tersebut selesai dihafal dan seluruh sisa Sabqi-nya habis lulus ke Manzil (0 Sabqi tersisa), Juz tersebut otomatis ditambahkan ke ", ["b", "Juz Hafalan Lama"], "."]
@@ -21776,7 +22008,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Apa saja yang tersimpan di file cadangan jadwal?"], " Pengaturan tampilan, seluruh daftar aktivitas pada ", ["b", "Profil 1\u20133"], " beserta profil yang aktif, seluruh progres program Al-Qur'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), serta pengaturan jadwal shalat dan jeda Subuh."],
+                    [["b", "Apa saja yang tersimpan di file cadangan jadwal?"], " Preferensi ", ["b", "Tampilan & Perangkat"], " anda, seluruh daftar aktivitas pada ", ["b", "Profil 1\u20133"], " beserta profil yang aktif, seluruh progres program Al-Qur'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0\u20139), serta Pengaturan Lanjutan."],
                     [["b", "Mengapa file cadangan bisa ditolak saat Upload?"], " Sebelum menerapkannya, aplikasi memeriksa kelengkapan struktur dan kecocokan aturan seluruh isi file cadangan. Jika file berasal dari sumber tidak dikenal, rusak/terpotong, atau memuat isi yang bertentangan (seperti batas halaman terbalik, hari aktif kosong, nomor aktivitas ganda, atau lebih dari 7 item Sabqi), proses upload ditolak otomatis dan jadwal Anda yang sekarang ", ["b", "tetap aman tidak berubah"], "."],
                     [["b", "Kondisi hari berjalan setelah Upload berhasil:"], " daftar aktivitas dan progres jangka panjang langsung pulih sesuai isi file cadangan. Sementara itu, status centang selesai hari ini, timer aktif, tanda gagal sementara, dan riwayat Batalkan Aksi dimulai bersih untuk tanggal hari ini agar jadwal langsung siap dijalankan."]
                   ]
@@ -21807,7 +22039,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "ul",
                   items: [
                     [["b", "Shalat 5 Waktu:"], " mengaktifkan pencatatan kualitas shalat Subuh, Dzuhur, Ashar, Maghrib, dan Isya (", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", atau ", ["b", "Akhir Waktu"], ")."],
-                    [["b", "Enam Amalan Sunnah:"], " ", ["b", "Tahajjud & Witir"], ", ", ["b", "Dzikir Pagi"], ", ", ["b", "Shalat Dhuha"], ", ", ["b", "Shalat Rawatib"], ", ", ["b", "Dzikir Petang"], ", dan ", ["b", "Puasa Senin-Kamis"], "."]
+                    [["b", "Empat Toggle Sunnah Harian:"], " ", ["b", "Tahajjud & Witir"], ", ", ["b", "Dzikir Pagi"], ", ", ["b", "Shalat Dhuha"], ", dan ", ["b", "Dzikir Petang"], "."],
+                    [["b", "Shalat Rawatib (0\u20139):"], " mencatat jumlah hitungan harian ", ["b", "0"], " sampai ", ["b", "9"], " agar progres harian Anda tercatat lebih akurat."],
+                    [["b", "Puasa Senin-Kamis:"], " aktif khusus pada hari Senin dan Kamis dari Subuh hingga Maghrib."]
                   ]
                 },
                 {
@@ -21822,12 +22056,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             {
               id: "ibadah_catatan",
               title: "Mencatat Shalat & Sunnah dari Beranda",
-              subtitle: "Tombol shalat di bagian atas Beranda, susul shalat lebih awal, & puasa",
+              subtitle: "Tombol shalat di bagian atas Beranda, hitungan Rawatib 0\u20139, & puasa",
               blocks: [
                 {
                   type: "p",
                   parts: [
-                    "Di bilah paling atas Beranda, ketuk tombol waktu shalat di sebelah kanan jam untuk membuka jendela ",
+                    "Di bilah paling atas Beranda, ketuk kotak waktu shalat di sebelah kanan jam untuk membuka jendela ",
                     ["b", "Ibadah & Statistik"],
                     ". Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif."
                   ]
@@ -21837,7 +22071,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Pilihan tab awal otomatis:"], " bila ada pelacakan yang aktif, jendela langsung membuka tab ", ["b", "Hari Ini"], "; bila semuanya nonaktif, jendela langsung membuka tab ", ["b", "Statistik"], " agar riwayat tersimpan tetap bisa dilihat kapan saja."],
                     [["b", "Mencatat shalat aktif & susulan hari ini:"], " shalat yang sedang berjalan disorot paling atas dengan tiga tombol (", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", ", ["b", "Akhir Waktu"], "). Ketuk tombol yang sudah aktif untuk membatalkan catatan kembali menjadi ", ["b", "Tidak Terdata"], ". Daftar lima shalat di bawahnya memudahkan Anda menyusul shalat lebih awal hari ini, sedangkan shalat yang belum masuk waktunya tetap terkunci."],
-                    [["b", "Checklist Sunnah harian:"], " amalan sunnah yang aktif tampil sesuai urutan waktunya. Khusus ", ["b", "Puasa Senin-Kamis"], " hanya bisa dicentang pada hari Senin dan Kamis, sedangkan di hari lain bertanda khusus Senin & Kamis."]
+                    [["b", "Checklist Sunnah & hitungan Rawatib:"], " amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ", ["b", "Shalat Rawatib"], ", ketuk ", ["b", "\u2212"], " dan ", ["b", "+"], " untuk mencatat hitungan ", ["b", "0 / 9"], " sampai ", ["b", "9 / 9"], ", sedangkan ", ["b", "Puasa Senin-Kamis"], " hanya bisa dicentang pada hari Senin dan Kamis."]
                   ]
                 }
               ]
@@ -21862,9 +22096,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Kalender 30 Hari (Sen\u2013Min):"], " setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat dan sunnah yang tercatat pada tanggal tersebut."],
+                    [["b", "Kalender 30 Hari (Sen\u2013Min):"], " setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ", ["b", "Rawatib"], " (", ["b", "x/9"], ") yang tercatat pada tanggal tersebut."],
                     [["b", "Grafik 12 Bulan:"], " setiap batang bulan menumpuk dari bawah ke atas: ", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", ", ["b", "Akhir Waktu"], ", dan ", ["b", "Tidak Terdata"], " di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci."],
-                    [["b", "Ringkasan per waktu & konsistensi sunnah:"], " di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan)."]
+                    [["b", "Ringkasan per waktu & konsistensi sunnah:"], " di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (", ["b", "Shalat Rawatib"], " dihitung dari target ", ["b", "9 per hari"], ", dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan)."]
                   ]
                 }
               ]
@@ -21878,7 +22112,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "ul",
                   items: [
                     [["b", "Tidak Terdata bukan berarti terlewat:"], " waktu shalat yang belum sempat Anda catat ditandai netral dengan garis putus-putus (", ["b", "Tidak Terdata"], "). Persentase kualitas dihitung dari shalat yang Anda catat, sementara jumlah yang belum terdata tetap tampil jujur secara terpisah."],
-                    [["b", "Batas perhitungan adil:"], " hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, sedangkan ", ["b", "Puasa Senin-Kamis"], " hanya menghitung hari Senin dan Kamis sebagai hari yang berlaku."],
+                    [["b", "Batas perhitungan adil:"], " hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ", ["b", "Puasa Senin-Kamis"], " hanya menghitung hari Senin dan Kamis, dan ", ["b", "Shalat Rawatib"], " membandingkan jumlah unit yang tercatat terhadap 9 unit per hari yang berlaku."],
                     [["b", "Aman dari Reset Hari Ini:"], " tombol ", ["b", "Reset Aktivitas Hari Ini"], " di menu Sistem tidak menghapus riwayat Ibadah Anda. Catatan tersimpan hingga ", ["b", "370 hari"], " dan ikut tersimpan di file cadangan saat Anda mengunduh atau mengunggah jadwal."]
                   ]
                 }
@@ -21887,107 +22121,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           ]
         }
       ];
-      HELP_BOOK_IBADAH_EN = {
-        id: "ibadah",
-        tabLabel: "Worship",
-        title: "Worship Guide",
-        chapters: [
-          {
-            id: "ibadah_aktivasi",
-            title: "Enabling Prayer & Sunnah Tracking",
-            subtitle: "Choosing daily worship practices to log without shifting your schedule",
-            blocks: [
-              {
-                type: "p",
-                parts: [
-                  "In the ",
-                  ["b", "Worship"],
-                  " tab inside Settings, seven optional tracking presets are available and all start off so you only track what helps you:"
-                ]
-              },
-              {
-                type: "ul",
-                items: [
-                  [["b", "5 Daily Prayers:"], " enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (", ["b", "Congregation"], ", ", ["b", "On Time"], ", or ", ["b", "End Time"], ")."],
-                  [["b", "Six Sunnah Practices:"], " ", ["b", "Tahajjud & Witr"], ", ", ["b", "Morning Adhkar"], ", ", ["b", "Dhuha Prayer"], ", ", ["b", "Rawatib Sunnah"], ", ", ["b", "Evening Adhkar"], ", and ", ["b", "Mon & Thu Fasting"], "."]
-                ]
-              },
-              {
-                type: "note",
-                parts: [
-                  ["b", "Never shifts your schedule: "],
-                  "Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact."
-                ]
-              }
-            ]
-          },
-          {
-            id: "ibadah_catatan",
-            title: "Logging Prayers & Sunnah from Home",
-            subtitle: "Using the top prayer chip, catching up earlier prayers, & fasting days",
-            blocks: [
-              {
-                type: "p",
-                parts: [
-                  "In the top bar on Home, tap the prayer chip next to the clock to open ",
-                  ["b", "Worship & Statistics"],
-                  ". It stays clickable even when all seven tracking presets are off."
-                ]
-              },
-              {
-                type: "ul",
-                items: [
-                  [["b", "Smart default tab:"], " when any tracking preset is on, the window opens directly to ", ["b", "Today"], "; when all seven are off, it opens to ", ["b", "Statistics"], " so your saved history stays accessible anytime."],
-                  [["b", "Active prayer & earlier catch-up:"], " the current prayer window is highlighted at the top with three options (", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], "). Tap an active option again to clear it back to ", ["b", "Not Recorded"], ". Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives."],
-                  [["b", "Daily Sunnah checklist:"], " enabled Sunnah practices appear in chronological order. ", ["b", "Mon & Thu Fasting"], " is interactive only on Mondays and Thursdays and labeled clearly on other days."]
-                ]
-              }
-            ]
-          },
-          {
-            id: "ibadah_statistik",
-            title: "30-Day Calendar & 12-Month Chart",
-            subtitle: "Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends",
-            blocks: [
-              {
-                type: "p",
-                parts: [
-                  "Inside the ",
-                  ["b", "Statistics"],
-                  " tab, switch between ",
-                  ["b", "30 Days"],
-                  " and ",
-                  ["b", "12 Months"],
-                  ":"
-                ]
-              },
-              {
-                type: "ul",
-                items: [
-                  [["b", "30-Day Calendar (Mon\u2013Sun):"], " each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers and Sunnah practices recorded on that day."],
-                  [["b", "12-Month Stacked Chart:"], " each monthly bar stacks from bottom to top: ", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], ", and ", ["b", "Not Recorded"], " at the top up to the month capacity. Tap any month bar to view exact counts and percentages below."],
-                  [["b", "Per-prayer bars & Sunnah cards:"], " horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with a 12-month dot trend in ", ["b", "12 Months"], " mode)."]
-                ]
-              }
-            ]
-          },
-          {
-            id: "ibadah_adil",
-            title: 'Fair Scoring, "Not Recorded", & Retention',
-            subtitle: "Why unrecorded prayers are neutral, fair denominators, & backup retention",
-            blocks: [
-              {
-                type: "ul",
-                items: [
-                  [["b", "Not Recorded is neutral:"], " unlogged prayer windows appear with calm dashed borders (", ["b", "Not Recorded"], ") rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them."],
-                  [["b", "Fair counting rules:"], " dates before your earliest record and future prayers today are excluded, and ", ["b", "Mon & Thu Fasting"], " counts only Mondays and Thursdays in its applicable denominator."],
-                  [["b", "Kept across daily resets:"], " resetting today in System does not erase your Worship history. Logs are kept for up to ", ["b", "370 days"], " and included automatically in your downloaded and uploaded backup files."]
-                ]
-              }
-            ]
-          }
-        ]
-      };
       SETTINGS_TO_HELP_BOOK = {
         hifz: "hafalan",
         schedule: "jadwal",
@@ -22048,6 +22181,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     });
     return btn;
   }
+  function clearPanelContent(panel) {
+    if (!panel) return;
+    if (typeof panel.replaceChildren === "function") {
+      panel.replaceChildren();
+    } else {
+      while (panel.firstChild) panel.removeChild(panel.firstChild);
+    }
+  }
   function commitPanelContent(panel, frag) {
     if (!panel || !frag) return;
     const scroller = dom.ibadahStatsScroll;
@@ -22055,7 +22196,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (typeof panel.replaceChildren === "function") {
       panel.replaceChildren(frag);
     } else {
-      while (panel.firstChild) panel.removeChild(panel.firstChild);
+      clearPanelContent(panel);
       panel.appendChild(frag);
     }
     if (scroller) scroller.scrollTop = prevScrollTop;
@@ -22099,6 +22240,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const todayEntry = logs[todayStr] || null;
     const todayPrayers = todayEntry && todayEntry.p ? todayEntry.p : {};
     const todaySunnah = todayEntry && Array.isArray(todayEntry.n) ? todayEntry.n : [];
+    const todayRawatib = todayEntry && Number.isInteger(todayEntry.r) ? todayEntry.r : 0;
     if (presets.prayer_5) {
       const activeCard = document.createElement("div");
       activeCard.className = `ibadah-active-card${activePrayerKey ? "" : " is-before-subuh"}`;
@@ -22233,6 +22375,57 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       list.className = "ibadah-sunnah-list";
       sunnahItems.forEach((item) => {
         const sid = item.id;
+        if (sid === "rawatib") {
+          const row = document.createElement("div");
+          row.className = `ibadah-rawatib-row${todayRawatib > 0 ? " is-checked" : ""}`;
+          row.dataset.sunnahId = "rawatib";
+          const txtCol2 = document.createElement("div");
+          txtCol2.className = "ibadah-sunnah-text";
+          const titleEl2 = document.createElement("span");
+          titleEl2.className = "ibadah-sunnah-title";
+          titleEl2.textContent = item.title;
+          const subEl2 = document.createElement("span");
+          subEl2.className = "ibadah-sunnah-sub";
+          subEl2.textContent = getSunnahTimeDetail(item, lang, tf);
+          txtCol2.appendChild(titleEl2);
+          txtCol2.appendChild(subEl2);
+          const ctrWrap = document.createElement("div");
+          ctrWrap.className = "ibadah-rawatib-counter";
+          const minusBtn = document.createElement("button");
+          minusBtn.type = "button";
+          minusBtn.className = "stepper-btn ibadah-rawatib-step-btn is-minus";
+          minusBtn.dataset.rawatibStep = "-1";
+          minusBtn.textContent = "\u2212";
+          minusBtn.disabled = todayRawatib <= 0;
+          minusBtn.setAttribute("aria-disabled", todayRawatib <= 0 ? "true" : "false");
+          minusBtn.setAttribute("aria-label", t(lang, "ibadahModal.rawatibStepMinusAria"));
+          minusBtn.addEventListener("click", () => {
+            if (minusBtn.disabled) return;
+            store.dispatch({ type: "STEP_RAWATIB_LOG", dateStr: todayStr, delta: -1, now: /* @__PURE__ */ new Date() });
+          });
+          const valEl = document.createElement("span");
+          valEl.className = "font-mono-tabular ibadah-rawatib-val";
+          valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+          const plusBtn = document.createElement("button");
+          plusBtn.type = "button";
+          plusBtn.className = "stepper-btn ibadah-rawatib-step-btn is-plus";
+          plusBtn.dataset.rawatibStep = "1";
+          plusBtn.textContent = "+";
+          plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+          plusBtn.setAttribute("aria-disabled", todayRawatib >= IBADAH_RAWATIB_MAX ? "true" : "false");
+          plusBtn.setAttribute("aria-label", t(lang, "ibadahModal.rawatibStepPlusAria"));
+          plusBtn.addEventListener("click", () => {
+            if (plusBtn.disabled) return;
+            store.dispatch({ type: "STEP_RAWATIB_LOG", dateStr: todayStr, delta: 1, now: /* @__PURE__ */ new Date() });
+          });
+          ctrWrap.appendChild(minusBtn);
+          ctrWrap.appendChild(valEl);
+          ctrWrap.appendChild(plusBtn);
+          row.appendChild(txtCol2);
+          row.appendChild(ctrWrap);
+          list.appendChild(row);
+          return;
+        }
         const checked = todaySunnah.includes(sid);
         const btn = document.createElement("button");
         btn.type = "button";
@@ -22366,7 +22559,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function getHeatmapTierClass(day) {
     if (day.elapsedCount === 0) {
-      return day.sunnahChecked && day.sunnahChecked.length > 0 ? "is-sunnah-only" : "is-empty-history";
+      return day.sunnahChecked && day.sunnahChecked.length > 0 || day.rawatibCount > 0 ? "is-sunnah-only" : "is-empty-history";
     }
     if (day.loggedCount === 0) return "is-unrecorded";
     const score = (day.counts.j * 3 + day.counts.a * 2 + day.counts.l * 1) / day.loggedCount;
@@ -22394,7 +22587,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       head.appendChild(todayPill);
     }
     container.appendChild(head);
-    if (day.elapsedCount === 0 && day.loggedCount === 0 && (!day.sunnahChecked || day.sunnahChecked.length === 0)) {
+    if (day.elapsedCount === 0 && day.loggedCount === 0 && (!day.sunnahChecked || day.sunnahChecked.length === 0) && !(day.rawatibCount > 0)) {
       const emptyNote = document.createElement("p");
       emptyNote.className = "ibadah-detail-note";
       emptyNote.textContent = day.isToday ? t(lang, "ibadahModal.noElapsedToday") : t(lang, "ibadahModal.trackingNotStarted");
@@ -22436,6 +22629,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     sunnahKicker.className = "ibadah-detail-sunnah-kicker";
     sunnahKicker.textContent = `${t(lang, "ibadahModal.sunnahRecordedLabel")}: `;
     const sunnahNames = (day.sunnahChecked || []).map((sid) => t(lang, `ibadahModal.sunnahName.${sid}`));
+    if (day.rawatibCount > 0) {
+      sunnahNames.push(t(lang, "ibadahModal.rawatibDetailChip", {
+        count: day.rawatibCount,
+        max: IBADAH_RAWATIB_MAX
+      }));
+    }
     const sunnahVal = document.createElement("span");
     sunnahVal.className = "ibadah-detail-sunnah-val";
     sunnahVal.textContent = sunnahNames.length > 0 ? sunnahNames.join(" \xB7 ") : t(lang, "ibadahModal.noSunnahThatDay");
@@ -22745,24 +22944,33 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const titleEl = document.createElement("span");
       titleEl.className = "ibadah-hbar-name";
       titleEl.textContent = t(lang, `ibadahModal.sunnahName.${item.id}`);
-      const pct = item.applicableDays > 0 ? Math.round(item.doneCount / item.applicableDays * 100) : 0;
+      const targetDenom = Number.isFinite(Number(item.targetTotal)) ? Number(item.targetTotal) : item.id === "rawatib" ? item.applicableDays * IBADAH_RAWATIB_MAX : item.applicableDays;
+      const pct = targetDenom > 0 ? Math.round(item.doneCount / targetDenom * 100) : 0;
       const ratioEl = document.createElement("span");
       ratioEl.className = "font-mono-tabular ibadah-hbar-nums";
-      const baseText = t(lang, "ibadahModal.sunnahRatio", {
-        done: item.doneCount,
-        applicable: item.applicableDays,
-        pct
-      });
-      ratioEl.textContent = item.id === "puasa_senin_kamis" ? `${baseText} \xB7 ${t(lang, "ibadahModal.monThuTag")}` : baseText;
+      if (item.id === "rawatib") {
+        ratioEl.textContent = t(lang, "ibadahModal.rawatibRatio", {
+          done: item.doneCount,
+          target: targetDenom,
+          pct
+        });
+      } else {
+        const baseText = t(lang, "ibadahModal.sunnahRatio", {
+          done: item.doneCount,
+          applicable: item.applicableDays,
+          pct
+        });
+        ratioEl.textContent = item.id === "puasa_senin_kamis" ? `${baseText} \xB7 ${t(lang, "ibadahModal.monThuTag")}` : baseText;
+      }
       top.appendChild(titleEl);
       top.appendChild(ratioEl);
       card.appendChild(top);
       const track = document.createElement("div");
       track.className = "ibadah-hbar-track";
-      if (item.applicableDays > 0 && item.doneCount > 0) {
+      if (targetDenom > 0 && item.doneCount > 0) {
         const fill = document.createElement("span");
         fill.className = "ibadah-hbar-seg is-seg-j";
-        fill.style.width = `${Math.min(100, Math.max(2, item.doneCount / item.applicableDays * 100)).toFixed(2)}%`;
+        fill.style.width = `${Math.min(100, Math.max(2, item.doneCount / targetDenom * 100)).toFixed(2)}%`;
         track.appendChild(fill);
       }
       card.appendChild(track);
@@ -22775,12 +22983,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const dotsRow = document.createElement("div");
         dotsRow.className = "ibadah-dots-row";
         item.monthlySeries.forEach((mPt) => {
+          const mTarget = Number.isFinite(Number(mPt.targetTotal)) ? Number(mPt.targetTotal) : item.id === "rawatib" ? mPt.applicableDays * IBADAH_RAWATIB_MAX : mPt.applicableDays;
           const dot = document.createElement("span");
           let dotCls = "is-dot-empty";
-          if (mPt.applicableDays > 0) {
+          if (mTarget > 0) {
             if (mPt.doneCount === 0) dotCls = "is-dot-zero";
             else {
-              const ratio = mPt.doneCount / mPt.applicableDays;
+              const ratio = mPt.doneCount / mTarget;
               if (ratio >= 0.7) dotCls = "is-dot-high";
               else if (ratio >= 0.3) dotCls = "is-dot-mid";
               else dotCls = "is-dot-low";
@@ -22788,7 +22997,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           }
           dot.className = `ibadah-month-dot ${dotCls}`;
           const mName = getMonthName(mPt.monthIdx, lang).slice(0, 3);
-          const dotTitle = `${mName} ${mPt.year}: ${mPt.doneCount}/${mPt.applicableDays}`;
+          const dotTitle = `${mName} ${mPt.year}: ${mPt.doneCount}/${mTarget}`;
           dot.setAttribute("title", dotTitle);
           dot.setAttribute("aria-label", dotTitle);
           dotsRow.appendChild(dot);
@@ -22870,8 +23079,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.ibadahStatsPanel.classList.toggle("hidden", activeIbadahTab !== "stats");
     }
     if (activeIbadahTab === "today") {
+      clearPanelContent(dom.ibadahStatsPanel);
       renderTodayTab(state, now);
     } else {
+      clearPanelContent(dom.ibadahTodayPanel);
       renderStatsTab(state, now);
     }
   }
@@ -25356,6 +25567,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const isEn = lang === "en";
     dom.btnShowSabqiList.classList.toggle("selected", uiState.activeHifzListTab === "sabqi");
     dom.btnShowManzilList.classList.toggle("selected", uiState.activeHifzListTab === "manzil");
+    const manzilCycleSec = document.getElementById("manzilCycleSection");
+    if (manzilCycleSec) {
+      manzilCycleSec.classList.toggle("hidden", !Boolean(state && state.hifzEnabled) || uiState.activeHifzListTab !== "manzil");
+    }
     dom.hifzCorpusListBox.innerHTML = "";
     const p = resolveAutoHifzPhase(state);
     const hintEl = dom.hifzCorpusHint;
@@ -25583,6 +25798,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (isHifzActive) {
         renderHifzCorpusList(schedule);
       } else {
+        const manzilCycleSec = document.getElementById("manzilCycleSection");
+        if (manzilCycleSec) manzilCycleSec.classList.add("hidden");
         dom.hifzCorpusListBox.innerHTML = `<div class="field-hint" style="margin-top:0;">${isEn ? "Sabqi &amp; Manzil lists are disabled in Reading Mode." : "Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan."}</div>`;
         if (dom.hifzCorpusHint) {
           dom.hifzCorpusHint.textContent = isEn ? "Enable Hifz Mode above to view Sabqi & Manzil lists." : "Aktifkan Mode Hafalan di atas untuk membuka daftar Sabqi & Manzil.";
@@ -25767,7 +25984,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.subIbadahDhuha.textContent = isEn ? `Morning ${dispDhuha} \xB7 15 mins` : `Pagi ${dispDhuha} \xB7 15 menit`;
       }
       if (dom.subIbadahRawatib) {
-        dom.subIbadahRawatib.textContent = isEn ? `Daily checklist \xB7 midday reminder ${dispRawatib}` : `Daftar cek harian \xB7 pengingat tengah hari ${dispRawatib}`;
+        dom.subIbadahRawatib.textContent = isEn ? `Daily counter (0\u20139) \xB7 midday reminder ${dispRawatib}` : `Hitung harian (0\u20139) \xB7 pengingat tengah hari ${dispRawatib}`;
       }
       if (dom.subIbadahDzikirPetang) {
         dom.subIbadahDzikirPetang.textContent = isEn ? `After Asr +15 mins (${dispDzPetang}) \xB7 15 mins` : `Setelah Ashar +15 menit (${dispDzPetang}) \xB7 15 menit`;

@@ -99,15 +99,15 @@ export const HELP_BOOKS = [
           {
             type: 'ol',
             items: [
-              [['b', 'Langkah 1 · Manzil:'], ' menjaga hafalan lama (30 menit saat Hafalan < 7 Juz; pada > 7 Juz menjadi 45 menit, atau 40 menit bila memakai Manzil Maghrib). Setelah timer berjalan, pilih ', ['b', 'MANZIL SELESAI'], ' jika lancar atau ', ['b', 'ULANGI MANZIL BESOK'], ' jika belum lancar.'],
-              [['b', 'Langkah 2 · Sabqi:'], ' mengulang hafalan 7 hari terakhir (30 menit saat < 7 Juz; 20 menit saat > 7 Juz). Setelah timer berjalan, pilih ', ['b', 'SABQI SELESAI'], ' atau ', ['b', 'ULANGI SABQI BESOK'], '.'],
-              [['b', 'Langkah 3 · Sabaq:'], ' menambah hafalan baru (30 menit saat < 7 Juz; pada > 7 Juz menjadi 25 menit, atau 30 menit bila memakai Manzil Maghrib).']
+              [['b', 'Langkah 1 · Manzil:'], ' menjaga hafalan lama (30 menit saat Hafalan < 7 Juz; pada > 7 Juz menjadi 45 menit, atau 40 menit bila memakai Manzil Maghrib). Ketuk ', ['b', 'MULAI MANZIL >'], ' untuk memulai, lalu pilih ', ['b', 'SELESAI MANZIL >'], ' jika lancar atau ', ['b', 'ULANGI MANZIL BESOK'], ' jika belum lancar.'],
+              [['b', 'Langkah 2 · Sabqi:'], ' mengulang hafalan 7 hari terakhir (30 menit saat < 7 Juz; 20 menit saat > 7 Juz). Ketuk ', ['b', 'MULAI SABQI >'], ' (atau ', ['b', '< MANZIL'], ' untuk kembali ke langkah Manzil), lalu pilih ', ['b', 'SELESAI SABQI >'], ' atau ', ['b', 'ULANGI SABQI BESOK'], '.'],
+              [['b', 'Langkah 3 · Sabaq:'], ' menambah hafalan baru (30 menit saat < 7 Juz; pada > 7 Juz menjadi 25 menit, atau 30 menit bila memakai Manzil Maghrib). Ketuk ', ['b', 'MULAI SABAQ >'], ' (atau ', ['b', '< SABQI'], ' untuk kembali ke Sabqi), lalu pilih ', ['b', 'SELESAI SABAQ >'], ' (atau ', ['b', 'SELESAI AUDIT >'], ' saat Audit Minggu).']
             ]
           },
           {
             type: 'ul',
             items: [
-              [['b', 'Rentang 90 menit & hitungan lewat waktu:'], ' kotak timer di sebelah kanan mulai menghitung mundur dari ', ['b', '01:30:00'], ' saat Anda mengetuk ', ['b', 'MULAI LANGKAH 1'], '. Jika melebihi 90 menit, label berubah menjadi ', ['b', 'RENTANG 90 MENIT · LEWAT'], ' (seperti ', ['b', '+00:01'], ') dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan.'],
+              [['b', 'Timer terpadu 90 menit, RESET, & lewat batas:'], ' satu kotak timer utama menampilkan hitungan mundur ', ['b', 'RENTANG 90 MENIT'], ' dari ', ['b', '01:30:00'], ' bersama tombol ', ['b', 'RESET'], ' di sebelahnya saat berjalan. Sisa waktu langkah dibawa otomatis ke langkah berikutnya. Jika melewati batas langkah, label berubah menjadi ', ['b', 'BATAS MANZIL HABIS'], ' / ', ['b', 'BATAS SABQI HABIS'], ' / ', ['b', 'BATAS SABAQ HABIS'], ' (seperti ', ['b', '+00:01'], ') dan aktivitas fleksibel setelahnya otomatis bergeser agar tidak bertabrakan.'],
               [['b', 'Target lebih dari satu bagian:'], ' bila target Manzil atau Sabqi terpecah di beberapa lokasi terpisah, tombol ', ['b', '<'], ' dan ', ['b', '>'], ' muncul setelah timer berjalan untuk meninjau setiap bagian sampai bagian terakhir. Mengetuk kotak ', ['b', 'MULAI'], ' akan langsung membuka halaman tersebut di Al-Qur\'an.'],
               [['b', 'Mengintip target besok (Pratinjau):'], ' sebelum waktu Subuh atau setelah waktu tidur, ketuk kartu langkah atau tombol ', ['b', '<'], ' / ', ['b', '>'], ' / ', ['b', 'SABQI'], ' / ', ['b', 'SABAQ'], ' untuk meninjau target hari berikutnya.']
             ]
@@ -169,7 +169,7 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Syarat usia Sabqi bertambah:'], ' usia setiap item di Sabqi naik 1 hari apabila hari itu Anda menyelesaikan Sabqi dengan lancar (mengetuk ', ['b', 'SABQI SELESAI'], ' atau menuntaskan blok Subuh tanpa memilih ulang besok) lalu menutup hari melalui ', ['b', 'Evaluasi Sebelum Tidur'], '. Item yang sudah menuntaskan hari ke-7 otomatis lulus masuk ke ', ['b', 'Manzil'], '.'],
+              [['b', 'Syarat usia Sabqi bertambah:'], ' usia setiap item di Sabqi naik 1 hari apabila hari itu Anda menyelesaikan Sabqi dengan lancar (mengetuk ', ['b', 'SELESAI SABQI >'], ' atau menuntaskan blok Subuh tanpa memilih ulang besok) lalu menutup hari melalui ', ['b', 'Evaluasi Sebelum Tidur'], '. Item yang sudah menuntaskan hari ke-7 otomatis lulus masuk ke ', ['b', 'Manzil'], '.'],
               [['b', 'Kapan usia Sabqi tertahan?'], ' Jika Anda memilih ', ['b', 'ULANGI SABQI BESOK'], ' atau Sabqi hari itu belum ditandai selesai, seluruh item Sabqi tetap berada di usia yang sama dan tidak ada yang dipindahkan ke Manzil.'],
               [['b', 'Halaman sebagian (parsial):'], ' pada mode 1/4 halaman, 1/2 halaman, atau Target Ayat, halaman baru dihitung penuh di Manzil setelah seluruh baris atau ayat pada halaman tersebut lulus ke Manzil. Bagian yang lulus lebih dulu tetap dijaga sebagai halaman parsial di Manzil agar tidak hilang maupun tertukar sebagai halaman penuh.'],
               [['b', 'Otomatis lulus 1 Juz ke Manzil:'], ' bila Anda memilih cakupan target satu Juz (misalnya Juz 30), setelah semua halaman Juz tersebut selesai dihafal dan seluruh sisa Sabqi-nya habis lulus ke Manzil (0 Sabqi tersisa), Juz tersebut otomatis ditambahkan ke ', ['b', 'Juz Hafalan Lama'], '.']
@@ -504,7 +504,7 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Apa saja yang tersimpan di file cadangan jadwal?'], ' Pengaturan tampilan, seluruh daftar aktivitas pada ', ['b', 'Profil 1–3'], ' beserta profil yang aktif, seluruh progres program Al-Qur\'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), serta pengaturan jadwal shalat dan jeda Subuh.'],
+              [['b', 'Apa saja yang tersimpan di file cadangan jadwal?'],' Preferensi ', ['b','Tampilan & Perangkat'] , ' anda, seluruh daftar aktivitas pada ', ['b', 'Profil 1–3'], ' beserta profil yang aktif, seluruh progres program Al-Qur\'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0–9), serta Pengaturan Lanjutan.'],
               [['b', 'Mengapa file cadangan bisa ditolak saat Upload?'], ' Sebelum menerapkannya, aplikasi memeriksa kelengkapan struktur dan kecocokan aturan seluruh isi file cadangan. Jika file berasal dari sumber tidak dikenal, rusak/terpotong, atau memuat isi yang bertentangan (seperti batas halaman terbalik, hari aktif kosong, nomor aktivitas ganda, atau lebih dari 7 item Sabqi), proses upload ditolak otomatis dan jadwal Anda yang sekarang ', ['b', 'tetap aman tidak berubah'], '.'],
               [['b', 'Kondisi hari berjalan setelah Upload berhasil:'], ' daftar aktivitas dan progres jangka panjang langsung pulih sesuai isi file cadangan. Sementara itu, status centang selesai hari ini, timer aktif, tanda gagal sementara, dan riwayat Batalkan Aksi dimulai bersih untuk tanggal hari ini agar jadwal langsung siap dijalankan.']
             ]
@@ -535,7 +535,9 @@ export const HELP_BOOKS = [
             type: 'ul',
             items: [
               [['b', 'Shalat 5 Waktu:'], ' mengaktifkan pencatatan kualitas shalat Subuh, Dzuhur, Ashar, Maghrib, dan Isya (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', atau ', ['b', 'Akhir Waktu'], ').'],
-              [['b', 'Enam Amalan Sunnah:'], ' ', ['b', 'Tahajjud & Witir'], ', ', ['b', 'Dzikir Pagi'], ', ', ['b', 'Shalat Dhuha'], ', ', ['b', 'Shalat Rawatib'], ', ', ['b', 'Dzikir Petang'], ', dan ', ['b', 'Puasa Senin-Kamis'], '.']
+              [['b', 'Empat Toggle Sunnah Harian:'], ' ', ['b', 'Tahajjud & Witir'], ', ', ['b', 'Dzikir Pagi'], ', ', ['b', 'Shalat Dhuha'], ', dan ', ['b', 'Dzikir Petang'], '.'],
+              [['b', 'Shalat Rawatib (0–9):'], ' mencatat jumlah hitungan harian ', ['b', '0'], ' sampai ', ['b', '9'], ' agar progres harian Anda tercatat lebih akurat.'],
+              [['b', 'Puasa Senin-Kamis:'], ' aktif khusus pada hari Senin dan Kamis dari Subuh hingga Maghrib.']
             ]
           },
           {
@@ -550,12 +552,12 @@ export const HELP_BOOKS = [
       {
         id: 'ibadah_catatan',
         title: 'Mencatat Shalat & Sunnah dari Beranda',
-        subtitle: 'Tombol shalat di bagian atas Beranda, susul shalat lebih awal, & puasa',
+        subtitle: 'Tombol shalat di bagian atas Beranda, hitungan Rawatib 0–9, & puasa',
         blocks: [
           {
             type: 'p',
             parts: [
-              'Di bilah paling atas Beranda, ketuk tombol waktu shalat di sebelah kanan jam untuk membuka jendela ',
+              'Di bilah paling atas Beranda, ketuk kotak waktu shalat di sebelah kanan jam untuk membuka jendela ',
               ['b', 'Ibadah & Statistik'],
               '. Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif.'
             ]
@@ -565,7 +567,7 @@ export const HELP_BOOKS = [
             items: [
               [['b', 'Pilihan tab awal otomatis:'], ' bila ada pelacakan yang aktif, jendela langsung membuka tab ', ['b', 'Hari Ini'], '; bila semuanya nonaktif, jendela langsung membuka tab ', ['b', 'Statistik'], ' agar riwayat tersimpan tetap bisa dilihat kapan saja.'],
               [['b', 'Mencatat shalat aktif & susulan hari ini:'], ' shalat yang sedang berjalan disorot paling atas dengan tiga tombol (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], '). Ketuk tombol yang sudah aktif untuk membatalkan catatan kembali menjadi ', ['b', 'Tidak Terdata'], '. Daftar lima shalat di bawahnya memudahkan Anda menyusul shalat lebih awal hari ini, sedangkan shalat yang belum masuk waktunya tetap terkunci.'],
-              [['b', 'Checklist Sunnah harian:'], ' amalan sunnah yang aktif tampil sesuai urutan waktunya. Khusus ', ['b', 'Puasa Senin-Kamis'], ' hanya bisa dicentang pada hari Senin dan Kamis, sedangkan di hari lain bertanda khusus Senin & Kamis.']
+              [['b', 'Checklist Sunnah & hitungan Rawatib:'], ' amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ', ['b', 'Shalat Rawatib'], ', ketuk ', ['b', '−'], ' dan ', ['b', '+'], ' untuk mencatat hitungan ', ['b', '0 / 9'], ' sampai ', ['b', '9 / 9'], ', sedangkan ', ['b', 'Puasa Senin-Kamis'], ' hanya bisa dicentang pada hari Senin dan Kamis.']
             ]
           }
         ]
@@ -590,9 +592,9 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Kalender 30 Hari (Sen–Min):'], ' setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat dan sunnah yang tercatat pada tanggal tersebut.'],
+              [['b', 'Kalender 30 Hari (Sen–Min):'], ' setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ', ['b', 'Rawatib'], ' (', ['b', 'x/9'], ') yang tercatat pada tanggal tersebut.'],
               [['b', 'Grafik 12 Bulan:'], ' setiap batang bulan menumpuk dari bawah ke atas: ', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], ', dan ', ['b', 'Tidak Terdata'], ' di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci.'],
-              [['b', 'Ringkasan per waktu & konsistensi sunnah:'], ' di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan).']
+              [['b', 'Ringkasan per waktu & konsistensi sunnah:'], ' di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (', ['b', 'Shalat Rawatib'], ' dihitung dari target ', ['b', '9 per hari'], ', dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan).']
             ]
           }
         ]
@@ -606,7 +608,7 @@ export const HELP_BOOKS = [
             type: 'ul',
             items: [
               [['b', 'Tidak Terdata bukan berarti terlewat:'], ' waktu shalat yang belum sempat Anda catat ditandai netral dengan garis putus-putus (', ['b', 'Tidak Terdata'], '). Persentase kualitas dihitung dari shalat yang Anda catat, sementara jumlah yang belum terdata tetap tampil jujur secara terpisah.'],
-              [['b', 'Batas perhitungan adil:'], ' hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, sedangkan ', ['b', 'Puasa Senin-Kamis'], ' hanya menghitung hari Senin dan Kamis sebagai hari yang berlaku.'],
+              [['b', 'Batas perhitungan adil:'], ' hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ', ['b', 'Puasa Senin-Kamis'], ' hanya menghitung hari Senin dan Kamis, dan ', ['b', 'Shalat Rawatib'], ' membandingkan jumlah unit yang tercatat terhadap 9 unit per hari yang berlaku.'],
               [['b', 'Aman dari Reset Hari Ini:'], ' tombol ', ['b', 'Reset Aktivitas Hari Ini'], ' di menu Sistem tidak menghapus riwayat Ibadah Anda. Catatan tersimpan hingga ', ['b', '370 hari'], ' dan ikut tersimpan di file cadangan saat Anda mengunduh atau mengunggah jadwal.']
             ]
           }
@@ -615,108 +617,6 @@ export const HELP_BOOKS = [
     ]
   }
 ];
-
-const HELP_BOOK_IBADAH_EN = {
-  id: 'ibadah',
-  tabLabel: 'Worship',
-  title: 'Worship Guide',
-  chapters: [
-    {
-      id: 'ibadah_aktivasi',
-      title: 'Enabling Prayer & Sunnah Tracking',
-      subtitle: 'Choosing daily worship practices to log without shifting your schedule',
-      blocks: [
-        {
-          type: 'p',
-          parts: [
-            'In the ',
-            ['b', 'Worship'],
-            ' tab inside Settings, seven optional tracking presets are available and all start off so you only track what helps you:'
-          ]
-        },
-        {
-          type: 'ul',
-          items: [
-            [['b', '5 Daily Prayers:'], ' enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', or ', ['b', 'End Time'], ').'],
-            [['b', 'Six Sunnah Practices:'], ' ', ['b', 'Tahajjud & Witr'], ', ', ['b', 'Morning Adhkar'], ', ', ['b', 'Dhuha Prayer'], ', ', ['b', 'Rawatib Sunnah'], ', ', ['b', 'Evening Adhkar'], ', and ', ['b', 'Mon & Thu Fasting'], '.']
-          ]
-        },
-        {
-          type: 'note',
-          parts: [
-            ['b', 'Never shifts your schedule: '],
-            'Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'ibadah_catatan',
-      title: 'Logging Prayers & Sunnah from Home',
-      subtitle: 'Using the top prayer chip, catching up earlier prayers, & fasting days',
-      blocks: [
-        {
-          type: 'p',
-          parts: [
-            'In the top bar on Home, tap the prayer chip next to the clock to open ',
-            ['b', 'Worship & Statistics'],
-            '. It stays clickable even when all seven tracking presets are off.'
-          ]
-        },
-        {
-          type: 'ul',
-          items: [
-            [['b', 'Smart default tab:'], ' when any tracking preset is on, the window opens directly to ', ['b', 'Today'], '; when all seven are off, it opens to ', ['b', 'Statistics'], ' so your saved history stays accessible anytime.'],
-            [['b', 'Active prayer & earlier catch-up:'], ' the current prayer window is highlighted at the top with three options (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], '). Tap an active option again to clear it back to ', ['b', 'Not Recorded'], '. Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives.'],
-            [['b', 'Daily Sunnah checklist:'], ' enabled Sunnah practices appear in chronological order. ', ['b', 'Mon & Thu Fasting'], ' is interactive only on Mondays and Thursdays and labeled clearly on other days.']
-          ]
-        }
-      ]
-    },
-    {
-      id: 'ibadah_statistik',
-      title: '30-Day Calendar & 12-Month Chart',
-      subtitle: 'Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends',
-      blocks: [
-        {
-          type: 'p',
-          parts: [
-            'Inside the ',
-            ['b', 'Statistics'],
-            ' tab, switch between ',
-            ['b', '30 Days'],
-            ' and ',
-            ['b', '12 Months'],
-            ':'
-          ]
-        },
-        {
-          type: 'ul',
-          items: [
-            [['b', '30-Day Calendar (Mon–Sun):'], ' each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers and Sunnah practices recorded on that day.'],
-            [['b', '12-Month Stacked Chart:'], ' each monthly bar stacks from bottom to top: ', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], ', and ', ['b', 'Not Recorded'], ' at the top up to the month capacity. Tap any month bar to view exact counts and percentages below.'],
-            [['b', 'Per-prayer bars & Sunnah cards:'], ' horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with a 12-month dot trend in ', ['b', '12 Months'], ' mode).']
-          ]
-        }
-      ]
-    },
-    {
-      id: 'ibadah_adil',
-      title: 'Fair Scoring, "Not Recorded", & Retention',
-      subtitle: 'Why unrecorded prayers are neutral, fair denominators, & backup retention',
-      blocks: [
-        {
-          type: 'ul',
-          items: [
-            [['b', 'Not Recorded is neutral:'], ' unlogged prayer windows appear with calm dashed borders (', ['b', 'Not Recorded'], ') rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them.'],
-            [['b', 'Fair counting rules:'], ' dates before your earliest record and future prayers today are excluded, and ', ['b', 'Mon & Thu Fasting'], ' counts only Mondays and Thursdays in its applicable denominator.'],
-            [['b', 'Kept across daily resets:'], ' resetting today in System does not erase your Worship history. Logs are kept for up to ', ['b', '370 days'], ' and included automatically in your downloaded and uploaded backup files.']
-          ]
-        }
-      ]
-    }
-  ]
-};
 
 const SETTINGS_TO_HELP_BOOK = {
   hifz: 'hafalan',
@@ -809,12 +709,7 @@ function renderHelpChapterBlock(block) {
 
 export function getActiveHelpBooks(langOverride = null) {
   const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
-  if (lang !== 'en') return HELP_BOOKS;
-  const base = Array.isArray(HELP_BOOKS_EN) ? [...HELP_BOOKS_EN] : [];
-  if (!base.some((b) => b && b.id === 'ibadah')) {
-    base.push(HELP_BOOK_IBADAH_EN);
-  }
-  return base;
+  return lang === 'en' ? HELP_BOOKS_EN : HELP_BOOKS;
 }
 
 export function renderHelpManual() {

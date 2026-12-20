@@ -6,6 +6,7 @@ import {
   IBADAH_PRAYER_KEYS,
   IBADAH_QUALITY_CODES,
   IBADAH_SUNNAH_IDS,
+  IBADAH_RAWATIB_MAX,
   hasAnyIbadahPresetEnabled,
   getIbadahPresetsForDay,
   getActivePrayerWindowKey,
@@ -79,6 +80,15 @@ function buildQualityPill(code, currentQuality, disabled, lang, onPick) {
   return btn;
 }
 
+function clearPanelContent(panel) {
+  if (!panel) return;
+  if (typeof panel.replaceChildren === 'function') {
+    panel.replaceChildren();
+  } else {
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+  }
+}
+
 function commitPanelContent(panel, frag) {
   if (!panel || !frag) return;
   const scroller = dom.ibadahStatsScroll;
@@ -86,7 +96,7 @@ function commitPanelContent(panel, frag) {
   if (typeof panel.replaceChildren === 'function') {
     panel.replaceChildren(frag);
   } else {
-    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    clearPanelContent(panel);
     panel.appendChild(frag);
   }
   if (scroller) scroller.scrollTop = prevScrollTop;
@@ -138,6 +148,7 @@ function renderTodayTab(state, now) {
   const todayEntry = logs[todayStr] || null;
   const todayPrayers = (todayEntry && todayEntry.p) ? todayEntry.p : {};
   const todaySunnah = (todayEntry && Array.isArray(todayEntry.n)) ? todayEntry.n : [];
+  const todayRawatib = (todayEntry && Number.isInteger(todayEntry.r)) ? todayEntry.r : 0;
 
   if (presets.prayer_5) {
     // 1. Featured Active Prayer Card
@@ -306,6 +317,67 @@ function renderTodayTab(state, now) {
 
     sunnahItems.forEach((item) => {
       const sid = item.id;
+      if (sid === 'rawatib') {
+        const row = document.createElement('div');
+        row.className = `ibadah-rawatib-row${todayRawatib > 0 ? ' is-checked' : ''}`;
+        row.dataset.sunnahId = 'rawatib';
+
+        const txtCol = document.createElement('div');
+        txtCol.className = 'ibadah-sunnah-text';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'ibadah-sunnah-title';
+        titleEl.textContent = item.title;
+
+        const subEl = document.createElement('span');
+        subEl.className = 'ibadah-sunnah-sub';
+        subEl.textContent = getSunnahTimeDetail(item, lang, tf);
+
+        txtCol.appendChild(titleEl);
+        txtCol.appendChild(subEl);
+
+        const ctrWrap = document.createElement('div');
+        ctrWrap.className = 'ibadah-rawatib-counter';
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'stepper-btn ibadah-rawatib-step-btn is-minus';
+        minusBtn.dataset.rawatibStep = '-1';
+        minusBtn.textContent = '−';
+        minusBtn.disabled = todayRawatib <= 0;
+        minusBtn.setAttribute('aria-disabled', todayRawatib <= 0 ? 'true' : 'false');
+        minusBtn.setAttribute('aria-label', t(lang, 'ibadahModal.rawatibStepMinusAria'));
+        minusBtn.addEventListener('click', () => {
+          if (minusBtn.disabled) return;
+          store.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: todayStr, delta: -1, now: new Date() });
+        });
+
+        const valEl = document.createElement('span');
+        valEl.className = 'font-mono-tabular ibadah-rawatib-val';
+        valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'stepper-btn ibadah-rawatib-step-btn is-plus';
+        plusBtn.dataset.rawatibStep = '1';
+        plusBtn.textContent = '+';
+        plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+        plusBtn.setAttribute('aria-disabled', todayRawatib >= IBADAH_RAWATIB_MAX ? 'true' : 'false');
+        plusBtn.setAttribute('aria-label', t(lang, 'ibadahModal.rawatibStepPlusAria'));
+        plusBtn.addEventListener('click', () => {
+          if (plusBtn.disabled) return;
+          store.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: todayStr, delta: 1, now: new Date() });
+        });
+
+        ctrWrap.appendChild(minusBtn);
+        ctrWrap.appendChild(valEl);
+        ctrWrap.appendChild(plusBtn);
+        row.appendChild(txtCol);
+        row.appendChild(ctrWrap);
+        list.appendChild(row);
+        return;
+      }
+
       const checked = todaySunnah.includes(sid);
 
       const btn = document.createElement('button');
@@ -472,7 +544,9 @@ function renderSummaryLegend(parent, stats, lang) {
 
 function getHeatmapTierClass(day) {
   if (day.elapsedCount === 0) {
-    return day.sunnahChecked && day.sunnahChecked.length > 0 ? 'is-sunnah-only' : 'is-empty-history';
+    return (day.sunnahChecked && day.sunnahChecked.length > 0) || day.rawatibCount > 0
+      ? 'is-sunnah-only'
+      : 'is-empty-history';
   }
   if (day.loggedCount === 0) return 'is-unrecorded';
   const score = ((day.counts.j * 3) + (day.counts.a * 2) + (day.counts.l * 1)) / day.loggedCount;
@@ -508,7 +582,8 @@ function renderDayDetailBox(container, day, state, now, lang) {
   }
   container.appendChild(head);
 
-  if (day.elapsedCount === 0 && day.loggedCount === 0 && (!day.sunnahChecked || day.sunnahChecked.length === 0)) {
+  if (day.elapsedCount === 0 && day.loggedCount === 0
+      && (!day.sunnahChecked || day.sunnahChecked.length === 0) && !(day.rawatibCount > 0)) {
     const emptyNote = document.createElement('p');
     emptyNote.className = 'ibadah-detail-note';
     emptyNote.textContent = day.isToday
@@ -560,6 +635,12 @@ function renderDayDetailBox(container, day, state, now, lang) {
   sunnahKicker.textContent = `${t(lang, 'ibadahModal.sunnahRecordedLabel')}: `;
 
   const sunnahNames = (day.sunnahChecked || []).map((sid) => t(lang, `ibadahModal.sunnahName.${sid}`));
+  if (day.rawatibCount > 0) {
+    sunnahNames.push(t(lang, 'ibadahModal.rawatibDetailChip', {
+      count: day.rawatibCount,
+      max: IBADAH_RAWATIB_MAX
+    }));
+  }
   const sunnahVal = document.createElement('span');
   sunnahVal.className = 'ibadah-detail-sunnah-val';
   sunnahVal.textContent = sunnahNames.length > 0 ? sunnahNames.join(' · ') : t(lang, 'ibadahModal.noSunnahThatDay');
@@ -940,17 +1021,28 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
     titleEl.className = 'ibadah-hbar-name';
     titleEl.textContent = t(lang, `ibadahModal.sunnahName.${item.id}`);
 
-    const pct = item.applicableDays > 0 ? Math.round((item.doneCount / item.applicableDays) * 100) : 0;
+    const targetDenom = Number.isFinite(Number(item.targetTotal))
+      ? Number(item.targetTotal)
+      : (item.id === 'rawatib' ? item.applicableDays * IBADAH_RAWATIB_MAX : item.applicableDays);
+    const pct = targetDenom > 0 ? Math.round((item.doneCount / targetDenom) * 100) : 0;
     const ratioEl = document.createElement('span');
     ratioEl.className = 'font-mono-tabular ibadah-hbar-nums';
-    const baseText = t(lang, 'ibadahModal.sunnahRatio', {
-      done: item.doneCount,
-      applicable: item.applicableDays,
-      pct
-    });
-    ratioEl.textContent = item.id === 'puasa_senin_kamis'
-      ? `${baseText} · ${t(lang, 'ibadahModal.monThuTag')}`
-      : baseText;
+    if (item.id === 'rawatib') {
+      ratioEl.textContent = t(lang, 'ibadahModal.rawatibRatio', {
+        done: item.doneCount,
+        target: targetDenom,
+        pct
+      });
+    } else {
+      const baseText = t(lang, 'ibadahModal.sunnahRatio', {
+        done: item.doneCount,
+        applicable: item.applicableDays,
+        pct
+      });
+      ratioEl.textContent = item.id === 'puasa_senin_kamis'
+        ? `${baseText} · ${t(lang, 'ibadahModal.monThuTag')}`
+        : baseText;
+    }
 
     top.appendChild(titleEl);
     top.appendChild(ratioEl);
@@ -958,10 +1050,10 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
 
     const track = document.createElement('div');
     track.className = 'ibadah-hbar-track';
-    if (item.applicableDays > 0 && item.doneCount > 0) {
+    if (targetDenom > 0 && item.doneCount > 0) {
       const fill = document.createElement('span');
       fill.className = 'ibadah-hbar-seg is-seg-j';
-      fill.style.width = `${Math.min(100, Math.max(2, (item.doneCount / item.applicableDays) * 100)).toFixed(2)}%`;
+      fill.style.width = `${Math.min(100, Math.max(2, (item.doneCount / targetDenom) * 100)).toFixed(2)}%`;
       track.appendChild(fill);
     }
     card.appendChild(track);
@@ -978,12 +1070,15 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
       dotsRow.className = 'ibadah-dots-row';
 
       item.monthlySeries.forEach((mPt) => {
+        const mTarget = Number.isFinite(Number(mPt.targetTotal))
+          ? Number(mPt.targetTotal)
+          : (item.id === 'rawatib' ? mPt.applicableDays * IBADAH_RAWATIB_MAX : mPt.applicableDays);
         const dot = document.createElement('span');
         let dotCls = 'is-dot-empty';
-        if (mPt.applicableDays > 0) {
+        if (mTarget > 0) {
           if (mPt.doneCount === 0) dotCls = 'is-dot-zero';
           else {
-            const ratio = mPt.doneCount / mPt.applicableDays;
+            const ratio = mPt.doneCount / mTarget;
             if (ratio >= 0.7) dotCls = 'is-dot-high';
             else if (ratio >= 0.3) dotCls = 'is-dot-mid';
             else dotCls = 'is-dot-low';
@@ -991,7 +1086,7 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
         }
         dot.className = `ibadah-month-dot ${dotCls}`;
         const mName = getMonthName(mPt.monthIdx, lang).slice(0, 3);
-        const dotTitle = `${mName} ${mPt.year}: ${mPt.doneCount}/${mPt.applicableDays}`;
+        const dotTitle = `${mName} ${mPt.year}: ${mPt.doneCount}/${mTarget}`;
         dot.setAttribute('title', dotTitle);
         dot.setAttribute('aria-label', dotTitle);
         dotsRow.appendChild(dot);
@@ -1090,8 +1185,10 @@ export function renderIbadahStatsModal(now = new Date()) {
   }
 
   if (activeIbadahTab === 'today') {
+    clearPanelContent(dom.ibadahStatsPanel);
     renderTodayTab(state, now);
   } else {
+    clearPanelContent(dom.ibadahTodayPanel);
     renderStatsTab(state, now);
   }
 }

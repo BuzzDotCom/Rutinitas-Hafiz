@@ -7,6 +7,16 @@ export const IBADAH_PRAYER_KEYS = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'
 
 export const IBADAH_QUALITY_CODES = ['j', 'a', 'l'];
 
+export const IBADAH_RAWATIB_MAX = 9;
+
+export const IBADAH_BOOLEAN_SUNNAH_IDS = [
+  'tahajjud',
+  'dzikir_pagi',
+  'dhuha',
+  'dzikir_petang',
+  'puasa_senin_kamis'
+];
+
 export const IBADAH_SUNNAH_IDS = [
   'tahajjud',
   'dzikir_pagi',
@@ -59,6 +69,7 @@ export const IBADAH_PRESETS = [
     defaultEnabled: false,
     fixedTime: '12:15',
     durationMins: 10,
+    maxCount: IBADAH_RAWATIB_MAX,
     isSubtleMarker: true,
     titleKey: 'ibadah.preset.rawatib',
     subKey: 'ibadah.presetSub.rawatib'
@@ -158,16 +169,21 @@ export function normalizeIbadahLogEntry(raw) {
   const nextN = [];
   if (Array.isArray(raw.n)) {
     raw.n.forEach((sid) => {
-      if (IBADAH_SUNNAH_IDS.includes(sid) && !seenN.has(sid)) {
+      if (IBADAH_BOOLEAN_SUNNAH_IDS.includes(sid) && !seenN.has(sid)) {
         seenN.add(sid);
         nextN.push(sid);
       }
     });
   }
-  if (Object.keys(nextP).length === 0 && nextN.length === 0) return null;
+  let nextR = 0;
+  if (typeof raw.r === 'number' && Number.isFinite(raw.r)) {
+    nextR = Math.max(0, Math.min(IBADAH_RAWATIB_MAX, Math.round(raw.r)));
+  }
+  if (Object.keys(nextP).length === 0 && nextN.length === 0 && nextR === 0) return null;
   const out = {};
   if (Object.keys(nextP).length > 0) out.p = nextP;
   if (nextN.length > 0) out.n = nextN;
+  if (nextR > 0) out.r = nextR;
   return out;
 }
 
@@ -453,6 +469,7 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
     };
     const sunnahRaw = (entry && Array.isArray(entry.n)) ? entry.n : [];
     const sunnahChecked = sunnahRaw.filter((sid) => sid !== 'puasa_senin_kamis' || dow === 1 || dow === 4);
+    const rawatibCount = (entry && Number.isInteger(entry.r)) ? entry.r : 0;
 
     const counts = { j: 0, a: 0, l: 0, unrecorded: 0 };
     let elapsedCount = 0;
@@ -479,7 +496,8 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
       loggedCount,
       counts,
       prayers,
-      sunnahChecked
+      sunnahChecked,
+      rawatibCount
     });
   }
 
@@ -558,9 +576,13 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
 
   const sunnahStats = [];
   IBADAH_SUNNAH_IDS.forEach((sid) => {
+    const isRawatib = sid === 'rawatib';
+    const unitPerDay = isRawatib ? IBADAH_RAWATIB_MAX : 1;
     const loggedDatesForSid = allLogDates.filter((dStr) => {
       const entry = logs[dStr];
-      if (!entry || !Array.isArray(entry.n) || !entry.n.includes(sid)) return false;
+      if (!entry) return false;
+      if (isRawatib) return Number.isInteger(entry.r) && entry.r > 0;
+      if (!Array.isArray(entry.n) || !entry.n.includes(sid)) return false;
       if (sid === 'puasa_senin_kamis') {
         const dow = getDowForDateStr(dStr);
         return dow === 1 || dow === 4;
@@ -577,6 +599,11 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
       const dow = getDowForDateStr(dStr);
       return dow === 1 || dow === 4;
     };
+    const getDayContribution = (entry) => {
+      if (!entry) return 0;
+      if (isRawatib) return Number.isInteger(entry.r) && entry.r > 0 ? entry.r : 0;
+      return (Array.isArray(entry.n) && entry.n.includes(sid)) ? 1 : 0;
+    };
 
     const monthlySeries = monthSpecs.map((spec) => {
       let doneCount = 0;
@@ -591,7 +618,7 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
           const entry = logs[dStr];
           if (entry) {
             recordedDays += 1;
-            if (Array.isArray(entry.n) && entry.n.includes(sid)) doneCount += 1;
+            doneCount += getDayContribution(entry);
           }
         }
       }
@@ -601,6 +628,7 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
         monthIdx: spec.monthIdx,
         doneCount,
         applicableDays,
+        targetTotal: applicableDays * unitPerDay,
         recordedDays
       };
     });
@@ -623,7 +651,7 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
         const entry = logs[dStr];
         if (entry) {
           recordedDays += 1;
-          if (Array.isArray(entry.n) && entry.n.includes(sid)) doneCount += 1;
+          doneCount += getDayContribution(entry);
         }
       }
     }
@@ -632,6 +660,8 @@ export function computeIbadahStats(state, now = new Date(), rangeMode = '30d') {
       id: sid,
       doneCount,
       applicableDays,
+      unitPerDay,
+      targetTotal: applicableDays * unitPerDay,
       recordedDays,
       monthlySeries
     });

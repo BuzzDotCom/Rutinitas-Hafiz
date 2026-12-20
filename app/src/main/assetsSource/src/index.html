@@ -313,6 +313,20 @@
             <p id="hifzCorpusHint" class="field-hint" style="margin-top:0.5rem;">
               Sabqi hari ini: nomor 1-7.
             </p>
+
+            <!-- Siklus Manzil Hari Ke- (tampil hanya saat tab Daftar Manzil aktif) -->
+            <div id="manzilCycleSection" class="manzil-cycle-in-corpus hidden">
+              <label class="field-label" data-i18n="hifz.manzilCycleDay">Siklus Manzil Hari Ke-</label>
+              <div class="day-stepper">
+                <button id="decDayBtn" type="button" class="stepper-btn">−</button>
+                <div class="stepper-center">
+                  <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil" data-i18n-aria="hifz.manzilCycleAria">
+                  <span id="settingsPhaseDayMax" class="stepper-max">/ 1</span>
+                </div>
+                <button id="incDayBtn" type="button" class="stepper-btn">+</button>
+              </div>
+            </div>
+
           </div>
 
           <!-- 2. Hafalan Baru (Sabaq) / Target Bacaan (Mode Non-Hifz) — Dropdown -->
@@ -420,17 +434,18 @@
                   </div>
                 </div>
 
+                <div id="sabaqFreezeSection" style="margin-top:0.45rem;">
+                  <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
+                  <p id="sabaqProgressHint" class="field-hint"></p>
+                </div>
+
                 <div style="margin-top:0.5rem;">
                   <button type="button" id="toggleSundaySabaqBtn" class="opt-btn is-toggle-btn" style="width:100%;">MINGGU: EVALUASI SAJA</button>
                 </div>
               </div>
 
-              <div id="sabaqFreezeSection" class="settings-section-block">
-                <label class="field-label" data-i18n="hifz.stopNewLabel">Stop Hafalan Baru</label>
-                <button type="button" id="sabaqFreezeToggleBtn" class="opt-btn full-width is-toggle-btn selected" aria-pressed="true">TAMBAH HAFALAN BARU</button>
-                <p id="sabaqProgressHint" class="field-hint">
-                </p>
-              </div>
+
+
             </div>
           </div>
 
@@ -468,18 +483,7 @@
                 </p>
               </div>
 
-              <!-- Siklus Manzil Hari Ke- -->
-              <div id="manzilCycleSection" class="settings-section-block">
-                <label class="field-label" data-i18n="hifz.manzilCycleDay">Siklus Manzil Hari Ke-</label>
-                <div class="day-stepper">
-                  <button id="decDayBtn" type="button" class="stepper-btn">−</button>
-                  <div class="stepper-center">
-                    <input type="number" id="settingsPhaseDayInput" class="day-type-input" min="1" max="9999" value="1" aria-label="Hari Siklus Manzil" data-i18n-aria="hifz.manzilCycleAria">
-                    <span id="settingsPhaseDayMax" class="stepper-max">/ 1</span>
-                  </div>
-                  <button id="incDayBtn" type="button" class="stepper-btn">+</button>
-                </div>
-              </div>
+
 
               <!-- Kontrol Manzil < 7 Juz (10 vs 20 Halaman/Hari & Sesi Maghrib) -->
               <div id="LowVolumeControlsSection" class="settings-section-block">

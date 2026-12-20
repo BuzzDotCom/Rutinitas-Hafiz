@@ -42,7 +42,8 @@ import {
 import {
   IBADAH_PRAYER_KEYS,
   IBADAH_QUALITY_CODES,
-  IBADAH_SUNNAH_IDS,
+  IBADAH_BOOLEAN_SUNNAH_IDS,
+  IBADAH_RAWATIB_MAX,
   IBADAH_PRESET_IDS,
   IBADAH_MAX_LOG_DAYS,
   isValidDateStr,
@@ -965,7 +966,12 @@ export const IBADAH_LOG_ENTRY_SCHEMA = {
       type: 'array',
       minLength: 1,
       unique: true,
-      itemSchema: { type: 'enum', values: IBADAH_SUNNAH_IDS }
+      itemSchema: { type: 'enum', values: IBADAH_BOOLEAN_SUNNAH_IDS }
+    },
+    r: {
+      type: 'int',
+      min: 1,
+      max: IBADAH_RAWATIB_MAX
     }
   }
 };

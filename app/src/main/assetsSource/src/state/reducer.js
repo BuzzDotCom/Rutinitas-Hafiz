@@ -45,7 +45,8 @@ import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgressi
 import {
   IBADAH_PRAYER_KEYS,
   IBADAH_QUALITY_CODES,
-  IBADAH_SUNNAH_IDS,
+  IBADAH_BOOLEAN_SUNNAH_IDS,
+  IBADAH_RAWATIB_MAX,
   IBADAH_PRESET_IDS,
   IBADAH_MAX_LOG_DAYS,
   isValidDateStr,
@@ -1495,6 +1496,7 @@ export function reduce(state, action) {
       const nextEntry = {};
       if (Object.keys(nextP).length > 0) nextEntry.p = nextP;
       if (existing && Array.isArray(existing.n) && existing.n.length > 0) nextEntry.n = [...existing.n];
+      if (existing && Number.isInteger(existing.r) && existing.r > 0) nextEntry.r = existing.r;
 
       const draftLogs = { ...curLogs };
       if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
@@ -1508,7 +1510,7 @@ export function reduce(state, action) {
 
     case 'TOGGLE_SUNNAH_LOG': {
       const sid = action.sunnahId;
-      if (!IBADAH_SUNNAH_IDS.includes(sid)) return baseState;
+      if (!IBADAH_BOOLEAN_SUNNAH_IDS.includes(sid)) return baseState;
       const todayRef = action.now ? getLocalDateString(action.now) : (baseState.completedDate || getLocalDateString());
       const dStr = (typeof action.dateStr === 'string' && isValidDateStr(action.dateStr)) ? action.dateStr : todayRef;
       const dow = getDowForDateStr(dStr);
@@ -1526,6 +1528,41 @@ export function reduce(state, action) {
       const nextEntry = {};
       if (existing && existing.p && Object.keys(existing.p).length > 0) nextEntry.p = { ...existing.p };
       if (nextN.length > 0) nextEntry.n = nextN;
+      if (existing && Number.isInteger(existing.r) && existing.r > 0) nextEntry.r = existing.r;
+
+      const draftLogs = { ...curLogs };
+      if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];
+      else draftLogs[dStr] = nextEntry;
+
+      return {
+        ...baseState,
+        ibadahLogs: pruneIbadahLogs(draftLogs, todayRef, IBADAH_MAX_LOG_DAYS)
+      };
+    }
+
+    case 'STEP_RAWATIB_LOG': {
+      const todayRef = action.now ? getLocalDateString(action.now) : (baseState.completedDate || getLocalDateString());
+      const dStr = (typeof action.dateStr === 'string' && isValidDateStr(action.dateStr)) ? action.dateStr : todayRef;
+      const curLogs = (baseState.ibadahLogs && typeof baseState.ibadahLogs === 'object' && !Array.isArray(baseState.ibadahLogs))
+        ? baseState.ibadahLogs
+        : {};
+      const existing = normalizeIbadahLogEntry(curLogs[dStr]);
+      const curR = (existing && Number.isInteger(existing.r)) ? existing.r : 0;
+      let rawNext;
+      if (typeof action.count === 'number' && Number.isFinite(action.count)) {
+        rawNext = Math.round(action.count);
+      } else if (typeof action.delta === 'number' && Number.isFinite(action.delta)) {
+        rawNext = curR + Math.round(action.delta);
+      } else {
+        return baseState;
+      }
+      const nextR = Math.max(0, Math.min(IBADAH_RAWATIB_MAX, rawNext));
+      if (nextR === curR) return baseState;
+
+      const nextEntry = {};
+      if (existing && existing.p && Object.keys(existing.p).length > 0) nextEntry.p = { ...existing.p };
+      if (existing && Array.isArray(existing.n) && existing.n.length > 0) nextEntry.n = [...existing.n];
+      if (nextR > 0) nextEntry.r = nextR;
 
       const draftLogs = { ...curLogs };
       if (Object.keys(nextEntry).length === 0) delete draftLogs[dStr];

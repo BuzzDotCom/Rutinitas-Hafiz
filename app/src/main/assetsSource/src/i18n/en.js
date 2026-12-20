@@ -305,7 +305,7 @@ export const EN_MESSAGES = {
   'ibadah.preset.dhuha': 'DHUHA PRAYER',
   'ibadah.presetSub.dhuha': 'Morning 08:30 · 15 mins',
   'ibadah.preset.rawatib': 'RAWATIB SUNNAH',
-  'ibadah.presetSub.rawatib': 'Daily checklist · midday reminder 12:15',
+  'ibadah.presetSub.rawatib': 'Daily counter (0–9) · midday reminder 12:15',
   'ibadah.preset.dzikir_petang': 'EVENING ADHKAR',
   'ibadah.presetSub.dzikir_petang': 'After Asr (+15 mins) · 15 mins',
   'ibadah.preset.puasa_senin_kamis': 'MON & THU FASTING',
@@ -340,7 +340,7 @@ export const EN_MESSAGES = {
   'ibadahModal.sunnahTimeTahajjud': 'Before Fajr · {start}–{end}',
   'ibadahModal.sunnahTimeDzikirPagi': 'After Fajr · {start}–{end}',
   'ibadahModal.sunnahTimeDhuha': 'Morning · {start}–{end}',
-  'ibadahModal.sunnahTimeRawatib': 'Daily checklist · {start}',
+  'ibadahModal.sunnahTimeRawatib': 'Daily count (0–9) · {start}',
   'ibadahModal.sunnahTimeDzikirPetang': 'After Asr · {start}–{end}',
   'ibadahModal.sunnahTimePuasa': 'Fajr–Maghrib · {start}–{end}',
   'ibadahModal.rangeTabsAria': 'Select statistics timeframe',
@@ -363,5 +363,9 @@ export const EN_MESSAGES = {
   'ibadahModal.sunnahStatsKicker': 'SUNNAH CONSISTENCY',
   'ibadahModal.noSunnahRecords': 'No sunnah records in this timeframe yet.',
   'ibadahModal.sunnahRatio': '{done}/{applicable} days ({pct}%)',
+  'ibadahModal.rawatibRatio': '{done}/{target} ({pct}%)',
+  'ibadahModal.rawatibDetailChip': 'Rawatib {count}/{max}',
+  'ibadahModal.rawatibStepMinusAria': 'Decrease Rawatib count',
+  'ibadahModal.rawatibStepPlusAria': 'Increase Rawatib count',
   'ibadahModal.trend12mLabel': '12-month trend'
 };

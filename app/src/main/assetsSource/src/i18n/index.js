@@ -309,7 +309,7 @@ const ID_MESSAGES = {
   'ibadah.preset.dhuha': 'SHALAT DHUHA',
   'ibadah.presetSub.dhuha': 'Pagi 08:30 · 15 menit',
   'ibadah.preset.rawatib': 'SHALAT RAWATIB',
-  'ibadah.presetSub.rawatib': 'Daftar cek harian · pengingat tengah hari 12:15',
+  'ibadah.presetSub.rawatib': 'Hitung harian (0–9) · pengingat tengah hari 12:15',
   'ibadah.preset.dzikir_petang': 'DZIKIR PETANG',
   'ibadah.presetSub.dzikir_petang': 'Setelah Ashar (+15 menit) · 15 menit',
   'ibadah.preset.puasa_senin_kamis': 'PUASA SENIN-KAMIS',
@@ -344,7 +344,7 @@ const ID_MESSAGES = {
   'ibadahModal.sunnahTimeTahajjud': 'Sebelum Subuh · {start}–{end}',
   'ibadahModal.sunnahTimeDzikirPagi': 'Setelah Subuh · {start}–{end}',
   'ibadahModal.sunnahTimeDhuha': 'Pagi · {start}–{end}',
-  'ibadahModal.sunnahTimeRawatib': 'Checklist harian · {start}',
+  'ibadahModal.sunnahTimeRawatib': 'Hitung harian (0–9) · {start}',
   'ibadahModal.sunnahTimeDzikirPetang': 'Setelah Ashar · {start}–{end}',
   'ibadahModal.sunnahTimePuasa': 'Subuh–Maghrib · {start}–{end}',
   'ibadahModal.rangeTabsAria': 'Pilih rentang waktu statistik',
@@ -367,6 +367,10 @@ const ID_MESSAGES = {
   'ibadahModal.sunnahStatsKicker': 'KONSISTENSI SUNNAH',
   'ibadahModal.noSunnahRecords': 'Belum ada catatan sunnah pada rentang ini.',
   'ibadahModal.sunnahRatio': '{done}/{applicable} hari ({pct}%)',
+  'ibadahModal.rawatibRatio': '{done}/{target} ({pct}%)',
+  'ibadahModal.rawatibDetailChip': 'Rawatib {count}/{max}',
+  'ibadahModal.rawatibStepMinusAria': 'Kurangi hitungan Rawatib',
+  'ibadahModal.rawatibStepPlusAria': 'Tambah hitungan Rawatib',
   'ibadahModal.trend12mLabel': 'Tren 12 bulan'
 };
 

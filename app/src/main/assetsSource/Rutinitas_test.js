@@ -2656,11 +2656,10 @@ test('18. Overrun 90m detik-ke-detik (+MM:SS), kunci UPCOMING, pratinjau bebas t
 });
 
 test('19. Daftar Sabqi/Manzil atas untuk <7 Juz & >7 Juz, struktur 3 bagian (Daftar -> Sabaq -> Manzil) & XSS escaping', () => {
-  assert.ok(htmlSource.indexOf('id="hifzCorpusSection"') < htmlSource.indexOf('id="sabaqAccordionSection"'));
+  assert.ok(htmlSource.indexOf('id="hifzCorpusSection"') < htmlSource.indexOf('id="manzilCycleSection"'));
+  assert.ok(htmlSource.indexOf('id="manzilCycleSection"') < htmlSource.indexOf('id="sabaqAccordionSection"'));
   assert.ok(htmlSource.indexOf('id="sabaqAccordionSection"') < htmlSource.indexOf('id="manzilAccordionSection"'));
   assert.ok(htmlSource.indexOf('id="detachedSabaqSection"') < htmlSource.indexOf('id="sabaqFreezeSection"'));
-  assert.ok(htmlSource.indexOf('id="autoPhaseSection"') < htmlSource.indexOf('id="manzilCycleSection"'));
-  assert.ok(htmlSource.indexOf('id="manzilCycleSection"') < htmlSource.indexOf('id="LowVolumeControlsSection"'));
 
   const h = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
   h.engine.setState({
@@ -2677,9 +2676,11 @@ test('19. Daftar Sabqi/Manzil atas untuk <7 Juz & >7 Juz, struktur 3 bagian (Daf
   assert.ok(boxHtml().includes('Halaman 28'));
   assert.ok(h.el('hifzCorpusListBox').children[0].querySelectorAll('.hv-span-list .hv-span-row .hv-span-ayah').length === 1);
   assert.ok(h.el('hifzCorpusHint').textContent.includes('1-7'));
+  assert.strictEqual(h.el('manzilCycleSection').classList.contains('hidden'), true);
 
   h.click('btnShowManzilList');
   assert.ok(boxHtml().includes('HARI 1/'));
+  assert.strictEqual(h.el('manzilCycleSection').classList.contains('hidden'), false);
 
   h.engine.setState({
     priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -3849,7 +3850,7 @@ test('32. [REGRESI BUG-01, BUG-02] Custom Select Popover (#customSelectPopover),
     .map((t) => t.attrs.id);
   const domSelects = h.document.querySelectorAll('select');
   assert.strictEqual(domSelects.length, htmlSelectIds.length);
-  assert.strictEqual(htmlSelectIds.length, 20);
+  assert.strictEqual(htmlSelectIds.length, 21);
   for (const selId of htmlSelectIds) {
     assert.ok(selId, 'Setiap <select> harus memiliki id');
     const sel = h.el(selId);
@@ -11378,9 +11379,11 @@ test('76. [HEADER PENGATURAN & BUKU PANDUAN] Desain Ulang Header, Tombol ?, Keti
   for (const reqEn of [
     'What Are Sabaq, Sabqi, and Manzil?',
     '90-minute', '141 pages',
+    'START MANZIL >', 'DONE MANZIL >', 'RESET',
     'Evaluation Time', 'Bedtime', 'Right', 'Left',
     'Highlighted', 'Not highlighted', 'Jump to target',
     'Memorization Test Mode', 'Capsule', 'Blank',
+    'Worship', 'Rawatib Sunnah', 'Congregation', 'Not Recorded',
     'backup file'
   ]) {
     assert.ok(combinedEnText.includes(reqEn), `Frasa wajib EN "${reqEn}" tidak ditemukan di buku panduan`);
@@ -14420,7 +14423,13 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { p: { subuh: 'x' } } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: [] } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['prayer_5'] } } } },
-    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['dhuha', 'dhuha'] } } } }
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['rawatib'] } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['dhuha', 'dhuha'] } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 0 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 10 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: -1 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 1.5 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: '3' } } } }
   ];
   for (const bad of invalidIbadahBundles) {
     assert.strictEqual(hImp.ctx.validateAndParseBundle(bad, 'id').ok, false, `Harus ditolak: ${JSON.stringify(bad)}`);
@@ -14429,19 +14438,66 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
     assert.ok(hImp.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:'));
   }
 
-  // Impor valid bundel penuh (termasuk ibadahData) + pemangkasan >370 hari saat IMPORT_STATE
+  // Impor valid bundel penuh (termasuk ibadahData dengan .r) + pemangkasan >370 hari saat IMPORT_STATE
   exportedObj.ibadahData.ibadahLogs['2025-01-01'] = { p: { subuh: 'a' } };
+  exportedObj.ibadahData.ibadahLogs['2026-11-15'] = { r: 7 };
   fi.files = [{ _text: JSON.stringify(exportedObj) }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
   assert.strictEqual(hImp.getState().ibadahPresets.prayer_5, true);
   assert.strictEqual(hImp.getState().ibadahPresets.puasa_senin_kamis, true);
   assert.strictEqual(hImp.getState().ibadahLogs['2026-11-12'].p.maghrib, 'j');
+  assert.strictEqual(hImp.getState().ibadahLogs['2026-11-15'].r, 7);
   assert.strictEqual(hImp.getState().ibadahLogs['2025-01-01'], undefined);
 
-  // Impor bundel parsial yang hanya berisi ibadahData juga diterima
-  const partialIbadahOnly = { schemaVersion: 10, ibadahData: { ibadahLogs: {} } };
+  // Impor bundel parsial yang hanya berisi ibadahData (.r saja) juga diterima
+  const partialIbadahOnly = { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 4 } } } };
   assert.strictEqual(hImp.ctx.validateAndParseBundle(partialIbadahOnly, 'en').ok, true);
+
+  // 8. Pengujian domain, reducer, & statistik Rawatib (0..9)
+  const hRaw = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' });
+  hRaw.engine.dispatch({ type: 'TOGGLE_IBADAH_PRESET', presetId: 'rawatib' });
+
+  // TOGGLE_SUNNAH_LOG mengabaikan 'rawatib'
+  const beforeIgnore = hRaw.getState();
+  assert.strictEqual(hRaw.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'rawatib', now: hRaw.now() }), beforeIgnore);
+
+  // Decrement pada 0 -> no-op; increment hingga 9 lalu clamp di 9
+  assert.strictEqual(hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: -1, now: hRaw.now() }), beforeIgnore);
+  for (let step = 1; step <= 9; step += 1) {
+    hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: 1, now: hRaw.now() });
+    assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, step);
+  }
+  const atNine = hRaw.getState();
+  assert.strictEqual(hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: 1, now: hRaw.now() }), atNine);
+
+  // Mutasi shalat / sunnah lain pada hari sama tidak menghapus .r, dan turun ke 0 menghapus entri kosong
+  hRaw.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j', now: hRaw.now() });
+  hRaw.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'dhuha', now: hRaw.now() });
+  assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, 9);
+  hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', count: -4, now: hRaw.now() });
+  assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, undefined);
+  assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].p.subuh, 'j');
+  assert.deepStrictEqual(Array.from(hRaw.getState().ibadahLogs['2026-11-16'].n), ['dhuha']);
+
+  hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-12', count: 6, now: hRaw.now() });
+  hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', count: 3, now: hRaw.now() });
+  const rawNorm = hRaw.ctx.normalizeIbadahLogs({
+    '2026-11-10': { r: 15, n: ['rawatib', 'dhuha'] },
+    '2026-11-11': { r: 0 },
+    '2026-11-12': { r: -2 }
+  });
+  assert.deepStrictEqual(rawNorm, { '2026-11-10': { n: ['dhuha'], r: 9 } });
+
+  const rawStats30 = hRaw.ctx.computeIbadahStats(hRaw.getState(), hRaw.now(), '30d');
+  const rawStat = rawStats30.sunnahStats.find((s) => s.id === 'rawatib');
+  assert.ok(rawStat);
+  assert.strictEqual(rawStat.doneCount, 9);
+  assert.strictEqual(rawStat.applicableDays, 5);
+  assert.strictEqual(rawStat.unitPerDay, 9);
+  assert.strictEqual(rawStat.targetTotal, 45);
+  assert.strictEqual(rawStats30.days30.find((d) => d.dateStr === '2026-11-12').rawatibCount, 6);
+  assert.strictEqual(rawStats30.days30.find((d) => d.dateStr === '2026-11-16').rawatibCount, 3);
 });
 
 test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Hari Ini Quick-Log & Guard Masa Depan, Sunnah Senin-Kamis, Tap Heatmap & Batang SVG, Tidak Terdata, 12h/24h, ID/EN & Bebas Istilah Hifz', () => {
@@ -14721,6 +14777,76 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
     const leak = leaf.match(leakedIdRe);
     assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Today): "${leak && leak[0]}" dalam "${leaf}"`);
+  }
+
+  // 6. Uji Rawatib 0..9 di UI Hari Ini, Kalender 30 Hari, Statistik (12m/30d), Ekspor/Impor & Bahasa Inggris
+  h.click('closeIbadahStatsBtn');
+  h.setInput('languageSelect', 'id');
+  h.setNow('2026-11-16T14:00:00+07:00');
+  h.engine.setState({
+    ibadahPresets: {
+      prayer_5: true,
+      tahajjud: true,
+      dzikir_pagi: false,
+      dhuha: false,
+      rawatib: true,
+      dzikir_petang: false,
+      puasa_senin_kamis: false
+    },
+    ibadahLogs: {
+      '2026-11-12': { p: { subuh: 'j' }, r: 5 }
+    }
+  });
+  h.click('openIbadahStatsBtn');
+  const getRawatibRow = () => h.el('ibadahTodayPanel').querySelectorAll('.ibadah-rawatib-row')[0];
+  assert.ok(getRawatibRow());
+  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, '0 / 9');
+  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-minus')[0].disabled, true);
+  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].disabled, false);
+
+  for (let k = 1; k <= 9; k += 1) {
+    getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].click();
+    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 9`);
+    assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, k);
+  }
+  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].disabled, true);
+
+  for (let k = 8; k >= 4; k -= 1) {
+    getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-minus')[0].click();
+    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 9`);
+  }
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, 4);
+
+  // Cek Statistik 30d & 12m (Rawatib = 5 + 4 = 9 dari 5 hari * 9 = 45 -> 9/45 (20%)) & Rincian Hari
+  h.click('ibadahTabStatsBtn');
+  const rawCard30 = h.el('ibadahStatsPanel')
+    .querySelectorAll('.ibadah-sunnah-stat-card')
+    .find((c) => c.dataset.sunnahId === 'rawatib');
+  assert.ok(rawCard30 && rawCard30.textContent.includes('9/45 (20%)'));
+  h.el('ibadahStatsPanel').querySelectorAll('.ibadah-heatmap-cell').find((c) => c.dataset.dateStr === '2026-11-12').click();
+  assert.ok(h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0].textContent.includes('Rawatib 5/9'));
+
+  h.el('ibadahStatsPanel').querySelectorAll('.ibadah-range-btn[data-ibadah-range="12m"]')[0].click();
+  const rawCard12 = h.el('ibadahStatsPanel')
+    .querySelectorAll('.ibadah-sunnah-stat-card')
+    .find((c) => c.dataset.sunnahId === 'rawatib');
+  assert.ok(rawCard12 && rawCard12.textContent.includes('9/45 (20%)'));
+  assert.strictEqual(rawCard12.querySelectorAll('.ibadah-month-dot').length, 12);
+
+  // Cek English mode dengan Rawatib aktif pada Statistik & Hari Ini
+  h.setInput('languageSelect', 'en');
+  assertNoHifzInIbadahModal('en stats rawatib');
+  for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
+    const leak = leaf.match(leakedIdRe);
+    assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Rawatib stats): "${leak && leak[0]}" dalam "${leaf}"`);
+  }
+  h.click('ibadahTabTodayBtn');
+  assertNoHifzInIbadahModal('en today rawatib');
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('Rawatib Sunnah'));
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('4 / 9'));
+  for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
+    const leak = leaf.match(leakedIdRe);
+    assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Rawatib today): "${leak && leak[0]}" dalam "${leaf}"`);
   }
 });
 

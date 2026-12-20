@@ -245,6 +245,10 @@ export function renderHifzCorpusList(schedule) {
   const isEn = lang === 'en';
   dom.btnShowSabqiList.classList.toggle('selected', uiState.activeHifzListTab === 'sabqi');
   dom.btnShowManzilList.classList.toggle('selected', uiState.activeHifzListTab === 'manzil');
+  const manzilCycleSec = document.getElementById('manzilCycleSection');
+  if (manzilCycleSec) {
+    manzilCycleSec.classList.toggle('hidden', !Boolean(state && state.hifzEnabled) || uiState.activeHifzListTab !== 'manzil');
+  }
   dom.hifzCorpusListBox.innerHTML = '';
 
   const p = resolveAutoHifzPhase(state);
@@ -532,6 +536,8 @@ export function syncSettingsDrawerUI(opts = {}) {
     if (isHifzActive) {
       renderHifzCorpusList(schedule);
     } else {
+      const manzilCycleSec = document.getElementById('manzilCycleSection');
+      if (manzilCycleSec) manzilCycleSec.classList.add('hidden');
       dom.hifzCorpusListBox.innerHTML = `<div class="field-hint" style="margin-top:0;">${isEn ? 'Sabqi &amp; Manzil lists are disabled in Reading Mode.' : 'Daftar Sabqi &amp; Manzil nonaktif pada Mode Bacaan.'}</div>`;
       if (dom.hifzCorpusHint) {
         dom.hifzCorpusHint.textContent = isEn
@@ -774,8 +780,8 @@ export function syncSettingsDrawerUI(opts = {}) {
     }
     if (dom.subIbadahRawatib) {
       dom.subIbadahRawatib.textContent = isEn
-        ? `Daily checklist · midday reminder ${dispRawatib}`
-        : `Daftar cek harian · pengingat tengah hari ${dispRawatib}`;
+        ? `Daily counter (0–9) · midday reminder ${dispRawatib}`
+        : `Hitung harian (0–9) · pengingat tengah hari ${dispRawatib}`;
     }
     if (dom.subIbadahDzikirPetang) {
       dom.subIbadahDzikirPetang.textContent = isEn
