@@ -271,6 +271,13 @@
             </div>
           </div>
 
+          <div id="scheduleCategoryFilters" class="sched-filter-row" role="group" aria-label="Filter kategori jadwal" data-i18n-aria="sched.filterAria">
+            <button type="button" id="schedFilterAllBtn" data-sched-filter="all" class="sched-filter-pill is-selected" aria-pressed="true" data-i18n="sched.filterAll">Semua</button>
+            <button type="button" id="schedFilterHifzBtn" data-sched-filter="hifz" class="sched-filter-pill" aria-pressed="false">Hafalan</button>
+            <button type="button" id="schedFilterIbadahBtn" data-sched-filter="ibadah" class="sched-filter-pill hidden" aria-pressed="false" data-i18n="sched.filterIbadah">Sunnah &amp; Shalat</button>
+            <button type="button" id="schedFilterCustomBtn" data-sched-filter="custom" class="sched-filter-pill" aria-pressed="false" data-i18n="sched.filterCustom">Aktivitas</button>
+          </div>
+
           <div id="unifiedConflictBox" class="conflict-box hidden" role="status" aria-live="polite"></div>
           <div id="unifiedTimelineList" class="routine-list"></div>
 

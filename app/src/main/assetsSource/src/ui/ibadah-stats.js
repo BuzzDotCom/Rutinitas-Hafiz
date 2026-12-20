@@ -27,13 +27,7 @@ let ibadahUiCallbacks = {
   onOpenIbadahSettings: null
 };
 
-function escapeSvgAttr(val) {
-  return String(val == null ? '' : val)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+
 
 function getQualityLabel(code, lang) {
   if (code === 'j') return t(lang, 'ibadahModal.qualJ');
@@ -814,107 +808,149 @@ function renderStackedBarChart12Months(parent, stats, lang) {
   if (matchedMonth) selectedMonthKey = matchedMonth.monthKey;
 
   const maxCap = Math.max(1, ...months.map((m) => m.elapsedTotal));
-  const svgW = 360;
-  const svgH = 156;
-  const padL = 28;
-  const padR = 6;
-  const padT = 10;
-  const padB = 24;
-  const plotW = svgW - padL - padR;
-  const plotH = svgH - padT - padB;
-  const baseY = padT + plotH;
-  const colW = plotW / 12;
-  const barW = 16;
-
   const midCap = Math.round(maxCap / 2);
-  const midY = (baseY - (midCap / maxCap) * plotH).toFixed(2);
   const hasRealMax = months.some((m) => m.elapsedTotal > 0);
   const topLabel = hasRealMax ? String(maxCap) : '0';
-  const midLabel = hasRealMax && midCap > 0 ? String(midCap) : '';
+  const midLabel = (hasRealMax && midCap > 0 && midCap < maxCap) ? String(midCap) : '';
+  const midTopPct = ((1 - (midCap / maxCap)) * 100).toFixed(2);
 
-  const parts = [];
-  parts.push(`<svg class="ibadah-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${escapeSvgAttr(t(lang, 'ibadahModal.chart12mKicker'))}">`);
-  parts.push(`<line class="ibadah-svg-grid" x1="${padL}" y1="${padT}" x2="${svgW - padR}" y2="${padT}" stroke-dasharray="3 3"/>`);
+  const chartWrap = document.createElement('div');
+  chartWrap.className = 'ibadah-barchart';
+  chartWrap.setAttribute('role', 'group');
+  chartWrap.setAttribute('aria-label', t(lang, 'ibadahModal.chart12mKicker'));
+
+  const chartBody = document.createElement('div');
+  chartBody.className = 'ibadah-barchart-body';
+
+  const yAxis = document.createElement('div');
+  yAxis.className = 'ibadah-barchart-yaxis';
+  yAxis.setAttribute('aria-hidden', 'true');
+
+  const yTop = document.createElement('span');
+  yTop.className = 'ibadah-barchart-ylabel is-top';
+  yTop.textContent = topLabel;
+  yAxis.appendChild(yTop);
+
   if (midLabel) {
-    parts.push(`<line class="ibadah-svg-grid" x1="${padL}" y1="${midY}" x2="${svgW - padR}" y2="${midY}" stroke-dasharray="3 3"/>`);
-    parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${Number(midY) + 3}" text-anchor="end">${midLabel}</text>`);
+    const yMid = document.createElement('span');
+    yMid.className = 'ibadah-barchart-ylabel is-mid';
+    yMid.style.top = `${midTopPct}%`;
+    yMid.textContent = midLabel;
+    yAxis.appendChild(yMid);
   }
-  parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${padT + 4}" text-anchor="end">${topLabel}</text>`);
-  parts.push(`<line class="ibadah-svg-axis" x1="${padL}" y1="${baseY}" x2="${svgW - padR}" y2="${baseY}"/>`);
-  parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${baseY + 3}" text-anchor="end">0</text>`);
 
+  const yZero = document.createElement('span');
+  yZero.className = 'ibadah-barchart-ylabel is-zero';
+  yZero.textContent = '0';
+  yAxis.appendChild(yZero);
+
+  const plot = document.createElement('div');
+  plot.className = 'ibadah-barchart-plot';
+
+  const gridlines = document.createElement('div');
+  gridlines.className = 'ibadah-barchart-gridlines';
+  gridlines.setAttribute('aria-hidden', 'true');
+
+  const topLine = document.createElement('span');
+  topLine.className = 'ibadah-barchart-gridline is-top';
+  gridlines.appendChild(topLine);
+
+  if (midLabel) {
+    const midLine = document.createElement('span');
+    midLine.className = 'ibadah-barchart-gridline is-mid';
+    midLine.style.top = `${midTopPct}%`;
+    gridlines.appendChild(midLine);
+  }
+
+  const baseLine = document.createElement('span');
+  baseLine.className = 'ibadah-barchart-baseline';
+  gridlines.appendChild(baseLine);
+
+  const colsRow = document.createElement('div');
+  colsRow.className = 'ibadah-barchart-cols';
+
+  const detailBox = document.createElement('div');
+  detailBox.className = 'ibadah-detail-box';
+  renderMonthDetailBox(detailBox, matchedMonth, lang);
+
+  const plotHeightPx = 114;
   months.forEach((m, idx) => {
-    const colX = padL + idx * colW;
-    const barX = colX + (colW - barW) / 2;
     const isSel = matchedMonth && m.monthKey === matchedMonth.monthKey;
     const shortMonth = getMonthName(m.monthIdx, lang).slice(0, 3);
     const logged = m.counts.j + m.counts.a + m.counts.l;
     const ariaTxt = `${getMonthName(m.monthIdx, lang)} ${m.year}: ${logged}/${m.elapsedTotal}`;
 
-    parts.push(`<g class="ibadah-month-col${isSel ? ' is-selected' : ''}">`);
-    parts.push(`<rect class="ibadah-month-col-bg${isSel ? ' is-selected' : ''}" x="${(colX + 1).toFixed(2)}" y="${padT - 2}" width="${(colW - 2).toFixed(2)}" height="${plotH + 20}" rx="5" pointer-events="none"/>`);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ibadah-month-hit ibadah-month-bar-btn${isSel ? ' is-selected' : ''}`;
+    btn.dataset.monthIdx = String(idx);
+    btn.dataset.monthKey = m.monthKey;
+    btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    btn.setAttribute('aria-label', ariaTxt);
+
+    const slot = document.createElement('span');
+    slot.className = 'ibadah-month-bar-slot';
 
     if (m.elapsedTotal > 0) {
-      const totalH = Math.max(4, (m.elapsedTotal / maxCap) * plotH);
+      const totalPx = Math.max(6, (m.elapsedTotal / maxCap) * plotHeightPx);
+      const totalPct = Math.max(5.5, Math.min(100, (totalPx / plotHeightPx) * 100));
       const countsArr = [m.counts.j, m.counts.a, m.counts.l, m.counts.unrecorded];
-      const rawH = countsArr.map((cnt) => (cnt > 0 ? Math.max(1.5, (cnt / m.elapsedTotal) * totalH) : 0));
+      const rawH = countsArr.map((cnt) => (cnt > 0 ? Math.max(2, (cnt / m.elapsedTotal) * totalPx) : 0));
       const rawSum = rawH.reduce((a, b) => a + b, 0) || 1;
-      const scale = totalH / rawSum;
-      const heights = rawH.map((h) => h * scale);
+      const pcts = rawH.map((h) => (h / rawSum) * 100);
 
-      let curY = baseY;
-      // Stack bottom -> top: Berjamaah (j) -> Awal Waktu (a) -> Akhir Waktu (l) -> Tidak Terdata (unrecorded)
-      if (heights[0] > 0) {
-        curY -= heights[0];
-        parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[0].toFixed(2)}" fill="var(--accent)" pointer-events="none"/>`);
-      }
-      if (heights[1] > 0) {
-        curY -= heights[1];
-        parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[1].toFixed(2)}" fill="var(--ibadah-ontime)" pointer-events="none"/>`);
-      }
-      if (heights[2] > 0) {
-        curY -= heights[2];
-        parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[2].toFixed(2)}" fill="var(--border-strong)" pointer-events="none"/>`);
-      }
-      if (heights[3] > 0) {
-        curY -= heights[3];
-        parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[3].toFixed(2)}" rx="1.5" fill="var(--bg-subtle)" stroke="var(--border-mid)" stroke-width="1" stroke-dasharray="2.5 2" pointer-events="none"/>`);
-      }
+      let bottomCls = 'has-bottom-u';
+      if (m.counts.j > 0) bottomCls = 'has-bottom-j';
+      else if (m.counts.a > 0) bottomCls = 'has-bottom-a';
+      else if (m.counts.l > 0) bottomCls = 'has-bottom-l';
+
+      const stack = document.createElement('span');
+      stack.className = `ibadah-month-bar-stack ${bottomCls}`;
+      stack.style.height = `${totalPct.toFixed(2)}%`;
+
+      ['is-seg-j', 'is-seg-a', 'is-seg-l', 'is-seg-u'].forEach((segCls, segIdx) => {
+        if (pcts[segIdx] <= 0) return;
+        const segEl = document.createElement('span');
+        segEl.className = `ibadah-bar-seg ${segCls}`;
+        segEl.style.height = `${pcts[segIdx].toFixed(2)}%`;
+        stack.appendChild(segEl);
+      });
+
+      slot.appendChild(stack);
     } else {
-      parts.push(`<rect x="${barX.toFixed(2)}" y="${baseY - 2}" width="${barW}" height="2" rx="1" fill="var(--border-hairline)" pointer-events="none"/>`);
+      const stub = document.createElement('span');
+      stub.className = 'ibadah-month-bar-stub';
+      stub.setAttribute('aria-hidden', 'true');
+      slot.appendChild(stub);
     }
 
-    parts.push(`<text class="ibadah-svg-xlabel${isSel ? ' is-selected' : ''}" x="${(colX + colW / 2).toFixed(2)}" y="${baseY + 14}" text-anchor="middle" pointer-events="none">${escapeSvgAttr(shortMonth)}</text>`);
-    parts.push(`<rect class="ibadah-month-hit${isSel ? ' is-selected' : ''}" data-month-idx="${idx}" data-month-key="${m.monthKey}" x="${colX.toFixed(2)}" y="${padT - 4}" width="${colW.toFixed(2)}" height="${plotH + 24}" rx="4" fill="transparent" pointer-events="all" role="button" tabindex="0" aria-label="${escapeSvgAttr(ariaTxt)}"/>`);
-    parts.push('</g>');
-  });
-  parts.push('</svg>');
+    const lblEl = document.createElement('span');
+    lblEl.className = 'ibadah-month-bar-lbl';
+    lblEl.textContent = shortMonth;
 
-  const svgWrap = document.createElement('div');
-  svgWrap.className = 'ibadah-svg-wrap';
-  svgWrap.innerHTML = parts.join('');
+    btn.appendChild(slot);
+    btn.appendChild(lblEl);
 
-  svgWrap.querySelectorAll('.ibadah-month-hit').forEach((hitEl) => {
-    const mKey = hitEl.getAttribute('data-month-key');
-    const selectMonth = () => {
-      if (!mKey) return;
-      selectedMonthKey = mKey;
-      renderStatsTab(store.getState(), new Date());
-    };
-    hitEl.addEventListener('click', selectMonth);
-    hitEl.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        if (typeof ev.preventDefault === 'function') ev.preventDefault();
-        selectMonth();
-      }
+    btn.addEventListener('click', () => {
+      if (!m.monthKey || selectedMonthKey === m.monthKey) return;
+      selectedMonthKey = m.monthKey;
+      colsRow.querySelectorAll('.ibadah-month-bar-btn').forEach((colBtn) => {
+        const active = colBtn.dataset.monthKey === selectedMonthKey;
+        colBtn.classList.toggle('is-selected', active);
+        colBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      renderMonthDetailBox(detailBox, m, lang);
     });
+
+    colsRow.appendChild(btn);
   });
 
-  card.appendChild(svgWrap);
-
-  const detailBox = document.createElement('div');
-  detailBox.className = 'ibadah-detail-box';
-  renderMonthDetailBox(detailBox, matchedMonth, lang);
+  plot.appendChild(gridlines);
+  plot.appendChild(colsRow);
+  chartBody.appendChild(yAxis);
+  chartBody.appendChild(plot);
+  chartWrap.appendChild(chartBody);
+  card.appendChild(chartWrap);
   card.appendChild(detailBox);
 
   sec.appendChild(card);

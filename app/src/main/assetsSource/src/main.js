@@ -59,7 +59,7 @@ import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSel
 import { bindHelpManualEvents, openHelpManual, closeHelpManual, renderHelpManual, setHelpManualUiCallbacks } from './ui/help-manual.js';
 import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahStatsIfOpen, setIbadahStatsUiCallbacks } from './ui/ibadah-stats.js';
 import { renderHome, renderHeartbeat } from './ui/home-renderer.js';
-import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
+import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
@@ -1681,6 +1681,13 @@ if (quranReaderDom.surahPicker) {
     });
   }
 
+  document.querySelectorAll('#scheduleCategoryFilters .sched-filter-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextFilter = btn.dataset && btn.dataset.schedFilter ? btn.dataset.schedFilter : 'all';
+      setScheduleCategoryFilter(nextFilter);
+    });
+  });
+
   const selUnifiedAnchorEl = document.getElementById('selUnifiedAnchor');
   if (selUnifiedAnchorEl) {
     selUnifiedAnchorEl.addEventListener('change', () => {
@@ -1786,6 +1793,7 @@ if (typeof requestIdleCallback === 'function') {
     '.stepper-btn',
     '.btn-reset',
     '.day-block-seg',
+    '.sched-filter-pill',
     '.privacy-policy-details summary',
     '.cselect-trigger',
     '.cselect-option',
@@ -1796,6 +1804,7 @@ if (typeof requestIdleCallback === 'function') {
     '.ibadah-qual-pill',
     '.ibadah-sunnah-btn',
     '.ibadah-heatmap-cell',
+    '.ibadah-month-bar-btn',
     '.ibadah-goto-settings-btn',
     '.hifz-accordion-trigger',
     '.prior-juz-check-item',

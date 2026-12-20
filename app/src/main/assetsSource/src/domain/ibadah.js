@@ -7,7 +7,7 @@ export const IBADAH_PRAYER_KEYS = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'
 
 export const IBADAH_QUALITY_CODES = ['j', 'a', 'l'];
 
-export const IBADAH_RAWATIB_MAX = 9;
+export const IBADAH_RAWATIB_MAX = 8;
 
 export const IBADAH_BOOLEAN_SUNNAH_IDS = [
   'tahajjud',

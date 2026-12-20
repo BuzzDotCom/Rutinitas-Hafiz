@@ -13175,7 +13175,7 @@ test('87. [I18N LANGKAH 1] Onboarding Awal (Bahasa, Format Waktu, Tema, Ketukan;
   assert.strictEqual(h.el('quranNextPageBtn').getAttribute('aria-label'), 'Next page');
   assert.strictEqual(h.el('quranPrevPageBtn').getAttribute('aria-label'), 'Previous page');
   assert.strictEqual(h.el('themePreferenceSelect').options[0].textContent, 'Follow device');
-  assert.strictEqual(h.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Follow device');
+  assert.strictEqual(h.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Dark');
   assert.strictEqual(h.el('selSabaqMode').options[1].textContent, '1/2 Page per Day');
   assert.strictEqual(h.el('selSabaqMode')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Page per Day');
   assert.strictEqual(h.el('selPrayerSource').options[0].textContent, 'Manual Input');
@@ -13209,7 +13209,8 @@ test('87. [I18N LANGKAH 1] Onboarding Awal (Bahasa, Format Waktu, Tema, Ketukan;
   assert.strictEqual(hReload.document.documentElement.lang, 'id');
   assert.strictEqual(hReload.document.querySelector('[data-nav-view="home"] .nav-pill-label').textContent, 'Beranda');
   assert.strictEqual(hReload.document.querySelector('[data-nav-view="prayer"] .nav-pill-label').textContent, 'Ibadah');
-  assert.strictEqual(hReload.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Ikuti perangkat');
+  assert.strictEqual(hReload.el('themePreferenceSelect').options[0].textContent, 'Ikuti perangkat');
+  assert.strictEqual(hReload.el('themePreferenceSelect')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, 'Gelap');
   assert.strictEqual(hReload.el('selSabaqMode')._cselectTrigger.querySelector('.cselect-trigger-text').textContent, '1/2 Halaman per Hari');
   assert.strictEqual(hReload.el('quranJumpInput').getAttribute('placeholder'), 'Ayat / Surah,ayat');
 
@@ -14459,6 +14460,7 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['rawatib'] } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { n: ['dhuha', 'dhuha'] } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 0 } } } },
+    { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 9 } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 10 } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: -1 } } } },
     { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 1.5 } } } },
@@ -14487,7 +14489,7 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
   const partialIbadahOnly = { schemaVersion: 10, ibadahData: { ibadahLogs: { '2026-11-16': { r: 4 } } } };
   assert.strictEqual(hImp.ctx.validateAndParseBundle(partialIbadahOnly, 'en').ok, true);
 
-  // 8. Pengujian domain, reducer, & statistik Rawatib (0..9)
+  // 8. Pengujian domain, reducer, & statistik Rawatib (0..8)
   const hRaw = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' });
   hRaw.engine.dispatch({ type: 'TOGGLE_IBADAH_PRESET', presetId: 'rawatib' });
 
@@ -14495,19 +14497,19 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
   const beforeIgnore = hRaw.getState();
   assert.strictEqual(hRaw.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'rawatib', now: hRaw.now() }), beforeIgnore);
 
-  // Decrement pada 0 -> no-op; increment hingga 9 lalu clamp di 9
+  // Decrement pada 0 -> no-op; increment hingga 8 lalu clamp di 8
   assert.strictEqual(hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: -1, now: hRaw.now() }), beforeIgnore);
-  for (let step = 1; step <= 9; step += 1) {
+  for (let step = 1; step <= 8; step += 1) {
     hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: 1, now: hRaw.now() });
     assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, step);
   }
-  const atNine = hRaw.getState();
-  assert.strictEqual(hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: 1, now: hRaw.now() }), atNine);
+  const atEight = hRaw.getState();
+  assert.strictEqual(hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: 1, now: hRaw.now() }), atEight);
 
   // Mutasi shalat / sunnah lain pada hari sama tidak menghapus .r, dan turun ke 0 menghapus entri kosong
   hRaw.engine.dispatch({ type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j', now: hRaw.now() });
   hRaw.engine.dispatch({ type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'dhuha', now: hRaw.now() });
-  assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, 9);
+  assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, 8);
   hRaw.engine.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', count: -4, now: hRaw.now() });
   assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].r, undefined);
   assert.strictEqual(hRaw.getState().ibadahLogs['2026-11-16'].p.subuh, 'j');
@@ -14520,20 +14522,20 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
     '2026-11-11': { r: 0 },
     '2026-11-12': { r: -2 }
   });
-  assert.deepStrictEqual(rawNorm, { '2026-11-10': { n: ['dhuha'], r: 9 } });
+  assert.deepStrictEqual(rawNorm, { '2026-11-10': { n: ['dhuha'], r: 8 } });
 
   const rawStats30 = hRaw.ctx.computeIbadahStats(hRaw.getState(), hRaw.now(), '30d');
   const rawStat = rawStats30.sunnahStats.find((s) => s.id === 'rawatib');
   assert.ok(rawStat);
   assert.strictEqual(rawStat.doneCount, 9);
   assert.strictEqual(rawStat.applicableDays, 5);
-  assert.strictEqual(rawStat.unitPerDay, 9);
-  assert.strictEqual(rawStat.targetTotal, 45);
+  assert.strictEqual(rawStat.unitPerDay, 8);
+  assert.strictEqual(rawStat.targetTotal, 40);
   assert.strictEqual(rawStats30.days30.find((d) => d.dateStr === '2026-11-12').rawatibCount, 6);
   assert.strictEqual(rawStats30.days30.find((d) => d.dateStr === '2026-11-16').rawatibCount, 3);
 });
 
-test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Hari Ini Quick-Log & Guard Masa Depan, Sunnah Senin-Kamis, Tap Heatmap & Batang SVG, Tidak Terdata, 12h/24h, ID/EN & Bebas Istilah Hifz', () => {
+test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN 3D] Chip Header, Hari Ini Quick-Log & Guard Masa Depan, Sunnah Senin-Kamis, Tap Heatmap & Batang 3D Taktil, Tidak Terdata, 12h/24h, ID/EN & Bebas Istilah Hifz', () => {
   const hifzTermsRe = /\b(Sabaq|Sabqi|Manzil|Juz|Mushaf|Hafalan|Memorization|Khatam|Muraja['’]?ah|Sura[h]?|Ayat|Ayah)\b/i;
   const leakedIdRe = /\b(Beranda|Jadwal|Hafalan|Shalat|Sistem|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Sisa|Lewat|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Berhasil|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Cadangan|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Direset|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Batalkan|Berjamaah|Awal Waktu|Akhir Waktu|Tidak Terdata)\b/i;
 
@@ -14750,22 +14752,34 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   const summary12Meta = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-sec-meta')[0].textContent;
   assert.strictEqual(summary12Meta, '9 dari 162 waktu tercatat · 153 Tidak Terdata');
 
-  const svgCharts = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-svg-chart');
-  assert.strictEqual(svgCharts.length, 1);
-  const monthHits = svgCharts[0].querySelectorAll('.ibadah-month-hit');
+  const barCharts = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-barchart');
+  assert.strictEqual(barCharts.length, 1);
+  const monthHits = barCharts[0].querySelectorAll('.ibadah-month-hit');
   assert.strictEqual(monthHits.length, 12);
-  const svgRects = svgCharts[0].querySelectorAll('rect');
-  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--accent)'));
-  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--ibadah-ontime)'));
-  assert.ok(svgRects.some((r) => r.getAttribute('fill') === 'var(--border-strong)'));
-  assert.ok(svgRects.some((r) => r.getAttribute('stroke-dasharray') === '2.5 2'));
+  assert.strictEqual(monthHits.every((btn) => btn.classList.contains('ibadah-month-bar-btn')), true);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-month-bar-stack.has-bottom-j').length >= 1);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-month-bar-stub').length >= 1);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-bar-seg.is-seg-j').length >= 1);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-bar-seg.is-seg-a').length >= 1);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-bar-seg.is-seg-l').length >= 1);
+  assert.ok(barCharts[0].querySelectorAll('.ibadah-bar-seg.is-seg-u').length >= 1);
 
-  monthHits.find((m) => m.getAttribute('data-month-key') === '2026-10').click();
+  const octHit = monthHits.find((m) => m.getAttribute('data-month-key') === '2026-10');
+  octHit.dispatchEvent({ type: 'pointerdown', pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  assert.strictEqual(octHit.getAttribute('data-tactile-pressed'), '1');
+  octHit.dispatchEvent({ type: 'pointerup', pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  h.flushTimeouts(150);
+  assert.strictEqual(octHit.getAttribute('data-tactile-pressed'), null);
+  octHit.click();
+  assert.strictEqual(octHit.classList.contains('is-selected'), true);
   const detailOct = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
   assert.ok(detailOct.textContent.includes('Oktober 2026'));
   assert.ok(detailOct.textContent.includes('3/85'));
 
-  monthHits.find((m) => m.getAttribute('data-month-key') === '2026-11').click();
+  const novHit = monthHits.find((m) => m.getAttribute('data-month-key') === '2026-11');
+  novHit.click();
+  assert.strictEqual(octHit.classList.contains('is-selected'), false);
+  assert.strictEqual(novHit.classList.contains('is-selected'), true);
   const detailNov = h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0];
   assert.ok(detailNov.textContent.includes('November 2026'));
   assert.ok(detailNov.textContent.includes('6/77'));
@@ -14812,7 +14826,7 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
     assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Today): "${leak && leak[0]}" dalam "${leaf}"`);
   }
 
-  // 6. Uji Rawatib 0..9 di UI Hari Ini, Kalender 30 Hari, Statistik (12m/30d), Ekspor/Impor & Bahasa Inggris
+  // 6. Uji Rawatib 0..8 di UI Hari Ini, Kalender 30 Hari, Statistik (12m/30d), Ekspor/Impor & Bahasa Inggris
   h.click('closeIbadahStatsBtn');
   h.setInput('languageSelect', 'id');
   h.setNow('2026-11-16T14:00:00+07:00');
@@ -14833,37 +14847,37 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   h.click('openIbadahStatsBtn');
   const getRawatibRow = () => h.el('ibadahTodayPanel').querySelectorAll('.ibadah-rawatib-row')[0];
   assert.ok(getRawatibRow());
-  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, '0 / 9');
+  assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, '0 / 8');
   assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-minus')[0].disabled, true);
   assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].disabled, false);
 
-  for (let k = 1; k <= 9; k += 1) {
+  for (let k = 1; k <= 8; k += 1) {
     getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].click();
-    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 9`);
+    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 8`);
     assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, k);
   }
   assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].disabled, true);
 
-  for (let k = 8; k >= 4; k -= 1) {
+  for (let k = 7; k >= 4; k -= 1) {
     getRawatibRow().querySelectorAll('.ibadah-rawatib-step-btn.is-minus')[0].click();
-    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 9`);
+    assert.strictEqual(getRawatibRow().querySelectorAll('.ibadah-rawatib-val')[0].textContent, `${k} / 8`);
   }
   assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, 4);
 
-  // Cek Statistik 30d & 12m (Rawatib = 5 + 4 = 9 dari 5 hari * 9 = 45 -> 9/45 (20%)) & Rincian Hari
+  // Cek Statistik 30d & 12m (Rawatib = 5 + 4 = 9 dari 5 hari * 8 = 40 -> 9/40 (23%)) & Rincian Hari
   h.click('ibadahTabStatsBtn');
   const rawCard30 = h.el('ibadahStatsPanel')
     .querySelectorAll('.ibadah-sunnah-stat-card')
     .find((c) => c.dataset.sunnahId === 'rawatib');
-  assert.ok(rawCard30 && rawCard30.textContent.includes('9/45 (20%)'));
+  assert.ok(rawCard30 && rawCard30.textContent.includes('9/40 (23%)'));
   h.el('ibadahStatsPanel').querySelectorAll('.ibadah-heatmap-cell').find((c) => c.dataset.dateStr === '2026-11-12').click();
-  assert.ok(h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0].textContent.includes('Rawatib 5/9'));
+  assert.ok(h.el('ibadahStatsPanel').querySelectorAll('.ibadah-detail-box')[0].textContent.includes('Rawatib 5/8'));
 
   h.el('ibadahStatsPanel').querySelectorAll('.ibadah-range-btn[data-ibadah-range="12m"]')[0].click();
   const rawCard12 = h.el('ibadahStatsPanel')
     .querySelectorAll('.ibadah-sunnah-stat-card')
     .find((c) => c.dataset.sunnahId === 'rawatib');
-  assert.ok(rawCard12 && rawCard12.textContent.includes('9/45 (20%)'));
+  assert.ok(rawCard12 && rawCard12.textContent.includes('9/40 (23%)'));
   assert.strictEqual(rawCard12.querySelectorAll('.ibadah-month-dot').length, 12);
 
   // Cek English mode dengan Rawatib aktif pada Statistik & Hari Ini
@@ -14876,11 +14890,296 @@ test('92. [IBADAH MODAL, HEATMAP 30 HARI & GRAFIK 12 BULAN SVG] Chip Header, Har
   h.click('ibadahTabTodayBtn');
   assertNoHifzInIbadahModal('en today rawatib');
   assert.ok(h.el('ibadahTodayPanel').textContent.includes('Rawatib Sunnah'));
-  assert.ok(h.el('ibadahTodayPanel').textContent.includes('4 / 9'));
+  assert.ok(h.el('ibadahTodayPanel').textContent.includes('4 / 8'));
   for (const leaf of collectLeafTexts(h.el('ibadahStatsOverlay'))) {
     const leak = leaf.match(leakedIdRe);
     assert.strictEqual(leak, null, `Kebocoran kata Indonesia di modal EN (Rawatib today): "${leak && leak[0]}" dalam "${leaf}"`);
   }
+});
+
+test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH INTERAKTIF] Switch Jalur, Rawatib 8-Slot Gap & Option A, Puasa Senin/Kamis, Filter/Tap-to-Scroll, Quick-Log + Scroll Preservation & Bahasa Inggris', () => {
+  const leakedIdRe = /\b(Beranda|Jadwal|Hafalan|Shalat|Sistem|Subuh|Dzuhur|Ashar|Isya|Halaman|Hal\.|Baris|Putaran|Menit|Hari|Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Mulai|Selesai|Aktif|Berikutnya|Terkunci|Bergeser|Besok|Rentang|Sisa|Lewat|Ulangi|Tetap|Geser|Lewati|Batal|Hapus|Ubah|Simpan|Atur|Nonaktif|Tahan|Tambah|Pengaturan|Waktu|Evaluasi|Tidur|Pratinjau|Kanan|Kiri|Disorot|Loncat|Lompat|Buka|Kembali|Coba|Gagal|Berhasil|Kosong|Belum|Sudah|Dilewati|Sibuk|Dipangkas|Bentrok|Melebihi|Cadangan|Unduh|Unggah|Setelan|Notifikasi|Layar|Kunci|Tersimpan|Direset|Otomatis|Bagian|Atas|Bawah|Semua|Terbaru|Pilihan|Cakupan|Batalkan|Berjamaah|Awal Waktu|Akhir Waktu|Tidak Terdata|Puasa|Ibadah)\b/i;
+
+  const h = createHifzHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' }); // Senin
+
+  // 1. Mode 2-jalur bawaan saat semua 7 preset Ibadah nonaktif
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  const track = h.el('dayBlockTrack');
+  const filterBar = h.el('scheduleCategoryFilters');
+  assert.deepStrictEqual(
+    filterBar.children.map((b) => b.id),
+    ['schedFilterAllBtn', 'schedFilterHifzBtn', 'schedFilterIbadahBtn', 'schedFilterCustomBtn']
+  );
+  assert.strictEqual(track.classList.contains('is-three-lanes'), false);
+  assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('schedFilterAllBtn').classList.contains('is-selected'), true);
+  assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Hafalan');
+
+  // Toggle Mode Bacaan mengubah label filter Hifz -> Bacaan
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Bacaan');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Hafalan');
+
+  // 2. Aktifkan seluruh 7 preset Ibadah -> beralih ke 3-jalur, pil Sunnah & Shalat muncul, dan matikan kembali mereset filter ke 'all'
+  h.engine.setState({
+    ibadahPresets: {
+      prayer_5: true,
+      tahajjud: true,
+      dzikir_pagi: true,
+      dhuha: true,
+      rawatib: true,
+      dzikir_petang: true,
+      puasa_senin_kamis: true
+    }
+  });
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(track.classList.contains('is-three-lanes'), true);
+  assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('hidden'), false);
+  assert.strictEqual(h.el('schedFilterIbadahBtn').textContent, 'Sunnah & Shalat');
+
+  // Uji reset otomatis filter 'ibadah' -> 'all' saat semua preset dimatikan kembali
+  h.click('schedFilterIbadahBtn');
+  assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('is-selected'), true);
+  h.engine.setState({
+    ibadahPresets: {
+      prayer_5: false,
+      tahajjud: false,
+      dzikir_pagi: false,
+      dhuha: false,
+      rawatib: false,
+      dzikir_petang: false,
+      puasa_senin_kamis: false
+    }
+  });
+  assert.strictEqual(track.classList.contains('is-three-lanes'), false);
+  assert.strictEqual(h.el('schedFilterIbadahBtn').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('schedFilterAllBtn').classList.contains('is-selected'), true);
+
+  // Aktifkan kembali semua 7 preset dan tambahkan 1 aktivitas non-Hifz agar ketiga jalur terisi penuh
+  h.engine.setState({
+    ibadahPresets: {
+      prayer_5: true,
+      tahajjud: true,
+      dzikir_pagi: true,
+      dhuha: true,
+      rawatib: true,
+      dzikir_petang: true,
+      puasa_senin_kamis: true
+    },
+    customRoutines: [
+      {
+        id: 'daily_dzuhur_hifz',
+        title: 'Dzuhur + Penguatan Hafalan Siang',
+        protocol: 'Shalat Dzuhur, 15 menit cek hafalan.',
+        anchor: { type: 'prayer', prayer: 'dzuhur', offsetMins: 15 },
+        windowMins: 30,
+        durationMins: 15,
+        isFlexible: true,
+        includeHifzTarget: true,
+        isCommute: false,
+        conflictPolicy: 'shift',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      },
+      {
+        id: 'work_focus',
+        title: 'Fokus Pekerjaan',
+        protocol: 'Sesi kerja pagi.',
+        anchor: { type: 'fixed', time: '09:00' },
+        windowMins: 60,
+        durationMins: 60,
+        isFlexible: false,
+        includeHifzTarget: false,
+        isCommute: false,
+        conflictPolicy: 'strict',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        enabled: true
+      }
+    ]
+  });
+
+  // Verifikasi semua anak #dayBlockTrack tetap langsung berada di #dayBlockTrack & segmen tanpa teks (Test 28 & 79)
+  assert.strictEqual(
+    track.children.every((ch) => (
+      ch.classList.contains('day-block-sleep-zone')
+      || ch.classList.contains('day-block-seg')
+      || ch.classList.contains('day-block-now-pin')
+    )),
+    true
+  );
+  const segs = () => track.children.filter((ch) => ch.classList.contains('day-block-seg'));
+  assert.strictEqual(segs().every((s) => s.textContent === ''), true);
+
+  // 3. Puasa Senin-Kamis hanya pada Senin & Kamis + Rawatib tepat 8 pip setiap hari (termasuk Jumat) dengan jarak bersih dari shalat wajib
+  const checkRawatibAndFastForDow = (dow, expectFast) => {
+    h.pickCustomSelect('selUnifiedDay', String(dow));
+    const curSegs = segs();
+    const fastSegs = curSegs.filter((s) => s.classList.contains('is-ibadah-spanning'));
+    const rawPips = curSegs.filter((s) => s.classList.contains('is-rawatib-pip'));
+    const prayerSegs = curSegs.filter((s) => s.dataset.blockId && s.dataset.blockId.startsWith('ibadah_prayer_'));
+
+    assert.strictEqual(fastSegs.length, expectFast ? 1 : 0, `Status Puasa salah pada hari ${dow}`);
+    if (expectFast) {
+      assert.strictEqual(fastSegs[0].dataset.blockId, 'ibadah_puasa_senin_kamis');
+      assert.strictEqual(fastSegs[0].classList.contains('is-lane-mid'), true);
+      assert.strictEqual(
+        Boolean(h.el('unifiedTimelineList').children.find((r) => r.dataset.blockId === 'ibadah_puasa_senin_kamis')),
+        true
+      );
+    }
+    assert.strictEqual(rawPips.length, 8, `Jumlah pip Rawatib pada hari ${dow} wajib 8 (termasuk Jumat)`);
+    assert.strictEqual(rawPips.every((p) => p.dataset.blockId === 'ibadah_rawatib'), true);
+
+    // Pastikan setiap pip Rawatib terpisah dengan jarak minimal >= 10 menit dari setiap segmen shalat wajib
+    const toPctMins = (el) => {
+      const left = (parseFloat(el.style.left) / 100) * 1440;
+      const width = (parseFloat(el.style.width) / 100) * 1440;
+      return { left, right: left + width };
+    };
+    rawPips.forEach((pip) => {
+      const rBox = toPctMins(pip);
+      prayerSegs.forEach((pSeg) => {
+        const pBox = toPctMins(pSeg);
+        const gap = Math.max(pBox.left - rBox.right, rBox.left - pBox.right);
+        assert.ok(gap >= 10, `Jarak Rawatib ke ${pSeg.dataset.blockId} terlalu sempit (${gap.toFixed(1)}m) pada hari ${dow}`);
+      });
+    });
+  };
+  checkRawatibAndFastForDow(1, true);  // Senin
+  checkRawatibAndFastForDow(2, false); // Selasa
+  checkRawatibAndFastForDow(4, true);  // Kamis
+  checkRawatibAndFastForDow(5, false); // Jumat: tetap 8 pip (Post-Jumat = Post-Dzuhur)
+  checkRawatibAndFastForDow(0, false); // Minggu
+
+  // Kembali ke hari ini (Senin): saat rawatib count === 0, semua 8 pip seragam tanpa .is-rawatib-done
+  h.pickCustomSelect('selUnifiedDay', '1');
+  let todayPips = segs().filter((s) => s.classList.contains('is-rawatib-pip'));
+  assert.strictEqual(todayPips.length, 8);
+  assert.strictEqual(todayPips.filter((p) => p.classList.contains('is-rawatib-done')).length, 0);
+  assert.strictEqual(todayPips.every((p) => p.className === 'day-block-seg is-ibadah is-rawatib-pip is-lane-mid'), true);
+
+  // 4. Filter kategori: 'hifz', 'ibadah', 'custom', .is-lane-dimmed & tap-on-seg reset filter + scroll
+  const rowIds = () => h.el('unifiedTimelineList').children.map((r) => r.dataset.blockId);
+
+  h.click('schedFilterHifzBtn');
+  assert.deepStrictEqual(rowIds(), ['primary_hifz', 'daily_dzuhur_hifz', 'presleep_gate']);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-top')).every((s) => !s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-mid')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-bottom')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+
+  h.click('schedFilterIbadahBtn');
+  assert.strictEqual(h.el('unifiedTimelineList').children.every((r) => r.classList.contains('is-ibadah-card')), true);
+  assert.strictEqual(rowIds().length, 11);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-mid')).every((s) => !s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-top')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-bottom')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+
+  h.click('schedFilterCustomBtn');
+  assert.deepStrictEqual(rowIds(), ['work_focus']);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-bottom')).every((s) => !s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-top')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+  assert.strictEqual(segs().filter((s) => s.classList.contains('is-lane-mid')).every((s) => s.classList.contains('is-lane-dimmed')), true);
+
+  // Ketuk pip Rawatib di #dayBlockTrack saat filter 'custom' aktif -> otomatis mereset filter ke 'all' & menyorot kartu Rawatib
+  todayPips[3].click();
+  assert.strictEqual(h.el('schedFilterAllBtn').classList.contains('is-selected'), true);
+  assert.strictEqual(segs().some((s) => s.classList.contains('is-lane-dimmed')), false);
+  const rawatibCard = h.el('unifiedTimelineList').children.find((r) => r.dataset.blockId === 'ibadah_rawatib');
+  assert.ok(rawatibCard);
+  assert.strictEqual(rawatibCard.classList.contains('is-flash-highlight'), true);
+  h.flushTimeouts(1500);
+  assert.strictEqual(rawatibCard.classList.contains('is-flash-highlight'), false);
+
+  // Tactile check pada .sched-filter-pill
+  h.el('schedFilterCustomBtn').dispatchEvent({ type: 'pointerdown', pointerId: 2, button: 0, clientX: 10, clientY: 10 });
+  assert.strictEqual(h.el('schedFilterCustomBtn').getAttribute('data-tactile-pressed'), '1');
+  h.el('schedFilterCustomBtn').dispatchEvent({ type: 'pointerup', pointerId: 2, button: 0, clientX: 10, clientY: 10 });
+  h.flushTimeouts(150);
+  assert.strictEqual(h.el('schedFilterCustomBtn').getAttribute('data-tactile-pressed'), null);
+
+  // 5. Quick-log langsung di kartu Jadwal hari ini + pelestarian scrollTop #drawerScrollBody
+  const rowByBlockId = (id) => h.el('unifiedTimelineList').children.find((r) => r.dataset.blockId === id);
+  h.el('drawerScrollBody').scrollTop = 240;
+
+  // Shalat Subuh (sudah masuk) -> Berjamaah
+  rowByBlockId('ibadah_prayer_subuh').querySelectorAll('.ibadah-qual-pill[data-quality="j"]')[0].click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p.subuh, 'j');
+  assert.strictEqual(h.el('drawerScrollBody').scrollTop, 240);
+
+  // Shalat Ashar (belum masuk pada 14:00) -> seluruh pil disabled & bertanda BELUM MASUK
+  const asharRow = rowByBlockId('ibadah_prayer_ashar');
+  assert.ok(asharRow.textContent.includes('BELUM MASUK'));
+  asharRow.querySelectorAll('.ibadah-qual-pill').forEach((btn) => {
+    assert.strictEqual(btn.disabled, true);
+    btn.click();
+  });
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].p.ashar, undefined);
+
+  // Sunnah Tahajjud toggle & scrollTop tetap terjaga
+  rowByBlockId('ibadah_tahajjud').querySelectorAll('.ibadah-sunnah-btn')[0].click();
+  assert.deepStrictEqual(Array.from(h.getState().ibadahLogs['2026-11-16'].n), ['tahajjud']);
+  assert.strictEqual(h.el('drawerScrollBody').scrollTop, 240);
+
+  // Rawatib + / - (0..8) memperbarui log, counter, dan .is-rawatib-done pada 8 pip
+  for (let i = 1; i <= 5; i += 1) {
+    rowByBlockId('ibadah_rawatib').querySelectorAll('.ibadah-rawatib-step-btn.is-plus')[0].click();
+  }
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, 5);
+  assert.strictEqual(h.el('drawerScrollBody').scrollTop, 240);
+  assert.strictEqual(rowByBlockId('ibadah_rawatib').querySelectorAll('.ibadah-rawatib-val')[0].textContent, '5 / 8');
+  todayPips = segs().filter((s) => s.classList.contains('is-rawatib-pip'));
+  assert.deepStrictEqual(
+    todayPips.map((p) => p.classList.contains('is-rawatib-done')),
+    [true, true, true, true, true, false, false, false]
+  );
+  rowByBlockId('ibadah_rawatib').querySelectorAll('.ibadah-rawatib-step-btn.is-minus')[0].click();
+  assert.strictEqual(h.getState().ibadahLogs['2026-11-16'].r, 4);
+  assert.strictEqual(h.el('drawerScrollBody').scrollTop, 240);
+
+  // Pratinjau hari lain (Selasa) bersifat baca-saja (tanpa tombol log) & semua 8 pip Rawatib tampil seragam tanpa .is-rawatib-done
+  h.pickCustomSelect('selUnifiedDay', '2');
+  const tueIbadahCards = h.el('unifiedTimelineList').children.filter((r) => r.classList.contains('is-ibadah-card'));
+  assert.strictEqual(tueIbadahCards.length, 10);
+  tueIbadahCards.forEach((card) => {
+    assert.strictEqual(card.querySelectorAll('.ibadah-qual-pill, .ibadah-sunnah-btn, .ibadah-rawatib-step-btn').length, 0);
+  });
+  assert.strictEqual(
+    segs().filter((s) => s.classList.contains('is-rawatib-pip') && s.classList.contains('is-rawatib-done')).length,
+    0
+  );
+
+  // 6. Audit penuh Bahasa Inggris ('en') + format 24h pada filter, lencana, kartu Ibadah, & waktu Rawatib (zero Indonesian leaks)
+  h.pickCustomSelect('selUnifiedDay', '1');
+  h.setInput('languageSelect', 'en');
+  h.setInput('timeFormatSelect', '24h');
+  assert.strictEqual(h.el('schedFilterAllBtn').textContent, 'All');
+  assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Hifz');
+  assert.strictEqual(h.el('schedFilterIbadahBtn').textContent, 'Worship & Sunnah');
+  assert.strictEqual(h.el('schedFilterCustomBtn').textContent, 'Activities');
+
+  const enIbadahCards = h.el('unifiedTimelineList').children.filter((r) => r.classList.contains('is-ibadah-card'));
+  const enIbadahText = enIbadahCards.map((c) => c.textContent).join(' | ');
+  assert.strictEqual(enIbadahText.match(leakedIdRe), null, `Kebocoran kata Indonesia di kartu Jadwal EN: "${enIbadahText}"`);
+  assert.ok(rowByBlockId('ibadah_prayer_subuh').textContent.includes('PRAYER'));
+  assert.ok(rowByBlockId('ibadah_prayer_subuh').textContent.includes('04:30'));
+  assert.ok(rowByBlockId('ibadah_prayer_subuh').textContent.includes('Congregation'));
+  assert.ok(rowByBlockId('ibadah_prayer_ashar').textContent.includes('UPCOMING'));
+  assert.ok(rowByBlockId('ibadah_puasa_senin_kamis').textContent.includes('FASTING'));
+  assert.ok(rowByBlockId('ibadah_puasa_senin_kamis').textContent.includes('04:30–17:55'));
+  assert.ok(rowByBlockId('ibadah_rawatib').textContent.includes('SUNNAH'));
+  assert.ok(rowByBlockId('ibadah_rawatib').textContent.includes('8 times · Fajr–Isha'));
+  assert.ok(rowByBlockId('ibadah_rawatib').textContent.includes('4 / 8'));
+
+  // Juga pastikan tab filter Bacaan menjadi 'Reading' di EN saat hifzEnabled = false
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  h.click('hifzModeToggleBtn');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Reading');
 });
 
 

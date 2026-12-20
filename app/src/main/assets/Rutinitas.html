@@ -1670,6 +1670,20 @@
     }
     .protocol-cat-panel.hidden { display: none !important; }
 
+    .protocol-cat-panel[data-cat-panel="schedule"] {
+      --ibadah-ontime: #43A07C;
+      --ibadah-ontime-soft: #EBF7F1;
+      --ibadah-ontime-border: #BEE3D1;
+      --ibadah-endtime-soft: #ECEFEA;
+    }
+
+    html[data-theme="dark"] .protocol-cat-panel[data-cat-panel="schedule"] {
+      --ibadah-ontime: #429D76;
+      --ibadah-ontime-soft: #183024;
+      --ibadah-ontime-border: #2C5340;
+      --ibadah-endtime-soft: #252E28;
+    }
+
 
 
     .field-label {
@@ -2296,6 +2310,168 @@
       color: var(--bg-surface);
     }
 
+    .day-block-track.is-three-lanes {
+      height: 4.5rem;
+      background-image:
+        linear-gradient(
+          to bottom,
+          transparent calc(33.333% - 0.5px),
+          var(--border-hairline) calc(33.333% - 0.5px),
+          var(--border-hairline) calc(33.333% + 0.5px),
+          transparent calc(33.333% + 0.5px),
+          transparent calc(66.667% - 0.5px),
+          var(--border-hairline) calc(66.667% - 0.5px),
+          var(--border-hairline) calc(66.667% + 0.5px),
+          transparent calc(66.667% + 0.5px)
+        ),
+        linear-gradient(
+          to right,
+          transparent calc(25% - 0.5px),
+          var(--border-hairline) calc(25% - 0.5px),
+          var(--border-hairline) calc(25% + 0.5px),
+          transparent calc(25% + 0.5px),
+          transparent calc(50% - 0.5px),
+          var(--border-hairline) calc(50% - 0.5px),
+          var(--border-hairline) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px),
+          transparent calc(75% - 0.5px),
+          var(--border-hairline) calc(75% - 0.5px),
+          var(--border-hairline) calc(75% + 0.5px),
+          transparent calc(75% + 0.5px)
+        );
+    }
+
+    .day-block-track.is-three-lanes .day-block-seg.is-lane-top {
+      top: 3px;
+      height: 18px;
+    }
+
+    .day-block-track.is-three-lanes .day-block-seg.is-lane-mid {
+      top: 27px;
+      height: 18px;
+    }
+
+    .day-block-track.is-three-lanes .day-block-seg.is-lane-bottom {
+      top: 51px;
+      height: 18px;
+    }
+
+    .day-block-seg.is-ibadah {
+      z-index: 2;
+      padding: 0;
+      border: none;
+      background-color: var(--ibadah-ontime);
+    }
+
+    .day-block-seg.is-ibadah.is-ibadah-done {
+      background-color: var(--accent);
+    }
+
+    .day-block-seg.is-ibadah.is-ibadah-spanning {
+      z-index: 1;
+      background-color: rgba(67, 160, 124, 0.16);
+      border: 1px dashed var(--ibadah-ontime-border);
+    }
+
+    html[data-theme="dark"] .day-block-seg.is-ibadah.is-ibadah-spanning {
+      background-color: rgba(66, 157, 118, 0.2);
+    }
+
+    .day-block-seg.is-ibadah.is-rawatib-pip {
+      z-index: 3;
+      min-width: 2.5px;
+      padding: 0;
+      border: none;
+      border-radius: 2px;
+      background-color: var(--border-strong);
+      box-shadow: 0 0 0 1px var(--bg-subtle);
+    }
+
+    .day-block-seg.is-ibadah.is-rawatib-pip.is-rawatib-done {
+      background-color: var(--accent);
+    }
+
+    .day-block-seg.is-lane-dimmed {
+      opacity: 0.24;
+    }
+
+    .sched-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .sched-filter-pill {
+      min-height: 34px;
+      padding: 0.34rem 0.72rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 0 var(--border-mid), var(--shadow-xs);
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .sched-filter-pill:not(.is-selected) {
+      box-shadow: 0 1px 0 #26372D, var(--shadow-xs);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .sched-filter-pill:hover:not(.is-selected) {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+      }
+    }
+
+    .sched-filter-pill.is-selected {
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+      box-shadow: 0 1.5px 0 #0B4937, 0 2px 6px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .sched-filter-pill.is-selected {
+      box-shadow: 0 1.5px 0 #378D66, 0 2px 7px var(--accent-shadow);
+    }
+
+    .sched-filter-pill:not(.is-selected):active,
+    .sched-filter-pill:not(.is-selected)[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      background-color: var(--bg-press);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      box-shadow: none;
+    }
+
+    .sched-filter-pill.is-selected:active,
+    .sched-filter-pill.is-selected[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1.5px) scale(0.95);
+      background-color: #08392B;
+      color: var(--accent-ink);
+      box-shadow: 0 0 0 #0B4937, inset 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+
+    html[data-theme="dark"] .sched-filter-pill.is-selected:active,
+    html[data-theme="dark"] .sched-filter-pill.is-selected[data-tactile-pressed="1"] {
+      background-color: #A3E7C9;
+      box-shadow: 0 0 0 #378D66, inset 0 1px 3px rgba(11, 38, 25, 0.18);
+    }
+
     .day-block-now-pin {
       position: absolute;
       top: 0;
@@ -2411,6 +2587,124 @@
     html.android-webview .routine-item:not(.is-flash-highlight),
     html.android-webview .routine-item:not(.is-flash-highlight):hover {
       box-shadow: none;
+    }
+
+    .timeline-row.is-ibadah-card {
+      padding: 0.72rem 0.88rem;
+      gap: 0.48rem;
+    }
+
+    .timeline-row.is-ibadah-card.is-ibadah-upcoming {
+      background-color: var(--bg-subtle);
+    }
+
+    .ibadah-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .ibadah-card-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .ibadah-card-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .ibadah-card-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.14rem 0.46rem;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.3;
+      white-space: nowrap;
+      border: 1px solid var(--ibadah-ontime-border);
+      background-color: var(--ibadah-ontime-soft);
+      color: var(--ibadah-ontime);
+    }
+
+    .ibadah-card-badge.is-fasting {
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .ibadah-card-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .ibadah-card-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .ibadah-sunnah-compact-body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.6rem;
+    }
+
+    .ibadah-sunnah-compact-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .timeline-row.is-ibadah-card .ibadah-sunnah-btn.is-compact-toggle {
+      width: auto;
+      min-height: 36px;
+      padding: 0.34rem 0.68rem;
+      gap: 0.42rem;
+      flex-shrink: 0;
+      border-radius: var(--radius-sm);
+    }
+
+    .timeline-row.is-ibadah-card .ibadah-sunnah-btn.is-compact-toggle .ibadah-check-box {
+      width: 1.1rem;
+      height: 1.1rem;
+      font-size: 0.72rem;
+      border-radius: 5px;
+    }
+
+    .ibadah-sunnah-toggle-lbl {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .timeline-row.is-ibadah-card .ibadah-sunnah-btn.is-compact-toggle.is-checked .ibadah-sunnah-toggle-lbl {
+      color: var(--accent-text);
+    }
+
+    .timeline-row.is-ibadah-card .ibadah-qual-grid.is-compact .ibadah-qual-pill {
+      font-size: clamp(0.6rem, 2.5vw, 0.68rem);
     }
 
     .timeline-row.is-flash-highlight {
@@ -4907,49 +5201,245 @@
       color: var(--text-primary);
     }
 
-    .ibadah-svg-wrap {
+    .ibadah-barchart {
       width: 100%;
+      padding-top: 0.35rem;
     }
 
-    .ibadah-svg-chart {
-      width: 100%;
-      height: auto;
-      display: block;
-      overflow: visible;
+    .ibadah-barchart-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
     }
 
-    .ibadah-svg-grid {
-      stroke: var(--border-hairline);
-      stroke-width: 1;
+    .ibadah-barchart-yaxis {
+      position: relative;
+      width: 1.65rem;
+      height: 114px;
+      flex-shrink: 0;
     }
 
-    .ibadah-svg-axis {
-      stroke: var(--border-mid);
-      stroke-width: 1;
-    }
-
-    .ibadah-svg-ylabel,
-    .ibadah-svg-xlabel {
+    .ibadah-barchart-ylabel {
+      position: absolute;
+      right: 0;
       font-family: var(--font-mono);
-      font-size: 8px;
-      fill: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.58rem;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--text-muted);
     }
 
-    .ibadah-svg-xlabel.is-selected {
-      fill: var(--accent-text);
-      font-weight: 700;
+    .ibadah-barchart-ylabel.is-top {
+      top: 0;
+      transform: translateY(-45%);
     }
 
-    .ibadah-month-col-bg {
-      fill: transparent;
+    .ibadah-barchart-ylabel.is-mid {
+      transform: translateY(-50%);
     }
 
-    .ibadah-month-col-bg.is-selected {
-      fill: var(--bg-subtle);
+    .ibadah-barchart-ylabel.is-zero {
+      bottom: 0;
+      transform: translateY(40%);
     }
 
-    .ibadah-month-hit {
+    .ibadah-barchart-plot {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .ibadah-barchart-gridlines {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 114px;
+      pointer-events: none;
+    }
+
+    .ibadah-barchart-gridline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 1px dashed var(--border-hairline);
+    }
+
+    .ibadah-barchart-gridline.is-top {
+      top: 0;
+    }
+
+    .ibadah-barchart-baseline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--border-mid);
+    }
+
+    .ibadah-barchart-cols {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 2px;
+      align-items: end;
+    }
+
+    .ibadah-month-bar-btn {
+      width: 100%;
+      min-width: 0;
+      padding: 0 1px 0.24rem;
+      border-radius: 6px;
+      background-color: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ibadah-month-bar-btn:hover:not(.is-selected) {
+        background-color: var(--bg-subtle);
+      }
+    }
+
+    .ibadah-month-bar-btn.is-selected {
+      background-color: var(--bg-subtle);
+      box-shadow: inset 0 0 0 1px var(--border-mid);
+    }
+
+    .ibadah-month-bar-btn:active,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      background-color: var(--bg-press);
+    }
+
+    .ibadah-month-bar-slot {
+      width: 100%;
+      height: 114px;
+      padding-bottom: 3px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .ibadah-month-bar-stack {
+      position: relative;
+      width: 100%;
+      max-width: 16px;
+      min-height: 6px;
+      border-radius: 5px 5px 4px 4px;
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden;
+      transform-origin: center bottom;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ibadah-month-bar-stack::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(0, 0, 0, 0.1) 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 35%);
+      pointer-events: none;
+    }
+
+    .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #0B4937, 0 3px 6px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #378D66, 0 3px 7px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #2C7358, 0 3px 5px rgba(67, 160, 124, 0.22);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #286A4E, 0 3px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #6B7E70, 0 3px 5px rgba(23, 35, 29, 0.14);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #485C4E, 0 3px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.08);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
+    }
+
+    .ibadah-month-bar-btn:active .ibadah-month-bar-stack,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stack {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2px) scaleY(0.95) scaleX(0.94);
+      box-shadow: 0 0 0 transparent, inset 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .ibadah-bar-seg {
+      width: 100%;
+      flex: 0 0 auto;
+      display: block;
+    }
+
+    .ibadah-bar-seg.is-seg-j { background-color: var(--accent); }
+    .ibadah-bar-seg.is-seg-a { background-color: var(--ibadah-ontime); }
+    .ibadah-bar-seg.is-seg-l { background-color: var(--border-strong); }
+    .ibadah-bar-seg.is-seg-u {
+      background-color: var(--bg-subtle);
+      border: 1px dashed var(--border-mid);
+    }
+
+    .ibadah-month-bar-stub {
+      width: 100%;
+      max-width: 16px;
+      height: 4px;
+      border-radius: 3px;
+      background-color: var(--border-hairline);
+      box-shadow: 0 1px 0 var(--border-mid);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ibadah-month-bar-btn:active .ibadah-month-bar-stub,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stub {
+      transition-duration: 0.075s;
+      transform: translateY(1px) scaleX(0.94);
+      box-shadow: none;
+    }
+
+    .ibadah-month-bar-lbl {
+      margin-top: 0.3rem;
+      font-family: var(--font-mono);
+      font-size: clamp(0.46rem, 2.2vw, 0.56rem);
+      font-weight: 500;
+      line-height: 1.1;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+
+    .ibadah-month-bar-btn.is-selected .ibadah-month-bar-lbl {
+      color: var(--accent-text);
+      font-weight: 700;
     }
 
     .ibadah-month-metrics {
@@ -6644,6 +7134,13 @@
             <div id="vizLoadBreakdown" class="modal-subtitle" style="margin-top:0;">
               BEBAN AKTIF 0 MENIT · JEDA 9:15 PM: 0 MENIT
             </div>
+          </div>
+
+          <div id="scheduleCategoryFilters" class="sched-filter-row" role="group" aria-label="Filter kategori jadwal" data-i18n-aria="sched.filterAria">
+            <button type="button" id="schedFilterAllBtn" data-sched-filter="all" class="sched-filter-pill is-selected" aria-pressed="true" data-i18n="sched.filterAll">Semua</button>
+            <button type="button" id="schedFilterHifzBtn" data-sched-filter="hifz" class="sched-filter-pill" aria-pressed="false">Hafalan</button>
+            <button type="button" id="schedFilterIbadahBtn" data-sched-filter="ibadah" class="sched-filter-pill hidden" aria-pressed="false" data-i18n="sched.filterIbadah">Sunnah &amp; Shalat</button>
+            <button type="button" id="schedFilterCustomBtn" data-sched-filter="custom" class="sched-filter-pill" aria-pressed="false" data-i18n="sched.filterCustom">Aktivitas</button>
           </div>
 
           <div id="unifiedConflictBox" class="conflict-box hidden" role="status" aria-live="polite"></div>
@@ -9339,6 +9836,18 @@
         "sched.profile2": "Profile 2",
         "sched.profile3": "Profile 3",
         "sched.profileHint": "Switches the activity list preset only. Memorization progress and prayer times stay the same.",
+        "sched.filterAria": "Filter schedule category",
+        "sched.filterAll": "All",
+        "sched.filterHifz": "Hifz",
+        "sched.filterReading": "Reading",
+        "sched.filterIbadah": "Worship & Sunnah",
+        "sched.filterCustom": "Activities",
+        "sched.ibadahBadgePrayer": "PRAYER",
+        "sched.ibadahBadgeSunnah": "SUNNAH",
+        "sched.ibadahBadgeFast": "FASTING",
+        "sched.rawatibSummary": "8 times \xB7 Fajr\u2013Isha",
+        "sched.sunnahDone": "Done",
+        "sched.sunnahMark": "Mark",
         "hifz.programMode": "Daily Program Mode",
         "hifz.corpusLabel": "Memorization List",
         "hifz.sabqiListBtn": "SABQI LIST",
@@ -9587,7 +10096,7 @@
         "ibadah.preset.dhuha": "DHUHA PRAYER",
         "ibadah.presetSub.dhuha": "Morning 08:30 \xB7 15 mins",
         "ibadah.preset.rawatib": "RAWATIB SUNNAH",
-        "ibadah.presetSub.rawatib": "Daily counter (0\u20139) \xB7 midday reminder 12:15",
+        "ibadah.presetSub.rawatib": "Daily counter (0\u20138)",
         "ibadah.preset.dzikir_petang": "EVENING ADHKAR",
         "ibadah.presetSub.dzikir_petang": "After Asr (+15 mins) \xB7 15 mins",
         "ibadah.preset.puasa_senin_kamis": "MON & THU FASTING",
@@ -9621,7 +10130,7 @@
         "ibadahModal.sunnahTimeTahajjud": "Before Fajr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDzikirPagi": "After Fajr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDhuha": "Morning \xB7 {start}\u2013{end}",
-        "ibadahModal.sunnahTimeRawatib": "Daily count (0\u20139) \xB7 {start}",
+        "ibadahModal.sunnahTimeRawatib": "Daily count (0\u20138)",
         "ibadahModal.sunnahTimeDzikirPetang": "After Asr \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimePuasa": "Fajr\u2013Maghrib \xB7 {start}\u2013{end}",
         "ibadahModal.rangeTabsAria": "Select statistics timeframe",
@@ -9803,6 +10312,18 @@
         "sched.profile2": "Profil 2",
         "sched.profile3": "Profil 3",
         "sched.profileHint": "Mengganti preset daftar aktivitas saja. Progres hafalan dan waktu shalat tetap sama.",
+        "sched.filterAria": "Filter kategori jadwal",
+        "sched.filterAll": "Semua",
+        "sched.filterHifz": "Hafalan",
+        "sched.filterReading": "Bacaan",
+        "sched.filterIbadah": "Sunnah & Shalat",
+        "sched.filterCustom": "Aktivitas",
+        "sched.ibadahBadgePrayer": "IBADAH",
+        "sched.ibadahBadgeSunnah": "SUNNAH",
+        "sched.ibadahBadgeFast": "PUASA",
+        "sched.rawatibSummary": "8 waktu \xB7 Subuh\u2013Isya",
+        "sched.sunnahDone": "Selesai",
+        "sched.sunnahMark": "Tandai",
         "hifz.programMode": "Mode Program Harian",
         "hifz.corpusLabel": "Daftar Hafalan",
         "hifz.sabqiListBtn": "DAFTAR SABQI",
@@ -10051,7 +10572,7 @@
         "ibadah.preset.dhuha": "SHALAT DHUHA",
         "ibadah.presetSub.dhuha": "Pagi 08:30 \xB7 15 menit",
         "ibadah.preset.rawatib": "SHALAT RAWATIB",
-        "ibadah.presetSub.rawatib": "Hitung harian (0\u20139) \xB7 pengingat tengah hari 12:15",
+        "ibadah.presetSub.rawatib": "Hitung harian (0\u20138)",
         "ibadah.preset.dzikir_petang": "DZIKIR PETANG",
         "ibadah.presetSub.dzikir_petang": "Setelah Ashar (+15 menit) \xB7 15 menit",
         "ibadah.preset.puasa_senin_kamis": "PUASA SENIN-KAMIS",
@@ -10085,7 +10606,7 @@
         "ibadahModal.sunnahTimeTahajjud": "Sebelum Subuh \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDzikirPagi": "Setelah Subuh \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimeDhuha": "Pagi \xB7 {start}\u2013{end}",
-        "ibadahModal.sunnahTimeRawatib": "Hitung harian (0\u20139) \xB7 {start}",
+        "ibadahModal.sunnahTimeRawatib": "Hitung harian (0\u20138)",
         "ibadahModal.sunnahTimeDzikirPetang": "Setelah Ashar \xB7 {start}\u2013{end}",
         "ibadahModal.sunnahTimePuasa": "Subuh\u2013Maghrib \xB7 {start}\u2013{end}",
         "ibadahModal.rangeTabsAria": "Pilih rentang waktu statistik",
@@ -10733,7 +11254,7 @@
       /*! === src/domain/ibadah.js === */
       IBADAH_PRAYER_KEYS = ["subuh", "dzuhur", "ashar", "maghrib", "isya"];
       IBADAH_QUALITY_CODES = ["j", "a", "l"];
-      IBADAH_RAWATIB_MAX = 9;
+      IBADAH_RAWATIB_MAX = 8;
       IBADAH_BOOLEAN_SUNNAH_IDS = [
         "tahajjud",
         "dzikir_pagi",
@@ -19702,6 +20223,11 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         confirmJuzSwitchBody: document.getElementById("confirmJuzSwitchBody"),
         confirmJuzSwitchCancelBtn: document.getElementById("confirmJuzSwitchCancelBtn"),
         confirmJuzSwitchOkBtn: document.getElementById("confirmJuzSwitchOkBtn"),
+        scheduleCategoryFilters: document.getElementById("scheduleCategoryFilters"),
+        schedFilterAllBtn: document.getElementById("schedFilterAllBtn"),
+        schedFilterHifzBtn: document.getElementById("schedFilterHifzBtn"),
+        schedFilterIbadahBtn: document.getElementById("schedFilterIbadahBtn"),
+        schedFilterCustomBtn: document.getElementById("schedFilterCustomBtn"),
         bottomNavDock: document.querySelector(".bottom-nav-dock"),
         appBottomNav: document.getElementById("appBottomNav")
       };
@@ -22156,9 +22682,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   });
 
   // src/ui/ibadah-stats.js
-  function escapeSvgAttr(val) {
-    return String(val == null ? "" : val).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
   function getQualityLabel(code, lang) {
     if (code === "j") return t(lang, "ibadahModal.qualJ");
     if (code === "a") return t(lang, "ibadahModal.qualA");
@@ -22788,95 +23311,123 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const matchedMonth = months.find((m) => m.monthKey === selectedMonthKey) || fallbackMonth;
     if (matchedMonth) selectedMonthKey = matchedMonth.monthKey;
     const maxCap = Math.max(1, ...months.map((m) => m.elapsedTotal));
-    const svgW = 360;
-    const svgH = 156;
-    const padL = 28;
-    const padR = 6;
-    const padT = 10;
-    const padB = 24;
-    const plotW = svgW - padL - padR;
-    const plotH = svgH - padT - padB;
-    const baseY = padT + plotH;
-    const colW = plotW / 12;
-    const barW = 16;
     const midCap = Math.round(maxCap / 2);
-    const midY = (baseY - midCap / maxCap * plotH).toFixed(2);
     const hasRealMax = months.some((m) => m.elapsedTotal > 0);
     const topLabel = hasRealMax ? String(maxCap) : "0";
-    const midLabel = hasRealMax && midCap > 0 ? String(midCap) : "";
-    const parts = [];
-    parts.push(`<svg class="ibadah-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${escapeSvgAttr(t(lang, "ibadahModal.chart12mKicker"))}">`);
-    parts.push(`<line class="ibadah-svg-grid" x1="${padL}" y1="${padT}" x2="${svgW - padR}" y2="${padT}" stroke-dasharray="3 3"/>`);
+    const midLabel = hasRealMax && midCap > 0 && midCap < maxCap ? String(midCap) : "";
+    const midTopPct = ((1 - midCap / maxCap) * 100).toFixed(2);
+    const chartWrap = document.createElement("div");
+    chartWrap.className = "ibadah-barchart";
+    chartWrap.setAttribute("role", "group");
+    chartWrap.setAttribute("aria-label", t(lang, "ibadahModal.chart12mKicker"));
+    const chartBody = document.createElement("div");
+    chartBody.className = "ibadah-barchart-body";
+    const yAxis = document.createElement("div");
+    yAxis.className = "ibadah-barchart-yaxis";
+    yAxis.setAttribute("aria-hidden", "true");
+    const yTop = document.createElement("span");
+    yTop.className = "ibadah-barchart-ylabel is-top";
+    yTop.textContent = topLabel;
+    yAxis.appendChild(yTop);
     if (midLabel) {
-      parts.push(`<line class="ibadah-svg-grid" x1="${padL}" y1="${midY}" x2="${svgW - padR}" y2="${midY}" stroke-dasharray="3 3"/>`);
-      parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${Number(midY) + 3}" text-anchor="end">${midLabel}</text>`);
+      const yMid = document.createElement("span");
+      yMid.className = "ibadah-barchart-ylabel is-mid";
+      yMid.style.top = `${midTopPct}%`;
+      yMid.textContent = midLabel;
+      yAxis.appendChild(yMid);
     }
-    parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${padT + 4}" text-anchor="end">${topLabel}</text>`);
-    parts.push(`<line class="ibadah-svg-axis" x1="${padL}" y1="${baseY}" x2="${svgW - padR}" y2="${baseY}"/>`);
-    parts.push(`<text class="ibadah-svg-ylabel" x="${padL - 5}" y="${baseY + 3}" text-anchor="end">0</text>`);
+    const yZero = document.createElement("span");
+    yZero.className = "ibadah-barchart-ylabel is-zero";
+    yZero.textContent = "0";
+    yAxis.appendChild(yZero);
+    const plot = document.createElement("div");
+    plot.className = "ibadah-barchart-plot";
+    const gridlines = document.createElement("div");
+    gridlines.className = "ibadah-barchart-gridlines";
+    gridlines.setAttribute("aria-hidden", "true");
+    const topLine = document.createElement("span");
+    topLine.className = "ibadah-barchart-gridline is-top";
+    gridlines.appendChild(topLine);
+    if (midLabel) {
+      const midLine = document.createElement("span");
+      midLine.className = "ibadah-barchart-gridline is-mid";
+      midLine.style.top = `${midTopPct}%`;
+      gridlines.appendChild(midLine);
+    }
+    const baseLine = document.createElement("span");
+    baseLine.className = "ibadah-barchart-baseline";
+    gridlines.appendChild(baseLine);
+    const colsRow = document.createElement("div");
+    colsRow.className = "ibadah-barchart-cols";
+    const detailBox = document.createElement("div");
+    detailBox.className = "ibadah-detail-box";
+    renderMonthDetailBox(detailBox, matchedMonth, lang);
+    const plotHeightPx = 114;
     months.forEach((m, idx) => {
-      const colX = padL + idx * colW;
-      const barX = colX + (colW - barW) / 2;
       const isSel = matchedMonth && m.monthKey === matchedMonth.monthKey;
       const shortMonth = getMonthName(m.monthIdx, lang).slice(0, 3);
       const logged = m.counts.j + m.counts.a + m.counts.l;
       const ariaTxt = `${getMonthName(m.monthIdx, lang)} ${m.year}: ${logged}/${m.elapsedTotal}`;
-      parts.push(`<g class="ibadah-month-col${isSel ? " is-selected" : ""}">`);
-      parts.push(`<rect class="ibadah-month-col-bg${isSel ? " is-selected" : ""}" x="${(colX + 1).toFixed(2)}" y="${padT - 2}" width="${(colW - 2).toFixed(2)}" height="${plotH + 20}" rx="5" pointer-events="none"/>`);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ibadah-month-hit ibadah-month-bar-btn${isSel ? " is-selected" : ""}`;
+      btn.dataset.monthIdx = String(idx);
+      btn.dataset.monthKey = m.monthKey;
+      btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+      btn.setAttribute("aria-label", ariaTxt);
+      const slot = document.createElement("span");
+      slot.className = "ibadah-month-bar-slot";
       if (m.elapsedTotal > 0) {
-        const totalH = Math.max(4, m.elapsedTotal / maxCap * plotH);
+        const totalPx = Math.max(6, m.elapsedTotal / maxCap * plotHeightPx);
+        const totalPct = Math.max(5.5, Math.min(100, totalPx / plotHeightPx * 100));
         const countsArr = [m.counts.j, m.counts.a, m.counts.l, m.counts.unrecorded];
-        const rawH = countsArr.map((cnt) => cnt > 0 ? Math.max(1.5, cnt / m.elapsedTotal * totalH) : 0);
+        const rawH = countsArr.map((cnt) => cnt > 0 ? Math.max(2, cnt / m.elapsedTotal * totalPx) : 0);
         const rawSum = rawH.reduce((a, b) => a + b, 0) || 1;
-        const scale = totalH / rawSum;
-        const heights = rawH.map((h) => h * scale);
-        let curY = baseY;
-        if (heights[0] > 0) {
-          curY -= heights[0];
-          parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[0].toFixed(2)}" fill="var(--accent)" pointer-events="none"/>`);
-        }
-        if (heights[1] > 0) {
-          curY -= heights[1];
-          parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[1].toFixed(2)}" fill="var(--ibadah-ontime)" pointer-events="none"/>`);
-        }
-        if (heights[2] > 0) {
-          curY -= heights[2];
-          parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[2].toFixed(2)}" fill="var(--border-strong)" pointer-events="none"/>`);
-        }
-        if (heights[3] > 0) {
-          curY -= heights[3];
-          parts.push(`<rect x="${barX.toFixed(2)}" y="${curY.toFixed(2)}" width="${barW}" height="${heights[3].toFixed(2)}" rx="1.5" fill="var(--bg-subtle)" stroke="var(--border-mid)" stroke-width="1" stroke-dasharray="2.5 2" pointer-events="none"/>`);
-        }
+        const pcts = rawH.map((h) => h / rawSum * 100);
+        let bottomCls = "has-bottom-u";
+        if (m.counts.j > 0) bottomCls = "has-bottom-j";
+        else if (m.counts.a > 0) bottomCls = "has-bottom-a";
+        else if (m.counts.l > 0) bottomCls = "has-bottom-l";
+        const stack = document.createElement("span");
+        stack.className = `ibadah-month-bar-stack ${bottomCls}`;
+        stack.style.height = `${totalPct.toFixed(2)}%`;
+        ["is-seg-j", "is-seg-a", "is-seg-l", "is-seg-u"].forEach((segCls, segIdx) => {
+          if (pcts[segIdx] <= 0) return;
+          const segEl = document.createElement("span");
+          segEl.className = `ibadah-bar-seg ${segCls}`;
+          segEl.style.height = `${pcts[segIdx].toFixed(2)}%`;
+          stack.appendChild(segEl);
+        });
+        slot.appendChild(stack);
       } else {
-        parts.push(`<rect x="${barX.toFixed(2)}" y="${baseY - 2}" width="${barW}" height="2" rx="1" fill="var(--border-hairline)" pointer-events="none"/>`);
+        const stub = document.createElement("span");
+        stub.className = "ibadah-month-bar-stub";
+        stub.setAttribute("aria-hidden", "true");
+        slot.appendChild(stub);
       }
-      parts.push(`<text class="ibadah-svg-xlabel${isSel ? " is-selected" : ""}" x="${(colX + colW / 2).toFixed(2)}" y="${baseY + 14}" text-anchor="middle" pointer-events="none">${escapeSvgAttr(shortMonth)}</text>`);
-      parts.push(`<rect class="ibadah-month-hit${isSel ? " is-selected" : ""}" data-month-idx="${idx}" data-month-key="${m.monthKey}" x="${colX.toFixed(2)}" y="${padT - 4}" width="${colW.toFixed(2)}" height="${plotH + 24}" rx="4" fill="transparent" pointer-events="all" role="button" tabindex="0" aria-label="${escapeSvgAttr(ariaTxt)}"/>`);
-      parts.push("</g>");
-    });
-    parts.push("</svg>");
-    const svgWrap = document.createElement("div");
-    svgWrap.className = "ibadah-svg-wrap";
-    svgWrap.innerHTML = parts.join("");
-    svgWrap.querySelectorAll(".ibadah-month-hit").forEach((hitEl) => {
-      const mKey = hitEl.getAttribute("data-month-key");
-      const selectMonth = () => {
-        if (!mKey) return;
-        selectedMonthKey = mKey;
-        renderStatsTab(store.getState(), /* @__PURE__ */ new Date());
-      };
-      hitEl.addEventListener("click", selectMonth);
-      hitEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          if (typeof ev.preventDefault === "function") ev.preventDefault();
-          selectMonth();
-        }
+      const lblEl = document.createElement("span");
+      lblEl.className = "ibadah-month-bar-lbl";
+      lblEl.textContent = shortMonth;
+      btn.appendChild(slot);
+      btn.appendChild(lblEl);
+      btn.addEventListener("click", () => {
+        if (!m.monthKey || selectedMonthKey === m.monthKey) return;
+        selectedMonthKey = m.monthKey;
+        colsRow.querySelectorAll(".ibadah-month-bar-btn").forEach((colBtn) => {
+          const active = colBtn.dataset.monthKey === selectedMonthKey;
+          colBtn.classList.toggle("is-selected", active);
+          colBtn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        renderMonthDetailBox(detailBox, m, lang);
       });
+      colsRow.appendChild(btn);
     });
-    card.appendChild(svgWrap);
-    const detailBox = document.createElement("div");
-    detailBox.className = "ibadah-detail-box";
-    renderMonthDetailBox(detailBox, matchedMonth, lang);
+    plot.appendChild(gridlines);
+    plot.appendChild(colsRow);
+    chartBody.appendChild(yAxis);
+    chartBody.appendChild(plot);
+    chartWrap.appendChild(chartBody);
+    card.appendChild(chartWrap);
     card.appendChild(detailBox);
     sec.appendChild(card);
     parent.appendChild(sec);
@@ -24426,6 +24977,57 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   });
 
   // src/ui/schedule-editor.js
+  function setScheduleCategoryFilter(nextFilter, shouldRender = true) {
+    const valid = ["all", "hifz", "ibadah", "custom"];
+    const next = valid.includes(nextFilter) ? nextFilter : "all";
+    if (activeScheduleFilter === next && !shouldRender) return activeScheduleFilter;
+    activeScheduleFilter = next;
+    if (shouldRender) renderUnifiedScheduleTab();
+    return activeScheduleFilter;
+  }
+  function getRawatibTrackSlots(prayerTimes) {
+    const pt = prayerTimes || DEFAULT_MANUAL_PRAYER_TIMES;
+    const subuhMins = toMinutes(pt.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+    const dzuhurMins = toMinutes(pt.dzuhur || DEFAULT_MANUAL_PRAYER_TIMES.dzuhur);
+    const asharMins = toMinutes(pt.ashar || DEFAULT_MANUAL_PRAYER_TIMES.ashar);
+    const maghribMins = toMinutes(pt.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib);
+    const isyaMins = toMinutes(pt.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya);
+    const clampSlot = (rawStart, rawEnd) => {
+      const s = Math.max(0, Math.min(1436, Math.round(rawStart)));
+      const e = Math.max(s + 4, Math.min(1440, Math.round(rawEnd)));
+      return { startMins: s, endMins: e };
+    };
+    const magEnd = maghribMins + 20;
+    const magIshaGap = isyaMins - magEnd;
+    let postMaghribSlot;
+    let preIshaSlot;
+    if (magIshaGap >= 68) {
+      postMaghribSlot = clampSlot(maghribMins + 36, maghribMins + 46);
+      preIshaSlot = clampSlot(isyaMins - 30, isyaMins - 20);
+    } else if (magIshaGap >= 34) {
+      const edgeGap = Math.max(4, Math.floor(magIshaGap * 0.21));
+      const postMagStart = magEnd + edgeGap;
+      const preIshaEnd = isyaMins - edgeGap;
+      const preIshaStart = Math.max(postMagStart + 16, preIshaEnd - 13);
+      postMaghribSlot = clampSlot(postMagStart, postMagStart + 10);
+      preIshaSlot = clampSlot(preIshaStart, Math.min(preIshaEnd, preIshaStart + 10));
+    } else {
+      const safeGap = Math.max(8, magIshaGap);
+      const mid = magEnd + Math.floor(safeGap / 2);
+      postMaghribSlot = clampSlot(magEnd + 2, Math.max(magEnd + 6, mid - 2));
+      preIshaSlot = clampSlot(Math.min(isyaMins - 6, mid + 2), Math.max(mid + 6, isyaMins - 2));
+    }
+    return [
+      clampSlot(subuhMins - 30, subuhMins - 20),
+      clampSlot(dzuhurMins - 30, dzuhurMins - 20),
+      clampSlot(dzuhurMins + 36, dzuhurMins + 46),
+      clampSlot(asharMins - 30, asharMins - 20),
+      clampSlot(maghribMins - 30, maghribMins - 20),
+      postMaghribSlot,
+      preIshaSlot,
+      clampSlot(isyaMins + 36, isyaMins + 46)
+    ];
+  }
   function setScheduleEditorUiCallbacks(cbs) {
     scheduleEditorUiCallbacks = { ...scheduleEditorUiCallbacks, ...cbs || {} };
   }
@@ -24864,15 +25466,202 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     pill.appendChild(sub);
     return pill;
   }
+  function buildIbadahCardEl(item, ctx) {
+    const {
+      lang,
+      tf,
+      dow,
+      isToday,
+      todayStr,
+      todayPrayers,
+      todaySunnah,
+      todayRawatib,
+      activePrayerKey,
+      elapsedSet
+    } = ctx;
+    const row = document.createElement("div");
+    row.dataset.blockId = `ibadah_${item.id}`;
+    if (item.kind === "prayer") {
+      const pk = item.prayerKey;
+      const isElapsed = !isToday || Boolean(elapsedSet && elapsedSet.has(pk));
+      const isCurrent = isToday && pk === activePrayerKey;
+      const curQ = isToday ? todayPrayers[pk] || null : null;
+      row.className = `routine-item timeline-row is-ibadah-card${isToday && !isElapsed ? " is-ibadah-upcoming" : ""}${isCurrent ? " is-current-prayer" : ""}`;
+      const head = document.createElement("div");
+      head.className = "ibadah-card-head";
+      const titleGroup2 = document.createElement("div");
+      titleGroup2.className = "ibadah-card-title-group";
+      const titleEl2 = document.createElement("span");
+      titleEl2.className = "ibadah-card-title";
+      titleEl2.textContent = item.title;
+      const badgeEl2 = document.createElement("span");
+      badgeEl2.className = "ibadah-card-badge";
+      badgeEl2.textContent = t(lang, "sched.ibadahBadgePrayer");
+      titleGroup2.appendChild(titleEl2);
+      titleGroup2.appendChild(badgeEl2);
+      if (isToday && isCurrent) {
+        const activeTag = document.createElement("span");
+        activeTag.className = "ibadah-mini-tag is-active-tag";
+        activeTag.textContent = t(lang, "ibadahModal.activeBadge");
+        titleGroup2.appendChild(activeTag);
+      } else if (isToday && !isElapsed) {
+        const upTag = document.createElement("span");
+        upTag.className = "ibadah-mini-tag is-upcoming-tag";
+        upTag.textContent = t(lang, "ibadahModal.upcomingBadge");
+        titleGroup2.appendChild(upTag);
+      }
+      const rightEl = document.createElement("div");
+      rightEl.className = "ibadah-card-right";
+      const timeEl2 = document.createElement("span");
+      timeEl2.className = "ibadah-card-time";
+      timeEl2.textContent = formatDisplayTime(item.start, tf);
+      rightEl.appendChild(timeEl2);
+      head.appendChild(titleGroup2);
+      head.appendChild(rightEl);
+      row.appendChild(head);
+      if (isToday) {
+        const qualGrid = document.createElement("div");
+        qualGrid.className = "ibadah-qual-grid is-compact";
+        const qualKeys = { j: "ibadahModal.qualJ", a: "ibadahModal.qualA", l: "ibadahModal.qualL" };
+        IBADAH_QUALITY_CODES.forEach((qCode) => {
+          const isSel = isElapsed && curQ === qCode;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `ibadah-qual-pill is-qual-${qCode}${isSel ? " is-selected" : ""}`;
+          btn.textContent = t(lang, qualKeys[qCode]);
+          btn.disabled = !isElapsed;
+          btn.dataset.quality = qCode;
+          btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+          btn.setAttribute("aria-disabled", !isElapsed ? "true" : "false");
+          btn.addEventListener("click", () => {
+            if (btn.disabled) return;
+            store.dispatch({
+              type: "SET_PRAYER_QUALITY",
+              dateStr: todayStr,
+              prayerKey: pk,
+              quality: qCode,
+              now: /* @__PURE__ */ new Date(),
+              meta: { activeOnlySettings: true }
+            });
+          });
+          qualGrid.appendChild(btn);
+        });
+        row.appendChild(qualGrid);
+      }
+      return row;
+    }
+    row.className = "routine-item timeline-row is-ibadah-card";
+    const body = document.createElement("div");
+    body.className = "ibadah-sunnah-compact-body";
+    const info = document.createElement("div");
+    info.className = "ibadah-sunnah-compact-info";
+    const titleGroup = document.createElement("div");
+    titleGroup.className = "ibadah-card-title-group";
+    const titleEl = document.createElement("span");
+    titleEl.className = "ibadah-card-title";
+    titleEl.textContent = item.title;
+    const isFast = item.id === "puasa_senin_kamis";
+    const badgeEl = document.createElement("span");
+    badgeEl.className = `ibadah-card-badge${isFast ? " is-fasting" : ""}`;
+    badgeEl.textContent = t(lang, isFast ? "sched.ibadahBadgeFast" : "sched.ibadahBadgeSunnah");
+    titleGroup.appendChild(titleEl);
+    titleGroup.appendChild(badgeEl);
+    const timeEl = document.createElement("span");
+    timeEl.className = "ibadah-card-time";
+    timeEl.textContent = item.id === "rawatib" ? t(lang, "sched.rawatibSummary") : `${formatDisplayTime(item.start, tf)}\u2013${formatDisplayTime(item.end, tf)}`;
+    info.appendChild(titleGroup);
+    info.appendChild(timeEl);
+    body.appendChild(info);
+    if (isToday) {
+      if (item.id === "rawatib") {
+        const ctrWrap = document.createElement("div");
+        ctrWrap.className = "ibadah-rawatib-counter";
+        const minusBtn = document.createElement("button");
+        minusBtn.type = "button";
+        minusBtn.className = "stepper-btn ibadah-rawatib-step-btn is-minus";
+        minusBtn.dataset.rawatibStep = "-1";
+        minusBtn.textContent = "\u2212";
+        minusBtn.disabled = todayRawatib <= 0;
+        minusBtn.setAttribute("aria-disabled", todayRawatib <= 0 ? "true" : "false");
+        minusBtn.setAttribute("aria-label", t(lang, "ibadahModal.rawatibStepMinusAria"));
+        minusBtn.addEventListener("click", () => {
+          if (minusBtn.disabled) return;
+          store.dispatch({
+            type: "STEP_RAWATIB_LOG",
+            dateStr: todayStr,
+            delta: -1,
+            now: /* @__PURE__ */ new Date(),
+            meta: { activeOnlySettings: true }
+          });
+        });
+        const valEl = document.createElement("span");
+        valEl.className = "font-mono-tabular ibadah-rawatib-val";
+        valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+        const plusBtn = document.createElement("button");
+        plusBtn.type = "button";
+        plusBtn.className = "stepper-btn ibadah-rawatib-step-btn is-plus";
+        plusBtn.dataset.rawatibStep = "1";
+        plusBtn.textContent = "+";
+        plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+        plusBtn.setAttribute("aria-disabled", todayRawatib >= IBADAH_RAWATIB_MAX ? "true" : "false");
+        plusBtn.setAttribute("aria-label", t(lang, "ibadahModal.rawatibStepPlusAria"));
+        plusBtn.addEventListener("click", () => {
+          if (plusBtn.disabled) return;
+          store.dispatch({
+            type: "STEP_RAWATIB_LOG",
+            dateStr: todayStr,
+            delta: 1,
+            now: /* @__PURE__ */ new Date(),
+            meta: { activeOnlySettings: true }
+          });
+        });
+        ctrWrap.appendChild(minusBtn);
+        ctrWrap.appendChild(valEl);
+        ctrWrap.appendChild(plusBtn);
+        body.appendChild(ctrWrap);
+      } else {
+        const checked = todaySunnah.includes(item.id);
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = `ibadah-sunnah-btn is-compact-toggle${checked ? " is-checked" : ""}`;
+        toggleBtn.dataset.sunnahId = item.id;
+        toggleBtn.setAttribute("aria-pressed", checked ? "true" : "false");
+        const box = document.createElement("span");
+        box.className = "ibadah-check-box";
+        box.setAttribute("aria-hidden", "true");
+        box.textContent = checked ? "\u2713" : "";
+        const lbl = document.createElement("span");
+        lbl.className = "ibadah-sunnah-toggle-lbl";
+        lbl.textContent = t(lang, checked ? "sched.sunnahDone" : "sched.sunnahMark");
+        toggleBtn.appendChild(box);
+        toggleBtn.appendChild(lbl);
+        toggleBtn.addEventListener("click", () => {
+          store.dispatch({
+            type: "TOGGLE_SUNNAH_LOG",
+            dateStr: todayStr,
+            sunnahId: item.id,
+            now: /* @__PURE__ */ new Date(),
+            meta: { activeOnlySettings: true }
+          });
+        });
+        body.appendChild(toggleBtn);
+      }
+    }
+    row.appendChild(body);
+    return row;
+  }
   function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}) {
     const state = store.getState();
     const lang = normalizeLang(state && state.language);
     const isEn = lang === "en";
     const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
+    const nowRef = /* @__PURE__ */ new Date();
     const dow = uiState.selectedScheduleDay;
-    const isToday = dow === (/* @__PURE__ */ new Date()).getDay();
-    const targetDate = getDateForScheduleDow(dow);
+    const isToday = dow === nowRef.getDay();
+    const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
     const schedule = isToday && prebuiltTodaySchedule ? prebuiltTodaySchedule : buildDailySchedule(state, targetDate, 0, !isToday);
+    const scrollEl = dom.drawerScrollBody;
+    const prevScrollTop = scrollEl && !(opts && opts.resetScroll) ? scrollEl.scrollTop : 0;
     const selUnifiedDayEl = document.getElementById("selUnifiedDay");
     if (selUnifiedDayEl) selUnifiedDayEl.value = String(dow);
     if (!(opts && opts.skipSelectSync) && typeof syncCustomSelectTriggers === "function") {
@@ -24903,6 +25692,48 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       return mObj;
     });
     const isHifzActive = Boolean(state && state.hifzEnabled);
+    const hasIbadah = hasAnyIbadahPresetEnabled(state);
+    if (!hasIbadah && activeScheduleFilter === "ibadah") {
+      activeScheduleFilter = "all";
+    }
+    const allFilterBtn = dom.schedFilterAllBtn || document.getElementById("schedFilterAllBtn");
+    const hifzFilterBtn = dom.schedFilterHifzBtn || document.getElementById("schedFilterHifzBtn");
+    const ibadahFilterBtn = dom.schedFilterIbadahBtn || document.getElementById("schedFilterIbadahBtn");
+    const customFilterBtn = dom.schedFilterCustomBtn || document.getElementById("schedFilterCustomBtn");
+    if (allFilterBtn) {
+      const isSel = activeScheduleFilter === "all";
+      allFilterBtn.textContent = t(lang, "sched.filterAll");
+      allFilterBtn.classList.toggle("is-selected", isSel);
+      allFilterBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
+    }
+    if (hifzFilterBtn) {
+      const isSel = activeScheduleFilter === "hifz";
+      hifzFilterBtn.textContent = t(lang, isHifzActive ? "sched.filterHifz" : "sched.filterReading");
+      hifzFilterBtn.classList.toggle("is-selected", isSel);
+      hifzFilterBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
+    }
+    if (ibadahFilterBtn) {
+      const isSel = hasIbadah && activeScheduleFilter === "ibadah";
+      ibadahFilterBtn.textContent = t(lang, "sched.filterIbadah");
+      ibadahFilterBtn.classList.toggle("hidden", !hasIbadah);
+      ibadahFilterBtn.classList.toggle("is-selected", isSel);
+      ibadahFilterBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
+    }
+    if (customFilterBtn) {
+      const isSel = activeScheduleFilter === "custom";
+      customFilterBtn.textContent = t(lang, "sched.filterCustom");
+      customFilterBtn.classList.toggle("is-selected", isSel);
+      customFilterBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
+    }
+    const ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
+    const todayStr = getLocalDateString(nowRef);
+    const logs = hasIbadah && isToday ? normalizeIbadahLogs(state && state.ibadahLogs) : {};
+    const todayEntry = isToday ? logs[todayStr] || null : null;
+    const todayPrayers = todayEntry && todayEntry.p ? todayEntry.p : {};
+    const todaySunnah = todayEntry && Array.isArray(todayEntry.n) ? todayEntry.n : [];
+    const todayRawatib = todayEntry && Number.isInteger(todayEntry.r) ? todayEntry.r : 0;
+    const activePrayerKey = hasIbadah && isToday ? getActivePrayerWindowKey(schedule.prayerTimes, nowRef) : null;
+    const elapsedSet = hasIbadah && isToday ? new Set(getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef)) : null;
     const bounds = getDayBounds(state);
     const ceilingMins = bounds.dayCeilingMins;
     const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
@@ -24960,12 +25791,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
     }
     if (trackEl) {
+      trackEl.classList.toggle("is-three-lanes", hasIbadah);
       trackEl.innerHTML = "";
       const trackFrag = document.createDocumentFragment();
       const spanStart = 0;
       const spanEnd = 1440;
       const spanTotal = spanEnd - spanStart;
       const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes("04:30");
+      const dimHifz = activeScheduleFilter !== "all" && activeScheduleFilter !== "hifz";
+      const dimIbadah = activeScheduleFilter !== "all" && activeScheduleFilter !== "ibadah";
+      const dimCustom = activeScheduleFilter !== "all" && activeScheduleFilter !== "custom";
       const addSleepZone = (startM, endM, edgeCls = "") => {
         const s = Math.max(spanStart, Math.min(spanEnd, startM));
         const e = Math.max(s, Math.min(spanEnd, endM));
@@ -24982,10 +25817,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       addSleepZone(0, wakeMins, "is-sleep-morning");
       addSleepZone(bounds.sleepStartMins, 1440, "is-sleep-night");
       const scrollToTimelineCard = (blockId) => {
-        const timelineListEl = document.getElementById("unifiedTimelineList");
-        if (!timelineListEl || !blockId) return;
-        const cards = Array.from(timelineListEl.children || []);
-        const targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        if (!blockId) return;
+        let timelineListEl = document.getElementById("unifiedTimelineList");
+        if (!timelineListEl) return;
+        let cards = Array.from(timelineListEl.children || []);
+        let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        if (!targetRow && activeScheduleFilter !== "all") {
+          activeScheduleFilter = "all";
+          renderUnifiedScheduleTab();
+          timelineListEl = document.getElementById("unifiedTimelineList");
+          if (!timelineListEl) return;
+          cards = Array.from(timelineListEl.children || []);
+          targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+        }
         if (!targetRow) return;
         cards.forEach((c) => c.classList && c.classList.remove("is-flash-highlight"));
         if (timelineFlashTimeout) {
@@ -25087,32 +25931,62 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
         });
       }
-      layoutLaneSegments(topLaneItems, 3, 19, "is-lane-top", (b) => {
+      layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, "is-lane-top", (b) => {
         if (b.isGate) {
-          return ["is-gate", ...b.isCompleted ? ["is-completed"] : []];
+          return ["is-gate", ...b.isCompleted ? ["is-completed"] : [], ...dimHifz ? ["is-lane-dimmed"] : []];
         }
         const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
         const cls = b.layer === "hifz" ? ["is-hifz"] : ["is-custom", "is-custom-hifz"];
         if (b.isMutedDisabled) cls.push("is-disabled");
         if (isOverflow) cls.push("is-deferred");
         if (b.isCompleted) cls.push("is-completed");
+        if (dimHifz) cls.push("is-lane-dimmed");
         return cls;
       });
+      if (hasIbadah) {
+        const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
+        const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
+        ibadahItems.forEach((item) => {
+          if (item.id === "puasa_senin_kamis") {
+            const isDone2 = isToday && todaySunnah.includes("puasa_senin_kamis");
+            const cls2 = ["is-ibadah", "is-ibadah-spanning", "is-lane-mid"];
+            if (isDone2) cls2.push("is-ibadah-done");
+            if (dimIbadah) cls2.push("is-lane-dimmed");
+            addSeg(item.startMins, item.endMins, cls2.join(" "), "ibadah_puasa_senin_kamis", item.title);
+            return;
+          }
+          if (item.id === "rawatib") {
+            rawatibSlots.forEach((slot, slotIdx) => {
+              const isDone2 = isToday && slotIdx < rawatibDoneCount;
+              const cls2 = ["is-ibadah", "is-rawatib-pip", "is-lane-mid"];
+              if (isDone2) cls2.push("is-rawatib-done");
+              if (dimIbadah) cls2.push("is-lane-dimmed");
+              addSeg(slot.startMins, slot.endMins, cls2.join(" "), "ibadah_rawatib", item.title, null, { rawatibSlot: slotIdx });
+            });
+            return;
+          }
+          const isDone = item.kind === "prayer" ? isToday && Boolean(todayPrayers[item.prayerKey]) : isToday && todaySunnah.includes(item.id);
+          const cls = ["is-ibadah", "is-lane-mid"];
+          if (isDone) cls.push("is-ibadah-done");
+          if (dimIbadah) cls.push("is-lane-dimmed");
+          addSeg(item.startMins, item.endMins, cls.join(" "), `ibadah_${item.id}`, item.title);
+        });
+      }
       const bottomLaneItems = [
         ...allDayAndDeferred.filter((b) => b.layer === "custom" && !b.includeHifzTarget),
         ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
       ];
-      layoutLaneSegments(bottomLaneItems, 25, 20, "is-lane-bottom", (b) => {
+      layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, "is-lane-bottom", (b) => {
         const isOverflow = Boolean(b.isDeferred || !b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins);
         const cls = ["is-custom"];
         if (b.isMutedDisabled) cls.push("is-disabled");
         if (isOverflow) cls.push("is-deferred");
         if (b.isCompleted) cls.push("is-completed");
+        if (dimCustom) cls.push("is-lane-dimmed");
         return cls;
       });
       if (isToday) {
-        const now = /* @__PURE__ */ new Date();
-        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
         if (nowMins >= spanStart && nowMins <= spanEnd) {
           const pin = document.createElement("div");
           pin.className = "day-block-now-pin";
@@ -25137,18 +26011,31 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     }
     const listEl = document.getElementById("unifiedTimelineList");
     if (!listEl) return;
-    listEl.innerHTML = "";
     const listFrag = document.createDocumentFragment();
+    const getRoutineCategory = (b) => b.layer === "hifz" || Boolean(b.includeHifzTarget) ? "hifz" : "custom";
     const combinedItems = [
-      ...dayActiveBlocks.map((b) => ({ kind: "active", start: b.startMins, data: b })),
-      ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), data: { ...d, isDeferred: true } })),
-      ...mutedDisabledCustom.map((m) => ({ kind: "muted", start: m.startMins, data: m })),
-      ...schedule.skippedBlocks.map((s) => ({ kind: "skipped", start: toMinutes(s.origStart), data: s }))
-    ].sort((a, b) => a.start - b.start);
+      ...dayActiveBlocks.map((b) => ({ kind: "active", category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
+      ...schedule.deferredBlocks.map((d) => ({ kind: "deferred", category: getRoutineCategory(d), start: typeof d.startMins === "number" ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
+      ...mutedDisabledCustom.map((m) => ({ kind: "muted", category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
+      ...schedule.skippedBlocks.map((s) => {
+        const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
+        const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
+        return { kind: "skipped", category: isHifzSkipped ? "hifz" : "custom", start: toMinutes(s.origStart), sortOrder: 0, data: s };
+      }),
+      ...ibadahItems.map((ib) => ({
+        kind: "ibadah",
+        category: "ibadah",
+        start: ib.startMins,
+        sortOrder: ib.isSpanning ? -1 : 0,
+        data: ib
+      }))
+    ];
     if (isHifzActive) {
       combinedItems.push({
         kind: "gate",
+        category: "hifz",
         start: bounds.evalStartMins,
+        sortOrder: 0,
         data: {
           ...gateBlock || {},
           id: "presleep_gate",
@@ -25170,7 +26057,25 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
       });
     }
-    combinedItems.forEach((item) => {
+    combinedItems.sort((a, b) => a.start - b.start || (a.sortOrder || 0) - (b.sortOrder || 0));
+    const visibleItems = activeScheduleFilter === "all" ? combinedItems : combinedItems.filter((item) => item.category === activeScheduleFilter);
+    const ibadahRenderCtx = {
+      lang,
+      tf,
+      dow,
+      isToday,
+      todayStr,
+      todayPrayers,
+      todaySunnah,
+      todayRawatib,
+      activePrayerKey,
+      elapsedSet
+    };
+    visibleItems.forEach((item) => {
+      if (item.kind === "ibadah") {
+        listFrag.appendChild(buildIbadahCardEl(item.data, ibadahRenderCtx));
+        return;
+      }
       const b = item.data;
       const row = document.createElement("div");
       const isMuted = item.kind === "muted";
@@ -25370,7 +26275,15 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       listFrag.appendChild(row);
     });
-    listEl.appendChild(listFrag);
+    if (typeof listEl.replaceChildren === "function") {
+      listEl.replaceChildren(listFrag);
+    } else {
+      listEl.innerHTML = "";
+      listEl.appendChild(listFrag);
+    }
+    if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll) && scrollEl.scrollTop !== prevScrollTop) {
+      scrollEl.scrollTop = prevScrollTop;
+    }
     const selProf = document.getElementById("selRoutineProfile");
     const hintProf = document.getElementById("routineProfileHint");
     if (selProf) {
@@ -25384,21 +26297,24 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
     }
     uiState.dirtySettingsPanels.schedule = false;
-    lastSyncedScheduleKey = `${getRenderMinuteKey(/* @__PURE__ */ new Date())}|${dow}|${lang}|${tf}`;
+    lastSyncedScheduleKey = `${getRenderMinuteKey(nowRef)}|${dow}|${lang}|${tf}`;
   }
-  var timelineFlashTimeout, lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
+  var timelineFlashTimeout, activeScheduleFilter, lastSyncedScheduleKey, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
   var init_schedule_editor = __esm({
     "src/ui/schedule-editor.js"() {
       init_time();
+      init_constants();
       init_i18n();
       init_store();
       init_routine_model();
       init_schedule_engine();
+      init_ibadah();
       init_dom_refs();
       init_custom_select();
       init_home_renderer();
       /*! === src/ui/schedule-editor.js === */
       timelineFlashTimeout = null;
+      activeScheduleFilter = "all";
       lastSyncedScheduleKey = "";
       unifiedEditingBlockId = null;
       unifiedEditorAnchorType = "fixed";
@@ -25989,7 +26905,6 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       const dispTahajjud = formatDisplayTime(minutesToHHMM(Math.max(0, subuhMins - 45)), tf);
       const dispDzPagi = formatDisplayTime(minutesToHHMM(Math.min(1425, subuhMins + 25)), tf);
       const dispDhuha = formatDisplayTime("08:30", tf);
-      const dispRawatib = formatDisplayTime("12:15", tf);
       const dispDzPetang = formatDisplayTime(minutesToHHMM(Math.min(1425, asharMins + 15)), tf);
       const dispFajr = formatDisplayTime(activePT.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh, tf);
       const dispMaghrib = formatDisplayTime(activePT.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib, tf);
@@ -26003,7 +26918,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         dom.subIbadahDhuha.textContent = isEn ? `Morning ${dispDhuha} \xB7 15 mins` : `Pagi ${dispDhuha} \xB7 15 menit`;
       }
       if (dom.subIbadahRawatib) {
-        dom.subIbadahRawatib.textContent = isEn ? `Daily counter (0\u20139) \xB7 midday reminder ${dispRawatib}` : `Hitung harian (0\u20139) \xB7 pengingat tengah hari ${dispRawatib}`;
+        dom.subIbadahRawatib.textContent = isEn ? `Daily counter (0\u20138)` : `Hitung harian (0\u20138)`;
       }
       if (dom.subIbadahDzikirPetang) {
         dom.subIbadahDzikirPetang.textContent = isEn ? `After Asr +15 mins (${dispDzPetang}) \xB7 15 mins` : `Setelah Ashar +15 menit (${dispDzPetang}) \xB7 15 menit`;
@@ -29782,6 +30697,12 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             renderUnifiedScheduleTab();
           });
         }
+        document.querySelectorAll("#scheduleCategoryFilters .sched-filter-pill").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextFilter = btn.dataset && btn.dataset.schedFilter ? btn.dataset.schedFilter : "all";
+            setScheduleCategoryFilter(nextFilter);
+          });
+        });
         const selUnifiedAnchorEl = document.getElementById("selUnifiedAnchor");
         if (selUnifiedAnchorEl) {
           selUnifiedAnchorEl.addEventListener("change", () => {
@@ -29872,6 +30793,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           ".stepper-btn",
           ".btn-reset",
           ".day-block-seg",
+          ".sched-filter-pill",
           ".privacy-policy-details summary",
           ".cselect-trigger",
           ".cselect-option",
@@ -29882,6 +30804,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           ".ibadah-qual-pill",
           ".ibadah-sunnah-btn",
           ".ibadah-heatmap-cell",
+          ".ibadah-month-bar-btn",
           ".ibadah-goto-settings-btn",
           ".hifz-accordion-trigger",
           ".prior-juz-check-item",

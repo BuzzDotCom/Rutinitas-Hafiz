@@ -241,6 +241,11 @@ export const dom = {
   confirmJuzSwitchBody: document.getElementById('confirmJuzSwitchBody'),
   confirmJuzSwitchCancelBtn: document.getElementById('confirmJuzSwitchCancelBtn'),
   confirmJuzSwitchOkBtn: document.getElementById('confirmJuzSwitchOkBtn'),
+  scheduleCategoryFilters: document.getElementById('scheduleCategoryFilters'),
+  schedFilterAllBtn: document.getElementById('schedFilterAllBtn'),
+  schedFilterHifzBtn: document.getElementById('schedFilterHifzBtn'),
+  schedFilterIbadahBtn: document.getElementById('schedFilterIbadahBtn'),
+  schedFilterCustomBtn: document.getElementById('schedFilterCustomBtn'),
   bottomNavDock: document.querySelector('.bottom-nav-dock'),
   appBottomNav: document.getElementById('appBottomNav')
 };

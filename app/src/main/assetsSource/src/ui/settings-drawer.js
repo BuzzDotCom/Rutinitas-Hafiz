@@ -758,7 +758,6 @@ export function syncSettingsDrawerUI(opts = {}) {
     const dispTahajjud = formatDisplayTime(minutesToHHMM(Math.max(0, subuhMins - 45)), tf);
     const dispDzPagi = formatDisplayTime(minutesToHHMM(Math.min(1425, subuhMins + 25)), tf);
     const dispDhuha = formatDisplayTime('08:30', tf);
-    const dispRawatib = formatDisplayTime('12:15', tf);
     const dispDzPetang = formatDisplayTime(minutesToHHMM(Math.min(1425, asharMins + 15)), tf);
     const dispFajr = formatDisplayTime(activePT.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh, tf);
     const dispMaghrib = formatDisplayTime(activePT.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib, tf);
@@ -780,8 +779,8 @@ export function syncSettingsDrawerUI(opts = {}) {
     }
     if (dom.subIbadahRawatib) {
       dom.subIbadahRawatib.textContent = isEn
-        ? `Daily counter (0–9) · midday reminder ${dispRawatib}`
-        : `Hitung harian (0–9) · pengingat tengah hari ${dispRawatib}`;
+        ? `Daily counter (0–8)`
+        : `Hitung harian (0–8)`;
     }
     if (dom.subIbadahDzikirPetang) {
       dom.subIbadahDzikirPetang.textContent = isEn

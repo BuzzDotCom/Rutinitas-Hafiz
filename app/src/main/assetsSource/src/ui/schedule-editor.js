@@ -1,10 +1,81 @@
-import { toMinutes, minutesToHHMM, formatDisplayTime } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, formatDisplayTime, getLocalDateString } from '../lib/time.js';
+import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { t, normalizeLang, getDayName, formatDurationMins, formatProfileDisplayName } from '../i18n/index.js';
 import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
 import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
+import {
+  IBADAH_QUALITY_CODES,
+  IBADAH_RAWATIB_MAX,
+  hasAnyIbadahPresetEnabled,
+  getIbadahPresetsForDay,
+  getActivePrayerWindowKey,
+  getElapsedPrayerKeysForDate,
+  normalizeIbadahLogs
+} from '../domain/ibadah.js';
 
 let timelineFlashTimeout = null;
+let activeScheduleFilter = 'all';
+
+export function getScheduleCategoryFilter() {
+  return activeScheduleFilter;
+}
+
+export function setScheduleCategoryFilter(nextFilter, shouldRender = true) {
+  const valid = ['all', 'hifz', 'ibadah', 'custom'];
+  const next = valid.includes(nextFilter) ? nextFilter : 'all';
+  if (activeScheduleFilter === next && !shouldRender) return activeScheduleFilter;
+  activeScheduleFilter = next;
+  if (shouldRender) renderUnifiedScheduleTab();
+  return activeScheduleFilter;
+}
+
+function getRawatibTrackSlots(prayerTimes) {
+  const pt = prayerTimes || DEFAULT_MANUAL_PRAYER_TIMES;
+  const subuhMins = toMinutes(pt.subuh || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+  const dzuhurMins = toMinutes(pt.dzuhur || DEFAULT_MANUAL_PRAYER_TIMES.dzuhur);
+  const asharMins = toMinutes(pt.ashar || DEFAULT_MANUAL_PRAYER_TIMES.ashar);
+  const maghribMins = toMinutes(pt.maghrib || DEFAULT_MANUAL_PRAYER_TIMES.maghrib);
+  const isyaMins = toMinutes(pt.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya);
+
+  const clampSlot = (rawStart, rawEnd) => {
+    const s = Math.max(0, Math.min(1436, Math.round(rawStart)));
+    const e = Math.max(s + 4, Math.min(1440, Math.round(rawEnd)));
+    return { startMins: s, endMins: e };
+  };
+
+  const magEnd = maghribMins + 20;
+  const magIshaGap = isyaMins - magEnd;
+  let postMaghribSlot;
+  let preIshaSlot;
+  if (magIshaGap >= 68) {
+    postMaghribSlot = clampSlot(maghribMins + 36, maghribMins + 46);
+    preIshaSlot = clampSlot(isyaMins - 30, isyaMins - 20);
+  } else if (magIshaGap >= 34) {
+    const edgeGap = Math.max(4, Math.floor(magIshaGap * 0.21));
+    const postMagStart = magEnd + edgeGap;
+    const preIshaEnd = isyaMins - edgeGap;
+    const preIshaStart = Math.max(postMagStart + 16, preIshaEnd - 13);
+    postMaghribSlot = clampSlot(postMagStart, postMagStart + 10);
+    preIshaSlot = clampSlot(preIshaStart, Math.min(preIshaEnd, preIshaStart + 10));
+  } else {
+    const safeGap = Math.max(8, magIshaGap);
+    const mid = magEnd + Math.floor(safeGap / 2);
+    postMaghribSlot = clampSlot(magEnd + 2, Math.max(magEnd + 6, mid - 2));
+    preIshaSlot = clampSlot(Math.min(isyaMins - 6, mid + 2), Math.max(mid + 6, isyaMins - 2));
+  }
+
+  return [
+    clampSlot(subuhMins - 30, subuhMins - 20),
+    clampSlot(dzuhurMins - 30, dzuhurMins - 20),
+    clampSlot(dzuhurMins + 36, dzuhurMins + 46),
+    clampSlot(asharMins - 30, asharMins - 20),
+    clampSlot(maghribMins - 30, maghribMins - 20),
+    postMaghribSlot,
+    preIshaSlot,
+    clampSlot(isyaMins + 36, isyaMins + 46)
+  ];
+}
 import { dom } from './dom-refs.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
 import { getRenderMinuteKey } from './home-renderer.js';
@@ -565,17 +636,240 @@ export function buildRoutineTimePillEl(classes, kickerText, valText, subText, va
   return pill;
 }
 
+function buildIbadahCardEl(item, ctx) {
+  const {
+    lang,
+    tf,
+    dow,
+    isToday,
+    todayStr,
+    todayPrayers,
+    todaySunnah,
+    todayRawatib,
+    activePrayerKey,
+    elapsedSet
+  } = ctx;
+
+  const row = document.createElement('div');
+  row.dataset.blockId = `ibadah_${item.id}`;
+
+  if (item.kind === 'prayer') {
+    const pk = item.prayerKey;
+    const isElapsed = !isToday || Boolean(elapsedSet && elapsedSet.has(pk));
+    const isCurrent = isToday && pk === activePrayerKey;
+    const curQ = isToday ? (todayPrayers[pk] || null) : null;
+
+    row.className = `routine-item timeline-row is-ibadah-card${isToday && !isElapsed ? ' is-ibadah-upcoming' : ''}${isCurrent ? ' is-current-prayer' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'ibadah-card-head';
+
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'ibadah-card-title-group';
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'ibadah-card-title';
+    titleEl.textContent = item.title;
+
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'ibadah-card-badge';
+    badgeEl.textContent = t(lang, 'sched.ibadahBadgePrayer');
+
+    titleGroup.appendChild(titleEl);
+    titleGroup.appendChild(badgeEl);
+
+    if (isToday && isCurrent) {
+      const activeTag = document.createElement('span');
+      activeTag.className = 'ibadah-mini-tag is-active-tag';
+      activeTag.textContent = t(lang, 'ibadahModal.activeBadge');
+      titleGroup.appendChild(activeTag);
+    } else if (isToday && !isElapsed) {
+      const upTag = document.createElement('span');
+      upTag.className = 'ibadah-mini-tag is-upcoming-tag';
+      upTag.textContent = t(lang, 'ibadahModal.upcomingBadge');
+      titleGroup.appendChild(upTag);
+    }
+
+    const rightEl = document.createElement('div');
+    rightEl.className = 'ibadah-card-right';
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'ibadah-card-time';
+    timeEl.textContent = formatDisplayTime(item.start, tf);
+    rightEl.appendChild(timeEl);
+
+    head.appendChild(titleGroup);
+    head.appendChild(rightEl);
+    row.appendChild(head);
+
+    if (isToday) {
+      const qualGrid = document.createElement('div');
+      qualGrid.className = 'ibadah-qual-grid is-compact';
+      const qualKeys = { j: 'ibadahModal.qualJ', a: 'ibadahModal.qualA', l: 'ibadahModal.qualL' };
+      IBADAH_QUALITY_CODES.forEach((qCode) => {
+        const isSel = isElapsed && curQ === qCode;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ibadah-qual-pill is-qual-${qCode}${isSel ? ' is-selected' : ''}`;
+        btn.textContent = t(lang, qualKeys[qCode]);
+        btn.disabled = !isElapsed;
+        btn.dataset.quality = qCode;
+        btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        btn.setAttribute('aria-disabled', !isElapsed ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          store.dispatch({
+            type: 'SET_PRAYER_QUALITY',
+            dateStr: todayStr,
+            prayerKey: pk,
+            quality: qCode,
+            now: new Date(),
+            meta: { activeOnlySettings: true }
+          });
+        });
+        qualGrid.appendChild(btn);
+      });
+      row.appendChild(qualGrid);
+    }
+
+    return row;
+  }
+
+  row.className = 'routine-item timeline-row is-ibadah-card';
+
+  const body = document.createElement('div');
+  body.className = 'ibadah-sunnah-compact-body';
+
+  const info = document.createElement('div');
+  info.className = 'ibadah-sunnah-compact-info';
+
+  const titleGroup = document.createElement('div');
+  titleGroup.className = 'ibadah-card-title-group';
+
+  const titleEl = document.createElement('span');
+  titleEl.className = 'ibadah-card-title';
+  titleEl.textContent = item.title;
+
+  const isFast = item.id === 'puasa_senin_kamis';
+  const badgeEl = document.createElement('span');
+  badgeEl.className = `ibadah-card-badge${isFast ? ' is-fasting' : ''}`;
+  badgeEl.textContent = t(lang, isFast ? 'sched.ibadahBadgeFast' : 'sched.ibadahBadgeSunnah');
+
+  titleGroup.appendChild(titleEl);
+  titleGroup.appendChild(badgeEl);
+
+  const timeEl = document.createElement('span');
+  timeEl.className = 'ibadah-card-time';
+  timeEl.textContent = item.id === 'rawatib'
+    ? t(lang, 'sched.rawatibSummary')
+    : `${formatDisplayTime(item.start, tf)}–${formatDisplayTime(item.end, tf)}`;
+
+  info.appendChild(titleGroup);
+  info.appendChild(timeEl);
+  body.appendChild(info);
+
+  if (isToday) {
+    if (item.id === 'rawatib') {
+      const ctrWrap = document.createElement('div');
+      ctrWrap.className = 'ibadah-rawatib-counter';
+
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'stepper-btn ibadah-rawatib-step-btn is-minus';
+      minusBtn.dataset.rawatibStep = '-1';
+      minusBtn.textContent = '−';
+      minusBtn.disabled = todayRawatib <= 0;
+      minusBtn.setAttribute('aria-disabled', todayRawatib <= 0 ? 'true' : 'false');
+      minusBtn.setAttribute('aria-label', t(lang, 'ibadahModal.rawatibStepMinusAria'));
+      minusBtn.addEventListener('click', () => {
+        if (minusBtn.disabled) return;
+        store.dispatch({
+          type: 'STEP_RAWATIB_LOG',
+          dateStr: todayStr,
+          delta: -1,
+          now: new Date(),
+          meta: { activeOnlySettings: true }
+        });
+      });
+
+      const valEl = document.createElement('span');
+      valEl.className = 'font-mono-tabular ibadah-rawatib-val';
+      valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'stepper-btn ibadah-rawatib-step-btn is-plus';
+      plusBtn.dataset.rawatibStep = '1';
+      plusBtn.textContent = '+';
+      plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+      plusBtn.setAttribute('aria-disabled', todayRawatib >= IBADAH_RAWATIB_MAX ? 'true' : 'false');
+      plusBtn.setAttribute('aria-label', t(lang, 'ibadahModal.rawatibStepPlusAria'));
+      plusBtn.addEventListener('click', () => {
+        if (plusBtn.disabled) return;
+        store.dispatch({
+          type: 'STEP_RAWATIB_LOG',
+          dateStr: todayStr,
+          delta: 1,
+          now: new Date(),
+          meta: { activeOnlySettings: true }
+        });
+      });
+
+      ctrWrap.appendChild(minusBtn);
+      ctrWrap.appendChild(valEl);
+      ctrWrap.appendChild(plusBtn);
+      body.appendChild(ctrWrap);
+    } else {
+      const checked = todaySunnah.includes(item.id);
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = `ibadah-sunnah-btn is-compact-toggle${checked ? ' is-checked' : ''}`;
+      toggleBtn.dataset.sunnahId = item.id;
+      toggleBtn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+
+      const box = document.createElement('span');
+      box.className = 'ibadah-check-box';
+      box.setAttribute('aria-hidden', 'true');
+      box.textContent = checked ? '✓' : '';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'ibadah-sunnah-toggle-lbl';
+      lbl.textContent = t(lang, checked ? 'sched.sunnahDone' : 'sched.sunnahMark');
+
+      toggleBtn.appendChild(box);
+      toggleBtn.appendChild(lbl);
+      toggleBtn.addEventListener('click', () => {
+        store.dispatch({
+          type: 'TOGGLE_SUNNAH_LOG',
+          dateStr: todayStr,
+          sunnahId: item.id,
+          now: new Date(),
+          meta: { activeOnlySettings: true }
+        });
+      });
+      body.appendChild(toggleBtn);
+    }
+  }
+
+  row.appendChild(body);
+  return row;
+}
+
 export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}) {
   const state = store.getState();
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';
   const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
+  const nowRef = new Date();
   const dow = uiState.selectedScheduleDay;
-  const isToday = dow === new Date().getDay();
-  const targetDate = getDateForScheduleDow(dow);
+  const isToday = dow === nowRef.getDay();
+  const targetDate = isToday ? nowRef : getDateForScheduleDow(dow);
   const schedule = (isToday && prebuiltTodaySchedule)
     ? prebuiltTodaySchedule
     : buildDailySchedule(state, targetDate, 0, !isToday);
+
+  const scrollEl = dom.drawerScrollBody;
+  const prevScrollTop = (scrollEl && !(opts && opts.resetScroll)) ? scrollEl.scrollTop : 0;
 
   const selUnifiedDayEl = document.getElementById('selUnifiedDay');
   if (selUnifiedDayEl) selUnifiedDayEl.value = String(dow);
@@ -610,6 +904,54 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   });
 
   const isHifzActive = Boolean(state && state.hifzEnabled);
+  const hasIbadah = hasAnyIbadahPresetEnabled(state);
+  if (!hasIbadah && activeScheduleFilter === 'ibadah') {
+    activeScheduleFilter = 'all';
+  }
+
+  const allFilterBtn = dom.schedFilterAllBtn || document.getElementById('schedFilterAllBtn');
+  const hifzFilterBtn = dom.schedFilterHifzBtn || document.getElementById('schedFilterHifzBtn');
+  const ibadahFilterBtn = dom.schedFilterIbadahBtn || document.getElementById('schedFilterIbadahBtn');
+  const customFilterBtn = dom.schedFilterCustomBtn || document.getElementById('schedFilterCustomBtn');
+
+  if (allFilterBtn) {
+    const isSel = activeScheduleFilter === 'all';
+    allFilterBtn.textContent = t(lang, 'sched.filterAll');
+    allFilterBtn.classList.toggle('is-selected', isSel);
+    allFilterBtn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  }
+  if (hifzFilterBtn) {
+    const isSel = activeScheduleFilter === 'hifz';
+    hifzFilterBtn.textContent = t(lang, isHifzActive ? 'sched.filterHifz' : 'sched.filterReading');
+    hifzFilterBtn.classList.toggle('is-selected', isSel);
+    hifzFilterBtn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  }
+  if (ibadahFilterBtn) {
+    const isSel = hasIbadah && activeScheduleFilter === 'ibadah';
+    ibadahFilterBtn.textContent = t(lang, 'sched.filterIbadah');
+    ibadahFilterBtn.classList.toggle('hidden', !hasIbadah);
+    ibadahFilterBtn.classList.toggle('is-selected', isSel);
+    ibadahFilterBtn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  }
+  if (customFilterBtn) {
+    const isSel = activeScheduleFilter === 'custom';
+    customFilterBtn.textContent = t(lang, 'sched.filterCustom');
+    customFilterBtn.classList.toggle('is-selected', isSel);
+    customFilterBtn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  }
+
+  const ibadahItems = hasIbadah ? getIbadahPresetsForDay(state, targetDate, schedule.prayerTimes) : [];
+  const todayStr = getLocalDateString(nowRef);
+  const logs = hasIbadah && isToday ? normalizeIbadahLogs(state && state.ibadahLogs) : {};
+  const todayEntry = isToday ? (logs[todayStr] || null) : null;
+  const todayPrayers = (todayEntry && todayEntry.p) ? todayEntry.p : {};
+  const todaySunnah = (todayEntry && Array.isArray(todayEntry.n)) ? todayEntry.n : [];
+  const todayRawatib = (todayEntry && Number.isInteger(todayEntry.r)) ? todayEntry.r : 0;
+  const activePrayerKey = (hasIbadah && isToday) ? getActivePrayerWindowKey(schedule.prayerTimes, nowRef) : null;
+  const elapsedSet = (hasIbadah && isToday)
+    ? new Set(getElapsedPrayerKeysForDate(todayStr, todayStr, schedule.prayerTimes, nowRef))
+    : null;
+
   const bounds = getDayBounds(state);
   const ceilingMins = bounds.dayCeilingMins;
   const dayActiveBlocks = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
@@ -681,15 +1023,19 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   }
 
   if (trackEl) {
+    trackEl.classList.toggle('is-three-lanes', hasIbadah);
     trackEl.innerHTML = '';
     const trackFrag = document.createDocumentFragment();
-    // [TIMELINE-24H-2LANE] Sumbu penuh 24 jam (00:00..23:59) tanpa teks di dalam segmen agar tidak terpotong:
-    // Jalur atas memuat seluruh aktivitas Hifz/Bacaan (termasuk kustom bertarget hafalan) & Evaluasi;
-    // Jalur bawah memuat aktivitas kustom non-Hafalan dengan split-lane otomatis saat bentrok.
+    // [TIMELINE-24H-2LANE / 3LANE] Sumbu penuh 24 jam (00:00..23:59) tanpa teks di dalam segmen:
+    // Mode 2-jalur saat preset Ibadah mati; mode 3-jalur saat minimal 1 preset Ibadah aktif.
     const spanStart = 0;
     const spanEnd = 1440;
     const spanTotal = spanEnd - spanStart;
     const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes('04:30');
+
+    const dimHifz = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'hifz';
+    const dimIbadah = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'ibadah';
+    const dimCustom = activeScheduleFilter !== 'all' && activeScheduleFilter !== 'custom';
 
     const addSleepZone = (startM, endM, edgeCls = '') => {
       const s = Math.max(spanStart, Math.min(spanEnd, startM));
@@ -708,10 +1054,19 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     addSleepZone(bounds.sleepStartMins, 1440, 'is-sleep-night');
 
     const scrollToTimelineCard = (blockId) => {
-      const timelineListEl = document.getElementById('unifiedTimelineList');
-      if (!timelineListEl || !blockId) return;
-      const cards = Array.from(timelineListEl.children || []);
-      const targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+      if (!blockId) return;
+      let timelineListEl = document.getElementById('unifiedTimelineList');
+      if (!timelineListEl) return;
+      let cards = Array.from(timelineListEl.children || []);
+      let targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+      if (!targetRow && activeScheduleFilter !== 'all') {
+        activeScheduleFilter = 'all';
+        renderUnifiedScheduleTab();
+        timelineListEl = document.getElementById('unifiedTimelineList');
+        if (!timelineListEl) return;
+        cards = Array.from(timelineListEl.children || []);
+        targetRow = cards.find((rowEl) => rowEl && rowEl.dataset && rowEl.dataset.blockId === blockId);
+      }
       if (!targetRow) return;
       cards.forEach((c) => c.classList && c.classList.remove('is-flash-highlight'));
       if (timelineFlashTimeout) {
@@ -804,7 +1159,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
     const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
 
-    // Jalur Atas: Blok Hafalan/Bacaan bawaan + kustom bertarget hafalan (includeHifzTarget) + Evaluasi
+    // Jalur Atas (Lane 1): Blok Hafalan/Bacaan bawaan + kustom bertarget hafalan (includeHifzTarget) + Evaluasi
     const topLaneItems = [
       ...allDayAndDeferred.filter((b) => isHifzLoadBlock(b)),
       ...mutedDisabledCustom.filter((m) => Boolean(m.includeHifzTarget))
@@ -812,42 +1167,77 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     if (isHifzActive) {
       topLaneItems.push({
         id: 'presleep_gate',
-        title: isEn ? 'Pre-Sleep Evaluation' :  'Evaluasi Sebelum Tidur',
+        title: isEn ? 'Pre-Sleep Evaluation' : 'Evaluasi Sebelum Tidur',
         startMins: bounds.evalStartMins,
         endMins: bounds.sleepStartMins,
         isGate: true,
         isCompleted: Boolean(gateBlock && gateBlock.isCompleted)
       });
     }
-    layoutLaneSegments(topLaneItems, 3, 19, 'is-lane-top', (b) => {
+    layoutLaneSegments(topLaneItems, 3, hasIbadah ? 18 : 19, 'is-lane-top', (b) => {
       if (b.isGate) {
-        return ['is-gate', ...(b.isCompleted ? ['is-completed'] : [])];
+        return ['is-gate', ...(b.isCompleted ? ['is-completed'] : []), ...(dimHifz ? ['is-lane-dimmed'] : [])];
       }
       const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
       const cls = b.layer === 'hifz' ? ['is-hifz'] : ['is-custom', 'is-custom-hifz'];
       if (b.isMutedDisabled) cls.push('is-disabled');
       if (isOverflow) cls.push('is-deferred');
       if (b.isCompleted) cls.push('is-completed');
+      if (dimHifz) cls.push('is-lane-dimmed');
       return cls;
     });
+
+    // Jalur Tengah (Lane 2): Sunnah & Shalat saat mode 3-jalur aktif
+    if (hasIbadah) {
+      const rawatibSlots = getRawatibTrackSlots(schedule.prayerTimes);
+      const rawatibDoneCount = isToday ? Math.min(todayRawatib, rawatibSlots.length) : 0;
+
+      ibadahItems.forEach((item) => {
+        if (item.id === 'puasa_senin_kamis') {
+          const isDone = isToday && todaySunnah.includes('puasa_senin_kamis');
+          const cls = ['is-ibadah', 'is-ibadah-spanning', 'is-lane-mid'];
+          if (isDone) cls.push('is-ibadah-done');
+          if (dimIbadah) cls.push('is-lane-dimmed');
+          addSeg(item.startMins, item.endMins, cls.join(' '), 'ibadah_puasa_senin_kamis', item.title);
+          return;
+        }
+        if (item.id === 'rawatib') {
+          rawatibSlots.forEach((slot, slotIdx) => {
+            const isDone = isToday && slotIdx < rawatibDoneCount;
+            const cls = ['is-ibadah', 'is-rawatib-pip', 'is-lane-mid'];
+            if (isDone) cls.push('is-rawatib-done');
+            if (dimIbadah) cls.push('is-lane-dimmed');
+            addSeg(slot.startMins, slot.endMins, cls.join(' '), 'ibadah_rawatib', item.title, null, { rawatibSlot: slotIdx });
+          });
+          return;
+        }
+        const isDone = item.kind === 'prayer'
+          ? (isToday && Boolean(todayPrayers[item.prayerKey]))
+          : (isToday && todaySunnah.includes(item.id));
+        const cls = ['is-ibadah', 'is-lane-mid'];
+        if (isDone) cls.push('is-ibadah-done');
+        if (dimIbadah) cls.push('is-lane-dimmed');
+        addSeg(item.startMins, item.endMins, cls.join(' '), `ibadah_${item.id}`, item.title);
+      });
+    }
 
     // Jalur Bawah: Aktivitas kustom non-Hafalan (aktif + tertunda + nonaktif)
     const bottomLaneItems = [
       ...allDayAndDeferred.filter((b) => b.layer === 'custom' && !b.includeHifzTarget),
       ...mutedDisabledCustom.filter((m) => !m.includeHifzTarget)
     ];
-    layoutLaneSegments(bottomLaneItems, 25, 20, 'is-lane-bottom', (b) => {
+    layoutLaneSegments(bottomLaneItems, hasIbadah ? 51 : 25, hasIbadah ? 18 : 20, 'is-lane-bottom', (b) => {
       const isOverflow = Boolean(b.isDeferred || (!b.isMutedDisabled && !b.isCompleted && b.endMins > ceilingMins));
       const cls = ['is-custom'];
       if (b.isMutedDisabled) cls.push('is-disabled');
       if (isOverflow) cls.push('is-deferred');
       if (b.isCompleted) cls.push('is-completed');
+      if (dimCustom) cls.push('is-lane-dimmed');
       return cls;
     });
 
     if (isToday) {
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const nowMins = nowRef.getHours() * 60 + nowRef.getMinutes();
       if (nowMins >= spanStart && nowMins <= spanEnd) {
         const pin = document.createElement('div');
         pin.className = 'day-block-now-pin';
@@ -875,20 +1265,33 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
   const listEl = document.getElementById('unifiedTimelineList');
   if (!listEl) return;
-  listEl.innerHTML = '';
   const listFrag = document.createDocumentFragment();
+  const getRoutineCategory = (b) => ((b.layer === 'hifz' || Boolean(b.includeHifzTarget)) ? 'hifz' : 'custom');
 
   const combinedItems = [
-    ...dayActiveBlocks.map((b) => ({ kind: 'active', start: b.startMins, data: b })),
-    ...schedule.deferredBlocks.map((d) => ({ kind: 'deferred', start: typeof d.startMins === 'number' ? d.startMins : toMinutes(d.origStart), data: { ...d, isDeferred: true } })),
-    ...mutedDisabledCustom.map((m) => ({ kind: 'muted', start: m.startMins, data: m })),
-    ...schedule.skippedBlocks.map((s) => ({ kind: 'skipped', start: toMinutes(s.origStart), data: s }))
-  ].sort((a, b) => a.start - b.start);
+    ...dayActiveBlocks.map((b) => ({ kind: 'active', category: getRoutineCategory(b), start: b.startMins, sortOrder: 0, data: b })),
+    ...schedule.deferredBlocks.map((d) => ({ kind: 'deferred', category: getRoutineCategory(d), start: typeof d.startMins === 'number' ? d.startMins : toMinutes(d.origStart), sortOrder: 0, data: { ...d, isDeferred: true } })),
+    ...mutedDisabledCustom.map((m) => ({ kind: 'muted', category: getRoutineCategory(m), start: m.startMins, sortOrder: 0, data: m })),
+    ...schedule.skippedBlocks.map((s) => {
+      const rawSkipped = (state.customRoutines || []).find((r) => r.id === s.id);
+      const isHifzSkipped = Boolean(rawSkipped && rawSkipped.includeHifzTarget);
+      return { kind: 'skipped', category: isHifzSkipped ? 'hifz' : 'custom', start: toMinutes(s.origStart), sortOrder: 0, data: s };
+    }),
+    ...ibadahItems.map((ib) => ({
+      kind: 'ibadah',
+      category: 'ibadah',
+      start: ib.startMins,
+      sortOrder: ib.isSpanning ? -1 : 0,
+      data: ib
+    }))
+  ];
 
   if (isHifzActive) {
     combinedItems.push({
       kind: 'gate',
+      category: 'hifz',
       start: bounds.evalStartMins,
+      sortOrder: 0,
       data: {
         ...(gateBlock || {}),
         id: 'presleep_gate',
@@ -911,7 +1314,31 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     });
   }
 
-  combinedItems.forEach((item) => {
+  combinedItems.sort((a, b) => (a.start - b.start) || ((a.sortOrder || 0) - (b.sortOrder || 0)));
+
+  const visibleItems = activeScheduleFilter === 'all'
+    ? combinedItems
+    : combinedItems.filter((item) => item.category === activeScheduleFilter);
+
+  const ibadahRenderCtx = {
+    lang,
+    tf,
+    dow,
+    isToday,
+    todayStr,
+    todayPrayers,
+    todaySunnah,
+    todayRawatib,
+    activePrayerKey,
+    elapsedSet
+  };
+
+  visibleItems.forEach((item) => {
+    if (item.kind === 'ibadah') {
+      listFrag.appendChild(buildIbadahCardEl(item.data, ibadahRenderCtx));
+      return;
+    }
+
     const b = item.data;
     const row = document.createElement('div');
     const isMuted = item.kind === 'muted';
@@ -1162,7 +1589,16 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
 
     listFrag.appendChild(row);
   });
-  listEl.appendChild(listFrag);
+
+  if (typeof listEl.replaceChildren === 'function') {
+    listEl.replaceChildren(listFrag);
+  } else {
+    listEl.innerHTML = '';
+    listEl.appendChild(listFrag);
+  }
+  if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll) && scrollEl.scrollTop !== prevScrollTop) {
+    scrollEl.scrollTop = prevScrollTop;
+  }
 
   const selProf = document.getElementById('selRoutineProfile');
   const hintProf = document.getElementById('routineProfileHint');
@@ -1179,5 +1615,5 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     }
   }
   uiState.dirtySettingsPanels.schedule = false;
-  lastSyncedScheduleKey = `${getRenderMinuteKey(new Date())}|${dow}|${lang}|${tf}`;
+  lastSyncedScheduleKey = `${getRenderMinuteKey(nowRef)}|${dow}|${lang}|${tf}`;
 }

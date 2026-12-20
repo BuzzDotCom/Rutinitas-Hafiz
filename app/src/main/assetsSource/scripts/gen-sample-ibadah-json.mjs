@@ -51,12 +51,21 @@ for (let daysAgo = 335; daysAgo >= 1; daysAgo -= 1) {
   if (rand() < 0.2 + progress * 0.4) n.push('tahajjud');
   if (rand() < 0.35 + progress * 0.45) n.push('dzikir_pagi');
   if (rand() < 0.25 + progress * 0.4) n.push('dhuha');
-  if (rand() < 0.3 + progress * 0.45) n.push('rawatib');
   if (rand() < 0.3 + progress * 0.45) n.push('dzikir_petang');
   if ((dow === 1 || dow === 4) && rand() < 0.4 + progress * 0.5) n.push('puasa_senin_kamis');
 
-  if (Object.keys(p).length > 0 || n.length > 0) {
-    ibadahLogs[dateStr] = { ...(Object.keys(p).length ? { p } : {}), ...(n.length ? { n } : {}) };
+  let r = 0;
+  if (rand() < 0.3 + progress * 0.55) {
+    const expectedR = 2 + progress * 5 + (rand() * 3 - 1);
+    r = Math.max(1, Math.min(8, Math.round(expectedR)));
+  }
+
+  if (Object.keys(p).length > 0 || n.length > 0 || r > 0) {
+    ibadahLogs[dateStr] = {
+      ...(Object.keys(p).length ? { p } : {}),
+      ...(n.length ? { n } : {}),
+      ...(r > 0 ? { r } : {})
+    };
   }
 }
 
@@ -64,7 +73,8 @@ for (let daysAgo = 335; daysAgo >= 1; daysAgo -= 1) {
 const todayStr = toLocalStr(now);
 ibadahLogs[todayStr] = {
   p: { subuh: 'j' },
-  n: ['dzikir_pagi']
+  n: ['dzikir_pagi'],
+  r: 2
 };
 
 const sampleRoutine = [

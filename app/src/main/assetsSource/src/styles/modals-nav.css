@@ -1561,49 +1561,245 @@
       color: var(--text-primary);
     }
 
-    .ibadah-svg-wrap {
+    .ibadah-barchart {
       width: 100%;
+      padding-top: 0.35rem;
     }
 
-    .ibadah-svg-chart {
-      width: 100%;
-      height: auto;
-      display: block;
-      overflow: visible;
+    .ibadah-barchart-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
     }
 
-    .ibadah-svg-grid {
-      stroke: var(--border-hairline);
-      stroke-width: 1;
+    .ibadah-barchart-yaxis {
+      position: relative;
+      width: 1.65rem;
+      height: 114px;
+      flex-shrink: 0;
     }
 
-    .ibadah-svg-axis {
-      stroke: var(--border-mid);
-      stroke-width: 1;
-    }
-
-    .ibadah-svg-ylabel,
-    .ibadah-svg-xlabel {
+    .ibadah-barchart-ylabel {
+      position: absolute;
+      right: 0;
       font-family: var(--font-mono);
-      font-size: 8px;
-      fill: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.58rem;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--text-muted);
     }
 
-    .ibadah-svg-xlabel.is-selected {
-      fill: var(--accent-text);
-      font-weight: 700;
+    .ibadah-barchart-ylabel.is-top {
+      top: 0;
+      transform: translateY(-45%);
     }
 
-    .ibadah-month-col-bg {
-      fill: transparent;
+    .ibadah-barchart-ylabel.is-mid {
+      transform: translateY(-50%);
     }
 
-    .ibadah-month-col-bg.is-selected {
-      fill: var(--bg-subtle);
+    .ibadah-barchart-ylabel.is-zero {
+      bottom: 0;
+      transform: translateY(40%);
     }
 
-    .ibadah-month-hit {
+    .ibadah-barchart-plot {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .ibadah-barchart-gridlines {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 114px;
+      pointer-events: none;
+    }
+
+    .ibadah-barchart-gridline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 1px dashed var(--border-hairline);
+    }
+
+    .ibadah-barchart-gridline.is-top {
+      top: 0;
+    }
+
+    .ibadah-barchart-baseline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--border-mid);
+    }
+
+    .ibadah-barchart-cols {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 2px;
+      align-items: end;
+    }
+
+    .ibadah-month-bar-btn {
+      width: 100%;
+      min-width: 0;
+      padding: 0 1px 0.24rem;
+      border-radius: 6px;
+      background-color: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ibadah-month-bar-btn:hover:not(.is-selected) {
+        background-color: var(--bg-subtle);
+      }
+    }
+
+    .ibadah-month-bar-btn.is-selected {
+      background-color: var(--bg-subtle);
+      box-shadow: inset 0 0 0 1px var(--border-mid);
+    }
+
+    .ibadah-month-bar-btn:active,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      background-color: var(--bg-press);
+    }
+
+    .ibadah-month-bar-slot {
+      width: 100%;
+      height: 114px;
+      padding-bottom: 3px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .ibadah-month-bar-stack {
+      position: relative;
+      width: 100%;
+      max-width: 16px;
+      min-height: 6px;
+      border-radius: 5px 5px 4px 4px;
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden;
+      transform-origin: center bottom;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ibadah-month-bar-stack::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(0, 0, 0, 0.1) 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 35%);
+      pointer-events: none;
+    }
+
+    .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #0B4937, 0 3px 6px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #378D66, 0 3px 7px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #2C7358, 0 3px 5px rgba(67, 160, 124, 0.22);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #286A4E, 0 3px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #6B7E70, 0 3px 5px rgba(23, 35, 29, 0.14);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #485C4E, 0 3px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.08);
+    }
+
+    html[data-theme="dark"] .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.24);
+    }
+
+    .ibadah-month-bar-btn:active .ibadah-month-bar-stack,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stack {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2px) scaleY(0.95) scaleX(0.94);
+      box-shadow: 0 0 0 transparent, inset 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .ibadah-bar-seg {
+      width: 100%;
+      flex: 0 0 auto;
+      display: block;
+    }
+
+    .ibadah-bar-seg.is-seg-j { background-color: var(--accent); }
+    .ibadah-bar-seg.is-seg-a { background-color: var(--ibadah-ontime); }
+    .ibadah-bar-seg.is-seg-l { background-color: var(--border-strong); }
+    .ibadah-bar-seg.is-seg-u {
+      background-color: var(--bg-subtle);
+      border: 1px dashed var(--border-mid);
+    }
+
+    .ibadah-month-bar-stub {
+      width: 100%;
+      max-width: 16px;
+      height: 4px;
+      border-radius: 3px;
+      background-color: var(--border-hairline);
+      box-shadow: 0 1px 0 var(--border-mid);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ibadah-month-bar-btn:active .ibadah-month-bar-stub,
+    .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stub {
+      transition-duration: 0.075s;
+      transform: translateY(1px) scaleX(0.94);
+      box-shadow: none;
+    }
+
+    .ibadah-month-bar-lbl {
+      margin-top: 0.3rem;
+      font-family: var(--font-mono);
+      font-size: clamp(0.46rem, 2.2vw, 0.56rem);
+      font-weight: 500;
+      line-height: 1.1;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+
+    .ibadah-month-bar-btn.is-selected .ibadah-month-bar-lbl {
+      color: var(--accent-text);
+      font-weight: 700;
     }
 
     .ibadah-month-metrics {
