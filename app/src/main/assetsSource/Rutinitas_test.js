@@ -15216,6 +15216,105 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
   assert.strictEqual(h.el('schedFilterHifzBtn').textContent, 'Reading');
 });
 
+test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan HTML & Signing Gradle Bebas Kredensial', () => {
+  const repoRoot = path.resolve(__dirname, '..', '..', '..');
+  const webViewClientPath = path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java');
+  const buildGradlePath = path.join(repoRoot, 'app', 'build.gradle');
+  const gitignorePath = path.join(repoRoot, '.gitignore');
+
+  // 1. Kumpulkan seluruh href eksternal dari HTML yang dibundel (abaikan anchor/relatif/appassets).
+  const externalHrefs = [];
+  const hrefRe = /<a\b[^>]*\bhref="([^"]+)"[^>]*>/gi;
+  let hrefMatch;
+  while ((hrefMatch = hrefRe.exec(htmlSource)) !== null) {
+    const raw = hrefMatch[1].trim();
+    if (!raw || raw.startsWith('#') || raw.startsWith('./') || raw.startsWith('../')) continue;
+    const parsed = new URL(raw);
+    if (parsed.hostname.toLowerCase() === 'appassets.androidplatform.net') continue;
+    externalHrefs.push({ raw, parsed });
+  }
+  assert.ok(externalHrefs.length >= 1, 'Minimal harus ada tautan atribusi eksternal di Rutinitas.html');
+  assert.ok(
+    externalHrefs.some((entry) => entry.raw === 'https://qul.tarteel.ai/'),
+    'Tautan atribusi #quranSourceAttribution harus mengarah ke https://qul.tarteel.ai/'
+  );
+
+  // 2. Cocokkan allowlist WebView Android dan penjaga scheme/port/userInfo terhadap seluruh href eksternal.
+  assert.ok(fs.existsSync(webViewClientPath), 'RutinitasWebViewClient.java tidak ditemukan');
+  const clientSrc = fs.readFileSync(webViewClientPath, 'utf8');
+  assert.strictEqual(/tanzil\.net/i.test(clientSrc), false, 'Host lama tanzil.net tidak boleh tersisa di allowlist WebView');
+  const setDeclMatch = clientSrc.match(/ALLOWED_EXTERNAL_HOSTS\s*=\s*([^;]+);/);
+  assert.ok(setDeclMatch, 'ALLOWED_EXTERNAL_HOSTS harus dideklarasikan di RutinitasWebViewClient.java');
+  const allowedHosts = new Set(
+    Array.from(setDeclMatch[1].matchAll(/"([^"]+)"/g), (m) => m[1].toLowerCase())
+  );
+  assert.ok(allowedHosts.size >= 1, 'ALLOWED_EXTERNAL_HOSTS tidak boleh kosong');
+  assert.ok(
+    /public\s+static\s+boolean\s+isAllowedExternalUri\s*\(\s*Uri\s+\w+\s*\)/.test(clientSrc)
+      && /"https"\.equalsIgnoreCase\([^)]*\.getScheme\(\)\)/.test(clientSrc)
+      && /\.getPort\(\)\s*==\s*-1\s*\|\|\s*\w+\.getPort\(\)\s*==\s*443/.test(clientSrc)
+      && /\.getUserInfo\(\)\s*==\s*null/.test(clientSrc)
+      && /toLowerCase\(Locale\.ROOT\)/.test(clientSrc),
+    'isAllowedExternalUri harus memvalidasi https, host lowercase Locale.ROOT, port default (-1/443), dan userInfo null'
+  );
+  assert.ok(
+    /shouldOverrideUrlLoading[\s\S]*?if\s*\(\s*!isAllowedExternalUri\(url\)\s*\)\s*\{\s*return\s+true;\s*\}/.test(clientSrc),
+    'shouldOverrideUrlLoading harus memblokir URL di luar isAllowedExternalUri'
+  );
+
+  // Mirror aturan kontrak isAllowedExternalUri untuk menguji kasus valid dan upaya bypass.
+  const isAllowedByContract = (rawUrl) => {
+    let u;
+    try { u = new URL(rawUrl); } catch (_) { return false; }
+    if (u.protocol !== 'https:') return false;
+    if (!allowedHosts.has(u.hostname.toLowerCase())) return false;
+    if (u.port !== '' && u.port !== '443') return false;
+    if (u.username !== '' || u.password !== '') return false;
+    return true;
+  };
+  for (const entry of externalHrefs) {
+    assert.strictEqual(
+      isAllowedByContract(entry.raw),
+      true,
+      `Tautan eksternal HTML tidak diizinkan oleh allowlist Android WebView: ${entry.raw}`
+    );
+  }
+  const rejectedUrls = [
+    'http://qul.tarteel.ai/',
+    'https://evil.example/',
+    'https://qul.tarteel.ai.evil.example/',
+    'https://sub.qul.tarteel.ai/',
+    'https://user@qul.tarteel.ai/',
+    'https://qul.tarteel.ai:8443/',
+    'javascript:alert(1)'
+  ];
+  for (const bad of rejectedUrls) {
+    assert.strictEqual(isAllowedByContract(bad), false, `URL berbahaya/tidak sah harus ditolak: ${bad}`);
+  }
+
+  // 3. Pastikan app/build.gradle tidak memuat kredensial plaintext atau path absolut lokal.
+  assert.ok(fs.existsSync(buildGradlePath), 'app/build.gradle tidak ditemukan');
+  const gradleSrc = fs.readFileSync(buildGradlePath, 'utf8');
+  assert.strictEqual(
+    /\b(?:storePassword|keyPassword)\s*(?:=|\s)\s*['"][^'"]+['"]/.test(gradleSrc),
+    false,
+    'app/build.gradle tidak boleh menyimpan storePassword/keyPassword plaintext'
+  );
+  assert.strictEqual(
+    /\bstoreFile\s+(?:file\()?\s*['"](?:\/home\/|\/Users\/|[A-Za-z]:\\)/.test(gradleSrc),
+    false,
+    'app/build.gradle tidak boleh memakai path absolut lokal untuk keystore'
+  );
+  for (const token of ['keystore.properties', 'RELEASE_STORE_FILE', 'RELEASE_STORE_PASSWORD', 'RELEASE_KEY_ALIAS', 'RELEASE_KEY_PASSWORD', 'hasReleaseSigning']) {
+    assert.ok(gradleSrc.includes(token), `app/build.gradle harus memuat ${token}`);
+  }
+
+  // 4. Pastikan .gitignore mengecualikan file kredensial lokal keystore.properties.
+  assert.ok(fs.existsSync(gitignorePath), '.gitignore tidak ditemukan');
+  const gitignoreLines = fs.readFileSync(gitignorePath, 'utf8').split(/\r?\n/).map((l) => l.trim());
+  assert.ok(gitignoreLines.includes('keystore.properties'), '.gitignore harus mencantumkan keystore.properties');
+});
+
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
   let seed = 0x5EED2026;

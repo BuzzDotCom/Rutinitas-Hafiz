@@ -2,13 +2,33 @@ plugins {
     id 'com.android.application'
 }
 
+// [SECURITY-RELEASE-SIGNING] Load release signing config from untracked keystore.properties
+// or RELEASE_* environment variables; never commit plaintext passwords or absolute local paths.
+def keystoreProperties = new java.util.Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def releaseStorePath = keystoreProperties.getProperty('storeFile') ?: System.getenv('RELEASE_STORE_FILE')
+def releaseStorePassword = keystoreProperties.getProperty('storePassword') ?: System.getenv('RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = keystoreProperties.getProperty('keyAlias') ?: System.getenv('RELEASE_KEY_ALIAS')
+def releaseKeyPassword = keystoreProperties.getProperty('keyPassword') ?: System.getenv('RELEASE_KEY_PASSWORD')
+def releaseStoreFile = releaseStorePath ? rootProject.file(releaseStorePath) : null
+def hasReleaseSigning = releaseStoreFile != null
+        && releaseStoreFile.exists()
+        && releaseStorePassword
+        && releaseKeyAlias
+        && releaseKeyPassword
+
 android {
-    signingConfigs {
-        release {
-            storeFile file('/home/dav/Downloads/unified/Rutinitas-Hafiz/release.jks')
-            storePassword '4riantarA12'
-            keyPassword '4riantarA12'
-            keyAlias 'release'
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
     namespace = "com.rutinitas.hafiz"
@@ -34,7 +54,9 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             manifestPlaceholders = [appName: "Rutinitas Hafiz"]
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

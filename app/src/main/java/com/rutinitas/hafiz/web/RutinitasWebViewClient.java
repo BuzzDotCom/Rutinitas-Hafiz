@@ -17,12 +17,30 @@ import androidx.webkit.WebViewClientCompat;
 import com.rutinitas.hafiz.MainActivity;
 
 import defpackage.o0;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
 public final class RutinitasWebViewClient extends WebViewClientCompat {
+    // [SECURITY-EXTERNAL-ALLOWLIST] Keep in sync with external attribution links in src/index.html.
+    // Replaces legacy tanzil.net so tapping QUL attribution (https://qul.tarteel.ai/) opens in browser.
+    private static final Set<String> ALLOWED_EXTERNAL_HOSTS = Collections.singleton("qul.tarteel.ai");
+
     public final /* synthetic */ o0 b;
     public final /* synthetic */ MainActivity c;
+
+    public static boolean isAllowedExternalUri(Uri url) {
+        if (url == null || !"https".equalsIgnoreCase(url.getScheme())) {
+            return false;
+        }
+        String host = url.getHost();
+        if (host == null || !ALLOWED_EXTERNAL_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        return (url.getPort() == -1 || url.getPort() == 443) && url.getUserInfo() == null;
+    }
 
     public RutinitasWebViewClient(MainActivity mainActivity, o0 o0Var) {
         this.b = o0Var;
@@ -82,7 +100,7 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
         if (MainActivity.isAppAssetUri(url)) {
             return false;
         }
-        if (!"https".equalsIgnoreCase(url.getScheme()) || !"tanzil.net".equalsIgnoreCase(url.getHost())) {
+        if (!isAllowedExternalUri(url)) {
             return true;
         }
         try {
