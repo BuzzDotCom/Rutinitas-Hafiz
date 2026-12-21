@@ -52,7 +52,7 @@ import { createDefaultState, normalizeState, validateAndParseBundle, buildExport
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesThrottled, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
+import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesOnResume, syncAndroidSurfacePreferencesOnCheck, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
@@ -1251,7 +1251,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 if (typeof window !== 'undefined') {
   window.__onAndroidSurfaceCheck = () => {
-    if (window.RutinitasAndroid) syncAndroidSurfacePreferencesThrottled();
+    if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
   };
   window.__onAndroidAppResume = () => {
     const now = new Date();
@@ -1260,7 +1260,7 @@ if (typeof window !== 'undefined') {
     consumeAndroidFiredAlarms();
     syncTime(now);
     syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferencesThrottled();
+    syncAndroidSurfacePreferencesOnResume();
     renderHome(now);
   };
 }
@@ -1273,7 +1273,7 @@ document.addEventListener('visibilitychange', () => {
     consumeAndroidFiredAlarms();
     syncTime(now);
     syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferencesThrottled();
+    syncAndroidSurfacePreferencesOnResume();
     renderHome(now);
   } else {
     commitPendingSettingsInputs();

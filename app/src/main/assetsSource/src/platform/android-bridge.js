@@ -10,9 +10,9 @@ let lastSyncedAlarmEnabled = null;
 const lastSyncedAlarmSpecs = new Map();
 
 const SURFACE_SYNC_DEDUPE_MS = 250;
-let lastSurfaceSyncBridgeRef = null;
-let lastSurfaceSyncAtMs = 0;
-let lastSurfaceSyncLang = '';
+let lastResumeSurfaceBridgeRef = null;
+let lastResumeSurfaceSyncAtMs = 0;
+let lastResumeSurfaceLang = '';
 
 let lastSyncedThemeBridgeRef = null;
 let lastSyncedThemeSig = '';
@@ -165,9 +165,6 @@ export function syncAndroidSurfacePreferences() {
   const st = store.getState();
   const lang = normalizeLang(st && st.language);
   const isEn = lang === 'en';
-  lastSurfaceSyncBridgeRef = bridge;
-  lastSurfaceSyncAtMs = Date.now();
-  lastSurfaceSyncLang = lang;
   try {
     // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
     if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
@@ -222,15 +219,31 @@ export function syncAndroidSurfacePreferences() {
   syncAlarmAudioWarningOnly();
 }
 
-// [PERF-SURFACE-DEDUPE] Cooldown for back-to-back onResume + onWindowFocusChanged(true) lifecycle callbacks.
-export function syncAndroidSurfacePreferencesThrottled() {
+// [PERF-SURFACE-DEDUPE] Dedupe back-to-back onResume/visibility -> onWindowFocusChanged(true) calls without throttling explicit actions or standalone checks.
+export function syncAndroidSurfacePreferencesOnResume() {
   const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
   const st = store.getState();
   const curLang = normalizeLang(st && st.language);
   const nowMs = Date.now();
-  if (bridge === lastSurfaceSyncBridgeRef
-      && curLang === lastSurfaceSyncLang
-      && (nowMs - lastSurfaceSyncAtMs) < SURFACE_SYNC_DEDUPE_MS) {
+  if (bridge === lastResumeSurfaceBridgeRef
+      && curLang === lastResumeSurfaceLang
+      && (nowMs - lastResumeSurfaceSyncAtMs) < SURFACE_SYNC_DEDUPE_MS) {
+    return;
+  }
+  lastResumeSurfaceBridgeRef = bridge;
+  lastResumeSurfaceSyncAtMs = nowMs;
+  lastResumeSurfaceLang = curLang;
+  syncAndroidSurfacePreferences();
+}
+
+export function syncAndroidSurfacePreferencesOnCheck() {
+  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const st = store.getState();
+  const curLang = normalizeLang(st && st.language);
+  const nowMs = Date.now();
+  if (bridge === lastResumeSurfaceBridgeRef
+      && curLang === lastResumeSurfaceLang
+      && (nowMs - lastResumeSurfaceSyncAtMs) < SURFACE_SYNC_DEDUPE_MS) {
     return;
   }
   syncAndroidSurfacePreferences();

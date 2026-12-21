@@ -20657,9 +20657,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const st = store.getState();
     const lang = normalizeLang(st && st.language);
     const isEn = lang === "en";
-    lastSurfaceSyncBridgeRef = bridge;
-    lastSurfaceSyncAtMs = Date.now();
-    lastSurfaceSyncLang = lang;
     try {
       if (bridge && typeof bridge.isLockScreenSurfaceEnabled === "function") {
         uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
@@ -20704,12 +20701,25 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     syncAlarmAudioWarningOnly();
   }
-  function syncAndroidSurfacePreferencesThrottled() {
+  function syncAndroidSurfacePreferencesOnResume() {
     const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
     const st = store.getState();
     const curLang = normalizeLang(st && st.language);
     const nowMs = Date.now();
-    if (bridge === lastSurfaceSyncBridgeRef && curLang === lastSurfaceSyncLang && nowMs - lastSurfaceSyncAtMs < SURFACE_SYNC_DEDUPE_MS) {
+    if (bridge === lastResumeSurfaceBridgeRef && curLang === lastResumeSurfaceLang && nowMs - lastResumeSurfaceSyncAtMs < SURFACE_SYNC_DEDUPE_MS) {
+      return;
+    }
+    lastResumeSurfaceBridgeRef = bridge;
+    lastResumeSurfaceSyncAtMs = nowMs;
+    lastResumeSurfaceLang = curLang;
+    syncAndroidSurfacePreferences();
+  }
+  function syncAndroidSurfacePreferencesOnCheck() {
+    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const st = store.getState();
+    const curLang = normalizeLang(st && st.language);
+    const nowMs = Date.now();
+    if (bridge === lastResumeSurfaceBridgeRef && curLang === lastResumeSurfaceLang && nowMs - lastResumeSurfaceSyncAtMs < SURFACE_SYNC_DEDUPE_MS) {
       return;
     }
     syncAndroidSurfacePreferences();
@@ -20771,7 +20781,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return effectiveTheme;
   }
-  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs, SURFACE_SYNC_DEDUPE_MS, lastSurfaceSyncBridgeRef, lastSurfaceSyncAtMs, lastSurfaceSyncLang, lastSyncedThemeBridgeRef, lastSyncedThemeSig;
+  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs, SURFACE_SYNC_DEDUPE_MS, lastResumeSurfaceBridgeRef, lastResumeSurfaceSyncAtMs, lastResumeSurfaceLang, lastSyncedThemeBridgeRef, lastSyncedThemeSig;
   var init_android_bridge = __esm({
     "src/platform/android-bridge.js"() {
       init_constants();
@@ -20785,9 +20795,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastSyncedAlarmEnabled = null;
       lastSyncedAlarmSpecs = /* @__PURE__ */ new Map();
       SURFACE_SYNC_DEDUPE_MS = 250;
-      lastSurfaceSyncBridgeRef = null;
-      lastSurfaceSyncAtMs = 0;
-      lastSurfaceSyncLang = "";
+      lastResumeSurfaceBridgeRef = null;
+      lastResumeSurfaceSyncAtMs = 0;
+      lastResumeSurfaceLang = "";
       lastSyncedThemeBridgeRef = null;
       lastSyncedThemeSig = "";
       //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
@@ -30631,7 +30641,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       if (typeof window !== "undefined") {
         window.__onAndroidSurfaceCheck = () => {
-          if (window.RutinitasAndroid) syncAndroidSurfacePreferencesThrottled();
+          if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
         };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
@@ -30640,7 +30650,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           consumeAndroidFiredAlarms();
           syncTime(now);
           syncTimerAlarmsToAndroid(store.getState(), now);
-          syncAndroidSurfacePreferencesThrottled();
+          syncAndroidSurfacePreferencesOnResume();
           renderHome(now);
         };
       }
@@ -30652,7 +30662,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           consumeAndroidFiredAlarms();
           syncTime(now);
           syncTimerAlarmsToAndroid(store.getState(), now);
-          syncAndroidSurfacePreferencesThrottled();
+          syncAndroidSurfacePreferencesOnResume();
           renderHome(now);
         } else {
           commitPendingSettingsInputs();

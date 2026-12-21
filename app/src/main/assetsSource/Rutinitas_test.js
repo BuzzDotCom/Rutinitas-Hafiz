@@ -51,10 +51,14 @@ const assert = Object.assign(
   rawAssert,
   {
     deepStrictEqual(actual, expected, message) {
-      return rawAssert.deepStrictEqual(normalizeRealmValue(actual), normalizeRealmValue(expected), message);
+      const a = normalizeRealmValue(actual);
+      const b = normalizeRealmValue(expected);
+      return message === undefined ? rawAssert.deepStrictEqual(a, b) : rawAssert.deepStrictEqual(a, b, message);
     },
     notDeepStrictEqual(actual, expected, message) {
-      return rawAssert.notDeepStrictEqual(normalizeRealmValue(actual), normalizeRealmValue(expected), message);
+      const a = normalizeRealmValue(actual);
+      const b = normalizeRealmValue(expected);
+      return message === undefined ? rawAssert.notDeepStrictEqual(a, b) : rawAssert.notDeepStrictEqual(a, b, message);
     }
   }
 );
@@ -438,6 +442,23 @@ function createAppHarness({
       remove() {
         if (this.parentElement) this.parentElement.removeChild(this);
       },
+      cloneNode(deep = false) {
+        if (this.tagName === '#TEXT') {
+          const txtClone = makeElement({ tagName: '#TEXT' });
+          txtClone.textContent = this._text;
+          return txtClone;
+        }
+        const clone = makeElement({ id: this.id, tagName: this.tagName, attrs: { ...attrMap } });
+        if (childNodes.length === 0) {
+          if (this._innerHTML) clone._innerHTML = this._innerHTML;
+          clone._text = this._text;
+        } else if (deep) {
+          childNodes.forEach((ch) => {
+            if (ch && typeof ch.cloneNode === 'function') clone.appendChild(ch.cloneNode(true));
+          });
+        }
+        return clone;
+      },
       contains(node) {
         let cur = node;
         while (cur) {
@@ -460,13 +481,22 @@ function createAppHarness({
         const eventObj = typeof evt === 'string' ? { type: evt } : { ...(evt || {}) };
         if (!eventObj.target) eventObj.target = el;
         eventObj.defaultPrevented = Boolean(eventObj.defaultPrevented);
+        let stopped = false;
         const origPreventDefault = typeof eventObj.preventDefault === 'function' ? eventObj.preventDefault : null;
         eventObj.preventDefault = () => {
           eventObj.defaultPrevented = true;
           if (origPreventDefault) origPreventDefault.call(eventObj);
         };
-        if (!eventObj.stopPropagation) eventObj.stopPropagation = () => {};
+        const origStopProp = typeof eventObj.stopPropagation === 'function' ? eventObj.stopPropagation : null;
+        eventObj.stopPropagation = () => {
+          stopped = true;
+          if (origStopProp) origStopProp.call(eventObj);
+        };
         (listeners[eventObj.type] || []).forEach((fn) => fn.call(el, eventObj));
+        const shouldBubble = eventObj.bubbles === true || (eventObj.bubbles !== false && (eventObj.type === 'change' || eventObj.type === 'click'));
+        if (!stopped && shouldBubble && el.parentElement && typeof el.parentElement.dispatchEvent === 'function') {
+          el.parentElement.dispatchEvent(eventObj);
+        }
         return !eventObj.defaultPrevented;
       },
       click(evOverrides = {}) {
@@ -12624,11 +12654,29 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
   assert.strictEqual(lockCheckCalls, 0);
   assert.strictEqual(exactCheckCalls, 0);
 
-  // Membuka Jadwal & Hafalan setelah kotor membangun ulang DOM masing-masing
+  // Membuka Jadwal setelah kotor membangun ulang DOM; membuka Hafalan setelah START_TIMER memakai cache korpus karena Sabqi/Manzil tidak berubah
   hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
   assert.notStrictEqual(hSys.el('unifiedTimelineList').children[0], timelineRow0);
   hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
-  assert.notStrictEqual(hSys.el('hifzCorpusListBox').children[0], corpusChild0);
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children[0], corpusChild0);
+
+  // Mengubah memorizedUnits / priorJuzList saat pengaturan tertutup menandai kotor tanpa rebuild, lalu membangun ulang #hifzCorpusListBox saat Hafalan dibuka kembali
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  hSys.engine.setState({ memorizedUnits: [tFullPages(hSys, 1, 1, 'sabqi', 0)] });
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children[0], corpusChild0);
+  assert.strictEqual(lockCheckCalls, 0);
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  const corpusSabqi1 = hSys.el('hifzCorpusListBox').children[0];
+  assert.notStrictEqual(corpusSabqi1, corpusChild0);
+
+  hSys.click('btnShowManzilList');
+  const corpusManzilEmpty = hSys.el('hifzCorpusListBox').children[0];
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
+  hSys.engine.dispatch({ type: 'UPDATE_PRIOR_JUZ', priorJuzList: [1] });
+  assert.strictEqual(hSys.el('hifzCorpusListBox').children[0], corpusManzilEmpty);
+  assert.strictEqual(lockCheckCalls, 0);
+  hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
+  assert.notStrictEqual(hSys.el('hifzCorpusListBox').children[0], corpusManzilEmpty);
 
   // Masuk Sistem -> membersihkan dirtySettingsPanels.system dan memanggil syncAndroidSurfacePreferences()
   hSys.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
