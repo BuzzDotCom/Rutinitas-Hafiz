@@ -30,3 +30,6 @@ keystore.properties
 Thumbs.db
 *.swp
 *~
+
+sample-ibadah-12m.json
+*.pdf
