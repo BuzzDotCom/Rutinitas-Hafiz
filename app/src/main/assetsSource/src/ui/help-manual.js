@@ -242,14 +242,14 @@ export const HELP_BOOKS = [
       {
         id: 'jadwal_Linimasa',
         title: 'Cara Kerja Jadwal Harian & Visualisasi Linimasa',
-        subtitle: 'Membaca visual linimasa, peninjauan hari, dan spanduk peringatan',
+        subtitle: 'Membaca linimasa 2/3 jalur, filter kategori, peninjauan hari, & catatan Ibadah',
         blocks: [
           {
             type: 'p',
             parts: [
               'Menu Jadwal menyusun seluruh agenda harian dari ',
               ['b', 'bangun hingga tidur'],
-              ' Anda dapat memilih hari ',
+              '. Anda dapat memilih hari ',
               ['b', 'Minggu–Sabtu'],
               ' di bagian atas untuk melihat susunan jadwal hari ini maupun hari lainnya.'
             ]
@@ -257,7 +257,9 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Linimasa waktu harian:'], ' balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini.'],
+              [['b', 'Linimasa 2 jalur & 3 jalur otomatis:'], ' saat pelacakan Ibadah nonaktif, linimasa memakai 2 jalur (jalur atas untuk Hafalan/Bacaan dan Evaluasi; jalur bawah untuk aktivitas harian). Ketika ada pilihan Ibadah yang aktif, linimasa otomatis melebar menjadi ', ['b', '3 jalur'], ' dengan jalur tengah khusus untuk ', ['b', 'Sunnah & Shalat'], ' — termasuk pita bening ', ['b', 'Puasa Senin-Kamis'], ' (Subuh–Maghrib pada Senin dan Kamis) serta ', ['b', '8 penanda Rawatib'], ' yang berjarak rapi di sekitar waktu shalat wajib (pada hari Jumat, Rawatib ba\'diyah Jumat dihitung pada slot ba\'da Dzuhur). Garis tegak tipis menandakan posisi jam saat ini.'],
+              [['b', 'Pil filter kategori & ketuk ke kartu:'], ' di bawah linimasa terdapat pil ', ['b', 'Semua'], ', ', ['b', 'Hafalan'], ' (atau ', ['b', 'Bacaan'], '), ', ['b', 'Sunnah & Shalat'], ' (tampil bila ada pelacakan Ibadah yang aktif), dan ', ['b', 'Aktivitas'], '. Memilih kategori meredupkan jalur lain di linimasa sambil menyaring daftar kartu di bawahnya. Mengetuk balok mana saja pada linimasa akan membuka filter jika diperlukan lalu langsung menggulir ke kartu terkait.'],
+              [['b', 'Catat Ibadah langsung dari kartu Jadwal:'], ' pada jadwal hari ini, Anda dapat langsung memilih kualitas 5 shalat wajib, mencentang amalan Sunnah, atau menekan ', ['b', '−'], ' / ', ['b', '+'], ' pada ', ['b', 'Shalat Rawatib (0–8)'], ' tanpa membuka jendela lain. Saat meninjau hari selain hari ini, kartu ibadah tampil baca-saja agar catatan hari ini tetap aman.'],
               [['b', 'Peringatan jadwal di Beranda:'], ' bila muncul spanduk seperti ', ['b', 'BENTROK'], ', ', ['b', 'DIPANGKAS'], ', atau ', ['b', 'MELEBIHI WAKTU TIDUR'], ', ketuk spanduk tersebut untuk langsung melompat ke tab Jadwal. Di daftar kartu jadwal, aktivitas yang bergeser atau berubah durasinya akan membandingkan kotak ', ['b', 'JADWAL RENCANA'], ' dengan kotak ', ['b', 'WAKTU BERGESER / DIPANGKAS'], ' atau ', ['b', 'STATUS'], '.']
             ]
           }
@@ -504,7 +506,7 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Apa saja yang tersimpan di file cadangan jadwal?'],' Preferensi ', ['b','Tampilan & Perangkat'] , ' anda, seluruh daftar aktivitas pada ', ['b', 'Profil 1–3'], ' beserta profil yang aktif, seluruh progres program Al-Qur\'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0–9), serta Pengaturan Lanjutan.'],
+              [['b', 'Apa saja yang tersimpan di file cadangan jadwal?'],' Preferensi ', ['b','Tampilan & Perangkat'] , ' anda, seluruh daftar aktivitas pada ', ['b', 'Profil 1–3'], ' beserta profil yang aktif, seluruh progres program Al-Qur\'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0–8), serta Pengaturan Lanjutan.'],
               [['b', 'Mengapa file cadangan bisa ditolak saat Upload?'], ' Sebelum menerapkannya, aplikasi memeriksa kelengkapan struktur dan kecocokan aturan seluruh isi file cadangan. Jika file berasal dari sumber tidak dikenal, rusak/terpotong, atau memuat isi yang bertentangan (seperti batas halaman terbalik, hari aktif kosong, nomor aktivitas ganda, atau lebih dari 7 item Sabqi), proses upload ditolak otomatis dan jadwal Anda yang sekarang ', ['b', 'tetap aman tidak berubah'], '.'],
               [['b', 'Kondisi hari berjalan setelah Upload berhasil:'], ' daftar aktivitas dan progres jangka panjang langsung pulih sesuai isi file cadangan. Sementara itu, status centang selesai hari ini, timer aktif, tanda gagal sementara, dan riwayat Batalkan Aksi dimulai bersih untuk tanggal hari ini agar jadwal langsung siap dijalankan.']
             ]
@@ -536,7 +538,7 @@ export const HELP_BOOKS = [
             items: [
               [['b', 'Shalat 5 Waktu:'], ' mengaktifkan pencatatan kualitas shalat Subuh, Dzuhur, Ashar, Maghrib, dan Isya (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', atau ', ['b', 'Akhir Waktu'], ').'],
               [['b', 'Empat Toggle Sunnah Harian:'], ' ', ['b', 'Tahajjud & Witir'], ', ', ['b', 'Dzikir Pagi'], ', ', ['b', 'Shalat Dhuha'], ', dan ', ['b', 'Dzikir Petang'], '.'],
-              [['b', 'Shalat Rawatib (0–9):'], ' mencatat jumlah hitungan harian ', ['b', '0'], ' sampai ', ['b', '9'], ' agar progres harian Anda tercatat lebih akurat.'],
+              [['b', 'Shalat Rawatib (0–8):'], ' mencatat jumlah hitungan harian ', ['b', '0'], ' sampai ', ['b', '8'], ' waktu (qabliyah Subuh, qabliyah & ba\'diyah Dzuhur — ba\'da Jumat dihitung di slot ini — qabliyah Ashar, qabliyah & ba\'diyah Maghrib, serta qabliyah & ba\'diyah Isya).'],
               [['b', 'Puasa Senin-Kamis:'], ' aktif khusus pada hari Senin dan Kamis dari Subuh hingga Maghrib.']
             ]
           },
@@ -544,22 +546,24 @@ export const HELP_BOOKS = [
             type: 'note',
             parts: [
               ['b', 'Tidak menggeser jadwal: '],
-              'Mengaktifkan pilihan Ibadah tidak pernah memotong atau menggeser jadwal hafalan, bacaan, maupun aktivitas harian Anda. Jika suatu saat dinonaktifkan lagi, riwayat yang sudah tercatat tetap aman tersimpan.'
+              'Mengaktifkan pilihan Ibadah tidak pernah memotong atau menggeser jadwal hafalan, bacaan, maupun aktivitas harian Anda. Saat aktif, ketujuh pilihan tersebut juga muncul di jalur tengah linimasa Jadwal (dengan 8 penanda Rawatib yang ikut terisi sesuai hitungan hari ini). Jika suatu saat dinonaktifkan lagi, riwayat yang sudah tercatat tetap aman tersimpan.'
             ]
           }
         ]
       },
       {
         id: 'ibadah_catatan',
-        title: 'Mencatat Shalat & Sunnah dari Beranda',
-        subtitle: 'Tombol shalat di bagian atas Beranda, hitungan Rawatib 0–9, & puasa',
+        title: 'Mencatat Shalat & Sunnah dari Beranda & Jadwal',
+        subtitle: 'Tombol shalat di Beranda, kartu Jadwal hari ini, hitungan Rawatib 0–8, & puasa',
         blocks: [
           {
             type: 'p',
             parts: [
               'Di bilah paling atas Beranda, ketuk kotak waktu shalat di sebelah kanan jam untuk membuka jendela ',
               ['b', 'Ibadah & Statistik'],
-              '. Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif.'
+              '. Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif. Anda juga bisa mencatat langsung lewat kartu Sunnah & Shalat di tab ',
+              ['b', 'Jadwal'],
+              ' untuk hari ini.'
             ]
           },
           {
@@ -567,7 +571,7 @@ export const HELP_BOOKS = [
             items: [
               [['b', 'Pilihan tab awal otomatis:'], ' bila ada pelacakan yang aktif, jendela langsung membuka tab ', ['b', 'Hari Ini'], '; bila semuanya nonaktif, jendela langsung membuka tab ', ['b', 'Statistik'], ' agar riwayat tersimpan tetap bisa dilihat kapan saja.'],
               [['b', 'Mencatat shalat aktif & susulan hari ini:'], ' shalat yang sedang berjalan disorot paling atas dengan tiga tombol (', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], '). Ketuk tombol yang sudah aktif untuk membatalkan catatan kembali menjadi ', ['b', 'Tidak Terdata'], '. Daftar lima shalat di bawahnya memudahkan Anda menyusul shalat lebih awal hari ini, sedangkan shalat yang belum masuk waktunya tetap terkunci.'],
-              [['b', 'Checklist Sunnah & hitungan Rawatib:'], ' amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ', ['b', 'Shalat Rawatib'], ', ketuk ', ['b', '−'], ' dan ', ['b', '+'], ' untuk mencatat hitungan ', ['b', '0 / 9'], ' sampai ', ['b', '9 / 9'], ', sedangkan ', ['b', 'Puasa Senin-Kamis'], ' hanya bisa dicentang pada hari Senin dan Kamis.']
+              [['b', 'Checklist Sunnah & hitungan Rawatib:'], ' amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ', ['b', 'Shalat Rawatib'], ', ketuk ', ['b', '−'], ' dan ', ['b', '+'], ' untuk mencatat hitungan ', ['b', '0 / 8'], ' sampai ', ['b', '8 / 8'], ' (termasuk 8 slot harian pada hari Jumat), sedangkan ', ['b', 'Puasa Senin-Kamis'], ' hanya aktif pada hari Senin dan Kamis.']
             ]
           }
         ]
@@ -575,7 +579,7 @@ export const HELP_BOOKS = [
       {
         id: 'ibadah_statistik',
         title: 'Kalender 30 Hari & Grafik 12 Bulan',
-        subtitle: 'Meninjau rincian harian, tren bulanan, perbandingan per waktu, & sunnah',
+        subtitle: 'Meninjau rincian harian, batang 3D bulanan, perbandingan per waktu, & sunnah',
         blocks: [
           {
             type: 'p',
@@ -592,9 +596,9 @@ export const HELP_BOOKS = [
           {
             type: 'ul',
             items: [
-              [['b', 'Kalender 30 Hari (Sen–Min):'], ' setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ', ['b', 'Rawatib'], ' (', ['b', 'x/9'], ') yang tercatat pada tanggal tersebut.'],
-              [['b', 'Grafik 12 Bulan:'], ' setiap batang bulan menumpuk dari bawah ke atas: ', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], ', dan ', ['b', 'Tidak Terdata'], ' di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci.'],
-              [['b', 'Ringkasan per waktu & konsistensi sunnah:'], ' di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (', ['b', 'Shalat Rawatib'], ' dihitung dari target ', ['b', '9 per hari'], ', dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan).']
+              [['b', 'Kalender 30 Hari (Sen–Min):'], ' setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ', ['b', 'Rawatib'], ' (', ['b', 'x/8'], ') yang tercatat pada tanggal tersebut.'],
+              [['b', 'Grafik 12 Bulan:'], ' setiap batang tombol bulanan menumpuk dari bawah ke atas: ', ['b', 'Berjamaah'], ', ', ['b', 'Awal Waktu'], ', ', ['b', 'Akhir Waktu'], ', dan ', ['b', 'Tidak Terdata'], ' di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci di bawah grafik.'],
+              [['b', 'Ringkasan per waktu & konsistensi sunnah:'], ' di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (', ['b', 'Shalat Rawatib'], ' dihitung dari target ', ['b', '8 per hari'], ', dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan).']
             ]
           }
         ]
@@ -608,7 +612,7 @@ export const HELP_BOOKS = [
             type: 'ul',
             items: [
               [['b', 'Tidak Terdata bukan berarti terlewat:'], ' waktu shalat yang belum sempat Anda catat ditandai netral dengan garis putus-putus (', ['b', 'Tidak Terdata'], '). Persentase kualitas dihitung dari shalat yang Anda catat, sementara jumlah yang belum terdata tetap tampil jujur secara terpisah.'],
-              [['b', 'Batas perhitungan adil:'], ' hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ', ['b', 'Puasa Senin-Kamis'], ' hanya menghitung hari Senin dan Kamis, dan ', ['b', 'Shalat Rawatib'], ' membandingkan jumlah unit yang tercatat terhadap 9 unit per hari yang berlaku.'],
+              [['b', 'Batas perhitungan adil:'], ' hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ', ['b', 'Puasa Senin-Kamis'], ' hanya menghitung hari Senin dan Kamis, dan ', ['b', 'Shalat Rawatib'], ' membandingkan jumlah unit yang tercatat terhadap 8 unit per hari yang berlaku (termasuk hari Jumat).'],
               [['b', 'Aman dari Reset Hari Ini:'], ' tombol ', ['b', 'Reset Aktivitas Hari Ini'], ' di menu Sistem tidak menghapus riwayat Ibadah Anda. Catatan tersimpan hingga ', ['b', '370 hari'], ' dan ikut tersimpan di file cadangan saat Anda mengunduh atau mengunggah jadwal.']
             ]
           }

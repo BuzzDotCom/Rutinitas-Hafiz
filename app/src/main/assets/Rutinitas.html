@@ -21587,7 +21587,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             {
               id: "jadwal_Linimasa",
               title: "How Daily Scheduling & the Timeline Work",
-              subtitle: "Reading the 24-hour timeline, day selector, and warning banners",
+              subtitle: "Reading the 2/3-lane 24-hour timeline, category filters, & Worship cards",
               blocks: [
                 {
                   type: "p",
@@ -21602,7 +21602,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "24-hour timeline bar:"], " solid dark-green blocks mark Fajr Memorization/Reading and Maghrib Manzil; soft-green blocks mark custom activities carrying a Hifz target; light neutral blocks mark regular activities; dashed blocks mark disabled ones; and the dark block at the end marks Pre-Sleep Evaluation (in Hifz Mode). The thin vertical line marks the current clock time."],
+                    [["b", "Automatic 2-lane & 3-lane timeline:"], " when all Worship presets are off, the timeline uses 2 lanes (top for Hifz/Reading and Evaluation; bottom for regular activities). Enabling any Worship preset expands the track into ", ["b", "3 lanes"], ", adding a middle lane for ", ["b", "Worship & Sunnah"], " \u2014 including a translucent ", ["b", "Mon & Thu Fasting"], " band from Fajr to Maghrib on Mondays and Thursdays, plus ", ["b", "8 Rawatib"], " markers spaced cleanly beside obligatory prayers (on Fridays, post-Jumu'ah counts in the post-Dhuhr slot). The thin vertical line marks the current clock time."],
+                    [["b", "Category filter pills & tap-to-scroll:"], " right beneath the timeline are filter pills for ", ["b", "All"], ", ", ["b", "Hifz"], " (or ", ["b", "Reading"], "), ", ["b", "Worship & Sunnah"], " (shown when at least one Worship preset is enabled), and ", ["b", "Activities"], ". Choosing a category dims the other lanes on the timeline while filtering the cards below. Tapping any segment on the timeline resets the filter if needed and scrolls straight to its card."],
+                    [["b", "Quick-logging Worship inside Schedule:"], " on today's schedule cards, you can tap prayer quality buttons, toggle Sunnah checklists, or step ", ["b", "Rawatib Sunnah (0\u20138)"], " directly in place. Previewing other days of the week keeps Worship cards read-only so today's logs cannot be altered accidentally."],
                     [["b", "Schedule warning banner on Home:"], " if you see a banner such as ", ["b", "CONFLICT"], ", ", ["b", "TRIMMED"], ", or ", ["b", "EXCEEDS BEDTIME"], ", tap it to jump straight to the Schedule tab. On each schedule card, shifted or trimmed items show both ", ["b", "PLANNED SCHEDULE"], " and ", ["b", "TIME SHIFTED / TRIMMED"], " or ", ["b", "STATUS"], "."]
                   ]
                 }
@@ -21849,7 +21851,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "What is saved in the backup file?"], ["b", "Your Display & Device"], " Preferences, all activity lists across ", ["b", "Profiles 1\u20133"], " plus which profile is active, full Qur'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0\u20139), and Advanced Settings."],
+                    [["b", "What is saved in the backup file?"], ["b", "Your Display & Device"], " Preferences, all activity lists across ", ["b", "Profiles 1\u20133"], " plus which profile is active, full Qur'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0\u20138), and Advanced Settings."],
                     [["b", "Why might an uploaded backup file be rejected?"], " Before applying a file, the app validates its full structure and consistency. If the file comes from an unknown source, is corrupted/incomplete, or contains invalid rules (such as reversed page bounds, empty active days, duplicate activity IDs, or more than 7 Sabqi items), the upload is rejected automatically and your current schedule ", ["b", "remains safely untouched"], "."],
                     [["b", "Today's status after a successful Upload:"], " your activity lists and long-term progress are restored immediately from the backup file. Today's completion checkmarks, running timers, temporary repeat flags, and Undo history start clean for today's date so your schedule is ready to run."]
                   ]
@@ -21881,7 +21883,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "5 Daily Prayers:"], " enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (", ["b", "Congregation"], ", ", ["b", "On Time"], ", or ", ["b", "End Time"], ")."],
                     [["b", "Four Daily Sunnah Toggles:"], " ", ["b", "Tahajjud & Witr"], ", ", ["b", "Morning Adhkar"], ", ", ["b", "Dhuha Prayer"], ", and ", ["b", "Evening Adhkar"], "."],
-                    [["b", "Rawatib Sunnah (0\u20139):"], " tracks daily Rawatib Sunnah units from ", ["b", "0"], " to ", ["b", "9"], " rather than a single yes/no mark."],
+                    [["b", "Rawatib Sunnah (0\u20138):"], " tracks daily Rawatib Sunnah units from ", ["b", "0"], " to ", ["b", "8"], " (pre-Fajr, pre-Dhuhr & post-Dhuhr \u2014 post-Jumu'ah counts in this slot on Fridays \u2014 pre-Asr, pre-Maghrib & post-Maghrib, plus pre-Isha & post-Isha)."],
                     [["b", "Mon & Thu Fasting:"], " unlocks on Mondays and Thursdays from Fajr to Maghrib."]
                   ]
                 },
@@ -21889,22 +21891,24 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "note",
                   parts: [
                     ["b", "Never shifts your schedule: "],
-                    "Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact."
+                    "Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Enabled presets also appear in the middle lane of your 3-lane Schedule timeline (with 8 Rawatib pips filling progressively as today's count rises). Disabling a preset later keeps all previously recorded history intact."
                   ]
                 }
               ]
             },
             {
               id: "ibadah_catatan",
-              title: "Logging Prayers & Sunnah from Home",
-              subtitle: "Using the top prayer chip, Rawatib 0\u20139 counter, & catching up earlier prayers",
+              title: "Logging Prayers & Sunnah from Home & Schedule",
+              subtitle: "Using the top prayer chip, Schedule cards, Rawatib 0\u20138 counter, & earlier prayers",
               blocks: [
                 {
                   type: "p",
                   parts: [
                     "In the top bar on Home, tap the rectangular prayer chip next to the clock to open ",
                     ["b", "Worship & Statistics"],
-                    ". It stays clickable even when all seven tracking presets are off."
+                    ". It stays clickable even when all seven tracking presets are off. You can also log today's Worship practices directly on their cards inside the ",
+                    ["b", "Schedule"],
+                    " tab."
                   ]
                 },
                 {
@@ -21912,7 +21916,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Smart default tab:"], " when any tracking preset is on, the window opens directly to ", ["b", "Today"], "; when all seven are off, it opens to ", ["b", "Statistics"], " so your saved history stays accessible anytime."],
                     [["b", "Active prayer & earlier catch-up:"], " the current prayer window is highlighted at the top with three options (", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], "). Tap an active option again to clear it back to ", ["b", "Not Recorded"], ". Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives."],
-                    [["b", "Daily Sunnah & Rawatib counter:"], " enabled Sunnah practices appear in chronological order. Use ", ["b", "\u2212"], " and ", ["b", "+"], " on ", ["b", "Rawatib Sunnah"], " to count ", ["b", "0 / 9"], " to ", ["b", "9 / 9"], ", while ", ["b", "Mon & Thu Fasting"], " is interactive only on Mondays and Thursdays."]
+                    [["b", "Daily Sunnah & Rawatib counter:"], " enabled Sunnah practices appear in chronological order. Use ", ["b", "\u2212"], " and ", ["b", "+"], " on ", ["b", "Rawatib Sunnah"], " to count ", ["b", "0 / 8"], " to ", ["b", "8 / 8"], " (including 8 daily slots on Fridays), while ", ["b", "Mon & Thu Fasting"], " is interactive only on Mondays and Thursdays."]
                   ]
                 }
               ]
@@ -21920,7 +21924,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             {
               id: "ibadah_statistik",
               title: "30-Day Calendar & 12-Month Chart",
-              subtitle: "Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends",
+              subtitle: "Inspecting daily details, 3D monthly bars, per-prayer bars, & Sunnah trends",
               blocks: [
                 {
                   type: "p",
@@ -21937,9 +21941,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "30-Day Calendar (Mon\u2013Sun):"], " each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers, completed Sunnah practices, and any ", ["b", "Rawatib"], " count (", ["b", "x/9"], ") recorded on that day."],
-                    [["b", "12-Month Stacked Chart:"], " each monthly bar stacks from bottom to top: ", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], ", and ", ["b", "Not Recorded"], " at the top up to the month capacity. Tap any month bar to view exact counts and percentages below."],
-                    [["b", "Per-prayer bars & Sunnah cards:"], " horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with ", ["b", "Rawatib Sunnah"], " scored out of ", ["b", "9 units per day"], " and a 12-month dot trend in ", ["b", "12 Months"], " mode)."]
+                    [["b", "30-Day Calendar (Mon\u2013Sun):"], " each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers, completed Sunnah practices, and any ", ["b", "Rawatib"], " count (", ["b", "x/8"], ") recorded on that day."],
+                    [["b", "12-Month Stacked Chart:"], " each 3D monthly bar button stacks from bottom to top: ", ["b", "Congregation"], ", ", ["b", "On Time"], ", ", ["b", "End Time"], ", and ", ["b", "Not Recorded"], " at the top up to the month capacity. Tap any month bar to view exact counts and percentages below."],
+                    [["b", "Per-prayer bars & Sunnah cards:"], " horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with ", ["b", "Rawatib Sunnah"], " scored out of ", ["b", "8 units per day"], " and a 12-month dot trend in ", ["b", "12 Months"], " mode)."]
                   ]
                 }
               ]
@@ -21953,7 +21957,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "ul",
                   items: [
                     [["b", "Not Recorded is neutral:"], " unlogged prayer windows appear with calm dashed borders (", ["b", "Not Recorded"], ") rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them."],
-                    [["b", "Fair counting rules:"], " dates before your earliest record and future prayers today are excluded, ", ["b", "Mon & Thu Fasting"], " counts only Mondays and Thursdays in its denominator, and ", ["b", "Rawatib Sunnah"], " compares total logged units against 9 units per applicable day."],
+                    [["b", "Fair counting rules:"], " dates before your earliest record and future prayers today are excluded, ", ["b", "Mon & Thu Fasting"], " counts only Mondays and Thursdays in its denominator, and ", ["b", "Rawatib Sunnah"], " compares total logged units against 8 units per applicable day (including Fridays)."],
                     [["b", "Kept across daily resets:"], " resetting today in System does not erase your Worship history. Logs are kept for up to ", ["b", "370 days"], " and included automatically in your downloaded and uploaded backup files."]
                   ]
                 }
@@ -22434,14 +22438,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             {
               id: "jadwal_Linimasa",
               title: "Cara Kerja Jadwal Harian & Visualisasi Linimasa",
-              subtitle: "Membaca visual linimasa, peninjauan hari, dan spanduk peringatan",
+              subtitle: "Membaca linimasa 2/3 jalur, filter kategori, peninjauan hari, & catatan Ibadah",
               blocks: [
                 {
                   type: "p",
                   parts: [
                     "Menu Jadwal menyusun seluruh agenda harian dari ",
                     ["b", "bangun hingga tidur"],
-                    " Anda dapat memilih hari ",
+                    ". Anda dapat memilih hari ",
                     ["b", "Minggu\u2013Sabtu"],
                     " di bagian atas untuk melihat susunan jadwal hari ini maupun hari lainnya."
                   ]
@@ -22449,7 +22453,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Linimasa waktu harian:"], " balok hijau penuh menandakan sesi Hafalan/Bacaan Subuh dan Manzil Maghrib; balok hijau lembut menandakan aktivitas yang menyertakan target hafalan; balok terang untuk aktivitas biasa; balok garis putus-putus untuk aktivitas nonaktif; dan balok gelap di ujung kanan untuk Evaluasi (pada Mode Hafalan). Garis tegak tipis menandakan posisi jam saat ini."],
+                    [["b", "Linimasa 2 jalur & 3 jalur otomatis:"], " saat pelacakan Ibadah nonaktif, linimasa memakai 2 jalur (jalur atas untuk Hafalan/Bacaan dan Evaluasi; jalur bawah untuk aktivitas harian). Ketika ada pilihan Ibadah yang aktif, linimasa otomatis melebar menjadi ", ["b", "3 jalur"], " dengan jalur tengah khusus untuk ", ["b", "Sunnah & Shalat"], " \u2014 termasuk pita bening ", ["b", "Puasa Senin-Kamis"], " (Subuh\u2013Maghrib pada Senin dan Kamis) serta ", ["b", "8 penanda Rawatib"], " yang berjarak rapi di sekitar waktu shalat wajib (pada hari Jumat, Rawatib ba'diyah Jumat dihitung pada slot ba'da Dzuhur). Garis tegak tipis menandakan posisi jam saat ini."],
+                    [["b", "Pil filter kategori & ketuk ke kartu:"], " di bawah linimasa terdapat pil ", ["b", "Semua"], ", ", ["b", "Hafalan"], " (atau ", ["b", "Bacaan"], "), ", ["b", "Sunnah & Shalat"], " (tampil bila ada pelacakan Ibadah yang aktif), dan ", ["b", "Aktivitas"], ". Memilih kategori meredupkan jalur lain di linimasa sambil menyaring daftar kartu di bawahnya. Mengetuk balok mana saja pada linimasa akan membuka filter jika diperlukan lalu langsung menggulir ke kartu terkait."],
+                    [["b", "Catat Ibadah langsung dari kartu Jadwal:"], " pada jadwal hari ini, Anda dapat langsung memilih kualitas 5 shalat wajib, mencentang amalan Sunnah, atau menekan ", ["b", "\u2212"], " / ", ["b", "+"], " pada ", ["b", "Shalat Rawatib (0\u20138)"], " tanpa membuka jendela lain. Saat meninjau hari selain hari ini, kartu ibadah tampil baca-saja agar catatan hari ini tetap aman."],
                     [["b", "Peringatan jadwal di Beranda:"], " bila muncul spanduk seperti ", ["b", "BENTROK"], ", ", ["b", "DIPANGKAS"], ", atau ", ["b", "MELEBIHI WAKTU TIDUR"], ", ketuk spanduk tersebut untuk langsung melompat ke tab Jadwal. Di daftar kartu jadwal, aktivitas yang bergeser atau berubah durasinya akan membandingkan kotak ", ["b", "JADWAL RENCANA"], " dengan kotak ", ["b", "WAKTU BERGESER / DIPANGKAS"], " atau ", ["b", "STATUS"], "."]
                   ]
                 }
@@ -22696,7 +22702,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Apa saja yang tersimpan di file cadangan jadwal?"], " Preferensi ", ["b", "Tampilan & Perangkat"], " anda, seluruh daftar aktivitas pada ", ["b", "Profil 1\u20133"], " beserta profil yang aktif, seluruh progres program Al-Qur'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0\u20139), serta Pengaturan Lanjutan."],
+                    [["b", "Apa saja yang tersimpan di file cadangan jadwal?"], " Preferensi ", ["b", "Tampilan & Perangkat"], " anda, seluruh daftar aktivitas pada ", ["b", "Profil 1\u20133"], " beserta profil yang aktif, seluruh progres program Al-Qur'an (Mode Bacaan/Hafalan, ukuran target harian, cakupan halaman/Juz/ayat, catatan Manzil & Sabqi, Juz Hafalan Lama, aturan Minggu, porsi Manzil & sesi Maghrib, tahan hafalan manual, urutan giliran Manzil & posisi bacaan), pengaturan jadwal shalat dan jeda Subuh, pengaturan & riwayat pelacakan Ibadah (hingga 370 hari termasuk Rawatib 0\u20138), serta Pengaturan Lanjutan."],
                     [["b", "Mengapa file cadangan bisa ditolak saat Upload?"], " Sebelum menerapkannya, aplikasi memeriksa kelengkapan struktur dan kecocokan aturan seluruh isi file cadangan. Jika file berasal dari sumber tidak dikenal, rusak/terpotong, atau memuat isi yang bertentangan (seperti batas halaman terbalik, hari aktif kosong, nomor aktivitas ganda, atau lebih dari 7 item Sabqi), proses upload ditolak otomatis dan jadwal Anda yang sekarang ", ["b", "tetap aman tidak berubah"], "."],
                     [["b", "Kondisi hari berjalan setelah Upload berhasil:"], " daftar aktivitas dan progres jangka panjang langsung pulih sesuai isi file cadangan. Sementara itu, status centang selesai hari ini, timer aktif, tanda gagal sementara, dan riwayat Batalkan Aksi dimulai bersih untuk tanggal hari ini agar jadwal langsung siap dijalankan."]
                   ]
@@ -22728,7 +22734,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Shalat 5 Waktu:"], " mengaktifkan pencatatan kualitas shalat Subuh, Dzuhur, Ashar, Maghrib, dan Isya (", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", atau ", ["b", "Akhir Waktu"], ")."],
                     [["b", "Empat Toggle Sunnah Harian:"], " ", ["b", "Tahajjud & Witir"], ", ", ["b", "Dzikir Pagi"], ", ", ["b", "Shalat Dhuha"], ", dan ", ["b", "Dzikir Petang"], "."],
-                    [["b", "Shalat Rawatib (0\u20139):"], " mencatat jumlah hitungan harian ", ["b", "0"], " sampai ", ["b", "9"], " agar progres harian Anda tercatat lebih akurat."],
+                    [["b", "Shalat Rawatib (0\u20138):"], " mencatat jumlah hitungan harian ", ["b", "0"], " sampai ", ["b", "8"], " waktu (qabliyah Subuh, qabliyah & ba'diyah Dzuhur \u2014 ba'da Jumat dihitung di slot ini \u2014 qabliyah Ashar, qabliyah & ba'diyah Maghrib, serta qabliyah & ba'diyah Isya)."],
                     [["b", "Puasa Senin-Kamis:"], " aktif khusus pada hari Senin dan Kamis dari Subuh hingga Maghrib."]
                   ]
                 },
@@ -22736,22 +22742,24 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "note",
                   parts: [
                     ["b", "Tidak menggeser jadwal: "],
-                    "Mengaktifkan pilihan Ibadah tidak pernah memotong atau menggeser jadwal hafalan, bacaan, maupun aktivitas harian Anda. Jika suatu saat dinonaktifkan lagi, riwayat yang sudah tercatat tetap aman tersimpan."
+                    "Mengaktifkan pilihan Ibadah tidak pernah memotong atau menggeser jadwal hafalan, bacaan, maupun aktivitas harian Anda. Saat aktif, ketujuh pilihan tersebut juga muncul di jalur tengah linimasa Jadwal (dengan 8 penanda Rawatib yang ikut terisi sesuai hitungan hari ini). Jika suatu saat dinonaktifkan lagi, riwayat yang sudah tercatat tetap aman tersimpan."
                   ]
                 }
               ]
             },
             {
               id: "ibadah_catatan",
-              title: "Mencatat Shalat & Sunnah dari Beranda",
-              subtitle: "Tombol shalat di bagian atas Beranda, hitungan Rawatib 0\u20139, & puasa",
+              title: "Mencatat Shalat & Sunnah dari Beranda & Jadwal",
+              subtitle: "Tombol shalat di Beranda, kartu Jadwal hari ini, hitungan Rawatib 0\u20138, & puasa",
               blocks: [
                 {
                   type: "p",
                   parts: [
                     "Di bilah paling atas Beranda, ketuk kotak waktu shalat di sebelah kanan jam untuk membuka jendela ",
                     ["b", "Ibadah & Statistik"],
-                    ". Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif."
+                    ". Tombol ini selalu bisa diketuk bahkan ketika ketujuh pilihan pelacakan sedang nonaktif. Anda juga bisa mencatat langsung lewat kartu Sunnah & Shalat di tab ",
+                    ["b", "Jadwal"],
+                    " untuk hari ini."
                   ]
                 },
                 {
@@ -22759,7 +22767,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   items: [
                     [["b", "Pilihan tab awal otomatis:"], " bila ada pelacakan yang aktif, jendela langsung membuka tab ", ["b", "Hari Ini"], "; bila semuanya nonaktif, jendela langsung membuka tab ", ["b", "Statistik"], " agar riwayat tersimpan tetap bisa dilihat kapan saja."],
                     [["b", "Mencatat shalat aktif & susulan hari ini:"], " shalat yang sedang berjalan disorot paling atas dengan tiga tombol (", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", ", ["b", "Akhir Waktu"], "). Ketuk tombol yang sudah aktif untuk membatalkan catatan kembali menjadi ", ["b", "Tidak Terdata"], ". Daftar lima shalat di bawahnya memudahkan Anda menyusul shalat lebih awal hari ini, sedangkan shalat yang belum masuk waktunya tetap terkunci."],
-                    [["b", "Checklist Sunnah & hitungan Rawatib:"], " amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ", ["b", "Shalat Rawatib"], ", ketuk ", ["b", "\u2212"], " dan ", ["b", "+"], " untuk mencatat hitungan ", ["b", "0 / 9"], " sampai ", ["b", "9 / 9"], ", sedangkan ", ["b", "Puasa Senin-Kamis"], " hanya bisa dicentang pada hari Senin dan Kamis."]
+                    [["b", "Checklist Sunnah & hitungan Rawatib:"], " amalan sunnah yang aktif tampil sesuai urutan waktunya. Untuk ", ["b", "Shalat Rawatib"], ", ketuk ", ["b", "\u2212"], " dan ", ["b", "+"], " untuk mencatat hitungan ", ["b", "0 / 8"], " sampai ", ["b", "8 / 8"], " (termasuk 8 slot harian pada hari Jumat), sedangkan ", ["b", "Puasa Senin-Kamis"], " hanya aktif pada hari Senin dan Kamis."]
                   ]
                 }
               ]
@@ -22767,7 +22775,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             {
               id: "ibadah_statistik",
               title: "Kalender 30 Hari & Grafik 12 Bulan",
-              subtitle: "Meninjau rincian harian, tren bulanan, perbandingan per waktu, & sunnah",
+              subtitle: "Meninjau rincian harian, batang 3D bulanan, perbandingan per waktu, & sunnah",
               blocks: [
                 {
                   type: "p",
@@ -22784,9 +22792,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                 {
                   type: "ul",
                   items: [
-                    [["b", "Kalender 30 Hari (Sen\u2013Min):"], " setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ", ["b", "Rawatib"], " (", ["b", "x/9"], ") yang tercatat pada tanggal tersebut."],
-                    [["b", "Grafik 12 Bulan:"], " setiap batang bulan menumpuk dari bawah ke atas: ", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", ", ["b", "Akhir Waktu"], ", dan ", ["b", "Tidak Terdata"], " di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci."],
-                    [["b", "Ringkasan per waktu & konsistensi sunnah:"], " di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (", ["b", "Shalat Rawatib"], " dihitung dari target ", ["b", "9 per hari"], ", dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan)."]
+                    [["b", "Kalender 30 Hari (Sen\u2013Min):"], " setiap kotak tanggal diwarnai menurut kualitas shalat hari itu (kotak putus-putus menandakan belum terdata). Ketuk tanggal mana saja untuk melihat status kelima shalat, sunnah, dan jumlah ", ["b", "Rawatib"], " (", ["b", "x/8"], ") yang tercatat pada tanggal tersebut."],
+                    [["b", "Grafik 12 Bulan:"], " setiap batang tombol bulanan menumpuk dari bawah ke atas: ", ["b", "Berjamaah"], ", ", ["b", "Awal Waktu"], ", ", ["b", "Akhir Waktu"], ", dan ", ["b", "Tidak Terdata"], " di puncak sesuai total waktu shalat bulan itu. Ketuk batang bulan mana saja untuk melihat angka dan persentasenya secara rinci di bawah grafik."],
+                    [["b", "Ringkasan per waktu & konsistensi sunnah:"], " di bawah grafik utama, bilah mendatar memperlihatkan perbandingan tiap waktu shalat, diikuti kartu konsistensi amalan sunnah (", ["b", "Shalat Rawatib"], " dihitung dari target ", ["b", "8 per hari"], ", dilengkapi tren 12 titik bulanan pada tampilan 12 Bulan)."]
                   ]
                 }
               ]
@@ -22800,7 +22808,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
                   type: "ul",
                   items: [
                     [["b", "Tidak Terdata bukan berarti terlewat:"], " waktu shalat yang belum sempat Anda catat ditandai netral dengan garis putus-putus (", ["b", "Tidak Terdata"], "). Persentase kualitas dihitung dari shalat yang Anda catat, sementara jumlah yang belum terdata tetap tampil jujur secara terpisah."],
-                    [["b", "Batas perhitungan adil:"], " hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ", ["b", "Puasa Senin-Kamis"], " hanya menghitung hari Senin dan Kamis, dan ", ["b", "Shalat Rawatib"], " membandingkan jumlah unit yang tercatat terhadap 9 unit per hari yang berlaku."],
+                    [["b", "Batas perhitungan adil:"], " hari-hari sebelum Anda mulai mencatat dan shalat hari ini yang belum masuk waktunya tidak dihitung sebagai kosong, ", ["b", "Puasa Senin-Kamis"], " hanya menghitung hari Senin dan Kamis, dan ", ["b", "Shalat Rawatib"], " membandingkan jumlah unit yang tercatat terhadap 8 unit per hari yang berlaku (termasuk hari Jumat)."],
                     [["b", "Aman dari Reset Hari Ini:"], " tombol ", ["b", "Reset Aktivitas Hari Ini"], " di menu Sistem tidak menghapus riwayat Ibadah Anda. Catatan tersimpan hingga ", ["b", "370 hari"], " dan ikut tersimpan di file cadangan saat Anda mengunduh atau mengunggah jadwal."]
                   ]
                 }

@@ -236,7 +236,7 @@ export const HELP_BOOKS_EN = [
       {
         id: 'jadwal_Linimasa',
         title: 'How Daily Scheduling & the Timeline Work',
-        subtitle: 'Reading the 24-hour timeline, day selector, and warning banners',
+        subtitle: 'Reading the 2/3-lane 24-hour timeline, category filters, & Worship cards',
         blocks: [
           {
             type: 'p',
@@ -251,7 +251,9 @@ export const HELP_BOOKS_EN = [
           {
             type: 'ul',
             items: [
-              [['b', '24-hour timeline bar:'], ' solid dark-green blocks mark Fajr Memorization/Reading and Maghrib Manzil; soft-green blocks mark custom activities carrying a Hifz target; light neutral blocks mark regular activities; dashed blocks mark disabled ones; and the dark block at the end marks Pre-Sleep Evaluation (in Hifz Mode). The thin vertical line marks the current clock time.'],
+              [['b', 'Automatic 2-lane & 3-lane timeline:'], ' when all Worship presets are off, the timeline uses 2 lanes (top for Hifz/Reading and Evaluation; bottom for regular activities). Enabling any Worship preset expands the track into ', ['b', '3 lanes'], ', adding a middle lane for ', ['b', 'Worship & Sunnah'], ' — including a translucent ', ['b', 'Mon & Thu Fasting'], ' band from Fajr to Maghrib on Mondays and Thursdays, plus ', ['b', '8 Rawatib'], ' markers spaced cleanly beside obligatory prayers (on Fridays, post-Jumu\'ah counts in the post-Dhuhr slot). The thin vertical line marks the current clock time.'],
+              [['b', 'Category filter pills & tap-to-scroll:'], ' right beneath the timeline are filter pills for ', ['b', 'All'], ', ', ['b', 'Hifz'], ' (or ', ['b', 'Reading'], '), ', ['b', 'Worship & Sunnah'], ' (shown when at least one Worship preset is enabled), and ', ['b', 'Activities'], '. Choosing a category dims the other lanes on the timeline while filtering the cards below. Tapping any segment on the timeline resets the filter if needed and scrolls straight to its card.'],
+              [['b', 'Quick-logging Worship inside Schedule:'], ' on today\'s schedule cards, you can tap prayer quality buttons, toggle Sunnah checklists, or step ', ['b', 'Rawatib Sunnah (0–8)'], ' directly in place. Previewing other days of the week keeps Worship cards read-only so today\'s logs cannot be altered accidentally.'],
               [['b', 'Schedule warning banner on Home:'], ' if you see a banner such as ', ['b', 'CONFLICT'], ', ', ['b', 'TRIMMED'], ', or ', ['b', 'EXCEEDS BEDTIME'], ', tap it to jump straight to the Schedule tab. On each schedule card, shifted or trimmed items show both ', ['b', 'PLANNED SCHEDULE'], ' and ', ['b', 'TIME SHIFTED / TRIMMED'], ' or ', ['b', 'STATUS'], '.']
             ]
           }
@@ -498,7 +500,7 @@ export const HELP_BOOKS_EN = [
           {
             type: 'ul',
             items: [
-              [['b', 'What is saved in the backup file?'], ['b','Your Display & Device'], ' Preferences, all activity lists across ', ['b', 'Profiles 1–3'], ' plus which profile is active, full Qur\'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0–9), and Advanced Settings.'],
+              [['b', 'What is saved in the backup file?'], ['b','Your Display & Device'], ' Preferences, all activity lists across ', ['b', 'Profiles 1–3'], ' plus which profile is active, full Qur\'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0–8), and Advanced Settings.'],
               [['b', 'Why might an uploaded backup file be rejected?'], ' Before applying a file, the app validates its full structure and consistency. If the file comes from an unknown source, is corrupted/incomplete, or contains invalid rules (such as reversed page bounds, empty active days, duplicate activity IDs, or more than 7 Sabqi items), the upload is rejected automatically and your current schedule ', ['b', 'remains safely untouched'], '.'],
               [['b', 'Today\'s status after a successful Upload:'], ' your activity lists and long-term progress are restored immediately from the backup file. Today\'s completion checkmarks, running timers, temporary repeat flags, and Undo history start clean for today\'s date so your schedule is ready to run.']
             ]
@@ -530,7 +532,7 @@ export const HELP_BOOKS_EN = [
             items: [
               [['b', '5 Daily Prayers:'], ' enables logging quality for Fajr, Dhuhr, Asr, Maghrib, and Isha (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', or ', ['b', 'End Time'], ').'],
               [['b', 'Four Daily Sunnah Toggles:'], ' ', ['b', 'Tahajjud & Witr'], ', ', ['b', 'Morning Adhkar'], ', ', ['b', 'Dhuha Prayer'], ', and ', ['b', 'Evening Adhkar'], '.'],
-              [['b', 'Rawatib Sunnah (0–9):'], ' tracks daily Rawatib Sunnah units from ', ['b', '0'], ' to ', ['b', '9'], ' rather than a single yes/no mark.'],
+              [['b', 'Rawatib Sunnah (0–8):'], ' tracks daily Rawatib Sunnah units from ', ['b', '0'], ' to ', ['b', '8'], ' (pre-Fajr, pre-Dhuhr & post-Dhuhr — post-Jumu\'ah counts in this slot on Fridays — pre-Asr, pre-Maghrib & post-Maghrib, plus pre-Isha & post-Isha).'],
               [['b', 'Mon & Thu Fasting:'], ' unlocks on Mondays and Thursdays from Fajr to Maghrib.']
             ]
           },
@@ -538,22 +540,24 @@ export const HELP_BOOKS_EN = [
             type: 'note',
             parts: [
               ['b', 'Never shifts your schedule: '],
-              'Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Disabling a preset later keeps all previously recorded history intact.'
+              'Enabling Worship presets never trims or moves your daily activities, reading sessions, or memorization schedule. Enabled presets also appear in the middle lane of your 3-lane Schedule timeline (with 8 Rawatib pips filling progressively as today\'s count rises). Disabling a preset later keeps all previously recorded history intact.'
             ]
           }
         ]
       },
       {
         id: 'ibadah_catatan',
-        title: 'Logging Prayers & Sunnah from Home',
-        subtitle: 'Using the top prayer chip, Rawatib 0–9 counter, & catching up earlier prayers',
+        title: 'Logging Prayers & Sunnah from Home & Schedule',
+        subtitle: 'Using the top prayer chip, Schedule cards, Rawatib 0–8 counter, & earlier prayers',
         blocks: [
           {
             type: 'p',
             parts: [
               'In the top bar on Home, tap the rectangular prayer chip next to the clock to open ',
               ['b', 'Worship & Statistics'],
-              '. It stays clickable even when all seven tracking presets are off.'
+              '. It stays clickable even when all seven tracking presets are off. You can also log today\'s Worship practices directly on their cards inside the ',
+              ['b', 'Schedule'],
+              ' tab.'
             ]
           },
           {
@@ -561,7 +565,7 @@ export const HELP_BOOKS_EN = [
             items: [
               [['b', 'Smart default tab:'], ' when any tracking preset is on, the window opens directly to ', ['b', 'Today'], '; when all seven are off, it opens to ', ['b', 'Statistics'], ' so your saved history stays accessible anytime.'],
               [['b', 'Active prayer & earlier catch-up:'], ' the current prayer window is highlighted at the top with three options (', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], '). Tap an active option again to clear it back to ', ['b', 'Not Recorded'], '. Compact rows below let you catch up earlier prayers from today, while upcoming prayers remain disabled until their time arrives.'],
-              [['b', 'Daily Sunnah & Rawatib counter:'], ' enabled Sunnah practices appear in chronological order. Use ', ['b', '−'], ' and ', ['b', '+'], ' on ', ['b', 'Rawatib Sunnah'], ' to count ', ['b', '0 / 9'], ' to ', ['b', '9 / 9'], ', while ', ['b', 'Mon & Thu Fasting'], ' is interactive only on Mondays and Thursdays.']
+              [['b', 'Daily Sunnah & Rawatib counter:'], ' enabled Sunnah practices appear in chronological order. Use ', ['b', '−'], ' and ', ['b', '+'], ' on ', ['b', 'Rawatib Sunnah'], ' to count ', ['b', '0 / 8'], ' to ', ['b', '8 / 8'], ' (including 8 daily slots on Fridays), while ', ['b', 'Mon & Thu Fasting'], ' is interactive only on Mondays and Thursdays.']
             ]
           }
         ]
@@ -569,7 +573,7 @@ export const HELP_BOOKS_EN = [
       {
         id: 'ibadah_statistik',
         title: '30-Day Calendar & 12-Month Chart',
-        subtitle: 'Inspecting daily details, monthly stacks, per-prayer bars, & Sunnah trends',
+        subtitle: 'Inspecting daily details, 3D monthly bars, per-prayer bars, & Sunnah trends',
         blocks: [
           {
             type: 'p',
@@ -586,9 +590,9 @@ export const HELP_BOOKS_EN = [
           {
             type: 'ul',
             items: [
-              [['b', '30-Day Calendar (Mon–Sun):'], ' each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers, completed Sunnah practices, and any ', ['b', 'Rawatib'], ' count (', ['b', 'x/9'], ') recorded on that day.'],
-              [['b', '12-Month Stacked Chart:'], ' each monthly bar stacks from bottom to top: ', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], ', and ', ['b', 'Not Recorded'], ' at the top up to the month capacity. Tap any month bar to view exact counts and percentages below.'],
-              [['b', 'Per-prayer bars & Sunnah cards:'], ' horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with ', ['b', 'Rawatib Sunnah'], ' scored out of ', ['b', '9 units per day'], ' and a 12-month dot trend in ', ['b', '12 Months'], ' mode).']
+              [['b', '30-Day Calendar (Mon–Sun):'], ' each date cell is shaded by recorded prayer quality, with dashed hollow squares for unrecorded days. Tap any date cell to inspect all five prayers, completed Sunnah practices, and any ', ['b', 'Rawatib'], ' count (', ['b', 'x/8'], ') recorded on that day.'],
+              [['b', '12-Month Stacked Chart:'], ' each 3D monthly bar button stacks from bottom to top: ', ['b', 'Congregation'], ', ', ['b', 'On Time'], ', ', ['b', 'End Time'], ', and ', ['b', 'Not Recorded'], ' at the top up to the month capacity. Tap any month bar to view exact counts and percentages below.'],
+              [['b', 'Per-prayer bars & Sunnah cards:'], ' horizontal bars compare all five prayer times individually, followed by Sunnah consistency cards (with ', ['b', 'Rawatib Sunnah'], ' scored out of ', ['b', '8 units per day'], ' and a 12-month dot trend in ', ['b', '12 Months'], ' mode).']
             ]
           }
         ]
@@ -602,7 +606,7 @@ export const HELP_BOOKS_EN = [
             type: 'ul',
             items: [
               [['b', 'Not Recorded is neutral:'], ' unlogged prayer windows appear with calm dashed borders (', ['b', 'Not Recorded'], ') rather than punitive colors. Quality percentages are calculated fairly from logged prayers while unrecorded capacity is displayed transparently beside them.'],
-              [['b', 'Fair counting rules:'], ' dates before your earliest record and future prayers today are excluded, ', ['b', 'Mon & Thu Fasting'], ' counts only Mondays and Thursdays in its denominator, and ', ['b', 'Rawatib Sunnah'], ' compares total logged units against 9 units per applicable day.'],
+              [['b', 'Fair counting rules:'], ' dates before your earliest record and future prayers today are excluded, ', ['b', 'Mon & Thu Fasting'], ' counts only Mondays and Thursdays in its denominator, and ', ['b', 'Rawatib Sunnah'], ' compares total logged units against 8 units per applicable day (including Fridays).'],
               [['b', 'Kept across daily resets:'], ' resetting today in System does not erase your Worship history. Logs are kept for up to ', ['b', '370 days'], ' and included automatically in your downloaded and uploaded backup files.']
             ]
           }

@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+const fs = require("fs");
+
+// Blocked from file read, write, edit, search, and list tools
+// Blocked from file read, write, edit, search, and list tools
+const BLOCKED_PATH_PATTERNS = [
+  // VCS, build & IDE dirs
+  /(^|\/)\.git(\/|$)/,
+  /(^|\/)node_modules(\/|$)/,
+  /(^|\/)\.gradle(\/|$)/,
+  /(^|\/)build(\/|$)/,
+  /(^|\/)dist(\/|$)/,
+  /(^|\/)\.idea(\/|$)/,
+  /(^|\/)captures(\/|$)/,
+  /(^|\/)\.cxx(\/|$)/,
+  /(^|\/)\.externalNativeBuild(\/|$)/,
+  /(^|\/)ai_upload(\/|$)/, // remove if you use this folder for Cline
+
+  // Secrets & local config
+  /(^|\/)keystore\.properties$/i,
+  /(^|\/)local\.properties$/i,
+  /(^|\/)\.env(?!\.example$)(\.[^/]+)?$/i,
+
+  // Generated/copied Android assets (boundaries prevent matching assetsSource/)
+  /(^|\/)app\/src\/main\/assets(\/|$)/i,
+
+  // Large Quran dataset everywhere (covers both assets/ and assetsSource/)
+  /(^|\/)quran-mushaf\.json$/i,
+
+  // Lockfiles, minified output & logs
+  /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb)$/i,
+  /(^|\/)npm-debug\.log[^/]*$/i,
+  /\.log$/i,
+  /\.(min\.(js|css)|map)$/i,
+
+  // Signing keys, IDE/compiled files, binaries & media
+  /\.(jks|keystore|aab|apk|p12|pem|key|iml|jar|class)$/i,
+  /\.(png|jpe?g|webp|gif|ico|ttf|otf|woff2?|mp3|wav|ogg|m4a|mp4|webm|zip|tar\.gz|7z|db|sqlite3?)$/i,
+
+
+  /(^|\/)(\.DS_Store|Thumbs\.db)$/i,
+  /(\.swp|~)$/i,
+];
+
+// Blocked inside terminal commands (keeps "npm test" and "gradlew build" working)
+const BLOCKED_COMMAND_PATTERNS = [
+  /keystore\.properties/i,
+  /local\.properties/i,
+  /(^|\s|["'/])\.env(?!\.example(?=$|\s|["'/]))(\.[\w.-]+)?(?=$|\s|["'/])/i,
+  /\.(jks|keystore|p12|pem|key)\b/i,
+  // Block running Rutinitas_test.js via node while allowing node esbuild.mjs and git diff
+  /\bnode(?:\.exe)?\b[^;&|\r\n]*\bRutinitas_test(?:\.js)?\b/i,
+  // Block shell reads of app/src/main/assets/ without matching assetsSource/
+  /(^|[\s"'\\/])app[\\/]+src[\\/]+main[\\/]+assets(?=$|[\s"'\\/;|&])/i,
+  // Catches relative paths like ../assets/Rutinitas.html too
+  /Rutinitas\.html\b/i,
+  /quran-mushaf\.json\b/i,
+];
+
+function respond(output) {
+  process.stdout.write(JSON.stringify(output) + "\n");
+  process.exit(0);
+}
+
+let raw = "";
+try {
+  raw = fs.readFileSync(0, "utf8"); // Reads JSON input from standard input
+} catch {
+  respond({ cancel: false });
+}
+
+if (!raw.trim()) {
+  respond({ cancel: false });
+}
+
+let input;
+try {
+  input = JSON.parse(raw);
+} catch (err) {
+  respond({
+    cancel: true,
+    errorMessage: `PreToolUse hook could not parse JSON: ${err.message}`,
+  });
+}
+
+const preToolUse = input.preToolUse || {};
+const params = preToolUse.parameters || {};
+const toolName = preToolUse.toolName || "";
+
+// 1. Check file path parameters
+const normalizedPath = String(params.path || "").replace(/\\/g, "/");
+if (normalizedPath) {
+  for (const pattern of BLOCKED_PATH_PATTERNS) {
+    if (pattern.test(normalizedPath)) {
+      respond({
+        cancel: true,
+        errorMessage: `Blocked by PreToolUse hook: access to "${normalizedPath}" is restricted.`,
+      });
+    }
+  }
+}
+
+// 2. Check terminal commands for sensitive files
+const command = String(params.command || "");
+if (toolName === "execute_command" || command) {
+  for (const pattern of BLOCKED_COMMAND_PATTERNS) {
+    if (pattern.test(command)) {
+      respond({
+        cancel: true,
+        errorMessage: `Blocked by PreToolUse hook: command is restricted.`,
+      });
+    }
+  }
+}
+
+respond({ cancel: false });
