@@ -25,6 +25,28 @@ export function flushHomeRenderIfDirty(now = new Date()) {
   renderHome(now);
 }
 
+const setDomTextIfChanged = (el, txt) => {
+  if (el && el.textContent !== txt) el.textContent = txt;
+};
+
+const setDomClassIfChanged = (el, cls, on) => {
+  if (!el || !el.classList) return;
+  const want = Boolean(on);
+  if (el.classList.contains(cls) !== want) el.classList.toggle(cls, want);
+};
+
+const setDomDisabledIfChanged = (el, val) => {
+  if (!el) return;
+  const want = Boolean(val);
+  if (el.disabled !== want) el.disabled = want;
+};
+
+const setDomAttrIfChanged = (el, name, val) => {
+  if (!el || typeof el.getAttribute !== 'function' || typeof el.setAttribute !== 'function') return;
+  const nextVal = String(val);
+  if (el.getAttribute(name) !== nextVal) el.setAttribute(name, nextVal);
+};
+
 /**
  * Pure selector deriving the active span/step/prescription view data from (state, ui, now).
  * Performs zero store or uiState mutations.
@@ -423,7 +445,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     customHifzNavMeta
   } = plan;
 
-  dom.topLiveClock.textContent = formatDisplayTime(now, tf, true);
+  setDomTextIfChanged(dom.topLiveClock, formatDisplayTime(now, tf, true));
   const pt = schedule.prayerTimes;
   const prayerOrder = [
     { name: getPrayerLabel('subuh', lang, true),   time: pt.subuh,   mins: toMinutes(pt.subuh) },
@@ -442,39 +464,42 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       break;
     }
   }
-  dom.topPrevPrayer.textContent = `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`;
-  dom.topNextPrayer.textContent = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
+  setDomTextIfChanged(dom.topPrevPrayer, `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`);
+  setDomTextIfChanged(dom.topNextPrayer, `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`);
   if (dom.openIbadahStatsBtn) {
     const hasPrayer5 = Boolean(state && state.ibadahPresets && state.ibadahPresets.prayer_5);
     const activePrayerKey = hasPrayer5 ? getActivePrayerWindowKey(pt, now) : null;
     const todayLog = (state && state.ibadahLogs && state.ibadahLogs[getLocalDateString(now)]) || null;
     const isActivePrayerLogged = Boolean(activePrayerKey && todayLog && todayLog.p && todayLog.p[activePrayerKey]);
-    dom.openIbadahStatsBtn.disabled = false;
-    dom.openIbadahStatsBtn.classList.toggle('is-tracking', hasPrayer5);
-    dom.openIbadahStatsBtn.classList.toggle('is-logged-now', isActivePrayerLogged);
+    setDomDisabledIfChanged(dom.openIbadahStatsBtn, false);
+    setDomClassIfChanged(dom.openIbadahStatsBtn, 'is-tracking', hasPrayer5);
+    setDomClassIfChanged(dom.openIbadahStatsBtn, 'is-logged-now', isActivePrayerLogged);
   }
 
   const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
 
   const timeSpanText = `${formatDisplayTime(block.start, tf)} → ${formatDisplayTime(block.end, tf)}`;
   if (isSleepLock) {
-    dom.stateBadge.classList.add('is-next');
-    dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `${isEn ? 'LOCKED' : 'TERKUNCI'} · ${timeSpanText}`;
+    setDomClassIfChanged(dom.stateBadge, 'is-next', true);
+    setDomClassIfChanged(dom.stateDot, 'hidden', true);
+    setDomTextIfChanged(dom.stateLabel, `${isEn ? 'LOCKED' : 'TERKUNCI'} · ${timeSpanText}`);
   } else if (isActive) {
-    dom.stateBadge.classList.remove('is-next');
-    dom.stateDot.classList.remove('hidden');
-    dom.stateLabel.textContent = block.shiftMins > 0
-      ? `${isEn ? 'SHIFTED' : 'BERGESER'} · ${timeSpanText}`
-      : `${isEn ? 'ACTIVE' : 'AKTIF'} · ${timeSpanText}`;
+    setDomClassIfChanged(dom.stateBadge, 'is-next', false);
+    setDomClassIfChanged(dom.stateDot, 'hidden', false);
+    setDomTextIfChanged(
+      dom.stateLabel,
+      block.shiftMins > 0
+        ? `${isEn ? 'SHIFTED' : 'BERGESER'} · ${timeSpanText}`
+        : `${isEn ? 'ACTIVE' : 'AKTIF'} · ${timeSpanText}`
+    );
   } else if (isTomorrow) {
-    dom.stateBadge.classList.add('is-next');
-    dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `${isEn ? 'TOMORROW' : 'BESOK'} · ${timeSpanText}`;
+    setDomClassIfChanged(dom.stateBadge, 'is-next', true);
+    setDomClassIfChanged(dom.stateDot, 'hidden', true);
+    setDomTextIfChanged(dom.stateLabel, `${isEn ? 'TOMORROW' : 'BESOK'} · ${timeSpanText}`);
   } else {
-    dom.stateBadge.classList.add('is-next');
-    dom.stateDot.classList.add('hidden');
-    dom.stateLabel.textContent = `${isEn ? 'NEXT' : 'BERIKUTNYA'} · ${timeSpanText}`;
+    setDomClassIfChanged(dom.stateBadge, 'is-next', true);
+    setDomClassIfChanged(dom.stateDot, 'hidden', true);
+    setDomTextIfChanged(dom.stateLabel, `${isEn ? 'NEXT' : 'BERIKUTNYA'} · ${timeSpanText}`);
   }
 
   const gateState = isHifzActive ? state.gateResultToday : null;
@@ -556,7 +581,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     }
   }
 
-  dom.blockTitle.textContent = block.title;
+  setDomTextIfChanged(dom.blockTitle, block.title);
 
   if (showStepperPreview) {
     const { isPreviewingNext, shownStepIdx, stepData } = plan;
@@ -886,57 +911,64 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     primaryWindowMins = winStatus.windowMins || Math.round(primaryMilestoneInfo.totalSecs / 60);
     primaryWindowRunning = Boolean(winStatus.running || primaryMilestoneInfo.stepIdx > 0 || !isReadyFlex);
     if (isReadyFlex) {
-      dom.liveTimer.classList.remove('is-expired');
-      dom.timerModeLabel.classList.remove('is-expired');
-      dom.timerModeLabel.classList.remove('hidden');
-      dom.timerModeLabel.textContent = primaryWindowRunning
-        ? (isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`)
-        : (isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`);
-      dom.liveTimer.textContent = formatHMS(primaryMilestoneInfo.startRemainingSecs);
+      setDomClassIfChanged(dom.liveTimer, 'is-expired', false);
+      setDomClassIfChanged(dom.timerModeLabel, 'is-expired', false);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', false);
+      setDomTextIfChanged(
+        dom.timerModeLabel,
+        primaryWindowRunning
+          ? (isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`)
+          : (isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`)
+      );
+      setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneInfo.startRemainingSecs));
     } else {
       const startRem = (selection.startRemainingSecs !== null && selection.startRemainingSecs !== undefined)
         ? selection.startRemainingSecs
         : primaryMilestoneInfo.startRemainingSecs;
       primaryMilestoneEndSecs = Math.max(0, startRem - primaryMilestoneInfo.durSecs);
       const isMilestoneExpired = selection.targetSecs === 0;
-      dom.liveTimer.classList.toggle('is-expired', isMilestoneExpired);
-      dom.timerModeLabel.classList.toggle('is-expired', isMilestoneExpired);
-      dom.timerModeLabel.classList.remove('hidden');
+      setDomClassIfChanged(dom.liveTimer, 'is-expired', isMilestoneExpired);
+      setDomClassIfChanged(dom.timerModeLabel, 'is-expired', isMilestoneExpired);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', false);
       if (isMilestoneExpired) {
         const stepOverrun = selection.overrunSecs || 0;
-        dom.timerModeLabel.textContent = formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang);
-        dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs);
+        setDomTextIfChanged(dom.timerModeLabel, formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang));
+        setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneEndSecs));
       } else {
-        dom.timerModeLabel.textContent = isEn
-          ? `${primaryWindowMins}-MIN WINDOW LEFT`
-          : `SISA RENTANG ${primaryWindowMins} MENIT`;
-        dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs + selection.targetSecs);
+        setDomTextIfChanged(
+          dom.timerModeLabel,
+          isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`
+        );
+        setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneEndSecs + selection.targetSecs));
       }
     }
   } else {
     const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
-    dom.liveTimer.classList.toggle('is-expired', isTimerExpired);
-    dom.timerModeLabel.classList.toggle('is-expired', isTimerExpired);
+    setDomClassIfChanged(dom.liveTimer, 'is-expired', isTimerExpired);
+    setDomClassIfChanged(dom.timerModeLabel, 'is-expired', isTimerExpired);
 
     if (isReadyFlex) {
       const durSecs = getBlockDurationSecs(state, block, activeHifz);
-      dom.timerModeLabel.classList.add('hidden');
-      dom.timerModeLabel.textContent = '';
-      dom.liveTimer.textContent = formatHMS(durSecs);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', true);
+      setDomTextIfChanged(dom.timerModeLabel, '');
+      setDomTextIfChanged(dom.liveTimer, formatHMS(durSecs));
     } else if (isRunningFlex) {
-      dom.timerModeLabel.classList.add('hidden');
-      dom.timerModeLabel.textContent = '';
-      dom.liveTimer.textContent = isTimerExpired ? '00:00' : formatHMS(selection.targetSecs);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', true);
+      setDomTextIfChanged(dom.timerModeLabel, '');
+      setDomTextIfChanged(dom.liveTimer, isTimerExpired ? '00:00' : formatHMS(selection.targetSecs));
     } else if (isActive && !isSleepLock) {
-      dom.timerModeLabel.classList.add('hidden');
-      dom.timerModeLabel.textContent = '';
-      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', true);
+      setDomTextIfChanged(dom.timerModeLabel, '');
+      setDomTextIfChanged(dom.liveTimer, formatHMS(selection.targetSecs));
     } else {
-      dom.timerModeLabel.classList.remove('hidden');
-      dom.timerModeLabel.textContent = isSleepLock
-        ? (isEn ? 'NEXT WAKE IN' : 'BANGUN BERIKUTNYA DALAM')
-        : (isEn ? 'STARTS IN' : 'MULAI DALAM');
-      dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+      setDomClassIfChanged(dom.timerModeLabel, 'hidden', false);
+      setDomTextIfChanged(
+        dom.timerModeLabel,
+        isSleepLock
+          ? (isEn ? 'NEXT WAKE IN' : 'BANGUN BERIKUTNYA DALAM')
+          : (isEn ? 'STARTS IN' : 'MULAI DALAM')
+      );
+      setDomTextIfChanged(dom.liveTimer, formatHMS(selection.targetSecs));
     }
   }
 

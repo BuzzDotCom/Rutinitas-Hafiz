@@ -64,7 +64,7 @@ export function getDayBounds(state) {
   };
 }
 
-export function getDailyManzilStatus(state, dateObj = new Date()) {
+export function getDailyManzilStatus(state, dateObj = new Date(), hifzOverride = null) {
   if (!state || !state.hifzEnabled) {
     return {
       hasDawnManzil: false,
@@ -74,7 +74,7 @@ export function getDailyManzilStatus(state, dateObj = new Date()) {
       manzilNotPassed: false
     };
   }
-  const hifz = getHifzPrescription(state, dateObj, 0, false);
+  const hifz = hifzOverride || getHifzPrescription(state, dateObj, 0, false);
   const hasDawnManzil = Boolean(hifz && hifz.steps && hifz.steps[0] && hifz.steps[0].hasManzilTarget);
   const hasMaghribManzil = Boolean(hifz && hifz.maghribPart);
   const hasAnyManzil = hasDawnManzil || hasMaghribManzil;
@@ -1098,7 +1098,9 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
       : toMinutes('04:30');
   };
 
-  const mStatusToday = isHifzActive ? getDailyManzilStatus(refState, now) : null;
+  const mStatusToday = isHifzActive
+    ? getDailyManzilStatus(refState, now, scheduleOverride ? null : schedule.hifz)
+    : null;
   const canAdvancePreviewManzil = Boolean(
     isHifzActive && !completed.has('presleep_gate') && mStatusToday && !mStatusToday.manzilNotPassed
   );

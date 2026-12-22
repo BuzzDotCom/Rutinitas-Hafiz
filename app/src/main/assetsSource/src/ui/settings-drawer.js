@@ -22,6 +22,7 @@ import {
   getHighVolumeDailyRange,
   hvPace,
   hvHasMaghribManzil,
+  getDawnHifzWindow,
   getHifzPrescription,
   getPrimaryHifzWindowMins,
   getDawnHifzStepDurations,
@@ -457,6 +458,18 @@ export function refreshHifzCorpusTab() {
   renderHifzCorpusList(schedule);
 }
 
+// [PERF-IDLE-PREWARM-CORPUS] Prewarm Hifz corpus list once during idle when Hifz mode is enabled.
+export function prewarmHifzCorpusIfIdle() {
+  const state = store.getState();
+  if (!state || !state.hifzEnabled || !dom.hifzCorpusListBox || dom.hifzCorpusListBox.children.length > 0) return;
+  const now = new Date();
+  const schedule = {
+    prayerTimes: getActivePrayerTimes(state, now),
+    hifz: getHifzPrescription(state, now, 0, false)
+  };
+  renderHifzCorpusList(schedule);
+}
+
 export function syncSettingsDrawerUI(opts = {}) {
   //! [PERF-SKIP-HIDDEN-SETTINGS] Only mark panels dirty when #settingsOverlay is closed unless opts.force === true.
   if (dom.settingsOverlay && dom.settingsOverlay.classList.contains('hidden') && !(opts && opts.force === true)) {
@@ -485,18 +498,25 @@ export function syncSettingsDrawerUI(opts = {}) {
 
   const scrollEl = dom.drawerScrollBody;
   const prevScrollTop = (scrollEl && !(opts && opts.resetScroll)) ? scrollEl.scrollTop : 0;
+  const isHifzActive = Boolean(state && state.hifzEnabled);
+
   let schedule = null;
   if (needSchedule && uiState.selectedScheduleDay === now.getDay()) {
     schedule = buildDailySchedule(state, now);
-  } else if (needHifz || needPrayer) {
+  } else if (needHifz || (needPrayer && isHifzActive)) {
     const prayerTimes = getActivePrayerTimes(state, now);
     schedule = {
       prayerTimes,
       hifz: getHifzPrescription(state, now, 0, false)
     };
+  } else if (needPrayer) {
+    // [PERF-LIGHT-PRAYER-TAB] Avoid full Hifz prescription computation when opening Worship tab in Reading Mode.
+    const prayerTimes = getActivePrayerTimes(state, now);
+    schedule = {
+      prayerTimes,
+      hifz: getDawnHifzWindow(state, prayerTimes)
+    };
   }
-
-  const isHifzActive = Boolean(state && state.hifzEnabled);
 
   if (needHifz) {
     const p = schedule.hifz.phase;

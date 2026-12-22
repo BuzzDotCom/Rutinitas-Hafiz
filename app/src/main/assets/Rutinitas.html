@@ -2072,6 +2072,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
+      contain: layout style;
     }
 
     .sabaq-target-card {
@@ -2159,6 +2160,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      contain: layout style;
     }
 
     /* [TIMELINE-24H-2LANE] Track 24 jam setinggi 3rem (48px) dengan pemisah 2 jalur horizontal, grid 6-jam, dan zona tidur. */
@@ -3389,6 +3391,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      contain: layout style;
     }
 
     .hv-table-box > .field-hint {
@@ -3995,6 +3998,11 @@
       background-color: var(--bg-surface);
     }
 
+    /* [PERF-IDLE-LAUNCHER-DOT] Stop continuous idle opacity animation frames on Home when inside Android WebView. */
+    html.android-webview .state-dot {
+      animation: none !important;
+    }
+
     /* Utilitas Aksesibilitas (Tetap di DOM, Tidak Mengganggu Visual) */
     .sr-only {
       position: absolute !important;
@@ -4284,6 +4292,7 @@
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-xs);
       overflow: hidden;
+      contain: layout style;
     }
 
     .help-chapter-card.is-open {
@@ -4497,6 +4506,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.65rem;
+      contain: layout style;
     }
 
     .ibadah-active-card {
@@ -10650,15 +10660,21 @@
 
   // src/domain/prayer-calc.js
   function computeAstronomicalPrayerTimes(dateObj, lat, lon, methodKey = "kemenag", tzOverride = null) {
+    const origYear = dateObj.getFullYear();
+    const origMonth = dateObj.getMonth() + 1;
+    const day = dateObj.getDate();
+    const tzHours = typeof tzOverride === "number" && Number.isFinite(tzOverride) ? tzOverride : -dateObj.getTimezoneOffset() / 60;
+    const resolvedMethod = PRAYER_METHODS[methodKey] ? methodKey : "kemenag";
+    const cacheKey = `${origYear}-${origMonth}-${day}|${tzHours}|${lat}|${lon}|${resolvedMethod}`;
+    const cached = astroPrayerCache.get(cacheKey);
+    if (cached) return { ...cached };
     const d2r = (d2) => d2 * Math.PI / 180;
     const r2d = (r) => r * 180 / Math.PI;
     const fixAngle = (a) => a - 360 * Math.floor(a / 360);
     const fixHour = (a) => a - 24 * Math.floor(a / 24);
     const clamp = (v) => Math.max(-1, Math.min(1, v));
-    let year = dateObj.getFullYear();
-    let month = dateObj.getMonth() + 1;
-    const day = dateObj.getDate();
-    const tzHours = typeof tzOverride === "number" && Number.isFinite(tzOverride) ? tzOverride : -dateObj.getTimezoneOffset() / 60;
+    let year = origYear;
+    let month = origMonth;
     if (month <= 2) {
       year -= 1;
       month += 12;
@@ -10697,13 +10713,18 @@
     const rawIsya = method.ishaMin > 0 ? maghribHrs + method.ishaMin / 60 : sunAngleHour(method.isha, false) + ihtiyatHrs;
     const subuhHrs = Math.max(0.25, Math.min(dzuhurHrs - 0.5, rawSubuh));
     const isyaHrs = Math.min(23.75, Math.max(maghribHrs + 0.5, rawIsya));
-    return {
+    const result = {
       subuh: minutesToHHMM(Math.round(subuhHrs * 60)),
       dzuhur: minutesToHHMM(Math.round(dzuhurHrs * 60)),
       ashar: minutesToHHMM(Math.round(clampedAsrHrs * 60)),
       maghrib: minutesToHHMM(Math.round(maghribHrs * 60)),
       isya: minutesToHHMM(Math.round(isyaHrs * 60))
     };
+    if (astroPrayerCache.size >= ASTRO_CACHE_LIMIT) {
+      astroPrayerCache.delete(astroPrayerCache.keys().next().value);
+    }
+    astroPrayerCache.set(cacheKey, result);
+    return { ...result };
   }
   function getActivePrayerTimes(state, dateObj = /* @__PURE__ */ new Date()) {
     const src = state && state.prayerSource || "manual";
@@ -10721,11 +10742,14 @@
       isya: m.isya || DEFAULT_MANUAL_PRAYER_TIMES.isya
     };
   }
+  var ASTRO_CACHE_LIMIT, astroPrayerCache;
   var init_prayer_calc = __esm({
     "src/domain/prayer-calc.js"() {
       init_time();
       init_constants();
       /*! === src/domain/prayer-calc.js === */
+      ASTRO_CACHE_LIMIT = 16;
+      astroPrayerCache = /* @__PURE__ */ new Map();
     }
   });
 
@@ -16373,6 +16397,23 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     return { startMins, endMins, durationMins: Math.max(20, endMins - startMins), startStr: minutesToHHMM(startMins), endStr: minutesToHHMM(endMins) };
   }
   function getHifzPrescription(state, dateObj = /* @__PURE__ */ new Date(), manzilAhead = 0, isPreview = false) {
+    const isCacheable = Boolean(state && typeof state === "object" && dateObj && typeof dateObj.getTime === "function");
+    const dateStr = isCacheable ? getLocalDateString(dateObj) : "";
+    const previewKey = Boolean(isPreview);
+    const tzOff = isCacheable ? dateObj.getTimezoneOffset() : 0;
+    const memLen = isCacheable && Array.isArray(state.memorizedUnits) ? state.memorizedUnits.length : 0;
+    if (isCacheable) {
+      for (let i = hifzPrescriptionCache.length - 1; i >= 0; i -= 1) {
+        const e = hifzPrescriptionCache[i];
+        if (e.state === state && e.dateStr === dateStr && e.tzOff === tzOff && e.manzilAhead === manzilAhead && e.isPreview === previewKey && e.memUnits === state.memorizedUnits && e.memLen === memLen && e.targetRange === state.targetRange && e.priorJuzList === state.priorJuzList && e.manzilCursor === state.manzilCursor && e.readingCursor === state.readingCursor && e.hifzEnabled === state.hifzEnabled && e.language === state.language && e.sabaqMode === state.sabaqMode && e.pagesPerDay === state.pagesPerDay && e.ayahsPerDay === state.ayahsPerDay && e.sundayNewSabaq === state.sundayNewSabaq && e.phaseDay === state.phaseDay && e.sabaqFrozen === state.sabaqFrozen && e.sabaqFrozenForNextDay === state.sabaqFrozenForNextDay && e.manzilFailedToday === state.manzilFailedToday && e.sabqiFailedToday === state.sabqiFailedToday && e.lvPace === state.lvPace && e.lvMaghribEnabled === state.lvMaghribEnabled && e.HighVolumeJuzPerDay === state.HighVolumeJuzPerDay && e.HighVolumeMaghribOn === state.HighVolumeMaghribOn && e.autoSubstepDurations === state.autoSubstepDurations && e.manzilMins === state.manzilMins && e.sabqiMins === state.sabqiMins && e.sabaqMins === state.sabaqMins && e.hifzWindowAuto === state.hifzWindowAuto && e.hifzWindowMins === state.hifzWindowMins && e.readingDurationMins === state.readingDurationMins && e.prayerSource === state.prayerSource && e.manualPrayerTimes === state.manualPrayerTimes && e.gpsLocation === state.gpsLocation && e.gpsMethod === state.gpsMethod && e.subuhOffsetMins === state.subuhOffsetMins) {
+          if (i !== hifzPrescriptionCache.length - 1) {
+            hifzPrescriptionCache.splice(i, 1);
+            hifzPrescriptionCache.push(e);
+          }
+          return e.value;
+        }
+      }
+    }
     const refState = state || {};
     const lang = normalizeLang(refState.language);
     const isEn = lang === "en";
@@ -16406,13 +16447,61 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       startPage: sabaqDesc.startPage || sabaqDesc.approxPage || 1,
       startRef: sabaqDesc.startRef || null
     }] : [];
+    const storePrescriptionCache = (resObj) => {
+      if (!isCacheable) return resObj;
+      hifzPrescriptionCache.push({
+        state,
+        dateStr,
+        tzOff,
+        manzilAhead,
+        isPreview: previewKey,
+        memUnits: state.memorizedUnits,
+        memLen,
+        targetRange: state.targetRange,
+        priorJuzList: state.priorJuzList,
+        manzilCursor: state.manzilCursor,
+        readingCursor: state.readingCursor,
+        hifzEnabled: state.hifzEnabled,
+        language: state.language,
+        sabaqMode: state.sabaqMode,
+        pagesPerDay: state.pagesPerDay,
+        ayahsPerDay: state.ayahsPerDay,
+        sundayNewSabaq: state.sundayNewSabaq,
+        phaseDay: state.phaseDay,
+        sabaqFrozen: state.sabaqFrozen,
+        sabaqFrozenForNextDay: state.sabaqFrozenForNextDay,
+        manzilFailedToday: state.manzilFailedToday,
+        sabqiFailedToday: state.sabqiFailedToday,
+        lvPace: state.lvPace,
+        lvMaghribEnabled: state.lvMaghribEnabled,
+        HighVolumeJuzPerDay: state.HighVolumeJuzPerDay,
+        HighVolumeMaghribOn: state.HighVolumeMaghribOn,
+        autoSubstepDurations: state.autoSubstepDurations,
+        manzilMins: state.manzilMins,
+        sabqiMins: state.sabqiMins,
+        sabaqMins: state.sabaqMins,
+        hifzWindowAuto: state.hifzWindowAuto,
+        hifzWindowMins: state.hifzWindowMins,
+        readingDurationMins: state.readingDurationMins,
+        prayerSource: state.prayerSource,
+        manualPrayerTimes: state.manualPrayerTimes,
+        gpsLocation: state.gpsLocation,
+        gpsMethod: state.gpsMethod,
+        subuhOffsetMins: state.subuhOffsetMins,
+        value: resObj
+      });
+      if (hifzPrescriptionCache.length > PRESCRIPTION_CACHE_LIMIT) {
+        hifzPrescriptionCache.shift();
+      }
+      return resObj;
+    };
     if (!isHifzActive) {
       const readMins = getReadingDurationMins(refState);
       const readPaceWarn = getSabaqPaceWarning(frontier, readMins, lang).trim();
       const sabaqCumRanges2 = getSabaqCumRanges(frontier);
       const sabaqHl2 = getSabaqHighlight(frontier);
       const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(" ");
-      return {
+      return storePrescriptionCache({
         phase: "low",
         isReadingOnly: true,
         windowStart: dawnWin.windowStart,
@@ -16444,17 +16533,37 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             ayahCumRanges: sabaqHl2.ayahCumRanges
           }
         ]
-      };
+      });
     }
-    const p = resolveAutoHifzPhase(refState);
+    const tr = frontier.targetRange;
+    const proj = projectManzilFromMemorizedUnits(refState, tr, lang);
+    const priorList = parsePriorJuzList(refState.priorJuzList);
+    const moreThanSevenJuz = hasMoreThan141MemorizedPages(tr, proj.fullPages, priorList);
+    const fullMushafTarget = tr.startPage === 1 && tr.endPage === 604;
+    const p = moreThanSevenJuz || fullMushafTarget && Number(sabaqDesc.approxPage) > 141 ? "high" : "low";
     const isSunday = dateObj.getDay() === 0;
     const isFrozen = Boolean(refState.sabaqFrozen) && (!isPreview || Boolean(refState.sabaqFrozenForNextDay));
-    const sabqiText = formatRolling7DaySabqi(refState, frontier.targetRange, frontier, lang);
-    const sabqiInfo = getSabqiRangeSummary(refState, frontier.targetRange, frontier, lang);
+    const sabqiUnitsList = getSabqiUnits(refState, tr, frontier);
+    const validSabqiCountShared = sabqiUnitsList.length;
+    const sabqiInfo = getSabqiRangeSummary(sabqiUnitsList, tr, frontier, lang);
     const sabqiSpans = sabqiInfo.spans || [];
     const sunAuditOnly = isSunday && !frontier.sundayNewSabaq;
+    const sabqiText = sunAuditOnly && !sabaqDesc.isCompleted || !sabqiInfo.summary ? formatRolling7DaySabqi(sabqiUnitsList, tr, frontier, lang) : "";
+    const sabqiCumRanges = getSabqiListCumRanges(sabqiUnitsList, tr, frontier);
+    const sabqiHl = getSabqiListHighlight(sabqiUnitsList, tr, frontier);
+    const priorPages = getMemorizedPageSet(tr, [], priorList);
+    const scopedPartials = proj.partials.filter((ps) => ps && ps.page >= tr.startPage && ps.page <= tr.endPage && !priorPages.has(ps.page));
     if (p === "low") {
-      const lvCtx = getLVManzilContext(refState, lang);
+      const lvCtx = {
+        maxGrad: proj.fullPages.length ? proj.fullPages[proj.fullPages.length - 1] : 0,
+        gradFullPages: proj.fullPages,
+        partial: scopedPartials[0] || null,
+        partials: scopedPartials,
+        priorList,
+        rangeStartPage: tr.startPage,
+        rangeEndPage: tr.endPage,
+        pool: buildLVManzilPool(proj.fullPages, priorList, tr.startPage, tr.endPage)
+      };
       const lvMagOn = Boolean(refState.lvMaghribEnabled);
       const lvPace = getActiveLVPace(refState);
       const lvPage = getManzilPageCursor(refState);
@@ -16540,8 +16649,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const dawnStartSub = dawnSpans.length ? dawnSpans[0].startSub : null;
       const dawnFinish = dawnSpans.length ? dawnSpans[0].finishText : null;
       const dawnFinishSub = dawnSpans.length ? dawnSpans[0].finishSub : null;
-      const sabqiCumRanges2 = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
-      const sabqiHl2 = getSabqiListHighlight(refState, frontier.targetRange, frontier);
       const sabaqCumRanges2 = getSabaqCumRanges(frontier);
       const sabaqHl2 = getSabaqHighlight(frontier);
       let stelvLabel2 = sabaqDesc.stepTitle;
@@ -16580,9 +16687,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         stelvFinish2 = sabqiInfo.finishText;
         stelvFinishSub2 = sabqiInfo.finishSub;
         stelvSpans2 = sabqiSpans;
-        stelvCumRanges2 = sabqiCumRanges2;
-        stelvLineRanges2 = sabqiHl2.lineRanges;
-        stelvAyahCumRanges2 = sabqiHl2.ayahCumRanges;
+        stelvCumRanges2 = sabqiCumRanges;
+        stelvLineRanges2 = sabqiHl.lineRanges;
+        stelvAyahCumRanges2 = sabqiHl.ayahCumRanges;
         stelvCue2 = targetNote ? `${targetNote} \xB7 ${isEn ? "7-day audit (0 new Sabaq)" : "Audit 7 hari (0 Sabaq baru)"}` : sabqiInfo.startText ? "" : `${sabqiInfo.summary} \xB7 ${isEn ? "Next" : "Berikutnya"}: ${sabaqDesc.unitShort}`;
         targetShort2 = manzilShort ? `${isEn ? "Sunday Audit" : "Audit Minggu"} + Manzil ${manzilShort}` : isEn ? "Sunday Audit (No Manzil yet)" : "Audit Minggu (Belum ada Manzil)";
         rxTargetStart2 = sabqiInfo.startText;
@@ -16592,7 +16699,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         rxTargetSpans2 = sabqiSpans;
       }
       const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
-      const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
+      const validSabqiCount = validSabqiCountShared;
       const totalSteps = skipStelv2 ? 2 : 3;
       const durLow = getDawnHifzStepDurations(refState, "low", false, skipStelv2);
       const mDur = durLow.manzilMins;
@@ -16627,9 +16734,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           finishSub: sabqiInfo.finishSub,
           spans: sabqiSpans,
           cue: sabqiInfo.startText ? "" : sabqiInfo.summary,
-          cumRanges: sabqiCumRanges2,
-          lineRanges: sabqiHl2.lineRanges,
-          ayahCumRanges: sabqiHl2.ayahCumRanges,
+          cumRanges: sabqiCumRanges,
+          lineRanges: sabqiHl.lineRanges,
+          ayahCumRanges: sabqiHl.ayahCumRanges,
           hasSabqiTarget: validSabqiCount > 0
         }
       ];
@@ -16651,14 +16758,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
           isSundayAudit: Boolean(sunAuditOnly && !sabaqDesc.isCompleted)
         });
       }
-      return { phase: "low", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort: targetShort2, targetStart: rxTargetStart2, targetStartSub: rxTargetStartSub2, targetFinish: rxTargetFinish2, targetFinishSub: rxTargetFinishSub2, targetSpans: rxTargetSpans2, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps: steps2 };
+      return storePrescriptionCache({ phase: "low", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort: targetShort2, targetStart: rxTargetStart2, targetStartSub: rxTargetStartSub2, targetFinish: rxTargetFinish2, targetFinishSub: rxTargetFinishSub2, targetSpans: rxTargetSpans2, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps: steps2 });
     }
     const pace = hvPace(refState);
-    const hvc = getHVContext(refState, lang);
+    const hvc = {
+      fullPages: proj.fullPages,
+      partial: scopedPartials,
+      priorList,
+      targetRange: tr
+    };
     const hv = getHighVolumeDailyRange(day, pace, hvc.fullPages, getManzilJuzCursor(refState), hvc.partial, manzilAhead, hvc.priorList, hvc.targetRange, lang);
     const hasMaghrib = hvHasMaghribManzil(refState) && hv.count > 0;
-    const sabqiCumRanges = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
-    const sabqiHl = getSabqiListHighlight(refState, frontier.targetRange, frontier);
     const sabaqCumRanges = getSabaqCumRanges(frontier);
     const sabaqHl = getSabaqHighlight(frontier);
     let stelvLabel = sabaqDesc.stepTitle;
@@ -16725,7 +16835,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const manzilAyahCumRanges = hv.count === 0 ? [] : hasMaghrib ? hv.dawnPart.ayahCumRanges || [] : hv.ayahCumRanges || [];
     const manzilStepCue = hv.count === 0 ? isEn ? "No Juz in Manzil yet \xB7 Complete 7 days of Sabqi or select Previously Memorized Juz." : "Belum ada Juz di Manzil \xB7 Selesaikan Sabqi 7 hari atau isi Juz Hafalan Lama." : hasMaghrib ? `Maghrib \xB7 ${formatManzilTargetHeader(hv.maghribPart.label, hv.maghribPart.pages, lang)}.` : "";
     const hasManzilTargetHv = hv.count > 0;
-    const validSabqiCountHv = getSabqiUnits(refState, frontier.targetRange, frontier).length;
+    const validSabqiCountHv = validSabqiCountShared;
     const steps = [
       {
         label: hv.count === 0 ? isEn ? "1. MANZIL (NONE YET)" : "1. MANZIL (BELUM ADA)" : `1. MANZIL (${formatManzilTargetHeader(hasMaghrib ? hv.dawnPart.label : hv.juzLabel, hasMaghrib ? hv.dawnPart.pages : hv.pagesLabel, lang).toUpperCase()})`,
@@ -16778,7 +16888,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         isSundayAudit: Boolean(sunAuditOnly && !sabaqDesc.isCompleted)
       });
     }
-    return { phase: "high", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
+    return storePrescriptionCache({ phase: "high", windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps });
   }
   function formatManzilTargetHeader(label, pages, lang = "id") {
     const rawLabel = String(label || "").trim().replace(/\s+/gu, " ");
@@ -16865,6 +16975,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return { mode: "manual_frozen", parts: [] };
   }
+  var PRESCRIPTION_CACHE_LIMIT, hifzPrescriptionCache;
   var init_manzil_engine = __esm({
     "src/domain/manzil-engine.js"() {
       init_time();
@@ -16876,6 +16987,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_sabaq_engine();
       init_sabqi_engine();
       /*! === src/domain/manzil-engine.js === */
+      PRESCRIPTION_CACHE_LIMIT = 4;
+      hifzPrescriptionCache = [];
     }
   });
 
@@ -16913,7 +17026,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dayCeilingClockLabel
     };
   }
-  function getDailyManzilStatus(state, dateObj = /* @__PURE__ */ new Date()) {
+  function getDailyManzilStatus(state, dateObj = /* @__PURE__ */ new Date(), hifzOverride = null) {
     if (!state || !state.hifzEnabled) {
       return {
         hasDawnManzil: false,
@@ -16923,7 +17036,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         manzilNotPassed: false
       };
     }
-    const hifz = getHifzPrescription(state, dateObj, 0, false);
+    const hifz = hifzOverride || getHifzPrescription(state, dateObj, 0, false);
     const hasDawnManzil = Boolean(hifz && hifz.steps && hifz.steps[0] && hifz.steps[0].hasManzilTarget);
     const hasMaghribManzil = Boolean(hifz && hifz.maghribPart);
     const hasAnyManzil = hasDawnManzil || hasMaghribManzil;
@@ -17827,7 +17940,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       const nonSleep = schedObj.blocks.filter((b) => b.id !== "presleep_gate" && b.id !== "sleep_block");
       return nonSleep.length ? Math.min(toMinutes("04:30"), ...nonSleep.map((b) => typeof b.origStartMins === "number" ? b.origStartMins : toMinutes(b.start))) : toMinutes("04:30");
     };
-    const mStatusToday = isHifzActive ? getDailyManzilStatus(refState, now) : null;
+    const mStatusToday = isHifzActive ? getDailyManzilStatus(refState, now, scheduleOverride ? null : schedule.hifz) : null;
     const canAdvancePreviewManzil = Boolean(
       isHifzActive && !completed.has("presleep_gate") && mStatusToday && !mStatusToday.manzilNotPassed
     );
@@ -20475,10 +20588,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function evaluateStartGatedAlarms(now) {
     const state = store.getState();
-    const entries = Object.entries(state && state.blockTimers || {});
-    const hasAnyRunningTimer = entries.length > 0;
-    syncWakeLock(hasAnyRunningTimer);
+    const blockTimers = state && state.blockTimers || null;
+    const timerKeys = blockTimers ? Object.keys(blockTimers) : [];
+    const hasAnyRunningTimer = timerKeys.length > 0;
+    if (hasAnyRunningTimer ? !wakeLockSentinel && !wakeLockPending : Boolean(wakeLockSentinel)) {
+      syncWakeLock(hasAnyRunningTimer);
+    }
     if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;
+    const entries = Object.entries(blockTimers);
     const hasPotentialDue = entries.some(([tKey, rec]) => {
       if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) return false;
       const instanceId = `${tKey}_${rec.startedAtMs}`;
@@ -24256,7 +24373,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       previewStepNavMeta,
       customHifzNavMeta
     } = plan;
-    dom.topLiveClock.textContent = formatDisplayTime(now, tf, true);
+    setDomTextIfChanged(dom.topLiveClock, formatDisplayTime(now, tf, true));
     const pt = schedule.prayerTimes;
     const prayerOrder = [
       { name: getPrayerLabel("subuh", lang, true), time: pt.subuh, mins: toMinutes(pt.subuh) },
@@ -24275,35 +24392,38 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         break;
       }
     }
-    dom.topPrevPrayer.textContent = `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`;
-    dom.topNextPrayer.textContent = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
+    setDomTextIfChanged(dom.topPrevPrayer, `${prevPrayer.name} ${formatDisplayTime(prevPrayer.time, tf)}`);
+    setDomTextIfChanged(dom.topNextPrayer, `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`);
     if (dom.openIbadahStatsBtn) {
       const hasPrayer5 = Boolean(state && state.ibadahPresets && state.ibadahPresets.prayer_5);
       const activePrayerKey = hasPrayer5 ? getActivePrayerWindowKey(pt, now) : null;
       const todayLog = state && state.ibadahLogs && state.ibadahLogs[getLocalDateString(now)] || null;
       const isActivePrayerLogged = Boolean(activePrayerKey && todayLog && todayLog.p && todayLog.p[activePrayerKey]);
-      dom.openIbadahStatsBtn.disabled = false;
-      dom.openIbadahStatsBtn.classList.toggle("is-tracking", hasPrayer5);
-      dom.openIbadahStatsBtn.classList.toggle("is-logged-now", isActivePrayerLogged);
+      setDomDisabledIfChanged(dom.openIbadahStatsBtn, false);
+      setDomClassIfChanged(dom.openIbadahStatsBtn, "is-tracking", hasPrayer5);
+      setDomClassIfChanged(dom.openIbadahStatsBtn, "is-logged-now", isActivePrayerLogged);
     }
     const isStartGatedBlock = Boolean(block.isPrimaryHifz || block.startGated);
     const timeSpanText = `${formatDisplayTime(block.start, tf)} \u2192 ${formatDisplayTime(block.end, tf)}`;
     if (isSleepLock) {
-      dom.stateBadge.classList.add("is-next");
-      dom.stateDot.classList.add("hidden");
-      dom.stateLabel.textContent = `${isEn ? "LOCKED" : "TERKUNCI"} \xB7 ${timeSpanText}`;
+      setDomClassIfChanged(dom.stateBadge, "is-next", true);
+      setDomClassIfChanged(dom.stateDot, "hidden", true);
+      setDomTextIfChanged(dom.stateLabel, `${isEn ? "LOCKED" : "TERKUNCI"} \xB7 ${timeSpanText}`);
     } else if (isActive) {
-      dom.stateBadge.classList.remove("is-next");
-      dom.stateDot.classList.remove("hidden");
-      dom.stateLabel.textContent = block.shiftMins > 0 ? `${isEn ? "SHIFTED" : "BERGESER"} \xB7 ${timeSpanText}` : `${isEn ? "ACTIVE" : "AKTIF"} \xB7 ${timeSpanText}`;
+      setDomClassIfChanged(dom.stateBadge, "is-next", false);
+      setDomClassIfChanged(dom.stateDot, "hidden", false);
+      setDomTextIfChanged(
+        dom.stateLabel,
+        block.shiftMins > 0 ? `${isEn ? "SHIFTED" : "BERGESER"} \xB7 ${timeSpanText}` : `${isEn ? "ACTIVE" : "AKTIF"} \xB7 ${timeSpanText}`
+      );
     } else if (isTomorrow) {
-      dom.stateBadge.classList.add("is-next");
-      dom.stateDot.classList.add("hidden");
-      dom.stateLabel.textContent = `${isEn ? "TOMORROW" : "BESOK"} \xB7 ${timeSpanText}`;
+      setDomClassIfChanged(dom.stateBadge, "is-next", true);
+      setDomClassIfChanged(dom.stateDot, "hidden", true);
+      setDomTextIfChanged(dom.stateLabel, `${isEn ? "TOMORROW" : "BESOK"} \xB7 ${timeSpanText}`);
     } else {
-      dom.stateBadge.classList.add("is-next");
-      dom.stateDot.classList.add("hidden");
-      dom.stateLabel.textContent = `${isEn ? "NEXT" : "BERIKUTNYA"} \xB7 ${timeSpanText}`;
+      setDomClassIfChanged(dom.stateBadge, "is-next", true);
+      setDomClassIfChanged(dom.stateDot, "hidden", true);
+      setDomTextIfChanged(dom.stateLabel, `${isEn ? "NEXT" : "BERIKUTNYA"} \xB7 ${timeSpanText}`);
     }
     const gateState = isHifzActive ? state.gateResultToday : null;
     const isSabaqFrozenNow = isHifzActive && Boolean(state.sabaqFrozen);
@@ -24377,7 +24497,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         dom.scheduleWarnBanner.classList.add("hidden");
       }
     }
-    dom.blockTitle.textContent = block.title;
+    setDomTextIfChanged(dom.blockTitle, block.title);
     if (showStepperPreview) {
       const { isPreviewingNext, shownStepIdx, stepData } = plan;
       dom.hifzStepperContainer.classList.remove("hidden");
@@ -24625,48 +24745,57 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       primaryWindowMins = winStatus.windowMins || Math.round(primaryMilestoneInfo.totalSecs / 60);
       primaryWindowRunning = Boolean(winStatus.running || primaryMilestoneInfo.stepIdx > 0 || !isReadyFlex);
       if (isReadyFlex) {
-        dom.liveTimer.classList.remove("is-expired");
-        dom.timerModeLabel.classList.remove("is-expired");
-        dom.timerModeLabel.classList.remove("hidden");
-        dom.timerModeLabel.textContent = primaryWindowRunning ? isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT` : isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`;
-        dom.liveTimer.textContent = formatHMS(primaryMilestoneInfo.startRemainingSecs);
+        setDomClassIfChanged(dom.liveTimer, "is-expired", false);
+        setDomClassIfChanged(dom.timerModeLabel, "is-expired", false);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", false);
+        setDomTextIfChanged(
+          dom.timerModeLabel,
+          primaryWindowRunning ? isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT` : isEn ? `${primaryWindowMins}-MIN WINDOW` : `RENTANG ${primaryWindowMins} MENIT`
+        );
+        setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneInfo.startRemainingSecs));
       } else {
         const startRem = selection.startRemainingSecs !== null && selection.startRemainingSecs !== void 0 ? selection.startRemainingSecs : primaryMilestoneInfo.startRemainingSecs;
         primaryMilestoneEndSecs = Math.max(0, startRem - primaryMilestoneInfo.durSecs);
         const isMilestoneExpired = selection.targetSecs === 0;
-        dom.liveTimer.classList.toggle("is-expired", isMilestoneExpired);
-        dom.timerModeLabel.classList.toggle("is-expired", isMilestoneExpired);
-        dom.timerModeLabel.classList.remove("hidden");
+        setDomClassIfChanged(dom.liveTimer, "is-expired", isMilestoneExpired);
+        setDomClassIfChanged(dom.timerModeLabel, "is-expired", isMilestoneExpired);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", false);
         if (isMilestoneExpired) {
           const stepOverrun = selection.overrunSecs || 0;
-          dom.timerModeLabel.textContent = formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang);
-          dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs);
+          setDomTextIfChanged(dom.timerModeLabel, formatHifzOverrunLabel(primaryMilestoneInfo.stepIdx, isAuditStep3Displayed, stepOverrun, lang));
+          setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneEndSecs));
         } else {
-          dom.timerModeLabel.textContent = isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`;
-          dom.liveTimer.textContent = formatHMS(primaryMilestoneEndSecs + selection.targetSecs);
+          setDomTextIfChanged(
+            dom.timerModeLabel,
+            isEn ? `${primaryWindowMins}-MIN WINDOW LEFT` : `SISA RENTANG ${primaryWindowMins} MENIT`
+          );
+          setDomTextIfChanged(dom.liveTimer, formatHMS(primaryMilestoneEndSecs + selection.targetSecs));
         }
       }
     } else {
       const isTimerExpired = isRunningFlex && selection.targetSecs === 0;
-      dom.liveTimer.classList.toggle("is-expired", isTimerExpired);
-      dom.timerModeLabel.classList.toggle("is-expired", isTimerExpired);
+      setDomClassIfChanged(dom.liveTimer, "is-expired", isTimerExpired);
+      setDomClassIfChanged(dom.timerModeLabel, "is-expired", isTimerExpired);
       if (isReadyFlex) {
         const durSecs = getBlockDurationSecs(state, block, activeHifz);
-        dom.timerModeLabel.classList.add("hidden");
-        dom.timerModeLabel.textContent = "";
-        dom.liveTimer.textContent = formatHMS(durSecs);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", true);
+        setDomTextIfChanged(dom.timerModeLabel, "");
+        setDomTextIfChanged(dom.liveTimer, formatHMS(durSecs));
       } else if (isRunningFlex) {
-        dom.timerModeLabel.classList.add("hidden");
-        dom.timerModeLabel.textContent = "";
-        dom.liveTimer.textContent = isTimerExpired ? "00:00" : formatHMS(selection.targetSecs);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", true);
+        setDomTextIfChanged(dom.timerModeLabel, "");
+        setDomTextIfChanged(dom.liveTimer, isTimerExpired ? "00:00" : formatHMS(selection.targetSecs));
       } else if (isActive && !isSleepLock) {
-        dom.timerModeLabel.classList.add("hidden");
-        dom.timerModeLabel.textContent = "";
-        dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", true);
+        setDomTextIfChanged(dom.timerModeLabel, "");
+        setDomTextIfChanged(dom.liveTimer, formatHMS(selection.targetSecs));
       } else {
-        dom.timerModeLabel.classList.remove("hidden");
-        dom.timerModeLabel.textContent = isSleepLock ? isEn ? "NEXT WAKE IN" : "BANGUN BERIKUTNYA DALAM" : isEn ? "STARTS IN" : "MULAI DALAM";
-        dom.liveTimer.textContent = formatHMS(selection.targetSecs);
+        setDomClassIfChanged(dom.timerModeLabel, "hidden", false);
+        setDomTextIfChanged(
+          dom.timerModeLabel,
+          isSleepLock ? isEn ? "NEXT WAKE IN" : "BANGUN BERIKUTNYA DALAM" : isEn ? "STARTS IN" : "MULAI DALAM"
+        );
+        setDomTextIfChanged(dom.liveTimer, formatHMS(selection.targetSecs));
       }
     }
     const hasMultiSpan = currentDisplaySpans.length > 1;
@@ -25141,7 +25270,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       }
     }
   }
-  var lastRenderedDomBlockId, lastRenderContext, lastRenderedMinuteKey, lastAndroidLockFingerprint, homeRenderDirtyWhileOverlay;
+  var lastRenderedDomBlockId, lastRenderContext, lastRenderedMinuteKey, lastAndroidLockFingerprint, homeRenderDirtyWhileOverlay, setDomTextIfChanged, setDomClassIfChanged, setDomDisabledIfChanged;
   var init_home_renderer = __esm({
     "src/ui/home-renderer.js"() {
       init_time();
@@ -25160,6 +25289,19 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastRenderedMinuteKey = "";
       lastAndroidLockFingerprint = "";
       homeRenderDirtyWhileOverlay = false;
+      setDomTextIfChanged = (el, txt) => {
+        if (el && el.textContent !== txt) el.textContent = txt;
+      };
+      setDomClassIfChanged = (el, cls, on) => {
+        if (!el || !el.classList) return;
+        const want = Boolean(on);
+        if (el.classList.contains(cls) !== want) el.classList.toggle(cls, want);
+      };
+      setDomDisabledIfChanged = (el, val) => {
+        if (!el) return;
+        const want = Boolean(val);
+        if (el.disabled !== want) el.disabled = want;
+      };
       //! [PERF-SINGLE-HOME-PLAN] Reuse precomputed plan from reconcileUiState so computeHomeViewData runs once per render.
     }
   });
@@ -26979,6 +27121,16 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     };
     renderHifzCorpusList(schedule);
   }
+  function prewarmHifzCorpusIfIdle() {
+    const state = store.getState();
+    if (!state || !state.hifzEnabled || !dom.hifzCorpusListBox || dom.hifzCorpusListBox.children.length > 0) return;
+    const now = /* @__PURE__ */ new Date();
+    const schedule = {
+      prayerTimes: getActivePrayerTimes(state, now),
+      hifz: getHifzPrescription(state, now, 0, false)
+    };
+    renderHifzCorpusList(schedule);
+  }
   function syncSettingsDrawerUI(opts = {}) {
     //! [PERF-SKIP-HIDDEN-SETTINGS] Only mark panels dirty when #settingsOverlay is closed unless opts.force === true.
     if (dom.settingsOverlay && dom.settingsOverlay.classList.contains("hidden") && !(opts && opts.force === true)) {
@@ -27004,17 +27156,23 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     if (!needSchedule && !needHifz && !needPrayer && !needSystem) return;
     const scrollEl = dom.drawerScrollBody;
     const prevScrollTop = scrollEl && !(opts && opts.resetScroll) ? scrollEl.scrollTop : 0;
+    const isHifzActive = Boolean(state && state.hifzEnabled);
     let schedule = null;
     if (needSchedule && uiState.selectedScheduleDay === now.getDay()) {
       schedule = buildDailySchedule(state, now);
-    } else if (needHifz || needPrayer) {
+    } else if (needHifz || needPrayer && isHifzActive) {
       const prayerTimes = getActivePrayerTimes(state, now);
       schedule = {
         prayerTimes,
         hifz: getHifzPrescription(state, now, 0, false)
       };
+    } else if (needPrayer) {
+      const prayerTimes = getActivePrayerTimes(state, now);
+      schedule = {
+        prayerTimes,
+        hifz: getDawnHifzWindow(state, prayerTimes)
+      };
     }
-    const isHifzActive = Boolean(state && state.hifzEnabled);
     if (needHifz) {
       const p = schedule.hifz.phase;
       const catShort = p === "high" ? "> 7 JUZ" : "< 7 JUZ";
@@ -29681,10 +29839,22 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         renderIbadahStatsIfOpen(now);
         return store.getState();
       }
+      var cachedHeartbeatDayStartMs = 0;
+      var cachedHeartbeatNextMidnightMs = 0;
+      var cachedHeartbeatDateStr = "";
+      function getFastLocalDateString(now) {
+        const ms = now.getTime();
+        if (ms < cachedHeartbeatDayStartMs || ms >= cachedHeartbeatNextMidnightMs) {
+          cachedHeartbeatDayStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+          cachedHeartbeatNextMidnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+          cachedHeartbeatDateStr = getLocalDateString(now);
+        }
+        return cachedHeartbeatDateStr;
+      }
       function tickHeartbeat() {
         if (document.visibilityState !== "visible") return;
         const now = /* @__PURE__ */ new Date();
-        if (getLocalDateString(now) !== store.getState().completedDate) {
+        if (getFastLocalDateString(now) !== store.getState().completedDate) {
           syncTime(now);
           renderHome(now);
           return;
@@ -30648,6 +30818,24 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
       }
       if (typeof window !== "undefined") {
+        window.__onAndroidHomeIntent = () => {
+          const st = store.getState();
+          if (!st || !st.languageSelected) return;
+          closeCustomSelectPopover();
+          closePriorJuzPopover();
+          closeHelpManual();
+          closeIbadahStats();
+          closeJuzSwitchConfirmModal(true);
+          closeUnifiedBlockEditor();
+          if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) {
+            closeQuranReader({ skipNavSync: true });
+          }
+          if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
+            closeSettingsDrawer({ skipNavSync: true });
+          }
+          syncBottomNavPill();
+          flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
+        };
         window.__onAndroidSurfaceCheck = () => {
           if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
         };
@@ -31014,6 +31202,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       }
       (function initPillNavAndSelects() {
         let pendingNavRafId = 0;
+        let pendingNavTimerId = 0;
         let pendingNavTargetView = null;
         const applyBottomNavSwitch = (view) => {
           const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden");
@@ -31058,14 +31247,22 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
               cancelAnimationFrame(pendingNavRafId);
               pendingNavRafId = 0;
             }
+            if (pendingNavTimerId) {
+              clearTimeout(pendingNavTimerId);
+              pendingNavTimerId = 0;
+            }
             const runSwitch = () => {
               pendingNavRafId = 0;
+              pendingNavTimerId = 0;
               const target = pendingNavTargetView;
               pendingNavTargetView = null;
               if (target) applyBottomNavSwitch(target);
             };
             if (typeof requestAnimationFrame === "function") {
-              pendingNavRafId = requestAnimationFrame(runSwitch);
+              pendingNavRafId = requestAnimationFrame(() => {
+                pendingNavRafId = 0;
+                pendingNavTimerId = setTimeout(runSwitch, 0);
+              });
             } else {
               runSwitch();
             }
@@ -31151,6 +31348,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         const st = store.getState();
         populateSurahDropdown(st && st.language);
+        prewarmHifzCorpusIfIdle();
       };
       if (typeof requestIdleCallback === "function") {
         requestIdleCallback(prewarmScheduleTab, { timeout: 600 });

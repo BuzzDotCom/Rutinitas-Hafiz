@@ -1,19 +1,30 @@
 import { minutesToHHMM } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES, PRAYER_METHODS } from '../state/constants.js';
 
+// [PERF-ASTRO-CACHE] 16-entry cache for astronomical prayer times keyed strictly by (date, tz, lat, lon, method).
+const ASTRO_CACHE_LIMIT = 16;
+const astroPrayerCache = new Map();
+
 export function computeAstronomicalPrayerTimes(dateObj, lat, lon, methodKey = 'kemenag', tzOverride = null) {
+  const origYear = dateObj.getFullYear();
+  const origMonth = dateObj.getMonth() + 1;
+  const day = dateObj.getDate();
+  const tzHours = typeof tzOverride === 'number' && Number.isFinite(tzOverride)
+    ? tzOverride
+    : (-dateObj.getTimezoneOffset() / 60);
+  const resolvedMethod = PRAYER_METHODS[methodKey] ? methodKey : 'kemenag';
+  const cacheKey = `${origYear}-${origMonth}-${day}|${tzHours}|${lat}|${lon}|${resolvedMethod}`;
+  const cached = astroPrayerCache.get(cacheKey);
+  if (cached) return { ...cached };
+
   const d2r = (d) => (d * Math.PI) / 180;
   const r2d = (r) => (r * 180) / Math.PI;
   const fixAngle = (a) => a - 360 * Math.floor(a / 360);
   const fixHour = (a) => a - 24 * Math.floor(a / 24);
   const clamp = (v) => Math.max(-1, Math.min(1, v));
 
-  let year = dateObj.getFullYear();
-  let month = dateObj.getMonth() + 1;
-  const day = dateObj.getDate();
-  const tzHours = typeof tzOverride === 'number' && Number.isFinite(tzOverride)
-    ? tzOverride
-    : (-dateObj.getTimezoneOffset() / 60);
+  let year = origYear;
+  let month = origMonth;
 
   if (month <= 2) { year -= 1; month += 12; }
   const A = Math.floor(year / 100);
@@ -61,13 +72,18 @@ export function computeAstronomicalPrayerTimes(dateObj, lat, lon, methodKey = 'k
   const subuhHrs = Math.max(0.25, Math.min(dzuhurHrs - 0.5, rawSubuh));
   const isyaHrs = Math.min(23.75, Math.max(maghribHrs + 0.5, rawIsya));
 
-  return {
+  const result = {
     subuh: minutesToHHMM(Math.round(subuhHrs * 60)),
     dzuhur: minutesToHHMM(Math.round(dzuhurHrs * 60)),
     ashar: minutesToHHMM(Math.round(clampedAsrHrs * 60)),
     maghrib: minutesToHHMM(Math.round(maghribHrs * 60)),
     isya: minutesToHHMM(Math.round(isyaHrs * 60))
   };
+  if (astroPrayerCache.size >= ASTRO_CACHE_LIMIT) {
+    astroPrayerCache.delete(astroPrayerCache.keys().next().value);
+  }
+  astroPrayerCache.set(cacheKey, result);
+  return { ...result };
 }
 
 export function getActivePrayerTimes(state, dateObj = new Date()) {

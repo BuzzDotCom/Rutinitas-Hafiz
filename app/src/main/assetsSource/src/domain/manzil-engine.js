@@ -1,4 +1,4 @@
-import { toMinutes, minutesToHHMM, formatStepDur } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, formatStepDur, getLocalDateString } from '../lib/time.js';
 import {
   DEFAULT_MANUAL_PRAYER_TIMES,
   DEFAULT_MANZIL_MINS,
@@ -882,7 +882,67 @@ export function getMaghribManzilWindow(prayerTimes) {
   return { startMins, endMins, durationMins: Math.max(20, endMins - startMins), startStr: minutesToHHMM(startMins), endStr: minutesToHHMM(endMins) };
 }
 
+// [PERF-PRESCRIPTION-LRU] 4-entry LRU cache matching buildDailySchedule semantics + field-identity guards against in-place test mutations.
+const PRESCRIPTION_CACHE_LIMIT = 4;
+const hifzPrescriptionCache = [];
+
 export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0, isPreview = false) {
+  const isCacheable = Boolean(state && typeof state === 'object' && dateObj && typeof dateObj.getTime === 'function');
+  const dateStr = isCacheable ? getLocalDateString(dateObj) : '';
+  const previewKey = Boolean(isPreview);
+  const tzOff = isCacheable ? dateObj.getTimezoneOffset() : 0;
+  const memLen = (isCacheable && Array.isArray(state.memorizedUnits)) ? state.memorizedUnits.length : 0;
+
+  if (isCacheable) {
+    for (let i = hifzPrescriptionCache.length - 1; i >= 0; i -= 1) {
+      const e = hifzPrescriptionCache[i];
+      if (e.state === state
+          && e.dateStr === dateStr
+          && e.tzOff === tzOff
+          && e.manzilAhead === manzilAhead
+          && e.isPreview === previewKey
+          && e.memUnits === state.memorizedUnits
+          && e.memLen === memLen
+          && e.targetRange === state.targetRange
+          && e.priorJuzList === state.priorJuzList
+          && e.manzilCursor === state.manzilCursor
+          && e.readingCursor === state.readingCursor
+          && e.hifzEnabled === state.hifzEnabled
+          && e.language === state.language
+          && e.sabaqMode === state.sabaqMode
+          && e.pagesPerDay === state.pagesPerDay
+          && e.ayahsPerDay === state.ayahsPerDay
+          && e.sundayNewSabaq === state.sundayNewSabaq
+          && e.phaseDay === state.phaseDay
+          && e.sabaqFrozen === state.sabaqFrozen
+          && e.sabaqFrozenForNextDay === state.sabaqFrozenForNextDay
+          && e.manzilFailedToday === state.manzilFailedToday
+          && e.sabqiFailedToday === state.sabqiFailedToday
+          && e.lvPace === state.lvPace
+          && e.lvMaghribEnabled === state.lvMaghribEnabled
+          && e.HighVolumeJuzPerDay === state.HighVolumeJuzPerDay
+          && e.HighVolumeMaghribOn === state.HighVolumeMaghribOn
+          && e.autoSubstepDurations === state.autoSubstepDurations
+          && e.manzilMins === state.manzilMins
+          && e.sabqiMins === state.sabqiMins
+          && e.sabaqMins === state.sabaqMins
+          && e.hifzWindowAuto === state.hifzWindowAuto
+          && e.hifzWindowMins === state.hifzWindowMins
+          && e.readingDurationMins === state.readingDurationMins
+          && e.prayerSource === state.prayerSource
+          && e.manualPrayerTimes === state.manualPrayerTimes
+          && e.gpsLocation === state.gpsLocation
+          && e.gpsMethod === state.gpsMethod
+          && e.subuhOffsetMins === state.subuhOffsetMins) {
+        if (i !== hifzPrescriptionCache.length - 1) {
+          hifzPrescriptionCache.splice(i, 1);
+          hifzPrescriptionCache.push(e);
+        }
+        return e.value;
+      }
+    }
+  }
+
   const refState = state || {};
   const lang = normalizeLang(refState.language);
   const isEn = lang === 'en';
@@ -920,13 +980,62 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
       }]
     : [];
 
+  const storePrescriptionCache = (resObj) => {
+    if (!isCacheable) return resObj;
+    hifzPrescriptionCache.push({
+      state,
+      dateStr,
+      tzOff,
+      manzilAhead,
+      isPreview: previewKey,
+      memUnits: state.memorizedUnits,
+      memLen,
+      targetRange: state.targetRange,
+      priorJuzList: state.priorJuzList,
+      manzilCursor: state.manzilCursor,
+      readingCursor: state.readingCursor,
+      hifzEnabled: state.hifzEnabled,
+      language: state.language,
+      sabaqMode: state.sabaqMode,
+      pagesPerDay: state.pagesPerDay,
+      ayahsPerDay: state.ayahsPerDay,
+      sundayNewSabaq: state.sundayNewSabaq,
+      phaseDay: state.phaseDay,
+      sabaqFrozen: state.sabaqFrozen,
+      sabaqFrozenForNextDay: state.sabaqFrozenForNextDay,
+      manzilFailedToday: state.manzilFailedToday,
+      sabqiFailedToday: state.sabqiFailedToday,
+      lvPace: state.lvPace,
+      lvMaghribEnabled: state.lvMaghribEnabled,
+      HighVolumeJuzPerDay: state.HighVolumeJuzPerDay,
+      HighVolumeMaghribOn: state.HighVolumeMaghribOn,
+      autoSubstepDurations: state.autoSubstepDurations,
+      manzilMins: state.manzilMins,
+      sabqiMins: state.sabqiMins,
+      sabaqMins: state.sabaqMins,
+      hifzWindowAuto: state.hifzWindowAuto,
+      hifzWindowMins: state.hifzWindowMins,
+      readingDurationMins: state.readingDurationMins,
+      prayerSource: state.prayerSource,
+      manualPrayerTimes: state.manualPrayerTimes,
+      gpsLocation: state.gpsLocation,
+      gpsMethod: state.gpsMethod,
+      subuhOffsetMins: state.subuhOffsetMins,
+      value: resObj
+    });
+    if (hifzPrescriptionCache.length > PRESCRIPTION_CACHE_LIMIT) {
+      hifzPrescriptionCache.shift();
+    }
+    return resObj;
+  };
+
   if (!isHifzActive) {
     const readMins = getReadingDurationMins(refState);
     const readPaceWarn = getSabaqPaceWarning(frontier, readMins, lang).trim();
     const sabaqCumRanges = getSabaqCumRanges(frontier);
     const sabaqHl = getSabaqHighlight(frontier);
     const readingCue = [sabaqDesc.cue, readPaceWarn].filter(Boolean).join(' ');
-    return {
+    return storePrescriptionCache({
       phase: 'low',
       isReadingOnly: true,
       windowStart: dawnWin.windowStart,
@@ -958,20 +1067,45 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
           ayahCumRanges: sabaqHl.ayahCumRanges
         }
       ]
-    };
+    });
   }
 
-  const p = resolveAutoHifzPhase(refState);
+  // [PERF-DEDUP-PRESCRIPTION] Compute Manzil projection and Sabqi list once per prescription call instead of 2x/6x.
+  const tr = frontier.targetRange;
+  const proj = projectManzilFromMemorizedUnits(refState, tr, lang);
+  const priorList = parsePriorJuzList(refState.priorJuzList);
+  const moreThanSevenJuz = hasMoreThan141MemorizedPages(tr, proj.fullPages, priorList);
+  const fullMushafTarget = tr.startPage === 1 && tr.endPage === 604;
+  const p = (moreThanSevenJuz || (fullMushafTarget && Number(sabaqDesc.approxPage) > 141)) ? 'high' : 'low';
+
   const isSunday = dateObj.getDay() === 0;
   const isFrozen = Boolean(refState.sabaqFrozen) && (!isPreview || Boolean(refState.sabaqFrozenForNextDay));
 
-  const sabqiText = formatRolling7DaySabqi(refState, frontier.targetRange, frontier, lang);
-  const sabqiInfo = getSabqiRangeSummary(refState, frontier.targetRange, frontier, lang);
+  const sabqiUnitsList = getSabqiUnits(refState, tr, frontier);
+  const validSabqiCountShared = sabqiUnitsList.length;
+  const sabqiInfo = getSabqiRangeSummary(sabqiUnitsList, tr, frontier, lang);
   const sabqiSpans = sabqiInfo.spans || [];
   const sunAuditOnly = isSunday && !frontier.sundayNewSabaq;
+  const sabqiText = ((sunAuditOnly && !sabaqDesc.isCompleted) || !sabqiInfo.summary)
+    ? formatRolling7DaySabqi(sabqiUnitsList, tr, frontier, lang)
+    : '';
+  const sabqiCumRanges = getSabqiListCumRanges(sabqiUnitsList, tr, frontier);
+  const sabqiHl = getSabqiListHighlight(sabqiUnitsList, tr, frontier);
+
+  const priorPages = getMemorizedPageSet(tr, [], priorList);
+  const scopedPartials = proj.partials.filter((ps) => ps && ps.page >= tr.startPage && ps.page <= tr.endPage && !priorPages.has(ps.page));
 
   if (p === 'low') {
-    const lvCtx = getLVManzilContext(refState, lang);
+    const lvCtx = {
+      maxGrad: proj.fullPages.length ? proj.fullPages[proj.fullPages.length - 1] : 0,
+      gradFullPages: proj.fullPages,
+      partial: scopedPartials[0] || null,
+      partials: scopedPartials,
+      priorList,
+      rangeStartPage: tr.startPage,
+      rangeEndPage: tr.endPage,
+      pool: buildLVManzilPool(proj.fullPages, priorList, tr.startPage, tr.endPage)
+    };
     const lvMagOn = Boolean(refState.lvMaghribEnabled);
     const lvPace = getActiveLVPace(refState);
     const lvPage = getManzilPageCursor(refState);
@@ -1081,8 +1215,6 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     const dawnFinish = dawnSpans.length ? dawnSpans[0].finishText : null;
     const dawnFinishSub = dawnSpans.length ? dawnSpans[0].finishSub : null;
 
-    const sabqiCumRanges = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
-    const sabqiHl = getSabqiListHighlight(refState, frontier.targetRange, frontier);
     const sabaqCumRanges = getSabaqCumRanges(frontier);
     const sabaqHl = getSabaqHighlight(frontier);
     let stelvLabel = sabaqDesc.stepTitle;
@@ -1141,7 +1273,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     }
 
     const hasManzilTarget = slice.poolSize > 0 || unlistedPartials.length > 0;
-    const validSabqiCount = getSabqiUnits(refState, frontier.targetRange, frontier).length;
+    const validSabqiCount = validSabqiCountShared;
     const totalSteps = skipStelv ? 2 : 3;
     const durLow = getDawnHifzStepDurations(refState, 'low', false, skipStelv);
     const mDur = durLow.manzilMins;
@@ -1215,16 +1347,19 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
       });
     }
 
-    return { phase: 'low', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps };
+    return storePrescriptionCache({ phase: 'low', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: slice.cycleDays, displayDay: slice.passNo, totalSteps, manzilSlice: slice, maghribPart, steps });
   }
 
   const pace = hvPace(refState);
-  const hvc = getHVContext(refState, lang);
+  const hvc = {
+    fullPages: proj.fullPages,
+    partial: scopedPartials,
+    priorList,
+    targetRange: tr
+  };
   const hv = getHighVolumeDailyRange(day, pace, hvc.fullPages, getManzilJuzCursor(refState), hvc.partial, manzilAhead, hvc.priorList, hvc.targetRange, lang);
   const hasMaghrib = hvHasMaghribManzil(refState) && hv.count > 0;
 
-  const sabqiCumRanges = getSabqiListCumRanges(refState, frontier.targetRange, frontier);
-  const sabqiHl = getSabqiListHighlight(refState, frontier.targetRange, frontier);
   const sabaqCumRanges = getSabaqCumRanges(frontier);
   const sabaqHl = getSabaqHighlight(frontier);
   let stelvLabel = sabaqDesc.stepTitle;
@@ -1309,7 +1444,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
         : '');
 
   const hasManzilTargetHv = hv.count > 0;
-  const validSabqiCountHv = getSabqiUnits(refState, frontier.targetRange, frontier).length;
+  const validSabqiCountHv = validSabqiCountShared;
   const steps = [
     {
       label: hv.count === 0
@@ -1365,7 +1500,7 @@ export function getHifzPrescription(state, dateObj = new Date(), manzilAhead = 0
     });
   }
 
-  return { phase: 'high', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps };
+  return storePrescriptionCache({ phase: 'high', windowStart: dawnWin.windowStart, windowEnd: dawnWin.windowEnd, targetShort, targetStart: rxTargetStart, targetStartSub: rxTargetStartSub, targetFinish: rxTargetFinish, targetFinishSub: rxTargetFinishSub, targetSpans: rxTargetSpans, maxDays: hv.cycleTotal, displayDay: hv.cycleDay, totalSteps: skipStelv ? 2 : 3, hvRange: hv, maghribPart: hasMaghrib ? hv.maghribPart : null, steps });
 }
 
 export function formatManzilTargetHeader(label, pages, lang = 'id') {

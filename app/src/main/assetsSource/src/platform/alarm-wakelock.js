@@ -181,11 +181,16 @@ export async function syncWakeLock(shouldKeepAwake) {
 
 export function evaluateStartGatedAlarms(now) {
   const state = store.getState();
-  const entries = Object.entries((state && state.blockTimers) || {});
-  const hasAnyRunningTimer = entries.length > 0;
-  syncWakeLock(hasAnyRunningTimer);
+  const blockTimers = (state && state.blockTimers) || null;
+  const timerKeys = blockTimers ? Object.keys(blockTimers) : [];
+  const hasAnyRunningTimer = timerKeys.length > 0;
+  // [PERF-WAKELOCK-GUARD] Skip creating async Promise every 1s when wakeLockSentinel state already matches.
+  if (hasAnyRunningTimer ? (!wakeLockSentinel && !wakeLockPending) : Boolean(wakeLockSentinel)) {
+    syncWakeLock(hasAnyRunningTimer);
+  }
 
   if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;
+  const entries = Object.entries(blockTimers);
 
   const hasPotentialDue = entries.some(([tKey, rec]) => {
     if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) return false;

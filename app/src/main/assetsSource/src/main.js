@@ -60,7 +60,7 @@ import { bindHelpManualEvents, openHelpManual, closeHelpManual, renderHelpManual
 import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahStatsIfOpen, setIbadahStatsUiCallbacks } from './ui/ibadah-stats.js';
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
-import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, refreshHifzCorpusTab, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
+import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
 import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
@@ -120,10 +120,24 @@ function syncTime(now = new Date()) {
   return store.getState();
 }
 
+let cachedHeartbeatDayStartMs = 0;
+let cachedHeartbeatNextMidnightMs = 0;
+let cachedHeartbeatDateStr = '';
+
+function getFastLocalDateString(now) {
+  const ms = now.getTime();
+  if (ms < cachedHeartbeatDayStartMs || ms >= cachedHeartbeatNextMidnightMs) {
+    cachedHeartbeatDayStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    cachedHeartbeatNextMidnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    cachedHeartbeatDateStr = getLocalDateString(now);
+  }
+  return cachedHeartbeatDateStr;
+}
+
 function tickHeartbeat() {
   if (document.visibilityState !== 'visible') return;
   const now = new Date();
-  if (getLocalDateString(now) !== store.getState().completedDate) {
+  if (getFastLocalDateString(now) !== store.getState().completedDate) {
     syncTime(now);
     renderHome(now);
     return;
@@ -1250,6 +1264,25 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 if (typeof window !== 'undefined') {
+  // [LAUNCHER-READY] Return cleanly to Home screen when system Home intent arrives while in sub-views.
+  window.__onAndroidHomeIntent = () => {
+    const st = store.getState();
+    if (!st || !st.languageSelected) return;
+    closeCustomSelectPopover();
+    closePriorJuzPopover();
+    closeHelpManual();
+    closeIbadahStats();
+    closeJuzSwitchConfirmModal(true);
+    closeUnifiedBlockEditor();
+    if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+      closeQuranReader({ skipNavSync: true });
+    }
+    if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+      closeSettingsDrawer({ skipNavSync: true });
+    }
+    syncBottomNavPill();
+    flushHomeRenderIfDirty(new Date());
+  };
   window.__onAndroidSurfaceCheck = () => {
     if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
   };
@@ -1632,6 +1665,7 @@ if (quranReaderDom.surahPicker) {
 
 (function initPillNavAndSelects() {
   let pendingNavRafId = 0;
+  let pendingNavTimerId = 0;
   let pendingNavTargetView = null;
 
   const applyBottomNavSwitch = (view) => {
@@ -1682,14 +1716,23 @@ if (quranReaderDom.surahPicker) {
         cancelAnimationFrame(pendingNavRafId);
         pendingNavRafId = 0;
       }
+      if (pendingNavTimerId) {
+        clearTimeout(pendingNavTimerId);
+        pendingNavTimerId = 0;
+      }
       const runSwitch = () => {
         pendingNavRafId = 0;
+        pendingNavTimerId = 0;
         const target = pendingNavTargetView;
         pendingNavTargetView = null;
         if (target) applyBottomNavSwitch(target);
       };
+      // [PERF-PAINT-FIRST-NAV] In WebView, defer panel mount past Frame 1 paint via rAF->setTimeout(0) so pill transition renders immediately; headless tests without rAF still run synchronously.
       if (typeof requestAnimationFrame === 'function') {
-        pendingNavRafId = requestAnimationFrame(runSwitch);
+        pendingNavRafId = requestAnimationFrame(() => {
+          pendingNavRafId = 0;
+          pendingNavTimerId = setTimeout(runSwitch, 0);
+        });
       } else {
         runSwitch();
       }
@@ -1790,9 +1833,10 @@ const prewarmScheduleTab = () => {
         && uiState.activeSettingsCategory === 'schedule')) {
     renderUnifiedScheduleTab();
   }
-  // [PERF-PREWARM-SURAH] Populate 114-surah dropdowns during idle so opening Hifz tab is instant.
+  // [PERF-PREWARM-SURAH] Populate 114-surah dropdowns and Hifz corpus list during idle so opening Hifz tab is instant.
   const st = store.getState();
   populateSurahDropdown(st && st.language);
+  prewarmHifzCorpusIfIdle();
 };
 
 if (typeof requestIdleCallback === 'function') {

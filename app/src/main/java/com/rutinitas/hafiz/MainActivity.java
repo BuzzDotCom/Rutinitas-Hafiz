@@ -10,6 +10,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioAttributes;
@@ -70,10 +72,42 @@ public final class MainActivity extends Activity {
     private boolean hasAppliedNativeTheme;
     private TimerAlarmReceiver timeChangeReceiver;
     private BroadcastReceiver surfaceChangeReceiver;
+    private AudioManager cachedAudioManager;
+    private NotificationManager cachedNotificationManager;
     private SoundPool tapSoundPool;
     private int tapSoundId;
     private volatile boolean tapSoundLoaded;
     private long lastTapFeedbackMs;
+
+    private AudioManager getCachedAudioManager() {
+        if (this.cachedAudioManager == null) {
+            this.cachedAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        }
+        return this.cachedAudioManager;
+    }
+
+    private NotificationManager getCachedNotificationManager() {
+        if (this.cachedNotificationManager == null) {
+            this.cachedNotificationManager = (NotificationManager) getSystemService(NotificationManager.class);
+        }
+        return this.cachedNotificationManager;
+    }
+
+    // [LAUNCHER-READY] Guard against killing Activity when serving as default Home launcher.
+    private boolean isServingAsHomeLauncher() {
+        Intent curIntent = getIntent();
+        if (curIntent != null && curIntent.hasCategory(Intent.CATEGORY_HOME)) {
+            return true;
+        }
+        try {
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo res = getPackageManager().resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            return res != null && res.activityInfo != null && getPackageName().equals(res.activityInfo.packageName);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
 
     public static String truncateText(String str, String str2, int i) {
         String strReplaceAll = str == null ? "" : str.trim().replaceAll("\\s+", " ");
@@ -164,7 +198,9 @@ public final class MainActivity extends Activity {
     public final void handleBackNavigation() {
         WindowInsets rootWindowInsets;
         if (this.webView == null) {
-            super.onBackPressed();
+            if (!isServingAsHomeLauncher()) {
+                super.onBackPressed();
+            }
             return;
         }
         if (Build.VERSION.SDK_INT < 30 || (rootWindowInsets = getWindow().getDecorView().getRootWindowInsets()) == null || !rootWindowInsets.isVisible(WindowInsets.Type.ime())) {
@@ -172,7 +208,7 @@ public final class MainActivity extends Activity {
                 @Override // android.webkit.ValueCallback
                 public final void onReceiveValue(Object obj) {
                     int i = MainActivity.r;
-                    if ("\"exit\"".equals((String) obj)) {
+                    if ("\"exit\"".equals((String) obj) && !MainActivity.this.isServingAsHomeLauncher()) {
                         MainActivity.this.finish();
                     }
                 }
@@ -215,7 +251,10 @@ public final class MainActivity extends Activity {
             builder.setUsesChronometer(true);
             builder.setChronometerCountDown(true);
         }
-        ((NotificationManager) getSystemService(NotificationManager.class)).notify(2401, builder.build());
+        NotificationManager nm = getCachedNotificationManager();
+        if (nm != null) {
+            nm.notify(2401, builder.build());
+        }
     }
 
     /* JADX WARN: Type inference failed for: r0v5, types: [s] */
@@ -383,7 +422,7 @@ public final class MainActivity extends Activity {
         return outFile;
     }
 
-    private void initTapSoundPool() {
+    private synchronized void initTapSoundPool() {
         if (this.tapSoundPool != null) {
             return;
         }
@@ -429,10 +468,10 @@ public final class MainActivity extends Activity {
         final boolean wantSound = "sound".equals(mode) || "both".equals(mode);
 
         if (wantSound && this.tapSoundLoaded && this.tapSoundPool != null && this.tapSoundId != 0) {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            AudioManager am = getCachedAudioManager();
             boolean ringerNormal = am == null || am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
             boolean dndSilent = false;
-            NotificationManager nm = (NotificationManager) getSystemService(NotificationManager.class);
+            NotificationManager nm = getCachedNotificationManager();
             if (nm != null && Build.VERSION.SDK_INT >= 23) {
                 int filter = nm.getCurrentInterruptionFilter();
                 dndSilent = filter == NotificationManager.INTERRUPTION_FILTER_NONE
@@ -492,7 +531,12 @@ public final class MainActivity extends Activity {
         });
         setContentView(frameLayout);
         setupWebView();
-        initTapSoundPool();
+        // [PERF-DEFER-SOUNDPOOL] Defer SoundPool + WAV disk check until after initial WebView paint.
+        this.webView.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                initTapSoundPool();
+            }
+        }, 600L);
         if (i >= 26) {
             NotificationChannel notificationChannel = new NotificationChannel("active_routine_v2", getString(R.string.lockscreen_channel_name), 3);
             notificationChannel.setDescription(getString(R.string.lockscreen_channel_description));
@@ -500,7 +544,10 @@ public final class MainActivity extends Activity {
             notificationChannel.setSound(null, null);
             notificationChannel.enableVibration(false);
             notificationChannel.enableLights(false);
-            ((NotificationManager) getSystemService(NotificationManager.class)).createNotificationChannel(notificationChannel);
+            NotificationManager nm = getCachedNotificationManager();
+            if (nm != null) {
+                nm.createNotificationChannel(notificationChannel);
+            }
             TimerAlarmReceiver.ensureTimerAlarmChannel(this);
         }
         this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
@@ -618,6 +665,16 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
+    // [LAUNCHER-READY] Handle system Home button presses cleanly without reloading WebView.
+    @Override // android.app.Activity
+    protected final void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME) && this.webView != null) {
+            this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
+        }
+    }
+
     @Override // android.app.Activity
     public final void onResume() {
         isAppInForeground = true;
@@ -625,7 +682,7 @@ public final class MainActivity extends Activity {
         // [LOCKSCREEN-DEFAULT-OFF] Match default false on fresh install
         applyLockScreenSetting(getSurfacePrefs().getBoolean("lockscreen_enabled", false), false);
         boolean z = Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0;
-        NotificationManager notificationManager = (NotificationManager) getSystemService(NotificationManager.class);
+        NotificationManager notificationManager = getCachedNotificationManager();
         if (this.isLockScreenActive && this.lockScreenTitle != null && getSurfacePrefs().getBoolean("notification_enabled", true) && z && notificationManager != null && notificationManager.areNotificationsEnabled()) {
             updateOngoingNotification();
         }
