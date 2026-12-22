@@ -4,9 +4,9 @@ on:
   push:
     branches: [main, master]
     paths:
-      - 'app/src/main/assetsSource/**'
-      - 'app/src/main/assets/**'
-      - 'app/src/main/res/**'
+      - 'Rutinitas-Hafiz/app/src/main/assetsSource/**'
+      - 'Rutinitas-Hafiz/app/src/main/assets/**'
+      - 'Rutinitas-Hafiz/app/src/main/res/**'
       - '.github/workflows/deploy-pwa.yml'
   workflow_dispatch:
 
@@ -33,14 +33,14 @@ jobs:
           node-version: 20
 
       - name: Install bundler dependencies
-        working-directory: app/src/main/assetsSource
+        working-directory: Rutinitas-Hafiz/app/src/main/assetsSource
         run: npm ci
 
       - name: Build minified PWA site
         run: |
           rm -rf _site
-          node app/src/main/assetsSource/esbuild.mjs --minify --out _site/rutinitas-pwa.html
-          node app/src/main/assetsSource/scripts/build-pwa.mjs _site/rutinitas-pwa.html _site "${{ github.sha }}"
+          node Rutinitas-Hafiz/app/src/main/assetsSource/esbuild.mjs --minify --out _site/rutinitas-pwa.html
+          node Rutinitas-Hafiz/app/src/main/assetsSource/scripts/build-pwa.mjs _site/rutinitas-pwa.html _site "${{ github.sha }}"
 
       - uses: actions/configure-pages@v5
 

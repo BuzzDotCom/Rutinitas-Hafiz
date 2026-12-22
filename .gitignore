@@ -1,10 +1,8 @@
 # Node / esbuild (covers ./assetsSource/node_modules too)
 node_modules/
 npm-debug.log*
-dist/
 ai_upload/
-Mushaf/
-scripts/
+
 # Android Studio / Gradle build outputs
 *.iml
 .gradle/
