@@ -1,5 +1,6 @@
 import { PRIMARY_HIFZ_WINDOW_KEY } from '../state/constants.js';
 import { store } from '../state/store.js';
+import { getAndroidBridge } from './android-native.js';
 
 export let audioCtx = null;
 
@@ -16,7 +17,7 @@ export function setForegroundTimerCancelHandler(fn) {
 }
 
 export function consumeAndroidFiredAlarms() {
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   if (!bridge || typeof bridge.consumeFiredTimerAlarms !== 'function') return [];
   let raw = '[]';
   try {
@@ -205,7 +206,7 @@ export function evaluateStartGatedAlarms(now) {
   }
 
   const latestEntries = Object.entries((store.getState() && store.getState().blockTimers) || {});
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   const firedKeys = [];
   for (const [tKey, rec] of latestEntries) {
     if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;

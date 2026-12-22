@@ -20424,12 +20424,25 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
   });
 
+  // src/platform/android-native.js
+  function getAndroidBridge() {
+    return typeof window !== "undefined" && window.RutinitasAndroid ? window.RutinitasAndroid : null;
+  }
+  function hasAndroidBridge() {
+    return getAndroidBridge() !== null;
+  }
+  var init_android_native = __esm({
+    "src/platform/android-native.js"() {
+      /*! === src/platform/android-native.js === */
+    }
+  });
+
   // src/platform/alarm-wakelock.js
   function setForegroundTimerCancelHandler(fn) {
     foregroundTimerCancelHandler = typeof fn === "function" ? fn : null;
   }
   function consumeAndroidFiredAlarms() {
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     if (!bridge || typeof bridge.consumeFiredTimerAlarms !== "function") return [];
     let raw = "[]";
     try {
@@ -20608,7 +20621,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       consumeAndroidFiredAlarms();
     }
     const latestEntries = Object.entries(store.getState() && store.getState().blockTimers || {});
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     const firedKeys = [];
     for (const [tKey, rec] of latestEntries) {
       if (tKey === PRIMARY_HIFZ_WINDOW_KEY || !rec || !rec.startedAtMs || rec.alarmFired) continue;
@@ -20640,6 +20653,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     "src/platform/alarm-wakelock.js"() {
       init_constants();
       init_store();
+      init_android_native();
       /*! === src/platform/alarm-wakelock.js === */
       audioCtx = null;
       wakeLockSentinel = null;
@@ -20688,7 +20702,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     return { title: `${donePrefix} \xB7 ${isEn ? "Routine" : "Rutinitas"}`, body: fallbackActBody };
   }
   function syncTimerAlarmsToAndroid(state, now = /* @__PURE__ */ new Date(), action = null) {
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     if (!bridge) return;
     const alarmEnabled = !state || state.timerAlarmEnabled !== false;
     const actionType = action && action.type ? action.type : "";
@@ -20770,7 +20784,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
   }
   function syncAndroidSurfacePreferences() {
-    const bridge = window.RutinitasAndroid;
+    const bridge = getAndroidBridge();
     const st = store.getState();
     const lang = normalizeLang(st && st.language);
     const isEn = lang === "en";
@@ -20819,7 +20833,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     syncAlarmAudioWarningOnly();
   }
   function syncAndroidSurfacePreferencesOnResume() {
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     const st = store.getState();
     const curLang = normalizeLang(st && st.language);
     const nowMs = Date.now();
@@ -20832,7 +20846,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     syncAndroidSurfacePreferences();
   }
   function syncAndroidSurfacePreferencesOnCheck() {
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     const st = store.getState();
     const curLang = normalizeLang(st && st.language);
     const nowMs = Date.now();
@@ -20843,7 +20857,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function syncAlarmAudioWarningOnly() {
     if (!dom.alarmVolumeZeroHint) return;
-    const bridge = window.RutinitasAndroid;
+    const bridge = getAndroidBridge();
     const st = store.getState();
     const isEn = normalizeLang(st && st.language) === "en";
     const fallbackVolWarn = isEn ? "Android alarm volume is 0. Raise alarm volume using your phone volume buttons so it is audible while the screen is off." : "Volume Alarm Android sedang 0. Naikkan volume alarm di tombol volume HP agar bunyi terdengar saat layar mati.";
@@ -20858,7 +20872,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function triggerTapFeedback(mode, isPrimary = false) {
     if (!mode || mode === "off") return;
-    const bridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const bridge = getAndroidBridge();
     if (!bridge || typeof bridge.triggerTapFeedback !== "function") return;
     try {
       bridge.triggerTapFeedback(String(mode), Boolean(isPrimary));
@@ -20866,7 +20880,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
   }
   function syncLanguageToAndroid(langOverride = null) {
-    const androidBridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    const androidBridge = getAndroidBridge();
     if (!androidBridge || typeof androidBridge.setLanguage !== "function") return;
     const safeLang = normalizeLang(langOverride || store.getState() && store.getState().language);
     if (lastSyncedLangBridgeRef === androidBridge && lastSyncedLang === safeLang) return;
@@ -20881,7 +20895,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const state = store.getState();
     const preference = state && ["system", "light", "dark"].includes(state.themePreference) ? state.themePreference : "system";
     let systemDark = false;
-    const androidBridge = window.RutinitasAndroid;
+    const androidBridge = getAndroidBridge();
     if (androidBridge && typeof androidBridge.isSystemDarkMode === "function") {
       systemDark = Boolean(androidBridge.isSystemDarkMode());
     } else if (typeof window.matchMedia === "function") {
@@ -20919,6 +20933,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_schedule_engine();
       init_alarm_wakelock();
       init_dom_refs();
+      init_android_native();
       /*! === src/platform/android-bridge.js === */
       hasInitializedAlarmSync = false;
       lastSyncedAlarmEnabled = null;
@@ -21112,7 +21127,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function maybeRefreshGpsOnBoot() {
     if (startupGpsScheduled) return;
     const state = store.getState();
-    if (state.prayerSource === "gps" && state.gpsLocation && state.gpsLocation.hasFix === true && window.RutinitasAndroid && typeof window.RutinitasAndroid.hasLocationPermission === "function" && window.RutinitasAndroid.hasLocationPermission()) {
+    const bridge = getAndroidBridge();
+    if (state.prayerSource === "gps" && state.gpsLocation && state.gpsLocation.hasFix === true && bridge && typeof bridge.hasLocationPermission === "function" && bridge.hasLocationPermission()) {
       startupGpsScheduled = true;
       setTimeout(() => {
         const curState = store.getState();
@@ -21128,6 +21144,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_i18n();
       init_store();
       init_dom_refs();
+      init_android_native();
       /*! === src/platform/gps.js === */
       gpsToastHandler = null;
       activeGpsRequestId = 0;
@@ -25154,7 +25171,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastRenderedDomBlockId = block.id;
       if (dom.shellMainInner) dom.shellMainInner.scrollTop = 0;
     }
-    const androidBridge = window.RutinitasAndroid;
+    const androidBridge = getAndroidBridge();
     if (androidBridge && typeof androidBridge.updateLockScreen === "function") {
       const {
         lockScreenTitle,
@@ -25342,6 +25359,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       init_schedule_engine();
       init_dom_refs();
       init_custom_select();
+      init_android_native();
       /*! === src/ui/home-renderer.js === */
       lastRenderedDomBlockId = null;
       lastRenderContext = null;
@@ -29837,6 +29855,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       init_rollover();
       init_i18n();
       init_dom_refs();
+      init_android_native();
       init_android_bridge();
       init_alarm_wakelock();
       init_gps();
@@ -29924,7 +29943,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           renderHome(tickNow);
         });
         //! [PERF-ALARM-AUDIO-HINT] Poll only audio/silent/DND hint during 1s heartbeat in Sistem tab.
-        if (typeof window !== "undefined" && window.RutinitasAndroid && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "system") {
+        if (hasAndroidBridge() && dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden") && uiState.activeSettingsCategory === "system") {
           syncAlarmAudioWarningOnly();
         }
       }
@@ -30492,8 +30511,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const syncedState = syncActiveRoutineProfileStore(store.getState());
         const exportPayload = buildExportBundle(syncedState, getActiveLVPace(syncedState));
         const filename = `rutin-schedule-${getLocalDateString()}.json`;
-        if (window.RutinitasAndroid && typeof window.RutinitasAndroid.saveJson === "function") {
-          window.RutinitasAndroid.saveJson(filename, JSON.stringify(exportPayload, null, 2));
+        const bridge = getAndroidBridge();
+        if (bridge && typeof bridge.saveJson === "function") {
+          bridge.saveJson(filename, JSON.stringify(exportPayload, null, 2));
         } else {
           const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json" });
           const url = URL.createObjectURL(blob);
@@ -30552,7 +30572,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           localStorage.setItem("rutinitas_lockscreen_surface", String(nextLock));
         } catch (_) {
         }
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.setLockScreenSurfaceEnabled === "function") {
           bridge.setLockScreenSurfaceEnabled(nextLock);
         }
@@ -30563,7 +30583,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       dom.openOverlaySettingsBtn.addEventListener("click", () => {
         const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.openOverlaySettings === "function") {
           bridge.openOverlaySettings();
           syncAndroidSurfacePreferences();
@@ -30579,7 +30599,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           localStorage.setItem("rutinitas_notification_surface", String(nextNotif));
         } catch (_) {
         }
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.setNotificationSurfaceEnabled === "function") {
           bridge.setNotificationSurfaceEnabled(nextNotif);
         }
@@ -30589,7 +30609,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       dom.openNotificationSettingsBtn.addEventListener("click", () => {
         const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.openNotificationSettings === "function") {
           bridge.openNotificationSettings();
           syncAndroidSurfacePreferences();
@@ -30599,7 +30619,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       dom.openDeviceDateTimeSettingsBtn.addEventListener("click", () => {
         const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.openDeviceDateTimeSettings === "function") {
           bridge.openDeviceDateTimeSettings();
         } else {
@@ -30647,7 +30667,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.openTimerNotifPermissionBtn) {
         dom.openTimerNotifPermissionBtn.addEventListener("click", () => {
           const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
-          const bridge = window.RutinitasAndroid;
+          const bridge = getAndroidBridge();
           if (bridge && typeof bridge.requestNotificationPermission === "function") {
             bridge.requestNotificationPermission();
             syncAndroidSurfacePreferences();
@@ -30662,7 +30682,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       if (dom.openExactAlarmSettingsBtn) {
         dom.openExactAlarmSettingsBtn.addEventListener("click", () => {
           const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
-          const bridge = window.RutinitasAndroid;
+          const bridge = getAndroidBridge();
           if (bridge && typeof bridge.openExactAlarmSettings === "function") {
             bridge.openExactAlarmSettings();
             syncAndroidSurfacePreferences();
@@ -30674,7 +30694,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.testTimerAlarmBtn.addEventListener("click", () => {
         const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
         playTimerClockChime(true);
-        const bridge = window.RutinitasAndroid;
+        const bridge = getAndroidBridge();
         if (bridge && typeof bridge.testTimerAlarmNotification === "function") {
           bridge.testTimerAlarmNotification();
         }
@@ -30907,7 +30927,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
         };
         window.__onAndroidSurfaceCheck = () => {
-          if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
+          if (hasAndroidBridge()) syncAndroidSurfacePreferencesOnCheck();
         };
         window.__onAndroidAppResume = () => {
           const now = /* @__PURE__ */ new Date();
@@ -30938,7 +30958,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       (function applyDevicePerformanceClass() {
         if (typeof document === "undefined" || !document.documentElement) return;
-        if (typeof window !== "undefined" && window.RutinitasAndroid) {
+        if (hasAndroidBridge()) {
           document.documentElement.classList.add("android-webview");
         }
         const isCoarseTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
@@ -31384,7 +31404,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
             });
             const isEn = normalizeLang(nextState && nextState.language) === "en";
             showDrawerToast(isEn ? `PRAYER SOURCE: ${nextSrc.toUpperCase()}` : `SUMBER SHALAT: ${nextSrc.toUpperCase()}`);
-            if (nextSrc === "gps" && prevSource !== "gps" && window.RutinitasAndroid) {
+            if (nextSrc === "gps" && prevSource !== "gps" && hasAndroidBridge()) {
               requestGpsLocation({ silent: false });
             }
           });

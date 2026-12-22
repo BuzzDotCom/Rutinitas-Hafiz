@@ -4,6 +4,7 @@ import { store, uiState, uiStore } from '../state/store.js';
 import { buildDailySchedule } from '../domain/schedule-engine.js';
 import { firedAlarmKeys } from './alarm-wakelock.js';
 import { dom } from '../ui/dom-refs.js';
+import { getAndroidBridge } from './android-native.js';
 
 let hasInitializedAlarmSync = false;
 let lastSyncedAlarmEnabled = null;
@@ -64,7 +65,7 @@ function resolveAlarmTextForTimerKey(state, tKey, scheduleRef) {
 }
 
 export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null) {
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   if (!bridge) return;
 
   const alarmEnabled = !state || state.timerAlarmEnabled !== false;
@@ -164,7 +165,7 @@ export function renderLockScreenActivationHint(enabled, langOverride = null) {
 }
 
 export function syncAndroidSurfacePreferences() {
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   const st = store.getState();
   const lang = normalizeLang(st && st.language);
   const isEn = lang === 'en';
@@ -224,7 +225,7 @@ export function syncAndroidSurfacePreferences() {
 
 // [PERF-SURFACE-DEDUPE] Dedupe back-to-back onResume/visibility -> onWindowFocusChanged(true) calls without throttling explicit actions or standalone checks.
 export function syncAndroidSurfacePreferencesOnResume() {
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   const st = store.getState();
   const curLang = normalizeLang(st && st.language);
   const nowMs = Date.now();
@@ -240,7 +241,7 @@ export function syncAndroidSurfacePreferencesOnResume() {
 }
 
 export function syncAndroidSurfacePreferencesOnCheck() {
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   const st = store.getState();
   const curLang = normalizeLang(st && st.language);
   const nowMs = Date.now();
@@ -255,7 +256,7 @@ export function syncAndroidSurfacePreferencesOnCheck() {
 //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
 export function syncAlarmAudioWarningOnly() {
   if (!dom.alarmVolumeZeroHint) return;
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   const st = store.getState();
   const isEn = normalizeLang(st && st.language) === 'en';
   const fallbackVolWarn = isEn
@@ -277,7 +278,7 @@ export function syncAlarmAudioWarningOnly() {
 
 export function triggerTapFeedback(mode, isPrimary = false) {
   if (!mode || mode === 'off') return;
-  const bridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const bridge = getAndroidBridge();
   if (!bridge || typeof bridge.triggerTapFeedback !== 'function') return;
   try {
     bridge.triggerTapFeedback(String(mode), Boolean(isPrimary));
@@ -286,7 +287,7 @@ export function triggerTapFeedback(mode, isPrimary = false) {
 
 // [NATIVE-I18N-SYNC] Sync active language to Android host so native toasts/channels/warnings match ID/EN.
 export function syncLanguageToAndroid(langOverride = null) {
-  const androidBridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  const androidBridge = getAndroidBridge();
   if (!androidBridge || typeof androidBridge.setLanguage !== 'function') return;
   const safeLang = normalizeLang(langOverride || (store.getState() && store.getState().language));
   if (lastSyncedLangBridgeRef === androidBridge && lastSyncedLang === safeLang) return;
@@ -304,7 +305,7 @@ export function applyThemePreference() {
     : 'system';
 
   let systemDark = false;
-  const androidBridge = window.RutinitasAndroid;
+  const androidBridge = getAndroidBridge();
   if (androidBridge && typeof androidBridge.isSystemDarkMode === 'function') {
     systemDark = Boolean(androidBridge.isSystemDarkMode());
   } else if (typeof window.matchMedia === 'function') {

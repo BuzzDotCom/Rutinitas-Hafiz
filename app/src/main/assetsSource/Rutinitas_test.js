@@ -4344,8 +4344,8 @@ test('38. Android Bridge Lengkap, Live Theme Listener & Micro-Fuzzer Range/Popov
   if (mainActivityPath) {
     const mainActivitySrc = fs.readFileSync(mainActivityPath, 'utf8');
     assert.ok(
-      mainActivitySrc.includes("'ibadahStatsOverlay'"),
-      'MainActivity.java harus menyertakan ibadahStatsOverlay pada handleBackNavigation()'
+      mainActivitySrc.includes('window.__onAndroidBack') && appScriptCode.includes('ibadahStatsOverlay'),
+      'MainActivity.java harus mendelegasikan handleBackNavigation() ke window.__onAndroidBack dan bundle harus menangani ibadahStatsOverlay'
     );
   }
   const bridgeCalls = [];
@@ -15242,7 +15242,9 @@ test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan
   // 2. Cocokkan allowlist WebView Android dan penjaga scheme/port/userInfo terhadap seluruh href eksternal.
   assert.ok(fs.existsSync(webViewClientPath), 'RutinitasWebViewClient.java tidak ditemukan');
   const clientSrc = fs.readFileSync(webViewClientPath, 'utf8');
-  assert.strictEqual(/tanzil\.net/i.test(clientSrc), false, 'Host lama tanzil.net tidak boleh tersisa di allowlist WebView');
+  // Abaikan komentar Java agar dokumentasi penggantian legacy host tidak memicu false positive.
+  const clientCodeOnly = clientSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.strictEqual(/tanzil\.net/i.test(clientCodeOnly), false, 'Host lama tanzil.net tidak boleh tersisa di kode allowlist WebView');
   const setDeclMatch = clientSrc.match(/ALLOWED_EXTERNAL_HOSTS\s*=\s*([^;]+);/);
   assert.ok(setDeclMatch, 'ALLOWED_EXTERNAL_HOSTS harus dideklarasikan di RutinitasWebViewClient.java');
   const allowedHosts = new Set(
@@ -15321,9 +15323,18 @@ test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N B
   // 1. Uji window.__onAndroidBack terhadap seluruh overlay + prioritas + perilaku onboarding vs Escape.
   const langCalls = [];
   const lockCalls = [];
-  const h = createHifzHarness({
+  const h = createAppHarness({
     fixedNowIso: '2026-11-16T05:00:00+07:00',
-    seedState: { languageSelected: false, language: 'id', hifzEnabled: true, priorJuzList: [1] },
+    initialStorage: {
+      [STORAGE_KEY]: {
+        schemaVersion: 10,
+        completedDate: '2026-11-16',
+        languageSelected: false,
+        language: 'id',
+        hifzEnabled: true,
+        priorJuzList: [1]
+      }
+    },
     androidBridge: {
       setLanguage: (l) => langCalls.push(l),
       updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running }),
@@ -15434,6 +15445,27 @@ test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N B
   assert.ok(workflowSrc.includes('esbuild.mjs') && workflowSrc.includes('--minify'));
   assert.strictEqual(workflowSrc.includes('Rutinitas_test.js'), false, 'deploy-pwa.yml tidak boleh menjalankan Rutinitas_test.js');
   assert.ok(buildPwaSrc.includes('lastIndexOf("</body>")') || buildPwaSrc.includes("lastIndexOf('</body>')"));
+
+  // 6. Pastikan seluruh akses JS ke window.RutinitasAndroid terpusat di src/platform/android-native.js.
+  const srcRoot = path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'src');
+  const walkJs = (dir, out = []) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkJs(full, out);
+      else if (entry.name.endsWith('.js')) out.push(full);
+    }
+    return out;
+  };
+  for (const jsFile of walkJs(srcRoot)) {
+    const rel = path.relative(srcRoot, jsFile).replace(/\\/g, '/');
+    if (rel === 'platform/android-native.js') continue;
+    const codeOnly = fs.readFileSync(jsFile, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.strictEqual(
+      /\bwindow\.RutinitasAndroid\b/.test(codeOnly),
+      false,
+      `${rel} tidak boleh mengakses window.RutinitasAndroid secara langsung; gunakan platform/android-native.js`
+    );
+  }
 });
 
 

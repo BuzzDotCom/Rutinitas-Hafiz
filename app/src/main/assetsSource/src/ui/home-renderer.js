@@ -8,6 +8,7 @@ import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain
 import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom, quranReaderDom } from './dom-refs.js';
 import { syncCustomSelectTriggers } from './custom-select.js';
+import { getAndroidBridge } from '../platform/android-native.js';
 
 let lastRenderedDomBlockId = null;
 
@@ -1363,7 +1364,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
     if (dom.shellMainInner) dom.shellMainInner.scrollTop = 0;
   }
 
-  const androidBridge = window.RutinitasAndroid;
+  const androidBridge = getAndroidBridge();
   if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
     const {
       lockScreenTitle,

@@ -52,6 +52,7 @@ import { createDefaultState, normalizeState, validateAndParseBundle, buildExport
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
+import { getAndroidBridge, hasAndroidBridge } from './platform/android-native.js';
 import { applyThemePreference, syncLanguageToAndroid, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesOnResume, syncAndroidSurfacePreferencesOnCheck, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
@@ -148,7 +149,7 @@ function tickHeartbeat() {
     renderHome(tickNow);
   });
   //! [PERF-ALARM-AUDIO-HINT] Poll only audio/silent/DND hint during 1s heartbeat in Sistem tab.
-  if (typeof window !== 'undefined' && window.RutinitasAndroid
+  if (hasAndroidBridge()
       && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
       && uiState.activeSettingsCategory === 'system') {
     syncAlarmAudioWarningOnly();
@@ -802,8 +803,9 @@ dom.exportScheduleBtn.addEventListener('click', () => {
   const syncedState = syncActiveRoutineProfileStore(store.getState());
   const exportPayload = buildExportBundle(syncedState, getActiveLVPace(syncedState));
   const filename = `rutin-schedule-${getLocalDateString()}.json`;
-  if (window.RutinitasAndroid && typeof window.RutinitasAndroid.saveJson === 'function') {
-    window.RutinitasAndroid.saveJson(filename, JSON.stringify(exportPayload, null, 2));
+  const bridge = getAndroidBridge();
+  if (bridge && typeof bridge.saveJson === 'function') {
+    bridge.saveJson(filename, JSON.stringify(exportPayload, null, 2));
   } else {
     const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -863,7 +865,7 @@ dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
   const nextLock = !uiState.lockScreenSurfaceEnabled;
   uiStore.patch({ lockScreenSurfaceEnabled: nextLock });
   try { localStorage.setItem('rutinitas_lockscreen_surface', String(nextLock)); } catch (_) {}
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.setLockScreenSurfaceEnabled === 'function') {
     bridge.setLockScreenSurfaceEnabled(nextLock);
   }
@@ -879,7 +881,7 @@ dom.toggleLockScreenSurfaceBtn.addEventListener('click', () => {
 
 dom.openOverlaySettingsBtn.addEventListener('click', () => {
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.openOverlaySettings === 'function') {
     bridge.openOverlaySettings();
     syncAndroidSurfacePreferences();
@@ -895,7 +897,7 @@ dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
   const nextNotif = !uiState.notificationSurfaceEnabled;
   uiStore.patch({ notificationSurfaceEnabled: nextNotif });
   try { localStorage.setItem('rutinitas_notification_surface', String(nextNotif)); } catch (_) {}
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.setNotificationSurfaceEnabled === 'function') {
     bridge.setNotificationSurfaceEnabled(nextNotif);
   }
@@ -910,7 +912,7 @@ dom.toggleNotificationSurfaceBtn.addEventListener('click', () => {
 
 dom.openNotificationSettingsBtn.addEventListener('click', () => {
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.openNotificationSettings === 'function') {
     bridge.openNotificationSettings();
     syncAndroidSurfacePreferences();
@@ -923,7 +925,7 @@ dom.openNotificationSettingsBtn.addEventListener('click', () => {
 
 dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.openDeviceDateTimeSettings === 'function') {
     bridge.openDeviceDateTimeSettings();
   } else {
@@ -984,7 +986,7 @@ if (dom.tapFeedbackSelect) {
 if (dom.openTimerNotifPermissionBtn) {
   dom.openTimerNotifPermissionBtn.addEventListener('click', () => {
     const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
-    const bridge = window.RutinitasAndroid;
+    const bridge = getAndroidBridge();
     if (bridge && typeof bridge.requestNotificationPermission === 'function') {
       bridge.requestNotificationPermission();
       syncAndroidSurfacePreferences();
@@ -1000,7 +1002,7 @@ if (dom.openTimerNotifPermissionBtn) {
 if (dom.openExactAlarmSettingsBtn) {
   dom.openExactAlarmSettingsBtn.addEventListener('click', () => {
     const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
-    const bridge = window.RutinitasAndroid;
+    const bridge = getAndroidBridge();
     if (bridge && typeof bridge.openExactAlarmSettings === 'function') {
       bridge.openExactAlarmSettings();
       syncAndroidSurfacePreferences();
@@ -1013,7 +1015,7 @@ if (dom.openExactAlarmSettingsBtn) {
 dom.testTimerAlarmBtn.addEventListener('click', () => {
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   playTimerClockChime(true);
-  const bridge = window.RutinitasAndroid;
+  const bridge = getAndroidBridge();
   if (bridge && typeof bridge.testTimerAlarmNotification === 'function') {
     bridge.testTimerAlarmNotification();
   }
@@ -1294,7 +1296,7 @@ if (typeof window !== 'undefined') {
     flushHomeRenderIfDirty(new Date());
   };
   window.__onAndroidSurfaceCheck = () => {
-    if (window.RutinitasAndroid) syncAndroidSurfacePreferencesOnCheck();
+    if (hasAndroidBridge()) syncAndroidSurfacePreferencesOnCheck();
   };
   window.__onAndroidAppResume = () => {
     const now = new Date();
@@ -1328,7 +1330,7 @@ document.addEventListener('visibilitychange', () => {
 (function applyDevicePerformanceClass() {
   if (typeof document === 'undefined' || !document.documentElement) return;
   // [PERF-ANDROID-WEBVIEW-CLASS] Activate android-webview CSS fast paths whenever RutinitasAndroid is present.
-  if (typeof window !== 'undefined' && window.RutinitasAndroid) {
+  if (hasAndroidBridge()) {
     document.documentElement.classList.add('android-webview');
   }
   const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -1802,7 +1804,7 @@ if (quranReaderDom.surahPicker) {
       showDrawerToast(isEn
         ? `PRAYER SOURCE: ${nextSrc.toUpperCase()}`
         : `SUMBER SHALAT: ${nextSrc.toUpperCase()}`);
-      if (nextSrc === 'gps' && prevSource !== 'gps' && window.RutinitasAndroid) {
+      if (nextSrc === 'gps' && prevSource !== 'gps' && hasAndroidBridge()) {
         requestGpsLocation({ silent: false });
       }
     });

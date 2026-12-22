@@ -1,6 +1,7 @@
 import { normalizeLang } from '../i18n/index.js';
 import { store } from '../state/store.js';
 import { dom } from '../ui/dom-refs.js';
+import { getAndroidBridge } from './android-native.js';
 
 let gpsToastHandler = null;
 
@@ -192,12 +193,13 @@ export function requestGpsLocation({ silent = false } = {}) {
 export function maybeRefreshGpsOnBoot() {
   if (startupGpsScheduled) return;
   const state = store.getState();
+  const bridge = getAndroidBridge();
   if (state.prayerSource === 'gps'
       && state.gpsLocation
       && state.gpsLocation.hasFix === true
-      && window.RutinitasAndroid
-      && typeof window.RutinitasAndroid.hasLocationPermission === 'function'
-      && window.RutinitasAndroid.hasLocationPermission()) {
+      && bridge
+      && typeof bridge.hasLocationPermission === 'function'
+      && bridge.hasLocationPermission()) {
     startupGpsScheduled = true;
     setTimeout(() => {
       const curState = store.getState();
