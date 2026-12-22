@@ -41,7 +41,8 @@ import {
   getReadingDurationMins
 } from '../domain/manzil-engine.js';
 import { getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
-import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay, getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from '../domain/rollover.js';
+import { reconcileGateLogged, syncManzilAndCursorState, applyStoppedDayProgression, rolloverIfNewDay } from '../domain/rollover.js';
+import { getDefaultState, sanitizeLoadedState, hydrateCanonicalState } from './hydration.js';
 import {
   IBADAH_PRAYER_KEYS,
   IBADAH_QUALITY_CODES,

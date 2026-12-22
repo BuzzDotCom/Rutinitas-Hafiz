@@ -9,7 +9,7 @@ import {
   MIN_SLEEP_START_MINS,
   MAX_SLEEP_START_MINS,
   MIN_EVAL_SLEEP_GAP_MINS
-} from '../state/constants.js';
+} from '../lib/constants.js';
 import { normalizeCustomRoutine, getActiveCustomRoutinesForDay, resolveAnchorStartMins, blocksOverlap, getAfterBlockDescendantIds, getEffectiveRoutineDisplay } from './routine-model.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
 import { deriveActiveFrontier } from './sabaq-engine.js';

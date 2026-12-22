@@ -1,5 +1,5 @@
 import { toMinutes, minutesToHHMM, getLocalDateString } from '../lib/time.js';
-import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
+import { DEFAULT_MANUAL_PRAYER_TIMES } from '../lib/constants.js';
 import { normalizeLang } from '../i18n/index.js';
 import { getActivePrayerTimes } from './prayer-calc.js';
 

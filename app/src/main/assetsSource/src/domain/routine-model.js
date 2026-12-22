@@ -1,15 +1,179 @@
 import { toMinutes, minutesToHHMM, formatDisplayTime } from '../lib/time.js';
 import { normalizeLang, getDayName, getPrayerLabel, formatDurationMins } from '../i18n/index.js';
-import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
-import {
-  ANCHOR_SCHEMA,
-  SCHEDULE_BLOCK_SCHEMA,
-  CUSTOM_ROUTINE_SCHEMA,
-  ROUTINE_PROFILES_SCHEMA,
-  STATE_FIELDS,
-  createDefaultFromSchema,
-  normalizeFromSchema
-} from '../state/schema.js';
+import { ROUTINE_PROFILE_IDS, DEFAULT_CUSTOM_ROUTINES, DEFAULT_MANUAL_PRAYER_TIMES } from '../lib/constants.js';
+import { hasFiniteNumber, isPlainObject, normalizeFromSchema } from '../lib/schema-core.js';
+
+const ROUTINE_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PRAYER_NAMES = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+const CONFLICT_POLICIES = ['shift', 'skip_if_busy', 'strict'];
+
+export const ANCHOR_SCHEMA = {
+  type: 'union',
+  discriminator: 'type',
+  defaultVariant: 'fixed',
+  variants: {
+    fixed: {
+      type: 'object',
+      unknownKeys: 'reject',
+      required: ['type', 'time'],
+      fields: {
+        type: { type: 'literal', value: 'fixed', default: 'fixed' },
+        time: { type: 'string', pattern: ROUTINE_HHMM_RE, patternMsg: 'harus berformat HH:MM.', patternMsgEn: 'must use HH:MM format.', default: '09:00' }
+      }
+    },
+    prayer: {
+      type: 'object',
+      unknownKeys: 'reject',
+      required: ['type', 'prayer'],
+      fields: {
+        type: { type: 'literal', value: 'prayer', default: 'prayer' },
+        prayer: { type: 'enum', values: PRAYER_NAMES, default: 'dzuhur' },
+        offsetMins: { type: 'int', min: -120, max: 240, default: 0 }
+      }
+    },
+    after_block: {
+      type: 'object',
+      unknownKeys: 'reject',
+      required: ['type', 'blockId'],
+      fields: {
+        type: { type: 'literal', value: 'after_block', default: 'after_block' },
+        blockId: { type: 'string', nonEmpty: true, trim: true, default: 'primary_hifz' },
+        offsetMins: { type: 'int', min: 0, max: 240, default: 10 }
+      }
+    }
+  }
+};
+
+export const SCHEDULE_BLOCK_SCHEMA = {
+  type: 'object',
+  unknownKeys: 'reject',
+  required: ['id', 'title', 'anchor'],
+  fields: {
+    id: { type: 'string', nonEmpty: true, trim: true, default: () => `blk_${Math.random().toString(36).slice(2, 8)}` },
+    title: { type: 'string', nonEmpty: true, trim: true, default: 'Aktivitas Tanpa Judul' },
+    protocol: { type: 'string', default: '' },
+    anchor: ANCHOR_SCHEMA,
+    windowMins: { type: 'int', min: 5, max: 480, fallbackIfNonPositive: true, default: 30 },
+    durationMins: {
+      type: 'int',
+      min: 1,
+      max: (obj) => (hasFiniteNumber(obj.windowMins) ? Number(obj.windowMins) : 480),
+      fallbackIfNonPositive: true,
+      default: (obj) => obj.windowMins
+    },
+    isCommute: { type: 'boolean', default: false },
+    isFlexible: {
+      type: 'boolean',
+      default: false,
+      derive: (obj, raw) => (obj.isCommute ? false : (typeof raw.isFlexible === 'boolean' ? raw.isFlexible : false))
+    },
+    conflictPolicy: {
+      type: 'enum',
+      values: CONFLICT_POLICIES,
+      default: 'strict',
+      derive: (obj, raw) => (
+        obj.isCommute
+          ? 'strict'
+          : (CONFLICT_POLICIES.includes(raw.conflictPolicy) ? raw.conflictPolicy : (obj.isFlexible ? 'shift' : 'strict'))
+      )
+    },
+    startGated: {
+      type: 'boolean',
+      default: false,
+      derive: (obj, raw) => (
+        obj.isCommute
+          ? false
+          : (typeof raw.startGated === 'boolean' ? raw.startGated : obj.isFlexible)
+      )
+    },
+    includeHifzTarget: {
+      type: 'boolean',
+      default: false,
+      derive: (obj, raw) => (obj.isCommute ? false : Boolean(raw.includeHifzTarget))
+    },
+    layer: {
+      type: 'string',
+      default: (_obj, raw, ctx) => (raw && raw.layer) || (ctx && ctx.fallbackLayer) || 'custom'
+    }
+  }
+};
+
+export const CUSTOM_ROUTINE_SCHEMA = {
+  type: 'object',
+  unknownKeys: 'reject',
+  required: ['id', 'title', 'anchor'],
+  fields: {
+    ...SCHEDULE_BLOCK_SCHEMA.fields,
+    layer: { type: 'literal', value: 'custom', default: 'custom' },
+    daysOfWeek: {
+      type: 'array',
+      minLength: 1,
+      unique: true,
+      itemSchema: { type: 'int', min: 0, max: 6 },
+      default: () => [0, 1, 2, 3, 4, 5, 6],
+      customNormalize: (raw) => {
+        if (!Array.isArray(raw)) return [0, 1, 2, 3, 4, 5, 6];
+        const days = raw.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+        return days.length ? Array.from(new Set(days)).sort() : [0, 1, 2, 3, 4, 5, 6];
+      }
+    },
+    enabled: { type: 'boolean', strictBooleanFallback: true, default: true }
+  }
+};
+
+export const ROUTINE_PROFILE_ENTRY_SCHEMA = {
+  type: 'object',
+  unknownKeys: 'reject',
+  required: ['customRoutines'],
+  fields: {
+    name: {
+      type: 'string',
+      nonEmpty: true,
+      trim: true,
+      default: (_obj, _raw, ctx) => `Profil ${(ctx && ctx.profileIndex !== undefined ? ctx.profileIndex : 0) + 1}`
+    },
+    customRoutines: {
+      type: 'array',
+      itemSchema: CUSTOM_ROUTINE_SCHEMA,
+      uniqueBy: (r) => (r && typeof r.id === 'string' && r.id.trim() ? r.id.trim() : undefined),
+      uniqueByLabel: 'id aktivitas',
+      uniqueByLabelEn: 'activity id',
+      default: () => []
+    }
+  }
+};
+
+export const ROUTINE_PROFILES_SCHEMA = {
+  type: 'record',
+  allowedKeys: ROUTINE_PROFILE_IDS,
+  nonEmpty: true,
+  valueSchema: ROUTINE_PROFILE_ENTRY_SCHEMA,
+  customNormalize: (rawProfiles, ctx) => {
+    const activeId = (ctx && ROUTINE_PROFILE_IDS.includes(ctx.activeId)) ? ctx.activeId : 'profile_1';
+    const fallbackActiveRoutines = (ctx && Array.isArray(ctx.fallbackActiveRoutines))
+      ? ctx.fallbackActiveRoutines
+      : DEFAULT_CUSTOM_ROUTINES;
+    const normList = (arr) => (arr || []).map((r) => normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, r));
+    const defaults = {
+      profile_1: { name: 'Profil 1', customRoutines: normList(ctx && ctx.initialProfile1Routines !== undefined ? ctx.initialProfile1Routines : fallbackActiveRoutines) },
+      profile_2: { name: 'Profil 2', customRoutines: [] },
+      profile_3: { name: 'Profil 3', customRoutines: [] }
+    };
+    if (!isPlainObject(rawProfiles)) return defaults;
+    const out = {};
+    ROUTINE_PROFILE_IDS.forEach((pid, idx) => {
+      const rawP = rawProfiles[pid];
+      if (isPlainObject(rawP) && Array.isArray(rawP.customRoutines)) {
+        out[pid] = normalizeFromSchema(ROUTINE_PROFILE_ENTRY_SCHEMA, rawP, { profileIndex: idx });
+      } else if (pid === activeId && Array.isArray(fallbackActiveRoutines)) {
+        out[pid] = { name: `Profil ${idx + 1}`, customRoutines: normList(fallbackActiveRoutines) };
+      } else {
+        out[pid] = defaults[pid];
+      }
+    });
+    return out;
+  }
+};
 
 export function normalizeAnchor(rawBlock) {
   const a = (rawBlock && rawBlock.anchor && typeof rawBlock.anchor === 'object') ? rawBlock.anchor : {};
@@ -33,7 +197,7 @@ export function normalizeRoutineProfilesMap(rawProfiles, fallbackActiveRoutines,
 }
 
 export function cloneDefaultCustomRoutines() {
-  return createDefaultFromSchema(STATE_FIELDS.customRoutines);
+  return DEFAULT_CUSTOM_ROUTINES.map((r) => normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, JSON.parse(JSON.stringify(r))));
 }
 
 export function syncActiveRoutineProfileStore(stateObj) {

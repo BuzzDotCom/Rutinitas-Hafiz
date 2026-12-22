@@ -1,5 +1,5 @@
 import { minutesToHHMM } from '../lib/time.js';
-import { DEFAULT_MANUAL_PRAYER_TIMES, PRAYER_METHODS } from '../state/constants.js';
+import { DEFAULT_MANUAL_PRAYER_TIMES, PRAYER_METHODS } from '../lib/constants.js';
 
 // [PERF-ASTRO-CACHE] 16-entry cache for astronomical prayer times keyed strictly by (date, tz, lat, lon, method).
 const ASTRO_CACHE_LIMIT = 16;

@@ -2,7 +2,8 @@ import { STORAGE_KEY, WINDOW_NAME_PREFIX, IDB_DB_NAME, IDB_STORE_NAME, ROUTINE_P
 import { isCanonicalSchemaObject } from './schema.js';
 import { store, uiStore } from './store.js';
 import { syncActiveRoutineProfileStore } from '../domain/routine-model.js';
-import { rolloverIfNewDay, getDefaultState, hydrateCanonicalState } from '../domain/rollover.js';
+import { rolloverIfNewDay } from '../domain/rollover.js';
+import { getDefaultState, hydrateCanonicalState } from './hydration.js';
 
 export let idbHydrationComplete = false;
 

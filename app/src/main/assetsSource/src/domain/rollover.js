@@ -1,5 +1,4 @@
 import { getLocalDateString } from '../lib/time.js';
-import { createDefaultState, normalizeState, isCanonicalSchemaObject } from '../state/schema.js';
 import { normalizeMemorizedUnits } from './interval-math.js';
 import { normalizeTargetConfig } from './sabaq-engine.js';
 import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from './sabqi-engine.js';
@@ -185,30 +184,4 @@ export function rolloverIfNewDay(state, now = new Date()) {
     return reconcileGateLogged(next, now);
   }
   return reconcileGateLogged(pruneStateIbadahLogsIfNeeded(state, todayStr), now);
-}
-
-export function getDefaultState() {
-  return createDefaultState();
-}
-
-export function sanitizeLoadedState(rawState) {
-  return syncManzilAndCursorState(normalizeState(rawState));
-}
-
-export function hydrateCanonicalState(parsed) {
-  if (!isCanonicalSchemaObject(parsed)) return createDefaultState();
-  const defaults = createDefaultState();
-  const hasSeedKeys = Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
-  const merged = {
-    ...defaults,
-    ...parsed,
-    languageSelected: parsed.languageSelected !== undefined
-      ? Boolean(parsed.languageSelected)
-      : (hasSeedKeys ? true : defaults.languageSelected),
-    targetRange: parsed.targetRange ? { ...defaults.targetRange, ...parsed.targetRange } : defaults.targetRange,
-    memorizedUnits: Array.isArray(parsed.memorizedUnits) ? parsed.memorizedUnits : defaults.memorizedUnits,
-    manualPrayerTimes: { ...defaults.manualPrayerTimes, ...(parsed.manualPrayerTimes || {}) },
-    gpsLocation: { ...defaults.gpsLocation, ...(parsed.gpsLocation || {}) }
-  };
-  return sanitizeLoadedState(merged);
 }

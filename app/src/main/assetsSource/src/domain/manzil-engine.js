@@ -6,7 +6,7 @@ import {
   DEFAULT_SABAQ_MINS,
   DEFAULT_HIFZ_WINDOW_MINS,
   DEFAULT_READING_DURATION_MINS
-} from '../state/constants.js';
+} from '../lib/constants.js';
 import { QURAN_30_JUZ, getSurahByNumber, getPageEdgeAyah } from '../data/mushaf.js';
 import { normalizeLang } from '../i18n/index.js';
 import { getActivePrayerTimes } from './prayer-calc.js';

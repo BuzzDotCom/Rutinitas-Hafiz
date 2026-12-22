@@ -1,11 +1,10 @@
 import { QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, MUSHAF_PAGE_START_CUM, getJuzNumberForSurahAyah, getSurahAyahFromCumIndex, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah, getSabaqJuzPresetPatch } from '../data/mushaf.js';
 import { getStaticPageLineBounds, getRealPageAyahLineBounds, areLinesContiguousOnPage, getStaticLineBoundaryAyah, findStaticAyahLine, toGlobalLineIndex, fromGlobalLineIndex } from '../data/mushaf-line-map.js';
 import {
-  TARGET_RANGE_SCHEMA,
-  TARGET_CONFIG_SCHEMA,
+  isPlainObject,
   createDefaultFromSchema,
   normalizeFromSchema
-} from '../state/schema.js';
+} from '../lib/schema-core.js';
 import { normalizeLang } from '../i18n/index.js';
 import {
   hasFiniteNumber,
@@ -24,6 +23,142 @@ import {
  * 3. MESIN SABAQ, TARGET RENTANG & PEMBENTUK BATAS (HAL. 1-604)
  * ============================================================================
  */
+
+export const SABAQ_MODES = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
+
+export const TARGET_RANGE_SCHEMA = {
+  type: 'object',
+  unknownKeys: 'reject',
+  required: ['startPage', 'endPage'],
+  fields: {
+    targetJuz: { type: 'int', min: 0, max: 30, default: 0 },
+    startPage: { type: 'int', min: 1, max: 604, default: 1 },
+    endPage: {
+      type: 'int',
+      min: (obj) => (hasFiniteNumber(obj.startPage) ? Math.max(1, Math.min(604, Math.round(Number(obj.startPage)))) : 1),
+      max: 604,
+      default: 604
+    },
+    startSurah: { type: 'int', min: 1, max: 114, default: 1 },
+    startAyah: {
+      type: 'int',
+      min: 1,
+      max: (obj) => {
+        const s = hasFiniteNumber(obj.startSurah) ? Math.max(1, Math.min(114, Math.round(Number(obj.startSurah)))) : 1;
+        return getSurahByNumber(s).ayahs;
+      },
+      default: 1
+    },
+    endSurah: { type: 'int', min: 1, max: 114, default: 114 },
+    endAyah: {
+      type: 'int',
+      min: 1,
+      max: (obj) => {
+        const s = hasFiniteNumber(obj.endSurah) ? Math.max(1, Math.min(114, Math.round(Number(obj.endSurah)))) : 114;
+        return getSurahByNumber(s).ayahs;
+      },
+      default: 6
+    }
+  },
+  customNormalize: (raw) => {
+    const src = isPlainObject(raw) ? raw : {};
+    const toFiniteNum = (v) => (hasFiniteNumber(v) ? Number(v) : null);
+    const isPosNum = (v) => {
+      const n = toFiniteNum(v);
+      return n !== null && n >= 1;
+    };
+    const cmpAyah = (s1, a1, s2, a2) => (s1 < s2 || (s1 === s2 && a1 < a2) ? -1 : (s1 > s2 || (s1 === s2 && a1 > a2) ? 1 : 0));
+
+    const hasExplicitRS = isPosNum(src.startPage);
+    const hasExplicitRE = isPosNum(src.endPage);
+    const hasExplicitTS = isPosNum(src.startSurah);
+    const hasExplicitTE = isPosNum(src.endSurah);
+
+    let startSurah = hasExplicitTS ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.startSurah)))) : 1;
+    let startAyah = 1;
+    if (hasExplicitTS) {
+      const rawSA = toFiniteNum(src.startAyah);
+      const maxSA = getSurahByNumber(startSurah).ayahs;
+      startAyah = Math.max(1, Math.min(maxSA, (rawSA !== null && rawSA >= 1) ? Math.round(rawSA) : 1));
+    }
+
+    let endSurah = hasExplicitTE ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.endSurah)))) : 114;
+    let endAyah = 6;
+    if (hasExplicitTE) {
+      const rawEA = toFiniteNum(src.endAyah);
+      const maxEA = getSurahByNumber(endSurah).ayahs;
+      endAyah = Math.max(1, Math.min(maxEA, (rawEA !== null && rawEA >= 1) ? Math.round(rawEA) : maxEA));
+    }
+
+    const inferredRS = (!hasExplicitRS && hasExplicitTS)
+      ? estimatePageForSurahAyah(startSurah, startAyah)
+      : (hasExplicitRS ? toFiniteNum(src.startPage) : 1);
+    const startPage = Math.max(1, Math.min(604, Math.round(inferredRS)));
+    const inferredRE = (!hasExplicitRE && hasExplicitTE)
+      ? estimatePageForSurahAyah(endSurah, endAyah)
+      : (hasExplicitRE ? toFiniteNum(src.endPage) : 604);
+    const endPage = Math.max(startPage, Math.min(604, Math.round(inferredRE)));
+
+    if (!hasExplicitTS) {
+      const edgeS = getPageEdgeAyah(startPage, 'start');
+      startSurah = edgeS.s;
+      startAyah = edgeS.a;
+    }
+    if (!hasExplicitTE) {
+      const edgeE = getPageEdgeAyah(endPage, 'end');
+      endSurah = edgeE.s;
+      endAyah = edgeE.a;
+    }
+    if (cmpAyah(startSurah, startAyah, endSurah, endAyah) > 0) {
+      startSurah = endSurah;
+      startAyah = endAyah;
+    }
+
+    const targetJuz = Math.max(0, Math.min(30, Math.round(toFiniteNum(src.targetJuz) || 0)));
+    return { targetJuz, startPage, endPage, startSurah, startAyah, endSurah, endAyah };
+  },
+  validate: (val, path, errors, ctx) => {
+    const isEn = Boolean(ctx && ctx.lang === 'en');
+    const validSurah = (s) => typeof s === 'number' && Number.isInteger(s) && s >= 1 && s <= 114;
+    if (validSurah(val.startSurah) && validSurah(val.endSurah)) {
+      const sA = typeof val.startAyah === 'number' && Number.isInteger(val.startAyah) ? val.startAyah : 1;
+      const eA = typeof val.endAyah === 'number' && Number.isInteger(val.endAyah) ? val.endAyah : getSurahByNumber(val.endSurah).ayahs;
+      if (sA >= 1 && sA <= getSurahByNumber(val.startSurah).ayahs
+          && eA >= 1 && eA <= getSurahByNumber(val.endSurah).ayahs
+          && getCumulativeAyahIndex(val.startSurah, sA) > getCumulativeAyahIndex(val.endSurah, eA)) {
+        errors.push(isEn
+          ? `${path}: start ayah exceeds end ayah.`
+          : `${path}: batas awal ayat melebihi batas akhir ayat.`);
+      }
+    }
+  }
+};
+
+export const TARGET_CONFIG_SCHEMA = {
+  type: 'object',
+  fields: {
+    sabaqMode: {
+      type: 'enum',
+      values: SABAQ_MODES,
+      default: 'half_page',
+      customNormalize: (raw, ctx) => {
+        const src = (ctx && ctx.rawParent) || {};
+        const modeVal = raw !== undefined ? raw : src.mode;
+        return SABAQ_MODES.includes(modeVal) ? modeVal : 'half_page';
+      }
+    },
+    targetRange: {
+      ...TARGET_RANGE_SCHEMA,
+      customNormalize: (raw, ctx) => {
+        const src = (ctx && ctx.rawParent) || {};
+        return TARGET_RANGE_SCHEMA.customNormalize(raw ? raw : src);
+      }
+    },
+    pagesPerDay: { type: 'int', min: 1, max: 20, fallbackIfZero: true, default: 2 },
+    ayahsPerDay: { type: 'int', min: 1, max: 150, fallbackIfZero: true, default: 10 },
+    sundayNewSabaq: { type: 'boolean', default: false }
+  }
+};
 
 export function getDefaultTargetRange() {
   return createDefaultFromSchema(TARGET_RANGE_SCHEMA);

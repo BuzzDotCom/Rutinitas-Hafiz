@@ -49,7 +49,7 @@ import {
 } from './domain/ibadah.js';
 import { saveState, loadState, restoreFromIndexedDBIfNeeded, flushPendingIDBBackup } from './state/persistence.js';
 import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
-import { hydrateCanonicalState } from './domain/rollover.js';
+import { hydrateCanonicalState } from './state/hydration.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
 import { getAndroidBridge, hasAndroidBridge } from './platform/android-native.js';

@@ -20,17 +20,11 @@ import {
  * Pure line/ayah unit normalization, overlap subtraction, and canonicalization.
  * ============================================================================
  */
+import { hasFiniteNumber, isPlainObject } from '../lib/schema-core.js';
+
+export { hasFiniteNumber, isPlainObject };
+
 export const LINE_UNIT_MODES = ['quarter_page', 'half_page', 'one_page', 'multi_page'];
-
-export function hasFiniteNumber(v) {
-  if (v === null || v === undefined || typeof v === 'boolean') return false;
-  if (typeof v === 'string' && !v.trim()) return false;
-  return Number.isFinite(Number(v));
-}
-
-export function isPlainObject(v) {
-  return Boolean(v && typeof v === 'object' && !Array.isArray(v));
-}
 
 export function getMaxGlobalLine() {
   return toGlobalLineIndex(604, getStaticPageLineBounds(604).totalLines);

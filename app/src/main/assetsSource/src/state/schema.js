@@ -1,11 +1,17 @@
 import { getLocalDateString, toMinutes, minutesToHHMM } from '../lib/time.js';
 import {
+  hasFiniteNumber,
+  isPlainObject,
+  createDefaultFromSchema,
+  normalizeFromSchema,
+  validateFromSchema
+} from '../lib/schema-core.js';
+import {
   SCHEMA_VERSION,
   MAX_UNDO_STACK,
   PRIMARY_HIFZ_WINDOW_KEY,
   PRIMARY_HIFZ_WINDOW_SECS,
   ROUTINE_PROFILE_IDS,
-  DEFAULT_CUSTOM_ROUTINES,
   DEFAULT_MANUAL_PRAYER_TIMES,
   PRAYER_METHODS,
   DEFAULT_EVAL_START_TIME,
@@ -21,16 +27,9 @@ import {
   DEFAULT_HIFZ_WINDOW_MINS,
   DEFAULT_READING_DURATION_MINS
 } from './constants.js';
-import {
-  getSurahByNumber,
-  getCumulativeAyahIndex,
-  estimatePageForSurahAyah,
-  getPageEdgeAyah
-} from '../data/mushaf.js';
+import { getCumulativeAyahIndex } from '../data/mushaf.js';
 import {
   LINE_UNIT_MODES,
-  hasFiniteNumber,
-  isPlainObject,
   getMaxGlobalLine,
   parsePriorJuzList,
   getUnitCoveredLineRanges,
@@ -39,6 +38,19 @@ import {
   normalizeMemorizedUnit,
   normalizeMemorizedUnits
 } from '../domain/interval-math.js';
+import {
+  ANCHOR_SCHEMA,
+  SCHEDULE_BLOCK_SCHEMA,
+  CUSTOM_ROUTINE_SCHEMA,
+  ROUTINE_PROFILE_ENTRY_SCHEMA,
+  ROUTINE_PROFILES_SCHEMA,
+  cloneDefaultCustomRoutines
+} from '../domain/routine-model.js';
+import {
+  SABAQ_MODES,
+  TARGET_RANGE_SCHEMA,
+  TARGET_CONFIG_SCHEMA
+} from '../domain/sabaq-engine.js';
 import {
   IBADAH_PRAYER_KEYS,
   IBADAH_QUALITY_CODES,
@@ -52,11 +64,21 @@ import {
   pruneIbadahLogs
 } from '../domain/ibadah.js';
 
+export {
+  createDefaultFromSchema,
+  normalizeFromSchema,
+  validateFromSchema,
+  ANCHOR_SCHEMA,
+  SCHEDULE_BLOCK_SCHEMA,
+  CUSTOM_ROUTINE_SCHEMA,
+  ROUTINE_PROFILE_ENTRY_SCHEMA,
+  ROUTINE_PROFILES_SCHEMA,
+  TARGET_RANGE_SCHEMA,
+  TARGET_CONFIG_SCHEMA
+};
+
 const SCHEMA_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SCHEMA_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const SABAQ_MODES = ['quarter_page', 'half_page', 'one_page', 'multi_page', 'ayah'];
-const PRAYER_NAMES = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
-const CONFLICT_POLICIES = ['shift', 'skip_if_busy', 'strict'];
 
 export function isCanonicalSchemaObject(obj) {
   if (!isPlainObject(obj)) return false;
@@ -74,658 +96,6 @@ function normalizeClockClamped(raw, fallbackTime, minMins, maxMins) {
   const mins = Math.max(minMins, Math.min(maxMins, toMinutes(trimmed)));
   return minutesToHHMM(mins);
 }
-
-function resolveSchemaProp(specVal, ctx) {
-  return typeof specVal === 'function' ? specVal(ctx.parent || {}, ctx.rawParent || {}, ctx) : specVal;
-}
-
-function resolveSchemaDefault(schema, ctx) {
-  if (typeof schema.default === 'function') {
-    return schema.default(ctx.parent || {}, ctx.rawParent || {}, ctx);
-  }
-  if (schema.default !== undefined) {
-    return Array.isArray(schema.default)
-      ? schema.default.slice()
-      : (isPlainObject(schema.default) ? { ...schema.default } : schema.default);
-  }
-  return undefined;
-}
-
-export function createDefaultFromSchema(schema, ctx = {}) {
-  if (!schema || typeof schema !== 'object') return undefined;
-  if (typeof schema.default === 'function') return schema.default(ctx.parent || {}, ctx.rawParent || {}, ctx);
-  if (schema.default !== undefined && schema.type !== 'object') {
-    return Array.isArray(schema.default)
-      ? schema.default.slice()
-      : (isPlainObject(schema.default) ? { ...schema.default } : schema.default);
-  }
-  switch (schema.type) {
-    case 'literal':
-      return schema.value;
-    case 'nullable':
-      return null;
-    case 'array':
-      return [];
-    case 'record': {
-      const out = {};
-      if (Array.isArray(schema.keys)) {
-        schema.keys.forEach((k) => {
-          out[k] = createDefaultFromSchema(schema.valueSchema, { ...ctx, key: k, parent: out, rawParent: {} });
-        });
-      }
-      return out;
-    }
-    case 'union': {
-      const defVar = schema.defaultVariant ? schema.variants[schema.defaultVariant] : null;
-      return defVar ? createDefaultFromSchema(defVar, ctx) : null;
-    }
-    case 'object': {
-      const obj = {};
-      Object.entries(schema.fields).forEach(([k, fSchema]) => {
-        const nextCtx = { ...ctx, parent: obj, rawParent: {} };
-        obj[k] = fSchema.derive
-          ? fSchema.derive(obj, {}, nextCtx)
-          : createDefaultFromSchema(fSchema, nextCtx);
-      });
-      if (typeof schema.postNormalize === 'function') {
-        const res = schema.postNormalize(obj, {}, ctx);
-        if (res !== undefined) return res;
-      }
-      return obj;
-    }
-    default:
-      return resolveSchemaDefault(schema, ctx);
-  }
-}
-
-export function normalizeFromSchema(schema, raw, ctx = {}) {
-  if (!schema || typeof schema !== 'object') return raw;
-  if (typeof schema.customNormalize === 'function') {
-    return schema.customNormalize(raw, ctx);
-  }
-  switch (schema.type) {
-    case 'literal':
-      return schema.value;
-    case 'boolean':
-      if (typeof schema.coerce === 'function') return schema.coerce(raw, ctx);
-      if (schema.strictBooleanFallback) return typeof raw === 'boolean' ? raw : resolveSchemaDefault(schema, ctx);
-      return raw === undefined ? resolveSchemaDefault(schema, ctx) : Boolean(raw);
-    case 'string': {
-      if (typeof raw !== 'string') return resolveSchemaDefault(schema, ctx);
-      const s = schema.trim ? raw.trim() : raw;
-      if (schema.nonEmpty && !s.trim()) return resolveSchemaDefault(schema, ctx);
-      if (schema.pattern && !schema.pattern.test(s)) return resolveSchemaDefault(schema, ctx);
-      return s;
-    }
-    case 'int':
-    case 'float': {
-      if (!hasFiniteNumber(raw)) return resolveSchemaDefault(schema, ctx);
-      let n = Number(raw);
-      if (schema.fallbackIfNonPositive && n <= 0) return resolveSchemaDefault(schema, ctx);
-      if (schema.type === 'int') n = Math.round(n);
-      if (schema.fallbackIfZero && n === 0) return resolveSchemaDefault(schema, ctx);
-      const lo = resolveSchemaProp(schema.min, ctx);
-      const hi = resolveSchemaProp(schema.max, ctx);
-      if (lo !== undefined && n < lo) n = lo;
-      if (hi !== undefined && n > hi) n = hi;
-      if (Array.isArray(schema.enum) && !schema.enum.includes(n)) return resolveSchemaDefault(schema, ctx);
-      return n;
-    }
-    case 'enum': {
-      let v = raw;
-      if (schema.legacyMap && Object.prototype.hasOwnProperty.call(schema.legacyMap, v)) {
-        v = schema.legacyMap[v];
-      }
-      return schema.values.includes(v) ? v : resolveSchemaDefault(schema, ctx);
-    }
-    case 'nullable': {
-      if (raw === null || raw === undefined) return null;
-      return normalizeFromSchema(schema.inner, raw, ctx);
-    }
-    case 'array': {
-      if (!Array.isArray(raw)) return resolveSchemaDefault(schema, ctx);
-      let arr = raw
-        .map((item) => normalizeFromSchema(schema.itemSchema, item, ctx))
-        .filter((item) => (!schema.filterInvalidInNormalize || (item !== null && item !== undefined)));
-      if (typeof schema.postNormalize === 'function') {
-        const res = schema.postNormalize(arr, raw, ctx);
-        if (res !== undefined) arr = res;
-      }
-      if (schema.maxSlice && arr.length > schema.maxSlice) {
-        arr = arr.slice(-schema.maxSlice);
-      }
-      return arr;
-    }
-    case 'record': {
-      const src = isPlainObject(raw) ? raw : {};
-      const out = {};
-      const keys = Array.isArray(schema.keys) ? schema.keys : Object.keys(src);
-      keys.forEach((k) => {
-        const normVal = normalizeFromSchema(schema.valueSchema, src[k], { ...ctx, key: k, parent: out, rawParent: src });
-        if (normVal !== undefined) out[k] = normVal;
-      });
-      if (typeof schema.postNormalize === 'function') {
-        const res = schema.postNormalize(out, src, ctx);
-        if (res !== undefined) return res;
-      }
-      return out;
-    }
-    case 'union': {
-      if (!isPlainObject(raw) && schema.nullOnInvalid) return null;
-      const src = isPlainObject(raw) ? raw : {};
-      const tag = src[schema.discriminator];
-      const variant = (typeof tag === 'string' && schema.variants[tag])
-        ? schema.variants[tag]
-        : (schema.defaultVariant ? schema.variants[schema.defaultVariant] : null);
-      if (!variant) return null;
-      return normalizeFromSchema(variant, src, ctx);
-    }
-    case 'object': {
-      const src = isPlainObject(raw) ? raw : {};
-      const obj = {};
-      Object.entries(schema.fields).forEach(([k, fSchema]) => {
-        const nextCtx = { ...ctx, parent: obj, rawParent: src };
-        obj[k] = fSchema.derive
-          ? fSchema.derive(obj, src, nextCtx)
-          : normalizeFromSchema(fSchema, src[k], nextCtx);
-      });
-      if (typeof schema.postNormalize === 'function') {
-        const res = schema.postNormalize(obj, src, ctx);
-        if (res !== undefined) return res;
-      }
-      return obj;
-    }
-    default:
-      return raw;
-  }
-}
-
-export function validateFromSchema(schema, val, path, errors, ctx = {}) {
-  if (!schema || typeof schema !== 'object') return;
-  const label = path || 'root';
-  const isEn = Boolean(ctx && ctx.lang === 'en');
-  switch (schema.type) {
-    case 'literal':
-      if (val !== schema.value) {
-        errors.push(isEn
-          ? `${label}: must be ${JSON.stringify(schema.value)}.`
-          : `${label}: harus bernilai ${JSON.stringify(schema.value)}.`);
-      }
-      return;
-    case 'boolean':
-      if (typeof val !== 'boolean') {
-        errors.push(isEn ? `${label}: must be a boolean.` : `${label}: harus bertipe boolean.`);
-      }
-      return;
-    case 'string':
-      if (typeof val !== 'string') {
-        errors.push(isEn ? `${label}: must be a string.` : `${label}: harus bertipe string.`);
-      } else if (schema.nonEmpty && !val.trim()) {
-        errors.push(isEn ? `${label}: string must not be empty.` : `${label}: string tidak boleh kosong.`);
-      } else if (schema.pattern && !schema.pattern.test(val)) {
-        errors.push(isEn
-          ? `${label}: ${schema.patternMsgEn || 'invalid string format.'}`
-          : `${label}: ${schema.patternMsg || 'format string tidak valid.'}`);
-      }
-      return;
-    case 'int':
-    case 'float': {
-      if (typeof val !== 'number' || !Number.isFinite(val)) {
-        errors.push(isEn ? `${label}: must be a valid number.` : `${label}: harus berupa angka yang valid.`);
-        return;
-      }
-      if (schema.type === 'int' && !Number.isInteger(val)) {
-        errors.push(isEn ? `${label}: must be an integer.` : `${label}: harus berupa bilangan bulat.`);
-        return;
-      }
-      const lo = resolveSchemaProp(schema.min, ctx);
-      const hi = resolveSchemaProp(schema.max, ctx);
-      if ((lo !== undefined && val < lo) || (hi !== undefined && val > hi)) {
-        errors.push(isEn ? `${label}: must be within ${lo}..${hi}.` : `${label}: harus berada pada rentang ${lo}..${hi}.`);
-        return;
-      }
-      if (Array.isArray(schema.enum) && !schema.enum.includes(val)) {
-        errors.push(isEn
-          ? `${label}: must be ${schema.enum.join(' or ')}.`
-          : `${label}: harus bernilai ${schema.enum.join(' atau ')}.`);
-      }
-      return;
-    }
-    case 'enum': {
-      const allowed = Array.isArray(schema.acceptedAliases)
-        ? [...schema.values, ...schema.acceptedAliases]
-        : schema.values;
-      if (!allowed.includes(val)) {
-        errors.push(isEn ? `${label}: invalid value.` : `${label}: nilai tidak valid.`);
-      }
-      return;
-    }
-    case 'nullable':
-      if (val === null) return;
-      validateFromSchema(schema.inner, val, path, errors, ctx);
-      return;
-    case 'array': {
-      if (!Array.isArray(val)) {
-        errors.push(isEn ? `${label}: must be an array.` : `${label}: harus berupa array.`);
-        return;
-      }
-      if (schema.minLength !== undefined && val.length < schema.minLength) {
-        errors.push(isEn
-          ? `${label}: must have at least ${schema.minLength} item(s).`
-          : `${label}: minimal harus memiliki ${schema.minLength} elemen.`);
-      }
-      if (schema.maxLength !== undefined && val.length > schema.maxLength) {
-        errors.push(isEn
-          ? `${label}: may have at most ${schema.maxLength} item(s).`
-          : `${label}: maksimal boleh memiliki ${schema.maxLength} elemen.`);
-      }
-      val.forEach((item, idx) => {
-        validateFromSchema(schema.itemSchema, item, `${label}[${idx}]`, errors, ctx);
-      });
-      if (schema.unique && new Set(val).size !== val.length) {
-        errors.push(isEn ? `${label}: items must not be duplicated.` : `${label}: elemen tidak boleh duplikat.`);
-      }
-      if (typeof schema.uniqueBy === 'function') {
-        const seen = new Set();
-        val.forEach((item) => {
-          const key = schema.uniqueBy(item);
-          if (key === undefined || key === null) return;
-          if (seen.has(key)) {
-            errors.push(isEn
-              ? `${label} (${key}): duplicate ${schema.uniqueByLabelEn || 'id'}.`
-              : `${label} (${key}): duplikasi ${schema.uniqueByLabel || 'id'}.`);
-          } else {
-            seen.add(key);
-          }
-        });
-      }
-      if (typeof schema.validate === 'function') {
-        schema.validate(val, label, errors, ctx);
-      }
-      return;
-    }
-    case 'record': {
-      if (!isPlainObject(val)) {
-        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
-        return;
-      }
-      const keys = Object.keys(val);
-      if (schema.nonEmpty && keys.length === 0) {
-        errors.push(isEn ? `${label}: must be a non-empty object.` : `${label}: harus berupa objek tidak kosong.`);
-        return;
-      }
-      const allowed = Array.isArray(schema.allowedKeys) ? schema.allowedKeys : schema.keys;
-      if (Array.isArray(allowed)) {
-        keys.forEach((k) => {
-          if (!allowed.includes(k)) {
-            errors.push(isEn ? `${label}.${k}: unknown key.` : `${label}.${k}: kunci tidak dikenal.`);
-          }
-        });
-      }
-      keys.forEach((k) => {
-        if (!Array.isArray(allowed) || allowed.includes(k)) {
-          validateFromSchema(schema.valueSchema, val[k], `${label}.${k}`, errors, { ...ctx, key: k, parent: val, rawParent: val });
-        }
-      });
-      if (typeof schema.validate === 'function') {
-        schema.validate(val, label, errors, ctx);
-      }
-      return;
-    }
-    case 'union': {
-      if (!isPlainObject(val)) {
-        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
-        return;
-      }
-      const tag = val[schema.discriminator];
-      const variant = (typeof tag === 'string' && schema.variants[tag]) ? schema.variants[tag] : null;
-      if (!variant) {
-        errors.push(isEn
-          ? `${label}.${schema.discriminator}: invalid value.`
-          : `${label}.${schema.discriminator}: nilai tidak valid.`);
-        return;
-      }
-      validateFromSchema(variant, val, path, errors, ctx);
-      return;
-    }
-    case 'object': {
-      if (!isPlainObject(val)) {
-        errors.push(isEn ? `${label}: must be an object.` : `${label}: harus berupa objek.`);
-        return;
-      }
-      const keys = Object.keys(val);
-      if (schema.nonEmpty && keys.length === 0) {
-        errors.push(isEn ? `${label}: must be a non-empty object.` : `${label}: harus berupa objek tidak kosong.`);
-        return;
-      }
-      if (schema.unknownKeys === 'reject') {
-        keys.forEach((k) => {
-          if (!Object.prototype.hasOwnProperty.call(schema.fields, k)) {
-            errors.push(isEn ? `${label}: unknown key (${k}).` : `${label}: kunci tidak dikenal (${k}).`);
-          }
-        });
-      }
-      const reqList = Array.isArray(schema.required) ? schema.required : [];
-      Object.entries(schema.fields).forEach(([k, fSchema]) => {
-        const fPath = path ? `${path}.${k}` : k;
-        const isReq = fSchema.required === true || reqList.includes(k);
-        if (val[k] === undefined) {
-          if (isReq) errors.push(isEn ? `${fPath}: is required.` : `${fPath}: wajib diisi.`);
-        } else {
-          validateFromSchema(fSchema, val[k], fPath, errors, { ...ctx, parent: val, rawParent: val });
-        }
-      });
-      if (typeof schema.validate === 'function') {
-        schema.validate(val, label, errors, ctx);
-      }
-      return;
-    }
-    default:
-      return;
-  }
-}
-
-export const ANCHOR_SCHEMA = {
-  type: 'union',
-  discriminator: 'type',
-  defaultVariant: 'fixed',
-  variants: {
-    fixed: {
-      type: 'object',
-      unknownKeys: 'reject',
-      required: ['type', 'time'],
-      fields: {
-        type: { type: 'literal', value: 'fixed', default: 'fixed' },
-        time: { type: 'string', pattern: SCHEMA_HHMM_RE, patternMsg: 'harus berformat HH:MM.', patternMsgEn: 'must use HH:MM format.', default: '09:00' }
-      }
-    },
-    prayer: {
-      type: 'object',
-      unknownKeys: 'reject',
-      required: ['type', 'prayer'],
-      fields: {
-        type: { type: 'literal', value: 'prayer', default: 'prayer' },
-        prayer: { type: 'enum', values: PRAYER_NAMES, default: 'dzuhur' },
-        offsetMins: { type: 'int', min: -120, max: 240, default: 0 }
-      }
-    },
-    after_block: {
-      type: 'object',
-      unknownKeys: 'reject',
-      required: ['type', 'blockId'],
-      fields: {
-        type: { type: 'literal', value: 'after_block', default: 'after_block' },
-        blockId: { type: 'string', nonEmpty: true, trim: true, default: 'primary_hifz' },
-        offsetMins: { type: 'int', min: 0, max: 240, default: 10 }
-      }
-    }
-  }
-};
-
-export const SCHEDULE_BLOCK_SCHEMA = {
-  type: 'object',
-  unknownKeys: 'reject',
-  required: ['id', 'title', 'anchor'],
-  fields: {
-    id: { type: 'string', nonEmpty: true, trim: true, default: () => `blk_${Math.random().toString(36).slice(2, 8)}` },
-    title: { type: 'string', nonEmpty: true, trim: true, default: 'Aktivitas Tanpa Judul' },
-    protocol: { type: 'string', default: '' },
-    anchor: ANCHOR_SCHEMA,
-    windowMins: { type: 'int', min: 5, max: 480, fallbackIfNonPositive: true, default: 30 },
-    durationMins: {
-      type: 'int',
-      min: 1,
-      max: (obj) => (hasFiniteNumber(obj.windowMins) ? Number(obj.windowMins) : 480),
-      fallbackIfNonPositive: true,
-      default: (obj) => obj.windowMins
-    },
-    isCommute: { type: 'boolean', default: false },
-    isFlexible: {
-      type: 'boolean',
-      default: false,
-      derive: (obj, raw) => (obj.isCommute ? false : (typeof raw.isFlexible === 'boolean' ? raw.isFlexible : false))
-    },
-    conflictPolicy: {
-      type: 'enum',
-      values: CONFLICT_POLICIES,
-      default: 'strict',
-      derive: (obj, raw) => (
-        obj.isCommute
-          ? 'strict'
-          : (CONFLICT_POLICIES.includes(raw.conflictPolicy) ? raw.conflictPolicy : (obj.isFlexible ? 'shift' : 'strict'))
-      )
-    },
-    startGated: {
-      type: 'boolean',
-      default: false,
-      derive: (obj, raw) => (
-        obj.isCommute
-          ? false
-          : (typeof raw.startGated === 'boolean' ? raw.startGated : obj.isFlexible)
-      )
-    },
-    includeHifzTarget: {
-      type: 'boolean',
-      default: false,
-      derive: (obj, raw) => (obj.isCommute ? false : Boolean(raw.includeHifzTarget))
-    },
-    layer: {
-      type: 'string',
-      default: (_obj, raw, ctx) => (raw && raw.layer) || (ctx && ctx.fallbackLayer) || 'custom'
-    }
-  }
-};
-
-export const CUSTOM_ROUTINE_SCHEMA = {
-  type: 'object',
-  unknownKeys: 'reject',
-  required: ['id', 'title', 'anchor'],
-  fields: {
-    ...SCHEDULE_BLOCK_SCHEMA.fields,
-    layer: { type: 'literal', value: 'custom', default: 'custom' },
-    daysOfWeek: {
-      type: 'array',
-      minLength: 1,
-      unique: true,
-      itemSchema: { type: 'int', min: 0, max: 6 },
-      default: () => [0, 1, 2, 3, 4, 5, 6],
-      customNormalize: (raw) => {
-        if (!Array.isArray(raw)) return [0, 1, 2, 3, 4, 5, 6];
-        const days = raw.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
-        return days.length ? Array.from(new Set(days)).sort() : [0, 1, 2, 3, 4, 5, 6];
-      }
-    },
-    enabled: { type: 'boolean', strictBooleanFallback: true, default: true }
-  }
-};
-
-export const ROUTINE_PROFILE_ENTRY_SCHEMA = {
-  type: 'object',
-  unknownKeys: 'reject',
-  required: ['customRoutines'],
-  fields: {
-    name: {
-      type: 'string',
-      nonEmpty: true,
-      trim: true,
-      default: (_obj, _raw, ctx) => `Profil ${(ctx && ctx.profileIndex !== undefined ? ctx.profileIndex : 0) + 1}`
-    },
-    customRoutines: {
-      type: 'array',
-      itemSchema: CUSTOM_ROUTINE_SCHEMA,
-      uniqueBy: (r) => (r && typeof r.id === 'string' && r.id.trim() ? r.id.trim() : undefined),
-      uniqueByLabel: 'id aktivitas',
-      uniqueByLabelEn: 'activity id',
-      default: () => []
-    }
-  }
-};
-
-export const ROUTINE_PROFILES_SCHEMA = {
-  type: 'record',
-  allowedKeys: ROUTINE_PROFILE_IDS,
-  nonEmpty: true,
-  valueSchema: ROUTINE_PROFILE_ENTRY_SCHEMA,
-  customNormalize: (rawProfiles, ctx) => {
-    const activeId = (ctx && ROUTINE_PROFILE_IDS.includes(ctx.activeId)) ? ctx.activeId : 'profile_1';
-    const fallbackActiveRoutines = (ctx && Array.isArray(ctx.fallbackActiveRoutines))
-      ? ctx.fallbackActiveRoutines
-      : DEFAULT_CUSTOM_ROUTINES;
-    const normList = (arr) => (arr || []).map((r) => normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, r));
-    const defaults = {
-      profile_1: { name: 'Profil 1', customRoutines: normList(ctx && ctx.initialProfile1Routines !== undefined ? ctx.initialProfile1Routines : fallbackActiveRoutines) },
-      profile_2: { name: 'Profil 2', customRoutines: [] },
-      profile_3: { name: 'Profil 3', customRoutines: [] }
-    };
-    if (!isPlainObject(rawProfiles)) return defaults;
-    const out = {};
-    ROUTINE_PROFILE_IDS.forEach((pid, idx) => {
-      const rawP = rawProfiles[pid];
-      if (isPlainObject(rawP) && Array.isArray(rawP.customRoutines)) {
-        out[pid] = normalizeFromSchema(ROUTINE_PROFILE_ENTRY_SCHEMA, rawP, { profileIndex: idx });
-      } else if (pid === activeId && Array.isArray(fallbackActiveRoutines)) {
-        out[pid] = { name: `Profil ${idx + 1}`, customRoutines: normList(fallbackActiveRoutines) };
-      } else {
-        out[pid] = defaults[pid];
-      }
-    });
-    return out;
-  }
-};
-
-export const TARGET_RANGE_SCHEMA = {
-  type: 'object',
-  unknownKeys: 'reject',
-  required: ['startPage', 'endPage'],
-  fields: {
-    targetJuz: { type: 'int', min: 0, max: 30, default: 0 },
-    startPage: { type: 'int', min: 1, max: 604, default: 1 },
-    endPage: {
-      type: 'int',
-      min: (obj) => (hasFiniteNumber(obj.startPage) ? Math.max(1, Math.min(604, Math.round(Number(obj.startPage)))) : 1),
-      max: 604,
-      default: 604
-    },
-    startSurah: { type: 'int', min: 1, max: 114, default: 1 },
-    startAyah: {
-      type: 'int',
-      min: 1,
-      max: (obj) => {
-        const s = hasFiniteNumber(obj.startSurah) ? Math.max(1, Math.min(114, Math.round(Number(obj.startSurah)))) : 1;
-        return getSurahByNumber(s).ayahs;
-      },
-      default: 1
-    },
-    endSurah: { type: 'int', min: 1, max: 114, default: 114 },
-    endAyah: {
-      type: 'int',
-      min: 1,
-      max: (obj) => {
-        const s = hasFiniteNumber(obj.endSurah) ? Math.max(1, Math.min(114, Math.round(Number(obj.endSurah)))) : 114;
-        return getSurahByNumber(s).ayahs;
-      },
-      default: 6
-    }
-  },
-  customNormalize: (raw) => {
-    const src = isPlainObject(raw) ? raw : {};
-    const toFiniteNum = (v) => (hasFiniteNumber(v) ? Number(v) : null);
-    const isPosNum = (v) => {
-      const n = toFiniteNum(v);
-      return n !== null && n >= 1;
-    };
-    const cmpAyah = (s1, a1, s2, a2) => (s1 < s2 || (s1 === s2 && a1 < a2) ? -1 : (s1 > s2 || (s1 === s2 && a1 > a2) ? 1 : 0));
-
-    const hasExplicitRS = isPosNum(src.startPage);
-    const hasExplicitRE = isPosNum(src.endPage);
-    const hasExplicitTS = isPosNum(src.startSurah);
-    const hasExplicitTE = isPosNum(src.endSurah);
-
-    let startSurah = hasExplicitTS ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.startSurah)))) : 1;
-    let startAyah = 1;
-    if (hasExplicitTS) {
-      const rawSA = toFiniteNum(src.startAyah);
-      const maxSA = getSurahByNumber(startSurah).ayahs;
-      startAyah = Math.max(1, Math.min(maxSA, (rawSA !== null && rawSA >= 1) ? Math.round(rawSA) : 1));
-    }
-
-    let endSurah = hasExplicitTE ? Math.max(1, Math.min(114, Math.round(toFiniteNum(src.endSurah)))) : 114;
-    let endAyah = 6;
-    if (hasExplicitTE) {
-      const rawEA = toFiniteNum(src.endAyah);
-      const maxEA = getSurahByNumber(endSurah).ayahs;
-      endAyah = Math.max(1, Math.min(maxEA, (rawEA !== null && rawEA >= 1) ? Math.round(rawEA) : maxEA));
-    }
-
-    const inferredRS = (!hasExplicitRS && hasExplicitTS)
-      ? estimatePageForSurahAyah(startSurah, startAyah)
-      : (hasExplicitRS ? toFiniteNum(src.startPage) : 1);
-    const startPage = Math.max(1, Math.min(604, Math.round(inferredRS)));
-    const inferredRE = (!hasExplicitRE && hasExplicitTE)
-      ? estimatePageForSurahAyah(endSurah, endAyah)
-      : (hasExplicitRE ? toFiniteNum(src.endPage) : 604);
-    const endPage = Math.max(startPage, Math.min(604, Math.round(inferredRE)));
-
-    if (!hasExplicitTS) {
-      const edgeS = getPageEdgeAyah(startPage, 'start');
-      startSurah = edgeS.s;
-      startAyah = edgeS.a;
-    }
-    if (!hasExplicitTE) {
-      const edgeE = getPageEdgeAyah(endPage, 'end');
-      endSurah = edgeE.s;
-      endAyah = edgeE.a;
-    }
-    if (cmpAyah(startSurah, startAyah, endSurah, endAyah) > 0) {
-      startSurah = endSurah;
-      startAyah = endAyah;
-    }
-
-    const targetJuz = Math.max(0, Math.min(30, Math.round(toFiniteNum(src.targetJuz) || 0)));
-    return { targetJuz, startPage, endPage, startSurah, startAyah, endSurah, endAyah };
-  },
-  validate: (val, path, errors, ctx) => {
-    const isEn = Boolean(ctx && ctx.lang === 'en');
-    const validSurah = (s) => typeof s === 'number' && Number.isInteger(s) && s >= 1 && s <= 114;
-    if (validSurah(val.startSurah) && validSurah(val.endSurah)) {
-      const sA = typeof val.startAyah === 'number' && Number.isInteger(val.startAyah) ? val.startAyah : 1;
-      const eA = typeof val.endAyah === 'number' && Number.isInteger(val.endAyah) ? val.endAyah : getSurahByNumber(val.endSurah).ayahs;
-      if (sA >= 1 && sA <= getSurahByNumber(val.startSurah).ayahs
-          && eA >= 1 && eA <= getSurahByNumber(val.endSurah).ayahs
-          && getCumulativeAyahIndex(val.startSurah, sA) > getCumulativeAyahIndex(val.endSurah, eA)) {
-        errors.push(isEn
-          ? `${path}: start ayah exceeds end ayah.`
-          : `${path}: batas awal ayat melebihi batas akhir ayat.`);
-      }
-    }
-  }
-};
-
-export const TARGET_CONFIG_SCHEMA = {
-  type: 'object',
-  fields: {
-    sabaqMode: {
-      type: 'enum',
-      values: SABAQ_MODES,
-      default: 'half_page',
-      customNormalize: (raw, ctx) => {
-        const src = (ctx && ctx.rawParent) || {};
-        const modeVal = raw !== undefined ? raw : src.mode;
-        return SABAQ_MODES.includes(modeVal) ? modeVal : 'half_page';
-      }
-    },
-    targetRange: {
-      ...TARGET_RANGE_SCHEMA,
-      customNormalize: (raw, ctx) => {
-        const src = (ctx && ctx.rawParent) || {};
-        return TARGET_RANGE_SCHEMA.customNormalize(raw ? raw : src);
-      }
-    },
-    pagesPerDay: { type: 'int', min: 1, max: 20, fallbackIfZero: true, default: 2 },
-    ayahsPerDay: { type: 'int', min: 1, max: 150, fallbackIfZero: true, default: 10 },
-    sundayNewSabaq: { type: 'boolean', default: false }
-  }
-};
 
 export const MEMORIZED_UNIT_SCHEMA = {
   type: 'union',
@@ -1123,7 +493,7 @@ export const STATE_FIELDS = {
     uniqueBy: (r) => (r && typeof r.id === 'string' && r.id.trim() ? r.id.trim() : undefined),
     uniqueByLabel: 'id aktivitas',
     uniqueByLabelEn: 'activity id',
-    default: () => DEFAULT_CUSTOM_ROUTINES.map((r) => normalizeFromSchema(CUSTOM_ROUTINE_SCHEMA, JSON.parse(JSON.stringify(r))))
+    default: () => cloneDefaultCustomRoutines()
   },
 
   prayerSource: {
