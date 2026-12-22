@@ -404,6 +404,63 @@ function resolveUndoActionLabel(act, lang) {
   return map[act.label] || act.label || '';
 }
 
+// [PURE-LOCKSCREEN-PAYLOAD] Shared note & lock-screen builders avoid scraping rendered DOM nodes.
+function computeStepNoteText(stepData, hasStepBounds, isEn) {
+  const cueStr = String((stepData && stepData.cue) || '').trim();
+  const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai') || cueStr.includes('completed');
+  const rawNoteText = !hasStepBounds
+    ? (cueStr || (stepData && stepData.target) || (isEn ? 'No active items yet' : 'Belum ada antrean baru'))
+    : cueStr;
+  const noteText = !hasStepBounds
+    ? rawNoteText.replace(/^(?:Belum ada (?:Juz di )?Manzil|No (?:Juz in )?Manzil yet)\s*·\s*/u, '')
+    : rawNoteText;
+  return { shouldShowNote, noteText };
+}
+
+function formatSpanLockScreenText(curSpan, isEn) {
+  if (!curSpan || !curSpan.startText || !curSpan.finishText) return '';
+  const startWord = isEn ? 'Start' : 'Mulai';
+  const finishWord = isEn ? 'Finish' : 'Selesai';
+  const startSub = curSpan.startSub ? ` (${curSpan.startSub})` : '';
+  const finishSub = curSpan.finishSub ? ` (${curSpan.finishSub})` : '';
+  return `${startWord} ${curSpan.startText}${startSub} → ${finishWord} ${curSpan.finishText}${finishSub}`;
+}
+
+function buildLockScreenPayload(plan, block, activeHifz, curSpan, isActive, isSleepLock, isHifzActive, isMaghribManzilBlock, selection, nextPrayer, tf, isEn) {
+  const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
+  const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
+  let hifzTargetText = '';
+  if (isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))) {
+    hifzTargetText = formatSpanLockScreenText(curSpan, isEn);
+    if (!hifzTargetText) {
+      const { noteText } = computeStepNoteText(plan.stepData, false, isEn);
+      hifzTargetText = String(noteText || '').replace(/\s*\n\s*/gu, ' · ').trim();
+    }
+  } else if ((!isHifzActive && (block.id === 'primary_hifz' || (isSleepLock && activeHifz))) || (isHifzActive && isMaghribManzilBlock)) {
+    const canShowRxBounds = plan.branch === 'custom_hifz'
+      ? Boolean(curSpan && curSpan.startText && curSpan.finishText)
+      : (plan.branch === 'standard_rx' && Boolean(plan.effTarget && curSpan && curSpan.startText && curSpan.finishText));
+    if (canShowRxBounds) {
+      hifzTargetText = formatSpanLockScreenText(curSpan, isEn);
+    }
+  }
+  const lockScreenText = hifzTargetText
+    ? hifzTargetText
+    : selection.timerRunning
+      ? (selection.targetSecs > 0
+          ? `${isEn ? 'Timer running' : 'Timer berjalan'} · ${nextPrayerLabel}`
+          : `${isEn ? 'Timer finished' : 'Timer selesai'} · ${nextPrayerLabel}`)
+      : `${isEn ? 'Until' : 'Sampai'} ${formatDisplayTime(block.end, tf)} · ${nextPrayerLabel}`;
+  const lockScreenTitle = isSleepLock && activeHifz
+    ? (isHifzActive
+        ? (isEn ? 'Fajr Memorization' : 'Hafalan Subuh')
+        : (isEn ? 'Fajr Reading' : 'Bacaan Subuh'))
+    : String(block.title || (isEn ? 'Routine' : 'Rutinitas')).trim();
+  const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
+  const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
+  return { lockScreenTitle, lockScreenText, lockScreenSeconds, isLockScreenActive, lockScreenTimerRunning };
+}
+
 function formatHifzOverrunLabel(stepIdx, isAuditStep, overrunSecs, lang) {
   const isEn = lang === 'en';
   const plusStr = `+${formatHMS(overrunSecs)}`;
@@ -607,14 +664,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       dom.subStepStartFinish.classList.add('hidden');
     }
     if (dom.subStepNote) {
-      const cueStr = String(stepData.cue || '').trim();
-      const shouldShowNote = !hasStepBounds || cueStr.includes('⚠') || cueStr.startsWith('Target ·') || cueStr.startsWith('Maghrib ·') || cueStr.includes('selesai') || cueStr.includes('completed');
-      const rawNoteText = !hasStepBounds
-        ? (cueStr || stepData.target || (isEn ? 'No active items yet' : 'Belum ada antrean baru'))
-        : cueStr;
-      const noteText = !hasStepBounds
-        ? rawNoteText.replace(/^(?:Belum ada (?:Juz di )?Manzil|No (?:Juz in )?Manzil yet)\s*·\s*/u, '')
-        : rawNoteText;
+      const { shouldShowNote, noteText } = computeStepNoteText(stepData, hasStepBounds, isEn);
       dom.subStepNote.textContent = noteText;
       dom.subStepNote.classList.toggle('hidden', !shouldShowNote || !noteText);
     }
@@ -1315,32 +1365,16 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
 
   const androidBridge = window.RutinitasAndroid;
   if (androidBridge && typeof androidBridge.updateLockScreen === 'function') {
-    const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
-    const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
-    const startWord = isEn ? 'Start' : 'Mulai';
-    const finishWord = isEn ? 'Finish' : 'Selesai';
-    const hifzTargetText = isHifzActive && (block.isPrimaryHifz || (isSleepLock && activeHifz))
-      ? (dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains('hidden')
-          ? `${startWord} ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ''} → ${finishWord} ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ''}`
-          : String((dom.subStepNote && dom.subStepNote.textContent) || '').replace(/\s*\n\s*/gu, ' · ').trim())
-      : ((((!isHifzActive && (block.id === 'primary_hifz' || (isSleepLock && activeHifz))) || (isHifzActive && isMaghribManzilBlock))
-          && dom.rxStartFinish && !dom.rxStartFinish.classList.contains('hidden'))
-          ? `${startWord} ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ''} → ${finishWord} ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ''}`
-          : '');
-    const lockScreenText = hifzTargetText
-      ? hifzTargetText
-      : selection.timerRunning
-      ? (selection.targetSecs > 0
-          ? `${isEn ? 'Timer running' : 'Timer berjalan'} · ${nextPrayerLabel}`
-          : `${isEn ? 'Timer finished' : 'Timer selesai'} · ${nextPrayerLabel}`)
-      : `${isEn ? 'Until' : 'Sampai'} ${formatDisplayTime(block.end, tf)} · ${nextPrayerLabel}`;
-    const lockScreenTitle = isSleepLock && activeHifz
-      ? (isHifzActive
-          ? (isEn ? 'Fajr Memorization' : 'Hafalan Subuh')
-          : (isEn ? 'Fajr Reading' : 'Bacaan Subuh'))
-      : String(dom.blockTitle.textContent || (isEn ? 'Routine' : 'Rutinitas')).trim();
-    const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
-    const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
+    const {
+      lockScreenTitle,
+      lockScreenText,
+      lockScreenSeconds,
+      isLockScreenActive,
+      lockScreenTimerRunning
+    } = buildLockScreenPayload(
+      plan, block, activeHifz, curSpan, isActive, isSleepLock, isHifzActive,
+      isMaghribManzilBlock, selection, nextPrayer, tf, isEn
+    );
     const lockScreenFingerprint = JSON.stringify([
       lockScreenTitle,
       lockScreenText,

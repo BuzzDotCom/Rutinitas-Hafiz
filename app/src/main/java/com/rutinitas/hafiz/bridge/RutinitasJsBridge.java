@@ -88,7 +88,11 @@ public final class RutinitasJsBridge {
                     mainActivity.startActivity(new Intent("android.settings.SETTINGS")
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (ActivityNotFoundException unused2) {
-                    Toast.makeText(mainActivity, "Setelan tanggal dan waktu tidak tersedia.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(
+                            mainActivity,
+                            MainActivity.pickText(mainActivity, "Setelan tanggal dan waktu tidak tersedia.", "Date and time settings are unavailable."),
+                            Toast.LENGTH_LONG
+                    ).show();
                 }
             }
         });
@@ -226,19 +230,39 @@ public final class RutinitasJsBridge {
                 || ringerMode == AudioManager.RINGER_MODE_VIBRATE;
 
         if (alarmMuted && mediaMuted) {
-            return "Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.";
+            return MainActivity.pickText(
+                    this.a,
+                    "Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.",
+                    "Media & Alarm volume is 0/muted. Raise volume so the alarm is audible."
+            );
         }
         if (alarmMuted) {
-            return "Volume Alarm Android 0/bisu. Naikkan volume alarm untuk layar mati.";
+            return MainActivity.pickText(
+                    this.a,
+                    "Volume Alarm Android 0/bisu. Naikkan volume alarm untuk layar mati.",
+                    "Android Alarm volume is 0/muted. Raise alarm volume for screen-off alerts."
+            );
         }
         if (mediaMuted) {
-            return "Volume Media Android 0/bisu. Naikkan volume media untuk bunyi di aplikasi.";
+            return MainActivity.pickText(
+                    this.a,
+                    "Volume Media Android 0/bisu. Naikkan volume media untuk bunyi di aplikasi.",
+                    "Android Media volume is 0/muted. Raise media volume for in-app sound."
+            );
         }
         if (dndActive) {
-            return "Mode Jangan Ganggu (DND) aktif. Alarm bisa dibisukan oleh sistem.";
+            return MainActivity.pickText(
+                    this.a,
+                    "Mode Jangan Ganggu (DND) aktif. Alarm bisa dibisukan oleh sistem.",
+                    "Do Not Disturb (DND) is active. The alarm may be muted by Android."
+            );
         }
         if (silentMode) {
-            return "Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.";
+            return MainActivity.pickText(
+                    this.a,
+                    "Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.",
+                    "Silent/Vibrate mode is active. Ensure alarms are not muted."
+            );
         }
         return "";
     }
@@ -285,21 +309,27 @@ public final class RutinitasJsBridge {
             MainActivity mainActivity = this.a;
             String fileName = (str == null || str.isEmpty()) ? "rutin-schedule.json" : str;
             String jsonPayload = (str2 == null) ? "{}" : str2;
-            mainActivity.pendingBackupFileName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
-            mainActivity.pendingBackupJson = jsonPayload;
+            String safeFileName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            try {
+                mainActivity.stagePendingBackup(safeFileName, jsonPayload);
+            } catch (Exception unused) {
+                mainActivity.pendingBackupFileName = safeFileName;
+                mainActivity.pendingBackupJson = jsonPayload;
+            }
             Intent intent = new Intent("android.intent.action.CREATE_DOCUMENT");
             intent.addCategory("android.intent.category.OPENABLE");
             intent.setType("application/json");
-            String title = mainActivity.pendingBackupFileName.endsWith(".json")
-                    ? mainActivity.pendingBackupFileName
-                    : mainActivity.pendingBackupFileName + ".json";
+            String title = safeFileName.endsWith(".json") ? safeFileName : safeFileName + ".json";
             intent.putExtra("android.intent.extra.TITLE", title);
             try {
                 mainActivity.startActivityForResult(intent, 4104);
             } catch (ActivityNotFoundException unused) {
-                mainActivity.pendingBackupFileName = null;
-                mainActivity.pendingBackupJson = null;
-                Toast.makeText(mainActivity, "Tidak ada penyimpanan berkas yang tersedia.", Toast.LENGTH_SHORT).show();
+                mainActivity.clearPendingBackup();
+                Toast.makeText(
+                        mainActivity,
+                        MainActivity.pickText(mainActivity, "Tidak ada penyimpanan berkas yang tersedia.", "No file storage app available."),
+                        Toast.LENGTH_SHORT
+                ).show();
             }
         });
     }
@@ -325,6 +355,16 @@ public final class RutinitasJsBridge {
                     mainActivity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4102);
                 }
             }
+        });
+    }
+
+    @JavascriptInterface
+    public void setLanguage(String lang) {
+        String safeLang = "en".equals(lang) ? "en" : "id";
+        this.a.getSurfacePrefs().edit().putString(MainActivity.PREF_APP_LANGUAGE, safeLang).apply();
+        this.a.runOnUiThread(() -> {
+            this.a.ensureOngoingNotificationChannel();
+            TimerAlarmReceiver.ensureTimerAlarmChannel(this.a);
         });
     }
 

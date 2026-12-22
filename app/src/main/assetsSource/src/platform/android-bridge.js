@@ -17,6 +17,9 @@ let lastResumeSurfaceLang = '';
 let lastSyncedThemeBridgeRef = null;
 let lastSyncedThemeSig = '';
 
+let lastSyncedLangBridgeRef = null;
+let lastSyncedLang = '';
+
 export function forgetSyncedTimerAlarm(tKey) {
   if (tKey) lastSyncedAlarmSpecs.delete(tKey);
 }
@@ -278,6 +281,19 @@ export function triggerTapFeedback(mode, isPrimary = false) {
   if (!bridge || typeof bridge.triggerTapFeedback !== 'function') return;
   try {
     bridge.triggerTapFeedback(String(mode), Boolean(isPrimary));
+  } catch (_) {}
+}
+
+// [NATIVE-I18N-SYNC] Sync active language to Android host so native toasts/channels/warnings match ID/EN.
+export function syncLanguageToAndroid(langOverride = null) {
+  const androidBridge = typeof window !== 'undefined' ? window.RutinitasAndroid : null;
+  if (!androidBridge || typeof androidBridge.setLanguage !== 'function') return;
+  const safeLang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  if (lastSyncedLangBridgeRef === androidBridge && lastSyncedLang === safeLang) return;
+  lastSyncedLangBridgeRef = androidBridge;
+  lastSyncedLang = safeLang;
+  try {
+    androidBridge.setLanguage(safeLang);
   } catch (_) {}
 }
 

@@ -16,7 +16,7 @@ public class ScreenWakeReceiver extends BroadcastReceiver {
             return;
         }
         Intent intent2 = new Intent(context, (Class<?>) MainActivity.class);
-        intent2.addFlags(872415232);
+        intent2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         context.startActivity(intent2);
     }
 }

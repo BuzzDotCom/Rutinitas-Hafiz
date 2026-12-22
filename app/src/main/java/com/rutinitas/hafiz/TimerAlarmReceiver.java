@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -60,6 +62,11 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
 
     private static final Object LOCK = new Object();
     private static final Object AUDIO_LOCK = new Object();
+    private static final ExecutorService CHIME_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "TimerChimeThread");
+        t.setDaemon(true);
+        return t;
+    });
     private static volatile AudioTrack activeChimeTrack = null;
     private static volatile MediaPlayer activeMediaPlayer = null;
     private static volatile CountDownLatch activePlaybackLatch = null;
@@ -73,6 +80,31 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             return MIN_NOTIF_ID;
         }
         return MIN_NOTIF_ID + (timerKey.hashCode() & 0x3fff);
+    }
+
+    // [ALARM-ID-COLLISION-GUARD] Probe within the 14-bit range so concurrent keys never overwrite each other.
+    private static int allocateUniqueAlarmId(JSONObject scheduled, String timerKey) {
+        int baseOffset = (timerKey == null ? 0 : timerKey.hashCode()) & 0x3fff;
+        for (int step = 0; step <= 0x3fff; step++) {
+            int candidate = MIN_NOTIF_ID + ((baseOffset + step) & 0x3fff);
+            boolean used = false;
+            Iterator<String> keys = scheduled.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                if (k.equals(timerKey)) {
+                    continue;
+                }
+                JSONObject item = scheduled.optJSONObject(k);
+                if (item != null && item.optInt("id", -1) == candidate) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                return candidate;
+            }
+        }
+        return MIN_NOTIF_ID + baseOffset;
     }
 
     private static Uri getFallbackSoundUri() {
@@ -97,15 +129,16 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         if (nm.getNotificationChannel(LEGACY_CHANNEL_V2) != null) {
             nm.deleteNotificationChannel(LEGACY_CHANNEL_V2);
         }
-        if (nm.getNotificationChannel(CHANNEL_ID) != null) {
-            return;
-        }
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                "Alarm Selesai Timer",
+                MainActivity.pickText(context, "Alarm Selesai Timer", "Timer Finished Alarm"),
                 NotificationManager.IMPORTANCE_HIGH
         );
-        channel.setDescription("Notifikasi dan bunyi lonceng saat timer aktivitas selesai");
+        channel.setDescription(MainActivity.pickText(
+                context,
+                "Notifikasi dan bunyi lonceng saat timer aktivitas selesai",
+                "Notification and chime sound when an activity timer finishes"
+        ));
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         channel.setSound(null, null);
         channel.enableVibration(true);
@@ -251,8 +284,8 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         }
         Context appContext = context.getApplicationContext();
         String key = timerKey.trim();
-        String safeTitle = MainActivity.truncateText(title, "Timer Selesai", 48);
-        String safeBody = MainActivity.truncateText(body, "Waktu aktivitas telah berakhir.", 120);
+        String safeTitle = MainActivity.truncateText(title, MainActivity.pickText(appContext, "Timer Selesai", "Timer Finished"), 48);
+        String safeBody = MainActivity.truncateText(body, MainActivity.pickText(appContext, "Waktu aktivitas telah berakhir.", "Activity time has ended."), 120);
         if (triggerAtMs <= System.currentTimeMillis() || startedAtMs <= 0L) {
             cancelTimerAlarm(appContext, key);
             return;
@@ -272,7 +305,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             JSONObject existing = scheduled.optJSONObject(key);
             int id = (existing != null && existing.optInt("id", 0) >= MIN_NOTIF_ID)
                     ? existing.optInt("id")
-                    : getAlarmId(key);
+                    : allocateUniqueAlarmId(scheduled, key);
 
             if (existing != null
                     && existing.optLong("triggerAtMs", -1L) == triggerAtMs
@@ -454,8 +487,8 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 long triggerAtMs = item.optLong("triggerAtMs", 0L);
                 long startedAtMs = item.optLong("startedAtMs", 0L);
                 int id = item.optInt("id", getAlarmId(key));
-                String title = item.optString("title", "Timer Selesai");
-                String body = item.optString("body", "Waktu aktivitas telah berakhir.");
+                String title = item.optString("title", MainActivity.pickText(appContext, "Timer Selesai", "Timer Finished"));
+                String body = item.optString("body", MainActivity.pickText(appContext, "Waktu aktivitas telah berakhir.", "Activity time has ended."));
                 if (triggerAtMs > nowMs && startedAtMs > 0L) {
                     scheduleWithAlarmManager(appContext, am, key, id, triggerAtMs, startedAtMs, title, body);
                     try {
@@ -486,8 +519,8 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             String key = due.optString("key", "");
             int id = due.optInt("id", getAlarmId(key));
             long startedAtMs = due.optLong("startedAtMs", 0L);
-            String title = due.optString("title", "Timer Selesai");
-            String body = due.optString("body", "Waktu aktivitas telah berakhir.");
+            String title = due.optString("title", MainActivity.pickText(appContext, "Timer Selesai", "Timer Finished"));
+            String body = due.optString("body", MainActivity.pickText(appContext, "Waktu aktivitas telah berakhir.", "Activity time has ended."));
             if (!key.isEmpty() && tryNotifyAlarm(appContext, id, title, body)) {
                 notifiedAny = true;
                 if (startedAtMs > 0L) {
@@ -586,8 +619,8 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String safeTitle = MainActivity.truncateText(title, "Timer Selesai", 48);
-        String safeBody = MainActivity.truncateText(body, "Waktu aktivitas telah berakhir.", 120);
+        String safeTitle = MainActivity.truncateText(title, MainActivity.pickText(appContext, "Timer Selesai", "Timer Finished"), 48);
+        String safeBody = MainActivity.truncateText(body, MainActivity.pickText(appContext, "Waktu aktivitas telah berakhir.", "Activity time has ended."), 120);
 
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -744,7 +777,8 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             } catch (Exception ignored) {
             }
         }
-        new Thread(() -> {
+        stopActiveChime();
+        CHIME_EXECUTOR.execute(() -> {
             MediaPlayer mp = null;
             AudioTrack track = null;
             boolean playedChime = false;
@@ -875,7 +909,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                     }
                 }
             }
-        }, "TimerChimeThread").start();
+        });
     }
 
     @Override
@@ -925,10 +959,10 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 return;
             }
             if (title == null || title.trim().isEmpty()) {
-                title = entry.optString("title", "Timer Selesai");
+                title = entry.optString("title", MainActivity.pickText(appContext, "Timer Selesai", "Timer Finished"));
             }
             if (body == null || body.trim().isEmpty()) {
-                body = entry.optString("body", "Waktu aktivitas telah berakhir.");
+                body = entry.optString("body", MainActivity.pickText(appContext, "Waktu aktivitas telah berakhir.", "Activity time has ended."));
             }
             scheduled.remove(timerKey);
             prefs.edit().putString(KEY_SCHEDULED, scheduled.toString()).commit();

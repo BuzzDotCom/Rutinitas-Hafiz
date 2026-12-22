@@ -24,6 +24,7 @@ import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
@@ -33,23 +34,26 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import com.rutinitas.hafiz.R;
 import com.rutinitas.hafiz.bridge.RutinitasJsBridge;
-
-import defpackage.f0;
-import defpackage.i;
-import defpackage.n0;
-import defpackage.o0;
+import com.rutinitas.hafiz.web.RutinitasAssetLoader;
 import com.rutinitas.hafiz.web.RutinitasWebViewClient;
 import com.rutinitas.hafiz.web.RutinitasWebChromeClient;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
 public final class MainActivity extends Activity {
     public static final /* synthetic */ int r = 0;
+    public static final int COLOR_BG_DARK = 0xFF0F1612;
+    public static final int COLOR_BG_LIGHT = 0xFFF5F7F3;
+    public static final String PREF_APP_LANGUAGE = "app_language";
+    private static final String PREF_PENDING_BACKUP_NAME = "pending_backup_file_name";
+    private static final String PENDING_BACKUP_CACHE_FILE = "pending_backup_export.json";
     public static volatile boolean isAppInForeground = false;
     public WebView webView;
     public FrameLayout rootContainer;
@@ -74,8 +78,10 @@ public final class MainActivity extends Activity {
     private BroadcastReceiver surfaceChangeReceiver;
     private AudioManager cachedAudioManager;
     private NotificationManager cachedNotificationManager;
+    // [THREAD-SAFETY-SOUNDPOOL] Guard tapSoundPool/tapSoundId/tapSoundLoaded/lastTapFeedbackMs across UI, JavaBridge, and init threads.
+    private final Object tapSoundLock = new Object();
     private SoundPool tapSoundPool;
-    private int tapSoundId;
+    private volatile int tapSoundId;
     private volatile boolean tapSoundLoaded;
     private long lastTapFeedbackMs;
 
@@ -127,14 +133,113 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    public static boolean isEnglish(Context context) {
+        if (context == null) {
+            return false;
+        }
+        String lang = context.getApplicationContext()
+                .getSharedPreferences("routine_surfaces", Context.MODE_PRIVATE)
+                .getString(PREF_APP_LANGUAGE, "id");
+        return "en".equals(lang);
+    }
+
+    public static String pickText(Context context, String idText, String enText) {
+        return isEnglish(context) ? enText : idText;
+    }
+
+    public final void ensureOngoingNotificationChannel() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        NotificationManager nm = getCachedNotificationManager();
+        if (nm == null) {
+            return;
+        }
+        NotificationChannel notificationChannel = new NotificationChannel(
+                "active_routine_v2",
+                pickText(this, getString(R.string.lockscreen_channel_name), "Routine on lock screen"),
+                NotificationManager.IMPORTANCE_DEFAULT
+        );
+        notificationChannel.setDescription(pickText(
+                this,
+                getString(R.string.lockscreen_channel_description),
+                "Shows a concise summary of your active routine and memorization target."
+        ));
+        notificationChannel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        notificationChannel.setSound(null, null);
+        notificationChannel.enableVibration(false);
+        notificationChannel.enableLights(false);
+        nm.createNotificationChannel(notificationChannel);
+    }
+
+    public final void stagePendingBackup(String fileName, String jsonPayload) throws IOException {
+        this.pendingBackupFileName = fileName;
+        this.pendingBackupJson = jsonPayload;
+        File cacheFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE);
+        File tmpFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+            fos.write(jsonPayload.getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+        }
+        if (cacheFile.exists() && !cacheFile.delete()) {
+            // Best-effort replace below.
+        }
+        if (!tmpFile.renameTo(cacheFile)) {
+            try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
+                fos.write(jsonPayload.getBytes(StandardCharsets.UTF_8));
+                fos.flush();
+            }
+            tmpFile.delete();
+        }
+        getSurfacePrefs().edit().putString(PREF_PENDING_BACKUP_NAME, fileName).apply();
+    }
+
+    private byte[] loadPendingBackupBytes() {
+        if (this.pendingBackupJson != null) {
+            return this.pendingBackupJson.getBytes(StandardCharsets.UTF_8);
+        }
+        // [SAF-PROCESS-DEATH] Recover staged JSON if Android recreated MainActivity while CREATE_DOCUMENT was open.
+        File cacheFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE);
+        if (!cacheFile.exists()) {
+            return null;
+        }
+        try (FileInputStream fis = new FileInputStream(cacheFile);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = fis.read(buf)) >= 0) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    public final void clearPendingBackup() {
+        this.pendingBackupFileName = null;
+        this.pendingBackupJson = null;
+        getSurfacePrefs().edit().remove(PREF_PENDING_BACKUP_NAME).apply();
+        File cacheFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE);
+        if (cacheFile.exists()) {
+            cacheFile.delete();
+        }
+        File tmpFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE + ".tmp");
+        if (tmpFile.exists()) {
+            tmpFile.delete();
+        }
+    }
+
     public final void applyLockScreenSetting(boolean enabled, boolean promptOverlayIfMissing) {
+        int legacyLockFlags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(enabled);
             setTurnScreenOn(enabled);
         } else if (enabled) {
-            getWindow().addFlags(2621440);
+            getWindow().addFlags(legacyLockFlags);
         } else {
-            getWindow().clearFlags(2621440);
+            getWindow().clearFlags(legacyLockFlags);
         }
         Intent intent = new Intent(this, (Class<?>) ScreenWakeService.class);
         if (enabled) {
@@ -159,19 +264,7 @@ public final class MainActivity extends Activity {
 
     public final void setupWebView() {
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & 2) != 0);
-        ArrayList arrayList = new ArrayList();
-        arrayList.add(new f0(new i(this)));
-        ArrayList arrayList2 = new ArrayList();
-        int size = arrayList.size();
-        int i = 0;
-        while (i < size) {
-            Object obj = arrayList.get(i);
-            i++;
-            f0 f0Var = (f0) obj;
-            f0Var.getClass();
-            arrayList2.add(new n0(f0Var.a));
-        }
-        o0 o0Var = new o0(arrayList2);
+        RutinitasAssetLoader assetLoader = new RutinitasAssetLoader(this);
         this.webView.getSettings().setJavaScriptEnabled(true);
         this.webView.getSettings().setDomStorageEnabled(true);
         this.webView.getSettings().setDatabaseEnabled(true);
@@ -187,7 +280,7 @@ public final class MainActivity extends Activity {
         geolocationPermissions.clear("https://appassets.androidplatform.net");
         geolocationPermissions.clear("https://appassets.androidplatform.net/");
         this.webView.addJavascriptInterface(new RutinitasJsBridge(this), "RutinitasAndroid");
-        this.webView.setWebViewClient(new RutinitasWebViewClient(this, o0Var));
+        this.webView.setWebViewClient(new RutinitasWebViewClient(this, assetLoader));
         this.webView.setWebChromeClient(new RutinitasWebChromeClient(this));
     }
 
@@ -204,11 +297,11 @@ public final class MainActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT < 30 || (rootWindowInsets = getWindow().getDecorView().getRootWindowInsets()) == null || !rootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-            this.webView.evaluateJavascript("(() => { const ids = ['customSelectPopover','priorJuzPopover','helpManualOverlay','ibadahStatsOverlay','quranSearchOverlay','quranReader','confirmJuzSwitchOverlay','confirmDeleteOverlay','unifiedBlockEditorOverlay','settingsOverlay']; const isOpen = ids.some((id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); }); if (isOpen) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 'closed'; } return 'exit'; })()", new ValueCallback() { // from class: r
-                @Override // android.webkit.ValueCallback
-                public final void onReceiveValue(Object obj) {
-                    int i = MainActivity.r;
-                    if ("\"exit\"".equals((String) obj) && !MainActivity.this.isServingAsHomeLauncher()) {
+            // [SINGLE-BACK-HANDLER] Delegate overlay closing order to main.js window.__onAndroidBack.
+            this.webView.evaluateJavascript("window.__onAndroidBack ? window.__onAndroidBack() : 'exit'", new ValueCallback<String>() {
+                @Override
+                public final void onReceiveValue(String obj) {
+                    if ("\"exit\"".equals(obj) && !MainActivity.this.isServingAsHomeLauncher()) {
                         MainActivity.this.finish();
                     }
                 }
@@ -245,7 +338,8 @@ public final class MainActivity extends Activity {
             builder.setPriority(0).setSound(null).setVibrate(new long[0]);
             builder2 = new Notification.Builder(this);
         }
-        builder.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas Hafiz", 30)).setContentText(truncateText(this.lockScreenText, "Lihat target rutinitas hari ini.", 72)).setVisibility(0).setPublicVersion(builder2.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas Hafiz", 30)).setContentText(truncateText(this.lockScreenText, "Lihat target rutinitas hari ini.", 72)).setVisibility(1).setCategory("status").build()).setCategory("status").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(this.hasCountdown).setContentIntent(activity);
+        String fallbackBody = pickText(this, "Lihat target rutinitas hari ini.", "View today's routine target.");
+        builder.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas Hafiz", 30)).setContentText(truncateText(this.lockScreenText, fallbackBody, 72)).setVisibility(0).setPublicVersion(builder2.setSmallIcon(R.drawable.ic_notification).setContentTitle(truncateText(this.lockScreenTitle, "Rutinitas Hafiz", 30)).setContentText(truncateText(this.lockScreenText, fallbackBody, 72)).setVisibility(1).setCategory("status").build()).setCategory("status").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(this.hasCountdown).setContentIntent(activity);
         if (this.hasCountdown && (i = this.remainingSeconds) > 0) {
             builder.setWhen((((long) i) * 1000) + jCurrentTimeMillis);
             builder.setUsesChronometer(true);
@@ -289,32 +383,35 @@ public final class MainActivity extends Activity {
             return;
         }
         if (i == 4104) {
-            if (i2 == -1 && intent != null && intent.getData() != null && this.pendingBackupJson != null) {
-                try {
-                    OutputStream outputStreamOpenOutputStream = getContentResolver().openOutputStream(intent.getData());
-                    try {
+            if (i2 == -1 && intent != null && intent.getData() != null) {
+                byte[] backupBytes = loadPendingBackupBytes();
+                if (backupBytes == null) {
+                    Toast.makeText(
+                            this,
+                            pickText(this, "Data cadangan tidak ditemukan. Silakan ekspor ulang.", "Backup data not found. Please export again."),
+                            Toast.LENGTH_LONG
+                    ).show();
+                } else {
+                    try (OutputStream outputStreamOpenOutputStream = getContentResolver().openOutputStream(intent.getData())) {
                         if (outputStreamOpenOutputStream == null) {
-                            throw new IllegalStateException("Output stream tidak tersedia");
+                            throw new IllegalStateException("Output stream unavailable");
                         }
-                        outputStreamOpenOutputStream.write(this.pendingBackupJson.getBytes(StandardCharsets.UTF_8));
-                        Toast.makeText(this, "Cadangan jadwal berhasil disimpan.", 0).show();
-                        outputStreamOpenOutputStream.close();
-                    } catch (Throwable th) {
-                        if (outputStreamOpenOutputStream != null) {
-                            try {
-                                outputStreamOpenOutputStream.close();
-                            } catch (Throwable th2) {
-                                th.addSuppressed(th2);
-                            }
-                        }
-                        throw th;
+                        outputStreamOpenOutputStream.write(backupBytes);
+                        Toast.makeText(
+                                this,
+                                pickText(this, "Cadangan jadwal berhasil disimpan.", "Schedule backup saved."),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    } catch (Exception unused) {
+                        Toast.makeText(
+                                this,
+                                pickText(this, "Gagal menyimpan cadangan jadwal.", "Failed to save schedule backup."),
+                                Toast.LENGTH_LONG
+                        ).show();
                     }
-                } catch (Exception unused) {
-                    Toast.makeText(this, "Gagal menyimpan cadangan jadwal.", 1).show();
                 }
             }
-            this.pendingBackupFileName = null;
-            this.pendingBackupJson = null;
+            clearPendingBackup();
         }
     }
 
@@ -341,7 +438,7 @@ public final class MainActivity extends Activity {
         }
         this.hasAppliedNativeTheme = true;
         this.isDarkTheme = isDark;
-        int color = isDark ? -15788526 : -657421;
+        int color = isDark ? COLOR_BG_DARK : COLOR_BG_LIGHT;
         getWindow().setBackgroundDrawable(new ColorDrawable(color));
         getWindow().setStatusBarColor(color);
         getWindow().setNavigationBarColor(color);
@@ -352,19 +449,12 @@ public final class MainActivity extends Activity {
             this.webView.setBackgroundColor(color);
         }
         View decorView = getWindow().getDecorView();
-        int systemUiVisibility = decorView.getSystemUiVisibility();
-        int flags;
-        if (isDark) {
-            flags = systemUiVisibility & (-8193);
-            if (Build.VERSION.SDK_INT >= 26) {
-                flags = systemUiVisibility & (-8209);
-            }
-        } else {
-            flags = systemUiVisibility | 8192;
-            if (Build.VERSION.SDK_INT >= 26) {
-                flags = systemUiVisibility | 8208;
-            }
+        int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) {
+            lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
+        int systemUiVisibility = decorView.getSystemUiVisibility();
+        int flags = isDark ? (systemUiVisibility & ~lightFlags) : (systemUiVisibility | lightFlags);
         decorView.setSystemUiVisibility(flags);
     }
 
@@ -422,32 +512,40 @@ public final class MainActivity extends Activity {
         return outFile;
     }
 
-    private synchronized void initTapSoundPool() {
-        if (this.tapSoundPool != null) {
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 21) {
+    private void initTapSoundPool() {
+        final SoundPool createdPool;
+        synchronized (this.tapSoundLock) {
+            if (this.tapSoundPool != null || isFinishing() || isDestroyed()) {
+                return;
+            }
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
-            this.tapSoundPool = new SoundPool.Builder()
+            createdPool = new SoundPool.Builder()
                     .setMaxStreams(3)
                     .setAudioAttributes(attrs)
                     .build();
-        } else {
-            this.tapSoundPool = new SoundPool(3, AudioManager.STREAM_SYSTEM, 0);
+            createdPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
+                synchronized (this.tapSoundLock) {
+                    if (this.tapSoundPool == soundPool && status == 0 && sampleId == this.tapSoundId) {
+                        this.tapSoundLoaded = true;
+                    }
+                }
+            });
+            this.tapSoundPool = createdPool;
         }
-        this.tapSoundPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
-            if (status == 0 && sampleId == this.tapSoundId) {
-                this.tapSoundLoaded = true;
-            }
-        });
         new Thread(() -> {
             try {
+                // Keep file I/O outside tapSoundLock so bridge/UI threads never block on disk.
                 File wavFile = ensureTapClickWavFile();
-                if (wavFile != null && this.tapSoundPool != null && !isFinishing() && !isDestroyed()) {
-                    this.tapSoundId = this.tapSoundPool.load(wavFile.getAbsolutePath(), 1);
+                if (wavFile == null) {
+                    return;
+                }
+                synchronized (this.tapSoundLock) {
+                    if (this.tapSoundPool == createdPool && !isFinishing() && !isDestroyed()) {
+                        this.tapSoundId = createdPool.load(wavFile.getAbsolutePath(), 1);
+                    }
                 }
             } catch (Exception ignored) {
             }
@@ -458,16 +556,17 @@ public final class MainActivity extends Activity {
         if (mode == null || "off".equals(mode) || !isAppInForeground) {
             return;
         }
-        long nowMs = android.os.SystemClock.elapsedRealtime();
-        if (nowMs - this.lastTapFeedbackMs < 24L) {
-            return;
-        }
-        this.lastTapFeedbackMs = nowMs;
-
         final boolean wantHaptic = "haptic".equals(mode) || "both".equals(mode);
         final boolean wantSound = "sound".equals(mode) || "both".equals(mode);
+        final long nowMs = android.os.SystemClock.elapsedRealtime();
+        synchronized (this.tapSoundLock) {
+            if (nowMs - this.lastTapFeedbackMs < 24L) {
+                return;
+            }
+            this.lastTapFeedbackMs = nowMs;
+        }
 
-        if (wantSound && this.tapSoundLoaded && this.tapSoundPool != null && this.tapSoundId != 0) {
+        if (wantSound) {
             AudioManager am = getCachedAudioManager();
             boolean ringerNormal = am == null || am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
             boolean dndSilent = false;
@@ -480,7 +579,11 @@ public final class MainActivity extends Activity {
             if (ringerNormal && !dndSilent) {
                 float vol = isPrimary ? 0.52f : 0.40f;
                 float rate = isPrimary ? 0.96f : 1.04f;
-                this.tapSoundPool.play(this.tapSoundId, vol, vol, 1, 0, rate);
+                synchronized (this.tapSoundLock) {
+                    if (this.tapSoundLoaded && this.tapSoundPool != null && this.tapSoundId != 0) {
+                        this.tapSoundPool.play(this.tapSoundId, vol, vol, 1, 0, rate);
+                    }
+                }
             }
         }
 
@@ -538,16 +641,7 @@ public final class MainActivity extends Activity {
             }
         }, 600L);
         if (i >= 26) {
-            NotificationChannel notificationChannel = new NotificationChannel("active_routine_v2", getString(R.string.lockscreen_channel_name), 3);
-            notificationChannel.setDescription(getString(R.string.lockscreen_channel_description));
-            notificationChannel.setLockscreenVisibility(0);
-            notificationChannel.setSound(null, null);
-            notificationChannel.enableVibration(false);
-            notificationChannel.enableLights(false);
-            NotificationManager nm = getCachedNotificationManager();
-            if (nm != null) {
-                nm.createNotificationChannel(notificationChannel);
-            }
+            ensureOngoingNotificationChannel();
             TimerAlarmReceiver.ensureTimerAlarmChannel(this);
         }
         this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
@@ -557,7 +651,7 @@ public final class MainActivity extends Activity {
         timeFilter.addAction(Intent.ACTION_TIME_CHANGED);
         timeFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         if (i >= 33) {
-            registerReceiver(this.timeChangeReceiver, timeFilter, 2);
+            registerReceiver(this.timeChangeReceiver, timeFilter, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(this.timeChangeReceiver, timeFilter);
         }
@@ -574,7 +668,7 @@ public final class MainActivity extends Activity {
         surfaceFilter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
         surfaceFilter.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
         if (i >= 33) {
-            registerReceiver(this.surfaceChangeReceiver, surfaceFilter, 2);
+            registerReceiver(this.surfaceChangeReceiver, surfaceFilter, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(this.surfaceChangeReceiver, surfaceFilter);
         }
@@ -606,13 +700,18 @@ public final class MainActivity extends Activity {
         if (valueCallback != null) {
             valueCallback.onReceiveValue(null);
         }
-        if (this.tapSoundPool != null) {
-            try {
-                this.tapSoundPool.release();
-            } catch (Exception ignored) {
-            }
+        final SoundPool poolToRelease;
+        synchronized (this.tapSoundLock) {
+            poolToRelease = this.tapSoundPool;
             this.tapSoundPool = null;
+            this.tapSoundId = 0;
             this.tapSoundLoaded = false;
+            if (poolToRelease != null) {
+                try {
+                    poolToRelease.release();
+                } catch (Exception ignored) {
+                }
+            }
         }
         WebView webView = this.webView;
         if (webView != null) {

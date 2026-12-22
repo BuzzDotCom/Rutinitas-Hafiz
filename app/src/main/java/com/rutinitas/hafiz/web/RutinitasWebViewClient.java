@@ -11,25 +11,22 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import androidx.webkit.WebViewClientCompat;
 import com.rutinitas.hafiz.MainActivity;
 
-import defpackage.o0;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Set;
 
-/* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
-/* JADX INFO: loaded from: classes.dex */
-public final class RutinitasWebViewClient extends WebViewClientCompat {
+public final class RutinitasWebViewClient extends WebViewClient {
     // [SECURITY-EXTERNAL-ALLOWLIST] Keep in sync with external attribution links in src/index.html.
     // Replaces legacy tanzil.net so tapping QUL attribution (https://qul.tarteel.ai/) opens in browser.
     private static final Set<String> ALLOWED_EXTERNAL_HOSTS = Collections.singleton("qul.tarteel.ai");
 
-    public final /* synthetic */ o0 b;
-    public final /* synthetic */ MainActivity c;
+    private final RutinitasAssetLoader assetLoader;
+    private final MainActivity c;
 
     public static boolean isAllowedExternalUri(Uri url) {
         if (url == null || !"https".equalsIgnoreCase(url.getScheme())) {
@@ -42,8 +39,8 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
         return (url.getPort() == -1 || url.getPort() == 443) && url.getUserInfo() == null;
     }
 
-    public RutinitasWebViewClient(MainActivity mainActivity, o0 o0Var) {
-        this.b = o0Var;
+    public RutinitasWebViewClient(MainActivity mainActivity, RutinitasAssetLoader assetLoader) {
+        this.assetLoader = assetLoader;
         this.c = mainActivity;
     }
 
@@ -77,7 +74,7 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
         if (webView == mainActivity.webView && mainActivity.rootContainer != null && !mainActivity.isFinishing()) {
             WebView webView2 = new WebView(mainActivity);
             mainActivity.webView = webView2;
-            webView2.setBackgroundColor(mainActivity.isDarkTheme ? -15788526 : -657421);
+            webView2.setBackgroundColor(mainActivity.isDarkTheme ? MainActivity.COLOR_BG_DARK : MainActivity.COLOR_BG_LIGHT);
             mainActivity.webView.setOverScrollMode(2);
             mainActivity.webView.setScrollBarStyle(0);
             mainActivity.rootContainer.addView(mainActivity.webView, new FrameLayout.LayoutParams(-1, -1));
@@ -88,12 +85,12 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
         return true;
     }
 
-    @Override // android.webkit.WebViewClient
+    @Override
     public final WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest webResourceRequest) {
-        return this.b.a(webResourceRequest.getUrl());
+        return this.assetLoader.shouldInterceptRequest(webResourceRequest.getUrl());
     }
 
-    @Override // android.webkit.WebViewClient, org.chromium.support_lib_boundary.WebViewClientBoundaryInterface
+    @Override
     public final boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest webResourceRequest) {
         MainActivity mainActivity = this.c;
         Uri url = webResourceRequest.getUrl();
@@ -107,13 +104,17 @@ public final class RutinitasWebViewClient extends WebViewClientCompat {
             mainActivity.startActivity(new Intent("android.intent.action.VIEW", url));
             return true;
         } catch (ActivityNotFoundException unused) {
-            Toast.makeText(mainActivity, "Browser tidak tersedia", 0).show();
+            Toast.makeText(
+                    mainActivity,
+                    MainActivity.pickText(mainActivity, "Browser tidak tersedia", "No browser available"),
+                    Toast.LENGTH_SHORT
+            ).show();
             return true;
         }
     }
 
-    @Override // android.webkit.WebViewClient
+    @Override
     public final WebResourceResponse shouldInterceptRequest(WebView webView, String str) {
-        return this.b.a(Uri.parse(str));
+        return this.assetLoader.shouldInterceptRequest(Uri.parse(str));
     }
 }

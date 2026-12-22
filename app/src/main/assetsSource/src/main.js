@@ -52,7 +52,7 @@ import { createDefaultState, normalizeState, validateAndParseBundle, buildExport
 import { hydrateCanonicalState } from './domain/rollover.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
-import { applyThemePreference, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesOnResume, syncAndroidSurfacePreferencesOnCheck, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
+import { applyThemePreference, syncLanguageToAndroid, syncTimerAlarmsToAndroid, forgetSyncedTimerAlarm, renderLockScreenActivationHint, syncAndroidSurfacePreferences, syncAndroidSurfacePreferencesOnResume, syncAndroidSurfacePreferencesOnCheck, syncAlarmAudioWarningOnly, triggerTapFeedback } from './platform/android-bridge.js';
 import { firedAlarmKeys, unlockAudioContext, playTimerClockChime, syncWakeLock, evaluateStartGatedAlarms, consumeAndroidFiredAlarms, suppressExpiredTimersSilently, setForegroundTimerCancelHandler } from './platform/alarm-wakelock.js';
 import { cancelPendingGpsRequest, applyGpsCoordinates, requestGpsLocation, setGpsToastHandler, maybeRefreshGpsOnBoot } from './platform/gps.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers, enhanceAllCustomSelects, setPriorJuzPopoverCloser } from './ui/custom-select.js';
@@ -192,6 +192,7 @@ function applyLanguagePreference(state = store.getState()) {
   if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) {
     renderHelpManual();
   }
+  syncLanguageToAndroid(lang);
   syncOnboardingDisplayPlacement(state);
 }
 
@@ -392,29 +393,37 @@ if (dom.confirmJuzSwitchOkBtn) {
   });
 }
 
+// [SINGLE-BACK-HANDLER] Single source of truth for Escape key and Android Back button overlay closing order.
+function handleBackOrEscape({ fromAndroidBack = false } = {}) {
+  const customSelectPop = document.getElementById('customSelectPopover');
+  if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return 'closed'; }
+  if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) {
+    return fromAndroidBack ? 'exit' : 'blocked';
+  }
+  if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return 'closed'; }
+  if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return 'closed'; }
+  if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains('hidden')) { closeIbadahStats(); return 'closed'; }
+  if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return 'closed'; }
+  if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+    if (isQuranHifzHiddenMode()) {
+      setQuranHifzHiddenMode(false);
+      return 'closed';
+    }
+    closeQuranReader();
+    flushHomeRenderIfDirty(new Date());
+    return 'closed';
+  }
+  if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains('hidden')) { closeJuzSwitchConfirmModal(true); return 'closed'; }
+  if (dom.confirmDeleteOverlay && !dom.confirmDeleteOverlay.classList.contains('hidden')) { closeDeleteConfirmModal(); return 'closed'; }
+  const unifiedEditorOverlay = document.getElementById('unifiedBlockEditorOverlay');
+  if (unifiedEditorOverlay && !unifiedEditorOverlay.classList.contains('hidden')) { closeUnifiedBlockEditor(); return 'closed'; }
+  if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) { closeSettingsDrawer(); return 'closed'; }
+  return 'exit';
+}
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const customSelectPop = document.getElementById('customSelectPopover');
-    if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
-    if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
-    if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return; }
-    if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return; }
-    if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains('hidden')) { closeIbadahStats(); return; }
-    if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
-    if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
-      if (isQuranHifzHiddenMode()) {
-        setQuranHifzHiddenMode(false);
-        return;
-      }
-      closeQuranReader();
-      flushHomeRenderIfDirty(new Date());
-      return;
-    }
-    if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains('hidden')) { closeJuzSwitchConfirmModal(true); return; }
-    if (dom.confirmDeleteOverlay && !dom.confirmDeleteOverlay.classList.contains('hidden')) { closeDeleteConfirmModal(); return; }
-    const unifiedEditorOverlay = document.getElementById('unifiedBlockEditorOverlay');
-    if (unifiedEditorOverlay && !unifiedEditorOverlay.classList.contains('hidden')) { closeUnifiedBlockEditor(); return; }
-    if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer();
+    handleBackOrEscape({ fromAndroidBack: false });
   }
 });
 
@@ -1264,6 +1273,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 if (typeof window !== 'undefined') {
+  window.__onAndroidBack = () => handleBackOrEscape({ fromAndroidBack: true });
   // [LAUNCHER-READY] Return cleanly to Home screen when system Home intent arrives while in sub-views.
   window.__onAndroidHomeIntent = () => {
     const st = store.getState();

@@ -63,7 +63,11 @@ public final class RutinitasWebChromeClient extends WebChromeClient {
         } catch (ActivityNotFoundException unused) {
             mainActivity.filePathCallback = null;
             valueCallback.onReceiveValue(null);
-            Toast.makeText(mainActivity, "Tidak ada pemilih berkas yang tersedia.", 0).show();
+            Toast.makeText(
+                    mainActivity,
+                    MainActivity.pickText(mainActivity, "Tidak ada pemilih berkas yang tersedia.", "No file picker available."),
+                    Toast.LENGTH_SHORT
+            ).show();
             return false;
         }
     }

@@ -20865,6 +20865,18 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     } catch (_) {
     }
   }
+  function syncLanguageToAndroid(langOverride = null) {
+    const androidBridge = typeof window !== "undefined" ? window.RutinitasAndroid : null;
+    if (!androidBridge || typeof androidBridge.setLanguage !== "function") return;
+    const safeLang = normalizeLang(langOverride || store.getState() && store.getState().language);
+    if (lastSyncedLangBridgeRef === androidBridge && lastSyncedLang === safeLang) return;
+    lastSyncedLangBridgeRef = androidBridge;
+    lastSyncedLang = safeLang;
+    try {
+      androidBridge.setLanguage(safeLang);
+    } catch (_) {
+    }
+  }
   function applyThemePreference() {
     const state = store.getState();
     const preference = state && ["system", "light", "dark"].includes(state.themePreference) ? state.themePreference : "system";
@@ -20898,7 +20910,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     return effectiveTheme;
   }
-  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs, SURFACE_SYNC_DEDUPE_MS, lastResumeSurfaceBridgeRef, lastResumeSurfaceSyncAtMs, lastResumeSurfaceLang, lastSyncedThemeBridgeRef, lastSyncedThemeSig;
+  var hasInitializedAlarmSync, lastSyncedAlarmEnabled, lastSyncedAlarmSpecs, SURFACE_SYNC_DEDUPE_MS, lastResumeSurfaceBridgeRef, lastResumeSurfaceSyncAtMs, lastResumeSurfaceLang, lastSyncedThemeBridgeRef, lastSyncedThemeSig, lastSyncedLangBridgeRef, lastSyncedLang;
   var init_android_bridge = __esm({
     "src/platform/android-bridge.js"() {
       init_constants();
@@ -20917,6 +20929,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       lastResumeSurfaceLang = "";
       lastSyncedThemeBridgeRef = null;
       lastSyncedThemeSig = "";
+      lastSyncedLangBridgeRef = null;
+      lastSyncedLang = "";
       //! [PERF-ALARM-AUDIO-HINT] Lightweight check for audio warning only; updates DOM only when text or visibility changes.
     }
   });
@@ -24335,6 +24349,43 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     };
     return map[act.label] || act.label || "";
   }
+  function computeStepNoteText(stepData, hasStepBounds, isEn) {
+    const cueStr = String(stepData && stepData.cue || "").trim();
+    const shouldShowNote = !hasStepBounds || cueStr.includes("\u26A0") || cueStr.startsWith("Target \xB7") || cueStr.startsWith("Maghrib \xB7") || cueStr.includes("selesai") || cueStr.includes("completed");
+    const rawNoteText = !hasStepBounds ? cueStr || stepData && stepData.target || (isEn ? "No active items yet" : "Belum ada antrean baru") : cueStr;
+    const noteText = !hasStepBounds ? rawNoteText.replace(/^(?:Belum ada (?:Juz di )?Manzil|No (?:Juz in )?Manzil yet)\s*·\s*/u, "") : rawNoteText;
+    return { shouldShowNote, noteText };
+  }
+  function formatSpanLockScreenText(curSpan, isEn) {
+    if (!curSpan || !curSpan.startText || !curSpan.finishText) return "";
+    const startWord = isEn ? "Start" : "Mulai";
+    const finishWord = isEn ? "Finish" : "Selesai";
+    const startSub = curSpan.startSub ? ` (${curSpan.startSub})` : "";
+    const finishSub = curSpan.finishSub ? ` (${curSpan.finishSub})` : "";
+    return `${startWord} ${curSpan.startText}${startSub} \u2192 ${finishWord} ${curSpan.finishText}${finishSub}`;
+  }
+  function buildLockScreenPayload(plan, block, activeHifz, curSpan, isActive, isSleepLock, isHifzActive, isMaghribManzilBlock, selection, nextPrayer, tf, isEn) {
+    const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
+    const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
+    let hifzTargetText = "";
+    if (isHifzActive && (block.isPrimaryHifz || isSleepLock && activeHifz)) {
+      hifzTargetText = formatSpanLockScreenText(curSpan, isEn);
+      if (!hifzTargetText) {
+        const { noteText } = computeStepNoteText(plan.stepData, false, isEn);
+        hifzTargetText = String(noteText || "").replace(/\s*\n\s*/gu, " \xB7 ").trim();
+      }
+    } else if (!isHifzActive && (block.id === "primary_hifz" || isSleepLock && activeHifz) || isHifzActive && isMaghribManzilBlock) {
+      const canShowRxBounds = plan.branch === "custom_hifz" ? Boolean(curSpan && curSpan.startText && curSpan.finishText) : plan.branch === "standard_rx" && Boolean(plan.effTarget && curSpan && curSpan.startText && curSpan.finishText);
+      if (canShowRxBounds) {
+        hifzTargetText = formatSpanLockScreenText(curSpan, isEn);
+      }
+    }
+    const lockScreenText = hifzTargetText ? hifzTargetText : selection.timerRunning ? selection.targetSecs > 0 ? `${isEn ? "Timer running" : "Timer berjalan"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Timer finished" : "Timer selesai"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Until" : "Sampai"} ${formatDisplayTime(block.end, tf)} \xB7 ${nextPrayerLabel}`;
+    const lockScreenTitle = isSleepLock && activeHifz ? isHifzActive ? isEn ? "Fajr Memorization" : "Hafalan Subuh" : isEn ? "Fajr Reading" : "Bacaan Subuh" : String(block.title || (isEn ? "Routine" : "Rutinitas")).trim();
+    const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
+    const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
+    return { lockScreenTitle, lockScreenText, lockScreenSeconds, isLockScreenActive, lockScreenTimerRunning };
+  }
   function formatHifzOverrunLabel(stepIdx, isAuditStep, overrunSecs, lang) {
     const isEn = lang === "en";
     const plusStr = `+${formatHMS(overrunSecs)}`;
@@ -24517,10 +24568,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         dom.subStepStartFinish.classList.add("hidden");
       }
       if (dom.subStepNote) {
-        const cueStr = String(stepData.cue || "").trim();
-        const shouldShowNote = !hasStepBounds || cueStr.includes("\u26A0") || cueStr.startsWith("Target \xB7") || cueStr.startsWith("Maghrib \xB7") || cueStr.includes("selesai") || cueStr.includes("completed");
-        const rawNoteText = !hasStepBounds ? cueStr || stepData.target || (isEn ? "No active items yet" : "Belum ada antrean baru") : cueStr;
-        const noteText = !hasStepBounds ? rawNoteText.replace(/^(?:Belum ada (?:Juz di )?Manzil|No (?:Juz in )?Manzil yet)\s*·\s*/u, "") : rawNoteText;
+        const { shouldShowNote, noteText } = computeStepNoteText(stepData, hasStepBounds, isEn);
         dom.subStepNote.textContent = noteText;
         dom.subStepNote.classList.toggle("hidden", !shouldShowNote || !noteText);
       }
@@ -25108,15 +25156,26 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     const androidBridge = window.RutinitasAndroid;
     if (androidBridge && typeof androidBridge.updateLockScreen === "function") {
-      const isLockScreenActive = isActive && (!isSleepLock || Boolean(activeHifz));
-      const nextPrayerLabel = `${nextPrayer.name} ${formatDisplayTime(nextPrayer.time, tf)}`;
-      const startWord = isEn ? "Start" : "Mulai";
-      const finishWord = isEn ? "Finish" : "Selesai";
-      const hifzTargetText = isHifzActive && (block.isPrimaryHifz || isSleepLock && activeHifz) ? dom.subStepStartFinish && !dom.subStepStartFinish.classList.contains("hidden") ? `${startWord} ${dom.subStepStartVal.textContent}${dom.subStepStartSub && dom.subStepStartSub.textContent ? ` (${dom.subStepStartSub.textContent})` : ""} \u2192 ${finishWord} ${dom.subStepFinishVal.textContent}${dom.subStepFinishSub && dom.subStepFinishSub.textContent ? ` (${dom.subStepFinishSub.textContent})` : ""}` : String(dom.subStepNote && dom.subStepNote.textContent || "").replace(/\s*\n\s*/gu, " \xB7 ").trim() : (!isHifzActive && (block.id === "primary_hifz" || isSleepLock && activeHifz) || isHifzActive && isMaghribManzilBlock) && dom.rxStartFinish && !dom.rxStartFinish.classList.contains("hidden") ? `${startWord} ${dom.rxStartVal.textContent}${dom.rxStartSub && dom.rxStartSub.textContent ? ` (${dom.rxStartSub.textContent})` : ""} \u2192 ${finishWord} ${dom.rxFinishVal.textContent}${dom.rxFinishSub && dom.rxFinishSub.textContent ? ` (${dom.rxFinishSub.textContent})` : ""}` : "";
-      const lockScreenText = hifzTargetText ? hifzTargetText : selection.timerRunning ? selection.targetSecs > 0 ? `${isEn ? "Timer running" : "Timer berjalan"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Timer finished" : "Timer selesai"} \xB7 ${nextPrayerLabel}` : `${isEn ? "Until" : "Sampai"} ${formatDisplayTime(block.end, tf)} \xB7 ${nextPrayerLabel}`;
-      const lockScreenTitle = isSleepLock && activeHifz ? isHifzActive ? isEn ? "Fajr Memorization" : "Hafalan Subuh" : isEn ? "Fajr Reading" : "Bacaan Subuh" : String(dom.blockTitle.textContent || (isEn ? "Routine" : "Rutinitas")).trim();
-      const lockScreenSeconds = selection.timerRunning ? Math.max(0, Math.floor(selection.targetSecs)) : 0;
-      const lockScreenTimerRunning = Boolean(selection.timerRunning && selection.targetSecs > 0);
+      const {
+        lockScreenTitle,
+        lockScreenText,
+        lockScreenSeconds,
+        isLockScreenActive,
+        lockScreenTimerRunning
+      } = buildLockScreenPayload(
+        plan,
+        block,
+        activeHifz,
+        curSpan,
+        isActive,
+        isSleepLock,
+        isHifzActive,
+        isMaghribManzilBlock,
+        selection,
+        nextPrayer,
+        tf,
+        isEn
+      );
       const lockScreenFingerprint = JSON.stringify([
         lockScreenTitle,
         lockScreenText,
@@ -29905,6 +29964,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
           renderHelpManual();
         }
+        syncLanguageToAndroid(lang);
         syncOnboardingDisplayPlacement(state);
       }
       function applyTimeFormatPreference(state = store.getState()) {
@@ -30071,53 +30131,62 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           applySabaqPlan(planSabaqTargetJuzChange(store.getState(), pending.nextJuz, 0));
         });
       }
+      function handleBackOrEscape({ fromAndroidBack = false } = {}) {
+        const customSelectPop = document.getElementById("customSelectPopover");
+        if (customSelectPop && !customSelectPop.classList.contains("hidden")) {
+          closeCustomSelectPopover();
+          return "closed";
+        }
+        if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) {
+          return fromAndroidBack ? "exit" : "blocked";
+        }
+        if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains("hidden")) {
+          closePriorJuzPopover();
+          return "closed";
+        }
+        if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
+          closeHelpManual();
+          return "closed";
+        }
+        if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains("hidden")) {
+          closeIbadahStats();
+          return "closed";
+        }
+        if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden")) {
+          closeQuranSearchOverlay();
+          return "closed";
+        }
+        if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) {
+          if (isQuranHifzHiddenMode()) {
+            setQuranHifzHiddenMode(false);
+            return "closed";
+          }
+          closeQuranReader();
+          flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
+          return "closed";
+        }
+        if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains("hidden")) {
+          closeJuzSwitchConfirmModal(true);
+          return "closed";
+        }
+        if (dom.confirmDeleteOverlay && !dom.confirmDeleteOverlay.classList.contains("hidden")) {
+          closeDeleteConfirmModal();
+          return "closed";
+        }
+        const unifiedEditorOverlay = document.getElementById("unifiedBlockEditorOverlay");
+        if (unifiedEditorOverlay && !unifiedEditorOverlay.classList.contains("hidden")) {
+          closeUnifiedBlockEditor();
+          return "closed";
+        }
+        if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) {
+          closeSettingsDrawer();
+          return "closed";
+        }
+        return "exit";
+      }
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          const customSelectPop = document.getElementById("customSelectPopover");
-          if (customSelectPop && !customSelectPop.classList.contains("hidden")) {
-            closeCustomSelectPopover();
-            return;
-          }
-          if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) return;
-          if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains("hidden")) {
-            closePriorJuzPopover();
-            return;
-          }
-          if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
-            closeHelpManual();
-            return;
-          }
-          if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains("hidden")) {
-            closeIbadahStats();
-            return;
-          }
-          if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains("hidden")) {
-            closeQuranSearchOverlay();
-            return;
-          }
-          if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) {
-            if (isQuranHifzHiddenMode()) {
-              setQuranHifzHiddenMode(false);
-              return;
-            }
-            closeQuranReader();
-            flushHomeRenderIfDirty(/* @__PURE__ */ new Date());
-            return;
-          }
-          if (dom.confirmJuzSwitchOverlay && !dom.confirmJuzSwitchOverlay.classList.contains("hidden")) {
-            closeJuzSwitchConfirmModal(true);
-            return;
-          }
-          if (dom.confirmDeleteOverlay && !dom.confirmDeleteOverlay.classList.contains("hidden")) {
-            closeDeleteConfirmModal();
-            return;
-          }
-          const unifiedEditorOverlay = document.getElementById("unifiedBlockEditorOverlay");
-          if (unifiedEditorOverlay && !unifiedEditorOverlay.classList.contains("hidden")) {
-            closeUnifiedBlockEditor();
-            return;
-          }
-          if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains("hidden")) closeSettingsDrawer();
+          handleBackOrEscape({ fromAndroidBack: false });
         }
       });
       dom.btnShowSabqiList.addEventListener("click", () => {
@@ -30818,6 +30887,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         });
       }
       if (typeof window !== "undefined") {
+        window.__onAndroidBack = () => handleBackOrEscape({ fromAndroidBack: true });
         window.__onAndroidHomeIntent = () => {
           const st = store.getState();
           if (!st || !st.languageSelected) return;

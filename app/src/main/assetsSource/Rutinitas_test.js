@@ -15217,7 +15217,7 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
 });
 
 test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan HTML & Signing Gradle Bebas Kredensial', () => {
-  const repoRoot = path.resolve(__dirname, '..', '..', '..');
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
   const webViewClientPath = path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java');
   const buildGradlePath = path.join(repoRoot, 'app', 'build.gradle');
   const gitignorePath = path.join(repoRoot, '.gitignore');
@@ -15313,6 +15313,127 @@ test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan
   assert.ok(fs.existsSync(gitignorePath), '.gitignore tidak ditemukan');
   const gitignoreLines = fs.readFileSync(gitignorePath, 'utf8').split(/\r?\n/).map((l) => l.trim());
   assert.ok(gitignoreLines.includes('keystore.properties'), '.gitignore harus mencantumkan keystore.properties');
+});
+
+test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N BRIDGE & PWA CI] Integrasi & Statis', async () => {
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
+
+  // 1. Uji window.__onAndroidBack terhadap seluruh overlay + prioritas + perilaku onboarding vs Escape.
+  const langCalls = [];
+  const lockCalls = [];
+  const h = createHifzHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    seedState: { languageSelected: false, language: 'id', hifzEnabled: true, priorJuzList: [1] },
+    androidBridge: {
+      setLanguage: (l) => langCalls.push(l),
+      updateLockScreen: (t, txt, secs, active, running) => lockCalls.push({ t, txt, secs, active, running }),
+      isSystemDarkMode: () => false,
+      setThemePreference: () => {},
+      setSystemTheme: () => {}
+    }
+  });
+  assert.strictEqual(typeof h.window.__onAndroidBack, 'function');
+  assert.ok(langCalls.includes('id'), 'Boot harus menyinkronkan bahasa awal ke Android bridge');
+
+  // Onboarding: Escape diblokir, namun tombol Back Android tetap boleh keluar aplikasi.
+  assert.strictEqual(h.el('languageOnboardingOverlay').classList.contains('hidden'), false);
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('languageOnboardingOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.window.__onAndroidBack(), 'exit');
+  h.click('onboardingSaveBtn');
+  assert.strictEqual(h.el('languageOnboardingOverlay').classList.contains('hidden'), true);
+
+  // Dedupe & pergantian bahasa ID -> EN -> ID.
+  const callsBeforeSwitch = langCalls.length;
+  h.engine.render(h.now());
+  assert.strictEqual(langCalls.length, callsBeforeSwitch, 'Render ulang tanpa ganti bahasa tidak boleh memanggil setLanguage lagi');
+  h.engine.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
+  assert.strictEqual(langCalls[langCalls.length - 1], 'en');
+  h.engine.dispatch({ type: 'SET_LANGUAGE', language: 'id' });
+  assert.strictEqual(langCalls[langCalls.length - 1], 'id');
+
+  // Urutan penutupan overlay lewat __onAndroidBack: settings -> editor -> settings -> exit.
+  assert.strictEqual(h.window.__onAndroidBack(), 'exit');
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'schedule');
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
+  h.click('openUnifiedBlockEditorBtn');
+  assert.strictEqual(h.el('unifiedBlockEditorOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.window.__onAndroidBack(), 'closed');
+  assert.strictEqual(h.el('unifiedBlockEditorOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.window.__onAndroidBack(), 'closed');
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.window.__onAndroidBack(), 'exit');
+
+  // Popover & modal berlapis: helpManualOverlay dan ibadahStatsOverlay.
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('openHelpManualBtn');
+  assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.window.__onAndroidBack(), 'closed');
+  assert.strictEqual(h.el('helpManualOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.window.__onAndroidBack(), 'closed');
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+
+  h.click('openIbadahStatsBtn');
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.window.__onAndroidBack(), 'closed');
+  assert.strictEqual(h.el('ibadahStatsOverlay').classList.contains('hidden'), true);
+
+  // 2. Pastikan updateLockScreen tetap akurat (tanpa scraping DOM) pada Mode Hafalan & Mode Bacaan.
+  lockCalls.length = 0;
+  h.engine.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
+  h.engine.render(new Date('2026-11-16T05:00:00+07:00'));
+  const lastHifzLock = lockCalls[lockCalls.length - 1];
+  assert.ok(lastHifzLock && lastHifzLock.active === true && lastHifzLock.txt.includes('Start ') && lastHifzLock.txt.includes(' → Finish '));
+
+  lockCalls.length = 0;
+  h.engine.dispatch({ type: 'TOGGLE_HIFZ_MODE', now: new Date('2026-11-16T05:00:00+07:00') });
+  const lastReadLock = lockCalls[lockCalls.length - 1];
+  assert.ok(lastReadLock && lastReadLock.active === true && lastReadLock.txt.includes('Start ') && lastReadLock.txt.includes(' → Finish '));
+
+  // 3. Pastikan bundle-io.js mati sudah dihapus dan tidak ada direktori decompiled di app/src/main/java.
+  const bundleIoPath = path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'src', 'state', 'bundle-io.js');
+  assert.strictEqual(fs.existsSync(bundleIoPath), false, 'src/state/bundle-io.js harus sudah dihapus');
+  for (const legacyDir of ['android', 'androidx', 'defpackage', 'org']) {
+    assert.strictEqual(
+      fs.existsSync(path.join(repoRoot, 'app', 'src', 'main', 'java', legacyDir)),
+      false,
+      `Direktori decompiled app/src/main/java/${legacyDir} harus sudah dihapus`
+    );
+  }
+
+  // 4. Verifikasi kontrak keamanan & threading native Java + MIME font di RutinitasAssetLoader.
+  const assetLoaderSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasAssetLoader.java'), 'utf8');
+  for (const token of ['font/woff2', 'font/otf', 'font/ttf', 'no-cache', 'isAppAssetUri', '".."']) {
+    assert.ok(assetLoaderSrc.includes(token), `RutinitasAssetLoader.java harus memuat ${token}`);
+  }
+  const clientSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java'), 'utf8');
+  assert.ok(clientSrc.includes('extends WebViewClient') && !clientSrc.includes('WebViewClientCompat') && !clientSrc.includes('defpackage'));
+
+  const mainActSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
+  assert.ok(!mainActSrc.includes('defpackage'), 'MainActivity.java tidak boleh mengimpor defpackage');
+  assert.ok(mainActSrc.includes('tapSoundLock') && mainActSrc.includes('volatile int tapSoundId'));
+  assert.ok(mainActSrc.includes('pending_backup_export.json') && mainActSrc.includes('window.__onAndroidBack'));
+  assert.ok(!mainActSrc.includes('customSelectPopover'), 'Daftar ID overlay tidak boleh di-hardcode di MainActivity.java');
+  assert.ok(mainActSrc.includes('pickText(') && mainActSrc.includes('COLOR_BG_DARK'));
+
+  const wakeSvcSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'ScreenWakeService.java'), 'utf8');
+  assert.ok(wakeSvcSrc.includes('R.drawable.ic_notification') && !wakeSvcSrc.includes('getApplicationInfo().icon'));
+  assert.ok(wakeSvcSrc.includes('FOREGROUND_SERVICE_TYPE_SPECIAL_USE'));
+
+  const alarmSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'TimerAlarmReceiver.java'), 'utf8');
+  assert.ok(alarmSrc.includes('allocateUniqueAlarmId(') && alarmSrc.includes('CHIME_EXECUTOR') && alarmSrc.includes('stopActiveChime()'));
+
+  const bridgeSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
+  assert.ok(bridgeSrc.includes('public void setLanguage(') && bridgeSrc.includes('pickText('));
+
+  // 5. Verifikasi workflow CI PWA membangun dari sumber dengan --minify, tanpa menjalankan suite tes, dan memakai lastIndexOf('</body>').
+  const workflowSrc = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'deploy-pwa.yml'), 'utf8');
+  const buildPwaSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'scripts', 'build-pwa.mjs'), 'utf8');
+  assert.ok(workflowSrc.includes('app/src/main/assetsSource/**'));
+  assert.ok(workflowSrc.includes('esbuild.mjs') && workflowSrc.includes('--minify'));
+  assert.strictEqual(workflowSrc.includes('Rutinitas_test.js'), false, 'deploy-pwa.yml tidak boleh menjalankan Rutinitas_test.js');
+  assert.ok(buildPwaSrc.includes('lastIndexOf("</body>")') || buildPwaSrc.includes("lastIndexOf('</body>')"));
 });
 
 
