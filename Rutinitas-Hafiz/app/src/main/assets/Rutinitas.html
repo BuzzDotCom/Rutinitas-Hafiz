@@ -435,9 +435,60 @@
       width: 100%;
       display: flex;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
       padding: 0.5rem 0 0;
       flex-shrink: 0;
+    }
+
+    .app-launcher-btn {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-launcher-btn::after {
+      content: '';
+      position: absolute;
+      inset: -0.35rem;
+    }
+
+    .app-launcher-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      stroke: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .app-launcher-btn:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+    }
+
+    .app-launcher-btn:active,
+    .app-launcher-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.92);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
     }
 
     .shell-block-fixed {
@@ -3649,6 +3700,10 @@
       color: var(--text-secondary);
     }
 
+    html:not(.is-android-apk) .apk-only {
+      display: none !important;
+    }
+
 /*! === src/styles/modals-nav.css === */
     /* [FIX-CSELECT-CASCADE-ORDER] Aturan dasar Custom Select diletakkan sebelum seluruh modifier (.editor-cat-box, .quran-reader,
        .quran-search-modal) agar kaskade CSS murni berlaku dan aturan .cselect-trigger standalone mudah diaudit. */
@@ -5803,6 +5858,101 @@
       }
     }
 
+    /* Drawer Daftar Aplikasi Minimalis (Teks Saja, Mode Launcher) */
+    .confirm-overlay.app-launcher-overlay {
+      z-index: 75;
+      padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .app-launcher-modal {
+      max-width: var(--sheet-max);
+      height: min(86dvh, 100%);
+      max-height: 86dvh;
+      padding: 1rem;
+      gap: 0.65rem;
+      background-color: var(--bg-pure);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+    }
+
+    .app-launcher-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .app-launcher-search {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+
+    .app-launcher-list {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
+    }
+
+    .app-launcher-list::-webkit-scrollbar { width: 4px; }
+    .app-launcher-list::-webkit-scrollbar-track { background: transparent; }
+    .app-launcher-list::-webkit-scrollbar-thumb {
+      background: var(--border-mid);
+      border-radius: 9999px;
+    }
+
+    .app-launcher-item {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.62rem 0.75rem;
+      border: 0;
+      border-bottom: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 500;
+      line-height: 1.35;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .app-launcher-item.is-top-match {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .app-launcher-item:hover {
+        background-color: var(--bg-subtle);
+      }
+    }
+
+    .app-launcher-item:active,
+    .app-launcher-item[data-tactile-pressed="1"] {
+      background-color: var(--bg-press);
+    }
+
+    .app-launcher-empty {
+      margin-top: 0;
+      padding: 0.75rem 0.25rem;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
 /*! === src/styles/quran-reader.css === */
     /* Pembaca Al-Qur'an: satu permukaan solid, tanpa blur berat di area baca. */
     .quran-reader {
@@ -6965,6 +7115,19 @@
         <span id="stateDot" class="state-dot"></span>
         <span id="stateLabel">AKTIF · 5 AM → 5:30 AM</span>
       </div>
+      <button id="openAppLauncherBtn" type="button" class="app-launcher-btn hidden" aria-label="Buka Daftar Aplikasi" data-i18n-aria="launcher.openAria" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="4" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="4" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+        </svg>
+      </button>
     </div>
 
     <div id="stepperBars" class="stepper-bars">
@@ -7580,7 +7743,7 @@
                       </select>
                     </div>
 
-                    <div class="sabaq-target-field">
+                    <div class="sabaq-target-field apk-only">
                       <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
                       <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
                         <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
@@ -7592,9 +7755,9 @@
                   </div>
                 </div>
 
-                <div class="sys-card-divider"></div>
+                <div class="sys-card-divider apk-only"></div>
 
-                <div class="sabaq-target-field">
+                <div class="sabaq-target-field apk-only">
                   <span class="input-row-label" data-i18n="sys.deviceTime">Waktu perangkat</span>
                   <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
                 </div>
@@ -7605,7 +7768,7 @@
             <div class="sys-cat-group">
               <div class="sys-cat-heading" data-sys-cat="alerts">LAYAR KUNCI, NOTIFIKASI &amp; ALARM</div>
 
-              <div class="sys-sub-section">
+              <div class="sys-sub-section apk-only">
                 <label class="field-label sys-field-label" data-i18n="sys.lockScreen">Layar kunci</label>
                 <div class="surface-setting-card">
                   <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
@@ -7614,12 +7777,21 @@
                 </div>
               </div>
 
-              <div class="sys-sub-section">
+              <div class="sys-sub-section apk-only">
                 <label class="field-label sys-field-label" data-i18n="sys.notif">Notifikasi</label>
                 <div class="surface-setting-card">
                   <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
                   <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
                   <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section apk-only">
+                <label class="field-label sys-field-label" data-i18n="sys.launcherMode">Mode Launcher Layar Utama</label>
+                <div class="surface-setting-card">
+                  <button id="toggleLauncherModeBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn" aria-pressed="false"></button>
+                  <p id="launcherStatusHint" class="surface-setting-status"></p>
+                  <button id="openHomeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openHomeSettings">BUKA SETELAN LAYAR UTAMA</button>
                 </div>
               </div>
 
@@ -7630,7 +7802,7 @@
                     <button id="toggleTimerAlarmBtn" type="button" class="opt-btn is-toggle-btn is-compact-toggle selected">ALARM: AKTIF</button>
                     <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
                   </div>
-                  <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
+                  <p id="timerAlarmDesc" class="field-hint">Berbunyi selama halaman aplikasi sedang terbuka di layar.</p>
                   <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
                   <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
                   <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
@@ -7980,6 +8152,19 @@
       <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda" data-i18n="quran.backHome" data-i18n-aria="quran.backHome">Kembali ke Beranda</button>
     </div>
   </div>
+  <!-- POPUP DAFTAR APLIKASI (MODE LAUNCHER) -->
+  <div id="appLauncherOverlay" class="confirm-overlay app-launcher-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="appLauncherHeading">
+    <div id="appLauncherModal" class="confirm-modal app-launcher-modal">
+      <div class="app-launcher-head">
+        <h2 id="appLauncherHeading" class="confirm-title" data-i18n="launcher.title">Aplikasi</h2>
+        <button id="closeAppLauncherBtn" type="button" class="close-btn" aria-label="Tutup daftar aplikasi" data-i18n-aria="launcher.closeAria">✕</button>
+      </div>
+      <input id="appLauncherSearchInput" type="search" class="text-input app-launcher-search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Cari aplikasi..." aria-label="Cari aplikasi" data-i18n-placeholder="launcher.searchPh" data-i18n-aria="launcher.searchAria">
+      <div id="appLauncherList" class="app-launcher-list" role="list"></div>
+      <p id="appLauncherEmptyHint" class="field-hint app-launcher-empty hidden"></p>
+    </div>
+  </div>
+
   <!-- FLOATING PILL BOTTOM NAVBAR -->
   <div class="bottom-nav-dock">
     <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama" data-i18n-aria="nav.mainAria">
@@ -10294,7 +10479,17 @@
         "sys.openNotif": "OPEN ANDROID NOTIFICATION SETTINGS",
         "sys.alarmTitle": "Timer Finish Alarm",
         "sys.testAlarm": "TEST ALARM SOUND",
-        "sys.alarmDesc": "Rings even when the screen is off or you switch apps.",
+        "sys.alarmDesc": "Plays even when the screen is off or in another app.",
+        "sys.alarmDescWeb": "Plays sound while the app is open on screen.",
+        "sys.launcherMode": "Home Screen Launcher Mode",
+        "sys.openHomeSettings": "OPEN HOME SCREEN SETTINGS",
+        "launcher.openAria": "Open App List",
+        "launcher.title": "Apps",
+        "launcher.closeAria": "Close app list",
+        "launcher.searchPh": "Search apps...",
+        "launcher.searchAria": "Search apps",
+        "launcher.empty": "No launchable apps found.",
+        "launcher.noMatch": "No matching apps found.",
         "sys.timerNotifHint": "Android notification permission is not active for the alarm to ring while the screen is off or outside the app.",
         "sys.openTimerNotif": "ALLOW ALARM NOTIFICATIONS",
         "sys.exactAlarmHint": "Exact alarm permission is not active on Android so ringing is not delayed while the screen is off.",
@@ -10771,6 +10966,16 @@
         "sys.alarmTitle": "Alarm Selesai Timer",
         "sys.testAlarm": "TES SUARA ALARM",
         "sys.alarmDesc": "Berbunyi walau layar mati atau pindah aplikasi.",
+        "sys.alarmDescWeb": "Berbunyi selama halaman aplikasi sedang terbuka di layar.",
+        "sys.launcherMode": "Mode Launcher Layar Utama",
+        "sys.openHomeSettings": "BUKA SETELAN LAYAR UTAMA",
+        "launcher.openAria": "Buka Daftar Aplikasi",
+        "launcher.title": "Aplikasi",
+        "launcher.closeAria": "Tutup daftar aplikasi",
+        "launcher.searchPh": "Cari aplikasi...",
+        "launcher.searchAria": "Cari aplikasi",
+        "launcher.empty": "Tidak ada aplikasi yang dapat dibuka.",
+        "launcher.noMatch": "Tidak ada aplikasi yang cocok.",
         "sys.timerNotifHint": "Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.",
         "sys.openTimerNotif": "IZINKAN NOTIFIKASI ALARM",
         "sys.exactAlarmHint": "Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.",
@@ -20389,6 +20594,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         subIbadahPuasa: document.getElementById("subIbadahPuasa"),
         toggleTimerAlarmBtn: document.getElementById("toggleTimerAlarmBtn"),
         testTimerAlarmBtn: document.getElementById("testTimerAlarmBtn"),
+        timerAlarmDesc: document.getElementById("timerAlarmDesc"),
         timerNotifPermissionHint: document.getElementById("timerNotifPermissionHint"),
         openTimerNotifPermissionBtn: document.getElementById("openTimerNotifPermissionBtn"),
         exactAlarmPermissionHint: document.getElementById("exactAlarmPermissionHint"),
@@ -20399,6 +20605,16 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         openOverlaySettingsBtn: document.getElementById("openOverlaySettingsBtn"),
         toggleNotificationSurfaceBtn: document.getElementById("toggleNotificationSurfaceBtn"),
         openNotificationSettingsBtn: document.getElementById("openNotificationSettingsBtn"),
+        toggleLauncherModeBtn: document.getElementById("toggleLauncherModeBtn"),
+        launcherStatusHint: document.getElementById("launcherStatusHint"),
+        openHomeSettingsBtn: document.getElementById("openHomeSettingsBtn"),
+        openAppLauncherBtn: document.getElementById("openAppLauncherBtn"),
+        appLauncherOverlay: document.getElementById("appLauncherOverlay"),
+        appLauncherModal: document.getElementById("appLauncherModal"),
+        closeAppLauncherBtn: document.getElementById("closeAppLauncherBtn"),
+        appLauncherSearchInput: document.getElementById("appLauncherSearchInput"),
+        appLauncherList: document.getElementById("appLauncherList"),
+        appLauncherEmptyHint: document.getElementById("appLauncherEmptyHint"),
         exportScheduleBtn: document.getElementById("exportScheduleBtn"),
         importScheduleBtn: document.getElementById("importScheduleBtn"),
         importScheduleFileInput: document.getElementById("importScheduleFileInput"),
@@ -20819,6 +21035,47 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.lockScreenActivationHint.textContent = isEn ? "Inactive: stays behind the Android lock screen." : "Nonaktif: tetap di balik kunci layar Android.";
     }
   }
+  function getLauncherBridgeState() {
+    const bridge = getAndroidBridge();
+    if (!bridge) return { enabled: false, isDefault: false };
+    let enabled = false;
+    let isDefault = false;
+    try {
+      enabled = typeof bridge.isLauncherModeEnabled === "function" && Boolean(bridge.isLauncherModeEnabled());
+    } catch (_) {
+    }
+    try {
+      isDefault = typeof bridge.isDefaultHomeApp === "function" && Boolean(bridge.isDefaultHomeApp());
+    } catch (_) {
+    }
+    return { enabled, isDefault };
+  }
+  function syncLauncherModeUI(langOverride = null) {
+    const bridge = getAndroidBridge();
+    const st = store.getState();
+    const lang = normalizeLang(langOverride || st && st.language);
+    const isEn = lang === "en";
+    const { enabled, isDefault } = getLauncherBridgeState();
+    const showTrigger = Boolean(bridge && (enabled || isDefault));
+    if (dom.toggleLauncherModeBtn) {
+      dom.toggleLauncherModeBtn.classList.toggle("selected", enabled);
+      dom.toggleLauncherModeBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      dom.toggleLauncherModeBtn.textContent = isEn ? enabled ? "LAUNCHER MODE \xB7 ON" : "LAUNCHER MODE \xB7 OFF" : enabled ? "MODE LAUNCHER \xB7 AKTIF" : "MODE LAUNCHER \xB7 NONAKTIF";
+    }
+    if (dom.launcherStatusHint) {
+      if (isDefault) {
+        dom.launcherStatusHint.textContent = isEn ? "Active as default Home screen. Turning this off clears the default Home role in Android." : "Aktif sebagai layar utama bawaan. Menonaktifkan mode ini akan melepas peran layar utama bawaan di Android.";
+      } else if (enabled) {
+        dom.launcherStatusHint.textContent = isEn ? "Enabled. Open Home screen settings below to choose Rutinitas as your default launcher." : "Aktif. Buka setelan layar utama di bawah untuk memilih Rutinitas sebagai launcher bawaan.";
+      } else {
+        dom.launcherStatusHint.textContent = isEn ? "Inactive: Rutinitas runs as a normal app." : "Nonaktif: Rutinitas berjalan sebagai aplikasi biasa.";
+      }
+    }
+    if (dom.openAppLauncherBtn) {
+      dom.openAppLauncherBtn.classList.toggle("hidden", !showTrigger);
+    }
+    return { enabled, isDefault, showTrigger };
+  }
   function syncAndroidSurfacePreferences() {
     const bridge = getAndroidBridge();
     const st = store.getState();
@@ -20866,6 +21123,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     if (dom.openExactAlarmSettingsBtn) {
       dom.openExactAlarmSettingsBtn.classList.toggle("hidden", !showExactAlarmPrompt);
     }
+    syncLauncherModeUI(st && st.language);
     syncAlarmAudioWarningOnly();
   }
   function syncAndroidSurfacePreferencesOnResume() {
@@ -27068,6 +27326,11 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.hifzCorpusListBox.appendChild(frag);
     }
   }
+  function syncTimerAlarmDesc(langOverride = null) {
+    if (!dom.timerAlarmDesc) return;
+    const lang = normalizeLang(langOverride || store.getState() && store.getState().language);
+    dom.timerAlarmDesc.textContent = t(lang, hasAndroidBridge() ? "sys.alarmDesc" : "sys.alarmDescWeb");
+  }
   function renderHifzCorpusList(schedule, precomputedLvCtx = null) {
     if (!dom.hifzCorpusListBox || !dom.btnShowSabqiList || !dom.btnShowManzilList) return false;
     const state = store.getState();
@@ -27564,6 +27827,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       dom.toggleTimerAlarmBtn.classList.toggle("selected", alarmOn);
       dom.toggleTimerAlarmBtn.setAttribute("aria-pressed", alarmOn ? "true" : "false");
       dom.toggleTimerAlarmBtn.textContent = isEn ? alarmOn ? "ALARM: ON" : "ALARM: OFF" : alarmOn ? "ALARM: AKTIF" : "ALARM: NONAKTIF";
+      syncTimerAlarmDesc(lang);
       const bounds = getDayBounds(state);
       const hifzPreviewState = { ...state, hifzEnabled: true };
       const phaseNow = resolveAutoHifzPhase(hifzPreviewState);
@@ -27966,6 +28230,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       init_manzil_engine();
       init_schedule_engine();
       init_dom_refs();
+      init_android_native();
       init_android_bridge();
       init_alarm_wakelock();
       init_custom_select();
@@ -30007,13 +30272,18 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         const sysHeadings = {
           data: lang === "en" ? "DATA & BACKUP" : "DATA & CADANGAN",
           display: lang === "en" ? "DISPLAY & DEVICE" : "TAMPILAN & PERANGKAT",
-          alerts: lang === "en" ? "LOCK SCREEN, NOTIFICATIONS & ALARM" : "LAYAR KUNCI, NOTIFIKASI & ALARM",
+          alerts: hasAndroidBridge() ? lang === "en" ? "LOCK SCREEN, NOTIFICATIONS & ALARM" : "LAYAR KUNCI, NOTIFIKASI & ALARM" : "ALARM",
           advanced: lang === "en" ? "ADVANCED" : "LANJUTAN"
         };
         document.querySelectorAll("[data-sys-cat]").forEach((el) => {
           const key = el.getAttribute("data-sys-cat");
           if (sysHeadings[key]) el.textContent = sysHeadings[key];
         });
+        syncTimerAlarmDesc(lang);
+        syncLauncherModeUI(lang);
+        if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains("hidden")) {
+          renderAppLauncherList(dom.appLauncherSearchInput ? dom.appLauncherSearchInput.value : "");
+        }
         if (dom.languageSelect) dom.languageSelect.value = lang;
         if (changed) syncCustomSelectTriggers(document);
         if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains("hidden")) {
@@ -30194,6 +30464,10 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         }
         if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains("hidden")) {
           return fromAndroidBack ? "exit" : "blocked";
+        }
+        if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains("hidden")) {
+          closeAppLauncher();
+          return "closed";
         }
         if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains("hidden")) {
           closePriorJuzPopover();
@@ -30662,6 +30936,184 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           showDrawerToast(isEn ? "OPEN ANDROID SETTINGS \xB7 DATE & TIME" : "BUKA SETELAN ANDROID \xB7 TANGGAL & WAKTU");
         }
       });
+      var cachedInstalledApps = null;
+      var filteredInstalledApps = [];
+      function invalidateInstalledAppsCache() {
+        cachedInstalledApps = null;
+        if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains("hidden")) {
+          renderAppLauncherList(dom.appLauncherSearchInput ? dom.appLauncherSearchInput.value : "");
+        }
+      }
+      function loadInstalledApps() {
+        if (Array.isArray(cachedInstalledApps)) return cachedInstalledApps;
+        const bridge = getAndroidBridge();
+        if (!bridge || typeof bridge.getInstalledAppsJson !== "function") {
+          cachedInstalledApps = [];
+          return cachedInstalledApps;
+        }
+        try {
+          const raw = bridge.getInstalledAppsJson();
+          const parsed = JSON.parse(String(raw || "[]"));
+          if (!Array.isArray(parsed)) {
+            cachedInstalledApps = [];
+            return cachedInstalledApps;
+          }
+          cachedInstalledApps = parsed.filter((item) => item && typeof item.pkg === "string" && item.pkg.trim().length > 0).map((item) => {
+            const pkg = item.pkg.trim();
+            const label = typeof item.label === "string" && item.label.trim().length > 0 ? item.label.trim() : pkg;
+            return { label, pkg };
+          }).sort((a, b) => {
+            const cmp = a.label.toLowerCase().localeCompare(b.label.toLowerCase());
+            return cmp !== 0 ? cmp : a.pkg.localeCompare(b.pkg);
+          });
+        } catch (_) {
+          cachedInstalledApps = [];
+        }
+        return cachedInstalledApps;
+      }
+      function renderAppLauncherList(rawQuery = "") {
+        if (!dom.appLauncherList) return;
+        const lang = normalizeLang(store.getState() && store.getState().language);
+        const allApps = loadInstalledApps();
+        const q = String(rawQuery || "").trim().toLowerCase();
+        filteredInstalledApps = q ? allApps.filter((app) => app.label.toLowerCase().includes(q) || app.pkg.toLowerCase().includes(q)) : allApps.slice();
+        const frag = document.createDocumentFragment();
+        filteredInstalledApps.forEach((app, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "app-launcher-item" + (q && idx === 0 ? " is-top-match" : "");
+          btn.setAttribute("role", "listitem");
+          btn.setAttribute("data-pkg", app.pkg);
+          btn.dataset.pkg = app.pkg;
+          btn.textContent = app.label;
+          frag.appendChild(btn);
+        });
+        if (typeof dom.appLauncherList.replaceChildren === "function") {
+          dom.appLauncherList.replaceChildren(frag);
+        } else {
+          dom.appLauncherList.innerHTML = "";
+          dom.appLauncherList.appendChild(frag);
+        }
+        if (dom.appLauncherEmptyHint) {
+          const isEmpty = filteredInstalledApps.length === 0;
+          dom.appLauncherEmptyHint.classList.toggle("hidden", !isEmpty);
+          if (isEmpty) {
+            dom.appLauncherEmptyHint.textContent = t(lang, allApps.length === 0 ? "launcher.empty" : "launcher.noMatch");
+          }
+        }
+      }
+      function openAppLauncher() {
+        if (!dom.appLauncherOverlay) return;
+        closeCustomSelectPopover();
+        closePriorJuzPopover();
+        dom.appLauncherOverlay.classList.remove("hidden");
+        if (dom.openAppLauncherBtn) dom.openAppLauncherBtn.setAttribute("aria-expanded", "true");
+        if (dom.appLauncherSearchInput) dom.appLauncherSearchInput.value = "";
+        renderAppLauncherList("");
+        if (dom.appLauncherSearchInput && typeof dom.appLauncherSearchInput.focus === "function") {
+          dom.appLauncherSearchInput.focus();
+        }
+      }
+      function closeAppLauncher() {
+        if (!dom.appLauncherOverlay) return;
+        dom.appLauncherOverlay.classList.add("hidden");
+        if (dom.openAppLauncherBtn) dom.openAppLauncherBtn.setAttribute("aria-expanded", "false");
+      }
+      function launchAppFromLauncher(pkg) {
+        const safePkg = String(pkg || "").trim();
+        if (!safePkg) return;
+        const bridge = getAndroidBridge();
+        if (bridge && typeof bridge.launchApp === "function") {
+          bridge.launchApp(safePkg);
+        }
+        closeAppLauncher();
+      }
+      if (dom.toggleLauncherModeBtn) {
+        dom.toggleLauncherModeBtn.addEventListener("click", () => {
+          const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
+          const cur = getLauncherBridgeState();
+          const nextEnabled = !cur.enabled;
+          const bridge = getAndroidBridge();
+          if (bridge && typeof bridge.setLauncherModeEnabled === "function") {
+            bridge.setLauncherModeEnabled(nextEnabled);
+          }
+          invalidateInstalledAppsCache();
+          syncLauncherModeUI(store.getState() && store.getState().language);
+          showDrawerToast(isEn ? nextEnabled ? "LAUNCHER MODE ON" : "LAUNCHER MODE OFF" : nextEnabled ? "MODE LAUNCHER AKTIF" : "MODE LAUNCHER NONAKTIF");
+        });
+      }
+      if (dom.openHomeSettingsBtn) {
+        dom.openHomeSettingsBtn.addEventListener("click", () => {
+          const isEn = normalizeLang(store.getState() && store.getState().language) === "en";
+          const bridge = getAndroidBridge();
+          if (bridge && typeof bridge.openHomeLauncherSettings === "function") {
+            bridge.openHomeLauncherSettings();
+          } else {
+            showDrawerToast(isEn ? "OPEN ANDROID SETTINGS \xB7 DEFAULT HOME APP" : "BUKA SETELAN ANDROID \xB7 APLIKASI LAYAR UTAMA");
+          }
+        });
+      }
+      if (dom.openAppLauncherBtn) {
+        dom.openAppLauncherBtn.addEventListener("click", openAppLauncher);
+      }
+      if (dom.closeAppLauncherBtn) {
+        dom.closeAppLauncherBtn.addEventListener("click", closeAppLauncher);
+      }
+      if (dom.appLauncherOverlay) {
+        dom.appLauncherOverlay.addEventListener("click", (e) => {
+          if (e.target === dom.appLauncherOverlay) closeAppLauncher();
+        });
+      }
+      if (dom.appLauncherSearchInput) {
+        dom.appLauncherSearchInput.addEventListener("input", () => {
+          renderAppLauncherList(dom.appLauncherSearchInput.value);
+        });
+        dom.appLauncherSearchInput.addEventListener("keydown", (e) => {
+          const isEnter = e && (e.key === "Enter" || e.key === "Go" || e.key === "Search" || e.code === "Enter" || e.code === "NumpadEnter" || e.keyCode === 13);
+          if (!isEnter) return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (filteredInstalledApps.length > 0) {
+            launchAppFromLauncher(filteredInstalledApps[0].pkg);
+          }
+        });
+      }
+      if (dom.appLauncherList) {
+        dom.appLauncherList.addEventListener("click", (e) => {
+          const target = e && e.target;
+          const itemBtn = target && typeof target.closest === "function" ? target.closest(".app-launcher-item") : target;
+          const pkg = itemBtn && (itemBtn.dataset && itemBtn.dataset.pkg || typeof itemBtn.getAttribute === "function" && itemBtn.getAttribute("data-pkg"));
+          if (pkg) launchAppFromLauncher(pkg);
+        });
+      }
+      (function bindLauncherSwipeUp() {
+        const topFixed = document.querySelector(".shell-top-fixed");
+        if (!topFixed) return;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let tracking = false;
+        topFixed.addEventListener("touchstart", (e) => {
+          const t0 = e && e.touches && e.touches[0];
+          if (!t0 || !dom.openAppLauncherBtn || dom.openAppLauncherBtn.classList.contains("hidden")) {
+            tracking = false;
+            return;
+          }
+          tracking = true;
+          touchStartX = Number(t0.clientX) || 0;
+          touchStartY = Number(t0.clientY) || 0;
+        }, { passive: true });
+        topFixed.addEventListener("touchend", (e) => {
+          if (!tracking) return;
+          tracking = false;
+          if (!dom.openAppLauncherBtn || dom.openAppLauncherBtn.classList.contains("hidden")) return;
+          const tEnd = e && e.changedTouches && e.changedTouches[0];
+          if (!tEnd) return;
+          const dx = (Number(tEnd.clientX) || 0) - touchStartX;
+          const dy = (Number(tEnd.clientY) || 0) - touchStartY;
+          if (dy < -50 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+            openAppLauncher();
+          }
+        }, { passive: true });
+      })();
       if (dom.onboardingSaveBtn) {
         dom.onboardingSaveBtn.addEventListener("click", () => {
           if (typeof closeCustomSelectPopover === "function") closeCustomSelectPopover();
@@ -30947,11 +31399,13 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         window.__onAndroidHomeIntent = () => {
           const st = store.getState();
           if (!st || !st.languageSelected) return;
+          closeAppLauncher();
           closeCustomSelectPopover();
           closePriorJuzPopover();
           closeHelpManual();
           closeIbadahStats();
           closeJuzSwitchConfirmModal(true);
+          closeDeleteConfirmModal();
           closeUnifiedBlockEditor();
           if (quranReaderDom.root && !quranReaderDom.root.classList.contains("hidden")) {
             closeQuranReader({ skipNavSync: true });
@@ -30969,6 +31423,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           const now = /* @__PURE__ */ new Date();
           applyThemeAndClearBootBg();
           uiStore.markSettingsPanelsDirty();
+          invalidateInstalledAppsCache();
           consumeAndroidFiredAlarms();
           syncTime(now);
           syncTimerAlarmsToAndroid(store.getState(), now);
@@ -30994,7 +31449,9 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       });
       (function applyDevicePerformanceClass() {
         if (typeof document === "undefined" || !document.documentElement) return;
-        if (hasAndroidBridge()) {
+        const isApk = hasAndroidBridge();
+        document.documentElement.classList.toggle("is-android-apk", isApk);
+        if (isApk) {
           document.documentElement.classList.add("android-webview");
         }
         const isCoarseTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
@@ -31506,6 +31963,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
           ".cselect-trigger",
           ".cselect-option",
           ".top-prayer-chip",
+          ".app-launcher-btn",
           ".help-circle-btn",
           ".help-book-tab",
           ".help-chapter-trigger",

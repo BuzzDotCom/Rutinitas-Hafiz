@@ -143,9 +143,60 @@
       width: 100%;
       display: flex;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
       padding: 0.5rem 0 0;
       flex-shrink: 0;
+    }
+
+    .app-launcher-btn {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-launcher-btn::after {
+      content: '';
+      position: absolute;
+      inset: -0.35rem;
+    }
+
+    .app-launcher-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      stroke: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .app-launcher-btn:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+    }
+
+    .app-launcher-btn:active,
+    .app-launcher-btn[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(1px) scale(0.92);
+      background-color: var(--bg-press);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
     }
 
     .shell-block-fixed {

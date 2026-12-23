@@ -2111,3 +2111,7 @@
       color: var(--text-secondary);
     }
 
+    html:not(.is-android-apk) .apk-only {
+      display: none !important;
+    }
+

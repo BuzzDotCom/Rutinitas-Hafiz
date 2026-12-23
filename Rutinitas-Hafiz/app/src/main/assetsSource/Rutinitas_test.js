@@ -15217,9 +15217,9 @@ test('93. [JADWAL VISUALIZER 2-LANE <-> 3-LANE, FILTER KATEGORI & KARTU IBADAH I
 });
 
 test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan HTML & Signing Gradle Bebas Kredensial', () => {
-  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
-  const webViewClientPath = path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java');
-  const buildGradlePath = path.join(repoRoot, 'app', 'build.gradle');
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..','..');
+  const webViewClientPath = path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java');
+  const buildGradlePath = path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'build.gradle');
   const gitignorePath = path.join(repoRoot, '.gitignore');
 
   // 1. Kumpulkan seluruh href eksternal dari HTML yang dibundel (abaikan anchor/relatif/appassets).
@@ -15318,7 +15318,7 @@ test('94. [P0 KEAMANAN & KONTRAK ANDROID] Allowlist Eksternal WebView <-> Tautan
 });
 
 test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N BRIDGE & PWA CI] Integrasi & Statis', async () => {
-  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..','..');
 
   // 1. Uji window.__onAndroidBack terhadap seluruh overlay + prioritas + perilaku onboarding vs Escape.
   const langCalls = [];
@@ -15403,51 +15403,51 @@ test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N B
   assert.ok(lastReadLock && lastReadLock.active === true && lastReadLock.txt.includes('Start ') && lastReadLock.txt.includes(' → Finish '));
 
   // 3. Pastikan bundle-io.js mati sudah dihapus dan tidak ada direktori decompiled di app/src/main/java.
-  const bundleIoPath = path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'src', 'state', 'bundle-io.js');
+  const bundleIoPath = path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'state', 'bundle-io.js');
   assert.strictEqual(fs.existsSync(bundleIoPath), false, 'src/state/bundle-io.js harus sudah dihapus');
   for (const legacyDir of ['android', 'androidx', 'defpackage', 'org']) {
     assert.strictEqual(
-      fs.existsSync(path.join(repoRoot, 'app', 'src', 'main', 'java', legacyDir)),
+      fs.existsSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', legacyDir)),
       false,
       `Direktori decompiled app/src/main/java/${legacyDir} harus sudah dihapus`
     );
   }
 
   // 4. Verifikasi kontrak keamanan & threading native Java + MIME font di RutinitasAssetLoader.
-  const assetLoaderSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasAssetLoader.java'), 'utf8');
+  const assetLoaderSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasAssetLoader.java'), 'utf8');
   for (const token of ['font/woff2', 'font/otf', 'font/ttf', 'no-cache', 'isAppAssetUri', '".."']) {
     assert.ok(assetLoaderSrc.includes(token), `RutinitasAssetLoader.java harus memuat ${token}`);
   }
-  const clientSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java'), 'utf8');
+  const clientSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'web', 'RutinitasWebViewClient.java'), 'utf8');
   assert.ok(clientSrc.includes('extends WebViewClient') && !clientSrc.includes('WebViewClientCompat') && !clientSrc.includes('defpackage'));
 
-  const mainActSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
+  const mainActSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
   assert.ok(!mainActSrc.includes('defpackage'), 'MainActivity.java tidak boleh mengimpor defpackage');
   assert.ok(mainActSrc.includes('tapSoundLock') && mainActSrc.includes('volatile int tapSoundId'));
   assert.ok(mainActSrc.includes('pending_backup_export.json') && mainActSrc.includes('window.__onAndroidBack'));
   assert.ok(!mainActSrc.includes('customSelectPopover'), 'Daftar ID overlay tidak boleh di-hardcode di MainActivity.java');
   assert.ok(mainActSrc.includes('pickText(') && mainActSrc.includes('COLOR_BG_DARK'));
 
-  const wakeSvcSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'ScreenWakeService.java'), 'utf8');
+  const wakeSvcSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'ScreenWakeService.java'), 'utf8');
   assert.ok(wakeSvcSrc.includes('R.drawable.ic_notification') && !wakeSvcSrc.includes('getApplicationInfo().icon'));
   assert.ok(wakeSvcSrc.includes('FOREGROUND_SERVICE_TYPE_SPECIAL_USE'));
 
-  const alarmSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'TimerAlarmReceiver.java'), 'utf8');
+  const alarmSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'TimerAlarmReceiver.java'), 'utf8');
   assert.ok(alarmSrc.includes('allocateUniqueAlarmId(') && alarmSrc.includes('CHIME_EXECUTOR') && alarmSrc.includes('stopActiveChime()'));
 
-  const bridgeSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
+  const bridgeSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
   assert.ok(bridgeSrc.includes('public void setLanguage(') && bridgeSrc.includes('pickText('));
 
   // 5. Verifikasi workflow CI PWA membangun dari sumber dengan --minify, tanpa menjalankan suite tes, dan memakai lastIndexOf('</body>').
   const workflowSrc = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'deploy-pwa.yml'), 'utf8');
-  const buildPwaSrc = fs.readFileSync(path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'scripts', 'build-pwa.mjs'), 'utf8');
+  const buildPwaSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'scripts', 'build-pwa.mjs'), 'utf8');
   assert.ok(workflowSrc.includes('app/src/main/assetsSource/**'));
   assert.ok(workflowSrc.includes('esbuild.mjs') && workflowSrc.includes('--minify'));
   assert.strictEqual(workflowSrc.includes('Rutinitas_test.js'), false, 'deploy-pwa.yml tidak boleh menjalankan Rutinitas_test.js');
   assert.ok(buildPwaSrc.includes('lastIndexOf("</body>")') || buildPwaSrc.includes("lastIndexOf('</body>')"));
 
   // 6. Pastikan seluruh akses JS ke window.RutinitasAndroid terpusat di src/platform/android-native.js.
-  const srcRoot = path.join(repoRoot, 'app', 'src', 'main', 'assetsSource', 'src');
+  const srcRoot = path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src');
   const walkJs = (dir, out = []) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -15468,6 +15468,147 @@ test('95. [P1/P2/P3 KONTRAK HOST ANDROID, BACK HANDLER, LOCKSCREEN MURNI, I18N B
   }
 });
 
+
+test('64b. Parity Web/PWA (.is-android-apk/.apk-only/#timerAlarmDesc/heading ALARM) dan CSS mono daftar aplikasi', () => {
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..','..');
+
+  const webH = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    initialStorage: { [STORAGE_KEY]: { languageSelected: true, language: 'id' } }
+  });
+  assert.strictEqual(webH.document.documentElement.classList.contains('is-android-apk'), false);
+  assert.strictEqual(webH.el('timerAlarmDesc').textContent, 'Berbunyi selama halaman aplikasi sedang terbuka di layar.');
+  assert.strictEqual(webH.document.querySelector('[data-sys-cat="alerts"]').textContent, 'ALARM');
+  assert.strictEqual(webH.el('openAppLauncherBtn').classList.contains('hidden'), true);
+  webH.engine.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
+  assert.strictEqual(webH.el('timerAlarmDesc').textContent, 'Plays sound while the app is open on screen.');
+  assert.strictEqual(webH.document.querySelector('[data-sys-cat="alerts"]').textContent, 'ALARM');
+
+  const srcIndexHtml = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'index.html'), 'utf8');
+  const settingsCss = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'styles', 'settings.css'), 'utf8');
+  const homeCss = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'styles', 'home.css'), 'utf8');
+  const modalsCss = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'styles', 'modals-nav.css'), 'utf8');
+  assert.ok(settingsCss.includes('html:not(.is-android-apk) .apk-only'), 'settings.css harus menyembunyikan .apk-only pada non-APK');
+  assert.ok(homeCss.includes('justify-content: space-between') && homeCss.includes('.app-launcher-btn'));
+  assert.ok(/\.app-launcher-item\s*\{[\s\S]*?font-family:\s*var\(--font-mono\)/.test(modalsCss), '.app-launcher-item harus memakai var(--font-mono)');
+  assert.ok(/class="sys-card-divider apk-only"/.test(srcIndexHtml));
+  assert.ok(webH.el('tapFeedbackSelect').closest('.apk-only') !== null, 'Row #tapFeedbackSelect harus memiliki .apk-only');
+  assert.ok(webH.el('openDeviceDateTimeSettingsBtn').closest('.apk-only') !== null, 'Row #openDeviceDateTimeSettingsBtn harus memiliki .apk-only');
+  assert.ok(webH.el('toggleLockScreenSurfaceBtn').closest('.sys-sub-section.apk-only') !== null, 'Subsection Layar kunci harus memiliki .apk-only');
+  assert.ok(webH.el('toggleNotificationSurfaceBtn').closest('.sys-sub-section.apk-only') !== null, 'Subsection Notifikasi harus memiliki .apk-only');
+  assert.ok(webH.el('toggleLauncherModeBtn').closest('.sys-sub-section.apk-only') !== null, 'Subsection Mode Launcher harus memiliki .apk-only');
+
+  const apkH = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    androidBridge: { isSystemDarkMode: () => false },
+    initialStorage: { [STORAGE_KEY]: { languageSelected: true, language: 'id' } }
+  });
+  assert.strictEqual(apkH.document.documentElement.classList.contains('is-android-apk'), true);
+  assert.strictEqual(apkH.el('timerAlarmDesc').textContent, 'Berbunyi walau layar mati atau pindah aplikasi.');
+  assert.strictEqual(apkH.document.querySelector('[data-sys-cat="alerts"]').textContent, 'LAYAR KUNCI, NOTIFIKASI & ALARM');
+  apkH.engine.dispatch({ type: 'SET_LANGUAGE', language: 'en' });
+  assert.strictEqual(apkH.el('timerAlarmDesc').textContent, 'Plays even when the screen is off or in another app.');
+  assert.strictEqual(apkH.document.querySelector('[data-sys-cat="alerts"]').textContent, 'LOCK SCREEN, NOTIFICATIONS & ALARM');
+});
+
+test('64c. Mode Launcher teks-saja (visibility, A-Z, cari, Enter, swipe, cache resume, Escape/__onAndroidHomeIntent)', () => {
+  let launcherEnabled = false;
+  let defaultHome = false;
+  let openHomeSettingsCalls = 0;
+  let getAppsCalls = 0;
+  const launchedPkgs = [];
+  let appsPayload = [
+    { label: 'zeta Notes', pkg: 'com.example.zeta' },
+    { label: 'Alpha Mail', pkg: 'com.example.alpha' },
+    { label: 'browser Mini', pkg: 'com.example.browser' }
+  ];
+  const mockBridge = {
+    isSystemDarkMode: () => false,
+    isLauncherModeEnabled: () => launcherEnabled,
+    setLauncherModeEnabled: (v) => { launcherEnabled = Boolean(v); },
+    isDefaultHomeApp: () => defaultHome,
+    openHomeLauncherSettings: () => { openHomeSettingsCalls += 1; },
+    getInstalledAppsJson: () => { getAppsCalls += 1; return JSON.stringify(appsPayload); },
+    launchApp: (pkg) => { launchedPkgs.push(pkg); }
+  };
+  const h = createAppHarness({
+    fixedNowIso: '2026-11-16T05:00:00+07:00',
+    androidBridge: mockBridge,
+    initialStorage: { [STORAGE_KEY]: { languageSelected: true, language: 'id' } }
+  });
+  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), true);
+
+  const topFixed = h.document.querySelector('.shell-top-fixed');
+  topFixed.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 120, clientY: 220 }] });
+  topFixed.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 120, clientY: 110 }] });
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  h.click('toggleLauncherModeBtn');
+  assert.strictEqual(launcherEnabled, true);
+  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), false);
+  h.click('openHomeSettingsBtn');
+  assert.strictEqual(openHomeSettingsCalls, 1);
+
+  h.click('openAppLauncherBtn');
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), false);
+  assert.strictEqual(h.document.activeElement, h.el('appLauncherSearchInput'));
+  const items = h.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.deepStrictEqual(items.map((b) => b.textContent), ['Alpha Mail', 'browser Mini', 'zeta Notes']);
+  assert.ok(items.every((b) => b.querySelectorAll('img, svg').length === 0));
+
+  const searchEl = h.el('appLauncherSearchInput');
+  searchEl.value = 'bro';
+  searchEl.dispatchEvent({ type: 'input', target: searchEl });
+  assert.deepStrictEqual(h.el('appLauncherList').querySelectorAll('.app-launcher-item').map((b) => b.dataset.pkg), ['com.example.browser']);
+  searchEl.dispatchEvent({ type: 'keydown', key: 'Enter' });
+  assert.deepStrictEqual(launchedPkgs, ['com.example.browser']);
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+
+  const callsBeforeResume = getAppsCalls;
+  appsPayload = [{ label: 'Calendar', pkg: 'com.example.calendar' }];
+  h.window.__onAndroidAppResume();
+  topFixed.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 100, clientY: 200 }] });
+  topFixed.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 105, clientY: 110 }] });
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), false);
+  assert.ok(getAppsCalls > callsBeforeResume);
+  const resumedItems = h.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.deepStrictEqual(resumedItems.map((b) => b.textContent), ['Calendar']);
+  resumedItems[0].click();
+  assert.deepStrictEqual(launchedPkgs, ['com.example.browser', 'com.example.calendar']);
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+
+  h.click('openAppLauncherBtn');
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+  h.click('openAppLauncherBtn');
+  h.el('appLauncherOverlay').dispatchEvent({ type: 'click', target: h.el('appLauncherOverlay') });
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+  h.click('openAppLauncherBtn');
+  h.click('closeAppLauncherBtn');
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+  h.click('openAppLauncherBtn');
+  h.window.__onAndroidHomeIntent();
+  assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
+  assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+});
+
+test('64d. Kontrak native Launcher di AndroidManifest.xml, MainActivity.java, dan RutinitasJsBridge.java', () => {
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..', '..');
+  const manifestSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  assert.ok(manifestSrc.includes('<queries>') && manifestSrc.includes('android.intent.category.LAUNCHER'));
+  assert.ok(manifestSrc.includes('android:launchMode="singleTask"'));
+  assert.ok(manifestSrc.includes('com.rutinitas.hafiz.HomeLauncherAlias') && manifestSrc.includes('android:enabled="false"') && manifestSrc.includes('android.intent.category.HOME'));
+
+  const mainActSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
+  assert.ok(mainActSrc.includes('onNewIntent(') && mainActSrc.includes('window.__onAndroidHomeIntent'));
+  assert.ok(mainActSrc.includes('isDefaultHomeApp()') && mainActSrc.includes('FLAG_ACTIVITY_NEW_TASK') && mainActSrc.includes('selfPkg.equals(pkg)'));
+
+  const bridgeSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
+  for (const fn of ['isLauncherModeEnabled', 'setLauncherModeEnabled', 'isDefaultHomeApp', 'openHomeLauncherSettings', 'getInstalledAppsJson', 'launchApp']) {
+    assert.ok(bridgeSrc.includes(fn + '('), `RutinitasJsBridge.java harus mengekspos ${fn}`);
+  }
+});
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {
   let seed = 0x5EED2026;

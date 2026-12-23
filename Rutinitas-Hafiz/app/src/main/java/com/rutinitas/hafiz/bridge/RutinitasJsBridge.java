@@ -70,6 +70,36 @@ public final class RutinitasJsBridge {
     }
 
     @JavascriptInterface
+    public boolean isLauncherModeEnabled() {
+        return this.a.isLauncherModeEnabled();
+    }
+
+    @JavascriptInterface
+    public void setLauncherModeEnabled(boolean enabled) {
+        this.a.runOnUiThread(() -> this.a.setLauncherModeEnabled(enabled));
+    }
+
+    @JavascriptInterface
+    public boolean isDefaultHomeApp() {
+        return this.a.isDefaultHomeApp();
+    }
+
+    @JavascriptInterface
+    public void openHomeLauncherSettings() {
+        this.a.runOnUiThread(() -> this.a.openHomeLauncherSettings());
+    }
+
+    @JavascriptInterface
+    public String getInstalledAppsJson() {
+        return this.a.getInstalledAppsJson();
+    }
+
+    @JavascriptInterface
+    public void launchApp(String pkg) {
+        this.a.runOnUiThread(() -> this.a.launchApp(pkg));
+    }
+
+    @JavascriptInterface
     public boolean isSystemDarkMode() {
         return (this.a.getResources().getConfiguration().uiMode & 48) == 32;
     }

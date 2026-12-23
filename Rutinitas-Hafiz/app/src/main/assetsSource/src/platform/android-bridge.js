@@ -164,6 +164,56 @@ export function renderLockScreenActivationHint(enabled, langOverride = null) {
   }
 }
 
+export function getLauncherBridgeState() {
+  const bridge = getAndroidBridge();
+  if (!bridge) return { enabled: false, isDefault: false };
+  let enabled = false;
+  let isDefault = false;
+  try {
+    enabled = typeof bridge.isLauncherModeEnabled === 'function' && Boolean(bridge.isLauncherModeEnabled());
+  } catch (_) {}
+  try {
+    isDefault = typeof bridge.isDefaultHomeApp === 'function' && Boolean(bridge.isDefaultHomeApp());
+  } catch (_) {}
+  return { enabled, isDefault };
+}
+
+export function syncLauncherModeUI(langOverride = null) {
+  const bridge = getAndroidBridge();
+  const st = store.getState();
+  const lang = normalizeLang(langOverride || (st && st.language));
+  const isEn = lang === 'en';
+  const { enabled, isDefault } = getLauncherBridgeState();
+  const showTrigger = Boolean(bridge && (enabled || isDefault));
+
+  if (dom.toggleLauncherModeBtn) {
+    dom.toggleLauncherModeBtn.classList.toggle('selected', enabled);
+    dom.toggleLauncherModeBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    dom.toggleLauncherModeBtn.textContent = isEn
+      ? (enabled ? 'LAUNCHER MODE · ON' : 'LAUNCHER MODE · OFF')
+      : (enabled ? 'MODE LAUNCHER · AKTIF' : 'MODE LAUNCHER · NONAKTIF');
+  }
+  if (dom.launcherStatusHint) {
+    if (isDefault) {
+      dom.launcherStatusHint.textContent = isEn
+        ? 'Active as default Home screen. Turning this off clears the default Home role in Android.'
+        : 'Aktif sebagai layar utama bawaan. Menonaktifkan mode ini akan melepas peran layar utama bawaan di Android.';
+    } else if (enabled) {
+      dom.launcherStatusHint.textContent = isEn
+        ? 'Enabled. Open Home screen settings below to choose Rutinitas as your default launcher.'
+        : 'Aktif. Buka setelan layar utama di bawah untuk memilih Rutinitas sebagai launcher bawaan.';
+    } else {
+      dom.launcherStatusHint.textContent = isEn
+        ? 'Inactive: Rutinitas runs as a normal app.'
+        : 'Nonaktif: Rutinitas berjalan sebagai aplikasi biasa.';
+    }
+  }
+  if (dom.openAppLauncherBtn) {
+    dom.openAppLauncherBtn.classList.toggle('hidden', !showTrigger);
+  }
+  return { enabled, isDefault, showTrigger };
+}
+
 export function syncAndroidSurfacePreferences() {
   const bridge = getAndroidBridge();
   const st = store.getState();
@@ -220,6 +270,7 @@ export function syncAndroidSurfacePreferences() {
     dom.openExactAlarmSettingsBtn.classList.toggle('hidden', !showExactAlarmPrompt);
   }
 
+  syncLauncherModeUI(st && st.language);
   syncAlarmAudioWarningOnly();
 }
 

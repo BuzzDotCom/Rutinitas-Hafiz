@@ -1,7 +1,7 @@
 import { escapeHtml, formatDisplayTime, toMinutes, minutesToHHMM } from '../lib/time.js';
 import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { SURAHS_114, getSurahByNumber, getJuzNumberForPage, getJuzNumberForSurahAyah, getPageEdgeAyah } from '../data/mushaf.js';
-import { normalizeLang, formatProfileDisplayName, formatGpsLabelDisplay } from '../i18n/index.js';
+import { normalizeLang, t, formatProfileDisplayName, formatGpsLabelDisplay } from '../i18n/index.js';
 import { normalizeIbadahPresets } from '../domain/ibadah.js';
 import { store, uiState, uiStore } from '../state/store.js';
 import { parsePriorJuzList } from '../domain/interval-math.js';
@@ -30,6 +30,7 @@ import {
 } from '../domain/manzil-engine.js';
 import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
 import { dom } from './dom-refs.js';
+import { hasAndroidBridge } from '../platform/android-native.js';
 import { syncAndroidSurfacePreferences } from '../platform/android-bridge.js';
 import { firedAlarmKeys } from '../platform/alarm-wakelock.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
@@ -260,6 +261,12 @@ function commitCorpusListFrag(frag) {
     dom.hifzCorpusListBox.innerHTML = '';
     dom.hifzCorpusListBox.appendChild(frag);
   }
+}
+
+export function syncTimerAlarmDesc(langOverride = null) {
+  if (!dom.timerAlarmDesc) return;
+  const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  dom.timerAlarmDesc.textContent = t(lang, hasAndroidBridge() ? 'sys.alarmDesc' : 'sys.alarmDescWeb');
 }
 
 export function renderHifzCorpusList(schedule, precomputedLvCtx = null) {
@@ -900,6 +907,7 @@ export function syncSettingsDrawerUI(opts = {}) {
     dom.toggleTimerAlarmBtn.textContent = isEn
       ? (alarmOn ? 'ALARM: ON' : 'ALARM: OFF')
       : (alarmOn ? 'ALARM: AKTIF' : 'ALARM: NONAKTIF');
+    syncTimerAlarmDesc(lang);
 
     const bounds = getDayBounds(state);
     const hifzPreviewState = { ...state, hifzEnabled: true };

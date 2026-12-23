@@ -81,6 +81,19 @@
         <span id="stateDot" class="state-dot"></span>
         <span id="stateLabel">AKTIF · 5 AM → 5:30 AM</span>
       </div>
+      <button id="openAppLauncherBtn" type="button" class="app-launcher-btn hidden" aria-label="Buka Daftar Aplikasi" data-i18n-aria="launcher.openAria" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="4" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="4" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="10.25" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="4" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="10.25" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+          <rect x="16.5" y="16.5" width="3.5" height="3.5" rx="0.8"/>
+        </svg>
+      </button>
     </div>
 
     <div id="stepperBars" class="stepper-bars">
@@ -696,7 +709,7 @@
                       </select>
                     </div>
 
-                    <div class="sabaq-target-field">
+                    <div class="sabaq-target-field apk-only">
                       <label for="tapFeedbackSelect" class="input-row-label" data-i18n="sys.tapFeedback">Respons Ketukan Tombol</label>
                       <select id="tapFeedbackSelect" class="dark-select" aria-label="Respons Ketukan Tombol" data-i18n-aria="sys.tapFeedback">
                         <option value="off" data-i18n="sys.tapFeedbackOff">Mati</option>
@@ -708,9 +721,9 @@
                   </div>
                 </div>
 
-                <div class="sys-card-divider"></div>
+                <div class="sys-card-divider apk-only"></div>
 
-                <div class="sabaq-target-field">
+                <div class="sabaq-target-field apk-only">
                   <span class="input-row-label" data-i18n="sys.deviceTime">Waktu perangkat</span>
                   <button id="openDeviceDateTimeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openDateTime">BUKA SETELAN WAKTU HP</button>
                 </div>
@@ -721,7 +734,7 @@
             <div class="sys-cat-group">
               <div class="sys-cat-heading" data-sys-cat="alerts">LAYAR KUNCI, NOTIFIKASI &amp; ALARM</div>
 
-              <div class="sys-sub-section">
+              <div class="sys-sub-section apk-only">
                 <label class="field-label sys-field-label" data-i18n="sys.lockScreen">Layar kunci</label>
                 <div class="surface-setting-card">
                   <button id="toggleLockScreenSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
@@ -730,12 +743,21 @@
                 </div>
               </div>
 
-              <div class="sys-sub-section">
+              <div class="sys-sub-section apk-only">
                 <label class="field-label sys-field-label" data-i18n="sys.notif">Notifikasi</label>
                 <div class="surface-setting-card">
                   <button id="toggleNotificationSurfaceBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn"></button>
                   <p class="field-hint"><span data-i18n="sys.notifHintPrefix">Mengikuti jadwal berjalan (malam hari menampilkan target bacaan/hafalan Subuh). Izinkan notifikasi dan pilih </span><strong data-i18n="sys.notifHintStrong">Tampilkan konten</strong><span data-i18n="sys.notifHintSuffix"> di setelan layar kunci Android bila perlu.</span></p>
                   <button id="openNotificationSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openNotif">BUKA SETELAN NOTIFIKASI ANDROID</button>
+                </div>
+              </div>
+
+              <div class="sys-sub-section apk-only">
+                <label class="field-label sys-field-label" data-i18n="sys.launcherMode">Mode Launcher Layar Utama</label>
+                <div class="surface-setting-card">
+                  <button id="toggleLauncherModeBtn" type="button" class="opt-btn surface-setting-action is-toggle-btn" aria-pressed="false"></button>
+                  <p id="launcherStatusHint" class="surface-setting-status"></p>
+                  <button id="openHomeSettingsBtn" type="button" class="opt-btn-sm surface-setting-action" data-i18n="sys.openHomeSettings">BUKA SETELAN LAYAR UTAMA</button>
                 </div>
               </div>
 
@@ -746,7 +768,7 @@
                     <button id="toggleTimerAlarmBtn" type="button" class="opt-btn is-toggle-btn is-compact-toggle selected">ALARM: AKTIF</button>
                     <button id="testTimerAlarmBtn" type="button" class="opt-btn" data-i18n="sys.testAlarm">TES SUARA ALARM</button>
                   </div>
-                  <p class="field-hint" data-i18n="sys.alarmDesc">Berbunyi walau layar mati atau pindah aplikasi.</p>
+                  <p id="timerAlarmDesc" class="field-hint">Berbunyi selama halaman aplikasi sedang terbuka di layar.</p>
                   <p id="timerNotifPermissionHint" class="surface-setting-status hidden" data-i18n="sys.timerNotifHint">Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.</p>
                   <button id="openTimerNotifPermissionBtn" type="button" class="opt-btn-sm surface-setting-action hidden" data-i18n="sys.openTimerNotif">IZINKAN NOTIFIKASI ALARM</button>
                   <p id="exactAlarmPermissionHint" class="surface-setting-status hidden" data-i18n="sys.exactAlarmHint">Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.</p>
@@ -1096,6 +1118,19 @@
       <button id="quranCloseBtn" type="button" class="opt-btn-sm full-width" aria-label="Kembali ke beranda" data-i18n="quran.backHome" data-i18n-aria="quran.backHome">Kembali ke Beranda</button>
     </div>
   </div>
+  <!-- POPUP DAFTAR APLIKASI (MODE LAUNCHER) -->
+  <div id="appLauncherOverlay" class="confirm-overlay app-launcher-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="appLauncherHeading">
+    <div id="appLauncherModal" class="confirm-modal app-launcher-modal">
+      <div class="app-launcher-head">
+        <h2 id="appLauncherHeading" class="confirm-title" data-i18n="launcher.title">Aplikasi</h2>
+        <button id="closeAppLauncherBtn" type="button" class="close-btn" aria-label="Tutup daftar aplikasi" data-i18n-aria="launcher.closeAria">✕</button>
+      </div>
+      <input id="appLauncherSearchInput" type="search" class="text-input app-launcher-search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Cari aplikasi..." aria-label="Cari aplikasi" data-i18n-placeholder="launcher.searchPh" data-i18n-aria="launcher.searchAria">
+      <div id="appLauncherList" class="app-launcher-list" role="list"></div>
+      <p id="appLauncherEmptyHint" class="field-hint app-launcher-empty hidden"></p>
+    </div>
+  </div>
+
   <!-- FLOATING PILL BOTTOM NAVBAR -->
   <div class="bottom-nav-dock">
     <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama" data-i18n-aria="nav.mainAria">

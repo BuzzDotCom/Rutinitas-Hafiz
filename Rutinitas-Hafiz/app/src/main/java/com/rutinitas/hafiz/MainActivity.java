@@ -5,7 +5,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -44,6 +46,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
@@ -54,6 +64,8 @@ public final class MainActivity extends Activity {
     public static final String PREF_APP_LANGUAGE = "app_language";
     private static final String PREF_PENDING_BACKUP_NAME = "pending_backup_file_name";
     private static final String PENDING_BACKUP_CACHE_FILE = "pending_backup_export.json";
+    private static final String HOME_LAUNCHER_ALIAS = "com.rutinitas.hafiz.HomeLauncherAlias";
+    private static final String PREF_LAUNCHER_MODE_ENABLED = "launcher_mode_enabled";
     public static volatile boolean isAppInForeground = false;
     public WebView webView;
     public FrameLayout rootContainer;
@@ -100,16 +112,122 @@ public final class MainActivity extends Activity {
     }
 
     // [LAUNCHER-READY] Guard against killing Activity when serving as default Home launcher.
-    private boolean isServingAsHomeLauncher() {
-        Intent curIntent = getIntent();
-        if (curIntent != null && curIntent.hasCategory(Intent.CATEGORY_HOME)) {
-            return true;
-        }
+    public final boolean isDefaultHomeApp() {
         try {
             Intent homeIntent = new Intent(Intent.ACTION_MAIN);
             homeIntent.addCategory(Intent.CATEGORY_HOME);
             ResolveInfo res = getPackageManager().resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
             return res != null && res.activityInfo != null && getPackageName().equals(res.activityInfo.packageName);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public final boolean isLauncherModeEnabled() {
+        try {
+            int state = getPackageManager().getComponentEnabledSetting(new ComponentName(this, HOME_LAUNCHER_ALIAS));
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return true;
+            }
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                return false;
+            }
+        } catch (Exception ignored) {
+        }
+        return getSurfacePrefs().getBoolean(PREF_LAUNCHER_MODE_ENABLED, false);
+    }
+
+    public final void setLauncherModeEnabled(boolean enabled) {
+        getSurfacePrefs().edit().putBoolean(PREF_LAUNCHER_MODE_ENABLED, enabled).apply();
+        try {
+            getPackageManager().setComponentEnabledSetting(
+                    new ComponentName(this, HOME_LAUNCHER_ALIAS),
+                    enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+            );
+        } catch (Exception ignored) {
+        }
+    }
+
+    public final void openHomeLauncherSettings() {
+        String[] actions = Build.VERSION.SDK_INT >= 24
+                ? new String[]{Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}
+                : new String[]{Settings.ACTION_HOME_SETTINGS, Settings.ACTION_SETTINGS};
+        for (String action : actions) {
+            try {
+                startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (ActivityNotFoundException ignored) {
+            }
+        }
+        Toast.makeText(
+                this,
+                pickText(this, "Setelan layar utama tidak tersedia.", "Home screen settings are unavailable."),
+                Toast.LENGTH_LONG
+        ).show();
+    }
+
+    public final String getInstalledAppsJson() {
+        try {
+            PackageManager pm = getPackageManager();
+            Intent queryIntent = new Intent(Intent.ACTION_MAIN);
+            queryIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> resolved = Build.VERSION.SDK_INT >= 33
+                    ? pm.queryIntentActivities(queryIntent, PackageManager.ResolveInfoFlags.of(0))
+                    : pm.queryIntentActivities(queryIntent, 0);
+            String selfPkg = getPackageName();
+            Set<String> seenPkgs = new HashSet<>();
+            List<String[]> entries = new ArrayList<>();
+            if (resolved != null) {
+                for (ResolveInfo info : resolved) {
+                    if (info == null || info.activityInfo == null) {
+                        continue;
+                    }
+                    String pkg = info.activityInfo.packageName;
+                    if (pkg == null || pkg.isEmpty() || selfPkg.equals(pkg) || !seenPkgs.add(pkg)) {
+                        continue;
+                    }
+                    CharSequence rawLabel = info.loadLabel(pm);
+                    String label = rawLabel == null ? "" : rawLabel.toString().trim();
+                    if (label.isEmpty()) {
+                        label = pkg;
+                    }
+                    entries.add(new String[]{label, pkg});
+                }
+            }
+            Collections.sort(entries, (a, b) -> {
+                int cmp = a[0].toLowerCase(Locale.ROOT).compareTo(b[0].toLowerCase(Locale.ROOT));
+                return cmp != 0 ? cmp : a[1].compareTo(b[1]);
+            });
+            JSONArray arr = new JSONArray();
+            for (String[] entry : entries) {
+                JSONObject obj = new JSONObject();
+                obj.put("label", entry[0]);
+                obj.put("pkg", entry[1]);
+                arr.put(obj);
+            }
+            return arr.toString();
+        } catch (Exception ignored) {
+            return "[]";
+        }
+    }
+
+    public final boolean launchApp(String pkg) {
+        if (pkg == null) {
+            return false;
+        }
+        String safePkg = pkg.trim();
+        if (safePkg.isEmpty() || getPackageName().equals(safePkg)) {
+            return false;
+        }
+        try {
+            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(safePkg);
+            if (launchIntent == null) {
+                return false;
+            }
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launchIntent);
+            return true;
         } catch (Exception ignored) {
             return false;
         }
@@ -291,7 +409,7 @@ public final class MainActivity extends Activity {
     public final void handleBackNavigation() {
         WindowInsets rootWindowInsets;
         if (this.webView == null) {
-            if (!isServingAsHomeLauncher()) {
+            if (!isDefaultHomeApp()) {
                 super.onBackPressed();
             }
             return;
@@ -301,7 +419,7 @@ public final class MainActivity extends Activity {
             this.webView.evaluateJavascript("window.__onAndroidBack ? window.__onAndroidBack() : 'exit'", new ValueCallback<String>() {
                 @Override
                 public final void onReceiveValue(String obj) {
-                    if ("\"exit\"".equals(obj) && !MainActivity.this.isServingAsHomeLauncher()) {
+                    if ("\"exit\"".equals(obj) && !MainActivity.this.isDefaultHomeApp()) {
                         MainActivity.this.finish();
                     }
                 }

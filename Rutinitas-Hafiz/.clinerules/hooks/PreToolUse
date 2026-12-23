@@ -40,6 +40,8 @@ const BLOCKED_PATH_PATTERNS = [
 
   /(^|\/)(\.DS_Store|Thumbs\.db)$/i,
   /(\.swp|~)$/i,
+  // Android resources directory
+  /(^|\/)app\/src\/main\/res(\/|$)/i,
 ];
 
 // Blocked inside terminal commands (keeps "npm test" and "gradlew build" working)
@@ -55,6 +57,8 @@ const BLOCKED_COMMAND_PATTERNS = [
   // Catches relative paths like ../assets/Rutinitas.html too
   /Rutinitas\.html\b/i,
   /quran-mushaf\.json\b/i,
+  // Block shell access to app/src/main/res/
+  /(^|[\s"'\\/])app[\\/]+src[\\/]+main[\\/]+res(?=$|[\s"'\\/;|&])/i,
 ];
 
 function respond(output) {
