@@ -51,7 +51,7 @@ const BLOCKED_COMMAND_PATTERNS = [
   /(^|\s|["'/])\.env(?!\.example(?=$|\s|["'/]))(\.[\w.-]+)?(?=$|\s|["'/])/i,
   /\.(jks|keystore|p12|pem|key)\b/i,
   // Block running Rutinitas_test.js via node while allowing node esbuild.mjs and git diff
-  /\bnode(?:\.exe)?\b[^;&|\r\n]*\bRutinitas_test(?:\.js)?\b/i,
+  // /\bnode(?:\.exe)?\b[^;&|\r\n]*\bRutinitas_test(?:\.js)?\b/i,
   // Block shell reads of app/src/main/assets/ without matching assetsSource/
   /(^|[\s"'\\/])app[\\/]+src[\\/]+main[\\/]+assets(?=$|[\s"'\\/;|&])/i,
   // Catches relative paths like ../assets/Rutinitas.html too

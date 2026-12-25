@@ -962,11 +962,17 @@ function createHifzHarness(opts = {}) {
   }
   const h = createAppHarness({ ...opts, initialStorage });
   if (needPostEnable) {
-    h.engine.setState({ hifzEnabled: true, languageSelected: true });
-    h.ctx.saveState(h.getState());
+    h.engine.setState({ hifzEnabled: true });
+    h.engine.dispatch({ type: 'COMPLETE_ONBOARDING' });
     h.engine.render();
   }
   return wrapHifzReset(h);
+}
+
+function getQuranDisplayedPage(har) {
+  const txt = String((har.el('quranHeaderPrimary') && har.el('quranHeaderPrimary').textContent) || '');
+  const m = txt.match(/^(?:Hal\.|Pg\.)\s+(\d+)/);
+  return m ? m[1] : '';
 }
 
 function tLineUnit(h, p1, l1, p2, l2, status = 'manzil', sabqiPasses = 7, unitMode = undefined) {
@@ -5220,7 +5226,7 @@ test('44. [REGRESI] Quran Reader Mushaf 15-Baris, Urutan Multi-Surah (Hal. 293 &
   // 1. Langkah 0 (Manzil Subuh: Hal. 1–10 dari pool 1..21 dengan Maghrib split Hal. 11–21)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   const p1Ayahs = h.el('quranAyahList').querySelectorAll('.quran-ayah');
   assert.strictEqual(p1Ayahs.length, 7);
   assert.strictEqual(p1Ayahs.every((n) => n.classList.contains('is-current')), true);
@@ -5682,7 +5688,7 @@ test('47. [AUDIT HIGHLIGHT] getSabqiUnitCumRanges, getPartialSpanCumRanges, Urut
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   h.click('quranHeaderSearchBtn');
   h.click('quranCloseBtn');
 
@@ -5714,10 +5720,10 @@ test('47. [AUDIT HIGHLIGHT] getSabqiUnitCumRanges, getPartialSpanCumRanges, Urut
   });
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '22');
+  assert.strictEqual(getQuranDisplayedPage(h), '22');
   assert.strictEqual(h.el('quranTargetPicker')._cselectTrigger.classList.contains('is-selected'), true);
   h.click('quranNextPageBtn');
-  assert.strictEqual(h.el('quranPagePicker').value, '23');
+  assert.strictEqual(getQuranDisplayedPage(h), '23');
   assert.strictEqual(h.el('quranTargetPicker')._cselectTrigger.classList.contains('is-selected'), true);
   assert.deepStrictEqual(hlSorted, {
     lineRanges: [
@@ -5869,7 +5875,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   hr.ctx.saveState(hr.getState());
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(hr.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(hr), '1');
 
   // Buka Hal. 12 (bagian dari Manzil Juz 1) -> lastTargetPage tersimpan sebagai 12
   hr.click('quranHeaderSearchBtn');
@@ -5888,7 +5894,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   // Kembali ke Al-Qur'an -> langsung menampilkan target terakhir dilihat (Hal. 12), bukan Hal. 293 atau Hal. 1
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(hr.el('quranPagePicker').value, '12');
+  assert.strictEqual(getQuranDisplayedPage(hr), '12');
 
   // Buka non-target lagi lalu reload penuh -> saat membuka Al-Qur'an tetap langsung menampilkan Hal. 12
   hr.click('quranHeaderSearchBtn');
@@ -5898,7 +5904,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   hr.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(hr.el('quranPagePicker').value, '12');
+  assert.strictEqual(getQuranDisplayedPage(hr), '12');
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Pindah ke Langkah 2 (Sabqi dengan 3 rentang berbeda) -> target berubah -> otomatis buka rentang ke-1 (Hal. 5),
@@ -5907,7 +5913,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   hr.engine.setState({ primarySubStep: 1 });
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(hr.el('quranPagePicker').value, '5');
+  assert.strictEqual(getQuranDisplayedPage(hr), '5');
   hr.click('quranHeaderSearchBtn');
   const spanOpts = hr.el('quranTargetPicker').options.filter((o) => o.value !== '' && (!o.dataset || o.dataset.targetKind === 'active'));
   assert.strictEqual(spanOpts.length, 3);
@@ -5927,7 +5933,7 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   hr.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(hr.el('quranPagePicker').value, '12');
+  assert.strictEqual(getQuranDisplayedPage(hr), '12');
 });
 
 test('49. [REGRESI] BUG-SCHED-1..3, startGated Editor Decoupling, Juz-Switch Confirmation (BUG-PROG-1) & Out-of-Order Sabqi (BUG-PROG-2)', () => {
@@ -7119,7 +7125,7 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 
-  assert.strictEqual(h.el('quranPagePicker').value, '25');
+  assert.strictEqual(getQuranDisplayedPage(h), '25');
   assert.strictEqual(h.el('quranLocationStatus').textContent, 'Juz 2 · Kanan · Aktif: Sabaq');
   const p25Lines = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line');
   for (let ln = 1; ln <= 15; ln += 1) {
@@ -7147,7 +7153,7 @@ test('55. [READER TARGET DEFAULT SABAQ & TARGET PICKER SEMUA TARGET] Prioritas S
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '25');
+  assert.strictEqual(getQuranDisplayedPage(h), '25');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // 2. Pukul 16:05 (Kerja selesai, Olahraga Sore UPCOMING sebagai aktivitas jeda): tetap default ke Sabaq
@@ -8710,7 +8716,9 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
   hBanner.setInput('selPrayerSource', 'manual');
   assert.strictEqual(hBanner.el('prayerReadOnlyPills').classList.contains('hidden'), true);
   hBanner.setNow('2026-11-16T04:44:00+07:00');
+  hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 4:45 AM → 6:15 AM');
+  hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'prayer');
   hBanner.setInput('inpSubuh', '04:45');
   hBanner.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
@@ -8870,9 +8878,11 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
   h.click('manzilDropdownToggleBtn');
   h.click('priorJuzClearAllBtn');
   assert.deepStrictEqual(Array.from(h.getState().priorJuzList), []);
+  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   assert.strictEqual(h.el('freezeReasonText').textContent, 'SABAQ DIHENTIKAN');
   assert.strictEqual(h.el('freezeDayText').textContent, 'UBAH DI PENGATURAN');
-  assert.strictEqual(h.el('sabaqFreezeToggleBtn').disabled, false);
+  h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'hifz');
 
   h.click('sabaqFreezeToggleBtn');
   assert.strictEqual(h.getState().sabaqFrozen, false);
@@ -8956,11 +8966,11 @@ test('62. [AUDIT STALE-FAIL UNLOCK, PHASE 4 MULTI-PARSIAL & STRESS 150 HARI] Pem
   // Buka Pembaca Al-Qur'an pada Langkah 0: Hal. 162 menyorot baris 1-8 (bukan 1-15) & Hal. 163 menyorot baris 1-4 (bukan 1-15)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '162');
+  assert.strictEqual(getQuranDisplayedPage(h), '162');
   const p162Active = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line.is-current-line').map((el) => Number(el.dataset.line));
   assert.deepStrictEqual(p162Active, [1, 2, 3, 4, 5, 6, 7, 8]);
   h.click('quranNextPageBtn');
-  assert.strictEqual(h.el('quranPagePicker').value, '163');
+  assert.strictEqual(getQuranDisplayedPage(h), '163');
   const p163Active = h.el('quranAyahList').querySelectorAll('.quran-mushaf-line.is-current-line').map((el) => Number(el.dataset.line));
   assert.deepStrictEqual(p163Active, [1, 2, 3, 4]);
   h.click('quranHeaderSearchBtn');
@@ -9207,7 +9217,7 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   const navBtnCss = htmlSource.match(/(?:^|\n)\s*\.nav-pill-btn\s*\{[\s\S]*?\}/);
   assert.ok(navBtnCss && /transition:\s*transform\b/i.test(navBtnCss[0]) && !/(?:max-width|padding|gap|box-shadow)/i.test(navBtnCss[0].match(/transition:[^;]+/i)[0]));
   const navLabelCss = htmlSource.match(/(?:^|\n)\s*\.nav-pill-label\s*\{[\s\S]*?\}/);
-  assert.ok(navLabelCss && /transition:\s*opacity\b[^;]*transform\b/i.test(navLabelCss[0]) && !/(?:max-width|padding|gap)/i.test(navLabelCss[0].match(/transition:[^;]+/i)[0]));
+  assert.ok(navLabelCss && /opacity:\s*0/i.test(navLabelCss[0]) && !/transition:[^;]*(?:max-width|padding|gap)/i.test(navLabelCss[0]));
 
   // 4. Transisi Hifz UPCOMING (continuous kiri->kanan) -> ACTIVE Hifz Dawn (discrete 3-step) -> Non-Target (Tier 1 61m continuous kanan->kiri + fast-path hh:mm:ss->mm:ss) -> Dzuhur Hifz -> Sleep Lock
   h.setNow('2026-11-16T04:40:00+07:00');
@@ -9216,10 +9226,10 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
   assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
-  assert.strictEqual(h.el('stepBarFill').style.width, '66.67%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.6667)');
   h.flushTimeouts(3000);
   h.tick();
-  assert.strictEqual(h.el('stepBarFill').style.width, '67.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.6700)');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), false);
 
   h.setNow('2026-11-16T04:45:00+07:00');
@@ -9301,18 +9311,18 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
   assert.strictEqual(h.el('timersGrid').classList.contains('is-single'), true);
   assert.strictEqual(h.el('stepperBars').classList.contains('hidden'), false);
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
-  assert.strictEqual(h.el('stepBarFill').style.width, '100.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(1.0000)');
   assert.strictEqual(h.el('shellBlockFixed').classList.contains('hidden'), true);
   assert.strictEqual(h.el('blockProtocol').classList.contains('hidden'), false);
 
   h.click('primaryActionBtn');
   h.setNow('2026-11-16T09:01:28+07:00');
   assert.strictEqual(h.el('liveTimer').textContent, '01:00:02');
-  assert.strictEqual(h.el('stepBarFill').style.width, '98.42%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.9842)');
   h.flushTimeouts(3000);
   h.tick();
   assert.strictEqual(h.el('liveTimer').textContent, '59:59');
-  assert.strictEqual(h.el('stepBarFill').style.width, '98.33%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.9833)');
 
   // Selesaikan timer Tier 1 (TANDAI SELESAI) sebelum masuk blok Dzuhur agar tidak menggeser Dzuhur
   h.click('primaryActionBtn');
@@ -9341,10 +9351,10 @@ test('63. [UI LAYOUT FIXED BLOCK, SWAP JUDUL/TIMER, TRIM mm:ss, MONO TIME & NO F
 
   h.setNow('2026-11-16T22:00:00+07:00');
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
-  assert.strictEqual(h.el('stepBarFill').style.width, '0.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.0000)');
   h.setNow('2026-11-17T01:15:00+07:00');
   assert.strictEqual(h.el('stepperBars').classList.contains('is-continuous'), true);
-  assert.strictEqual(h.el('stepBarFill').style.width, '50.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.5000)');
 });
 
 test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 Hari Penuh Mode Ayat), 8-Baris Pra-Mushaf, Lompat Rollover Multi-Hari, Fase 3->4 & Normalisasi Legacy fixed', async () => {
@@ -9608,7 +9618,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   h.click('subStepStartPill');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.strictEqual(h.el('quranReader').classList.contains('hidden'), false);
-  assert.strictEqual(h.el('quranPagePicker').value, '21');
+  assert.strictEqual(getQuranDisplayedPage(h), '21');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Tekan > -> menampilkan Span 2 (Hal. 562 Baris 1 -> Hal. 564 Baris 15), < sekarang aktif, kanan menjadi MANZIL SELESAI, dan lockscreen ikut Span 2
@@ -9625,7 +9635,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   // Klik kotak MULAI pada Span 2 -> harus melompat langsung ke Hal. 562 (bukan terjebak di lastTargetPage = Hal. 21)
   h.click('subStepStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(h), '562');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Tekan < -> kembali ke Span 1, lalu kembali ke Span 2 dan tekan MANZIL SELESAI -> masuk Langkah 2 (Sabqi 1 span -> tanpa < / >)
@@ -9677,7 +9687,7 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('previewSpanNextBtn').textContent, 'SABQI >');
   h.click('subStepStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(h), '562');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // 4. Langkah 3 Audit Minggu (Sabqi non-kontigu 2 span) & Manzil Maghrib (2 span):
@@ -9741,13 +9751,13 @@ test('66. [MULTI-SPAN < / > & KLIK MULAI KE QURAN READER] Kasus Hari ke-3 Prior 
   assert.strictEqual(h.el('dawnStepPassBtn').textContent, 'SELESAI MANZIL >');
   h.click('rxStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(h), '562');
   // Simulasikan scroll turun pada Hal. 562, kembali ke Beranda, lalu klik #rxStartPill lagi -> scrollTop wajib kembali ke 0
   h.el('quranReaderScroll').scrollTop = 240;
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.click('rxStartPill');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(h), '562');
   assert.strictEqual(h.el('quranReaderScroll').scrollTop, 0);
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
@@ -10096,14 +10106,14 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   // Buka Pembaca Al-Qur'an lewat bottom navbar (bukan tombol MULAI) -> harus otomatis membuka Span 2 (Hal. 562)!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(h), '562');
   // Pindah halaman di dalam Span 2 (Hal. 563), kembali ke Home tanpa mengubah span, lalu buka Qur'an lagi -> lanjut Hal. 563
   h.click('quranNextPageBtn');
-  assert.strictEqual(h.el('quranPagePicker').value, '563');
+  assert.strictEqual(getQuranDisplayedPage(h), '563');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '563');
+  assert.strictEqual(getQuranDisplayedPage(h), '563');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Klik '<' kembali ke Span 1 Manzil (Hal. 21), lalu buka Qur'an via navbar -> harus otomatis kembali ke Hal. 21!
@@ -10111,7 +10121,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   assert.strictEqual(h.el('subStepStartVal').textContent, 'Hal. 21 Baris 1');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '21');
+  assert.strictEqual(getQuranDisplayedPage(h), '21');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Navigasi Preview: Manzil Span 1 -> Span 2 -> SABQI -> SABAQ -> kembali '<' ke Sabqi & Manzil Span 2
@@ -10178,7 +10188,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   // Buka Al-Qur'an lewat navbar dari Span 2 Manzil blok Dzuhur -> harus langsung membuka Hal. 11!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '11');
+  assert.strictEqual(getQuranDisplayedPage(h), '11');
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
   // Pukul 12:20 (ACTIVE): sebelum MULAI TIMER hanya tombol MULAI TIMER (SHOW_SPAN_NAV_BEFORE_START=false)
@@ -10209,7 +10219,7 @@ test('69. [MULTI-SPAN 50/50, NAVBAR SPAN SYNC, CUSTOM HIFZ ULANGI & PREVIEW SABQ
   // Buka Al-Qur'an lewat navbar dari Sabqi di Dzuhur -> harus otomatis menyorot Sabqi (Hal. 565)!
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '565');
+  assert.strictEqual(getQuranDisplayedPage(h), '565');
   assert.ok(h.el('quranLocationStatus').textContent.includes('Aktif: Sabqi'));
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'home');
 
@@ -10435,14 +10445,14 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(hRel.el('subStepStartVal').textContent, 'Hal. 562 Baris 1');
   hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(hRel.el('quranPagePicker').value, '562');
+  assert.strictEqual(getQuranDisplayedPage(hRel), '562');
   hRel.click('quranNextPageBtn');
-  assert.strictEqual(hRel.el('quranPagePicker').value, '563');
+  assert.strictEqual(getQuranDisplayedPage(hRel), '563');
   hRel = hRel.reload();
   hRel.ctx.setMushafLineMapFromPagesForTest(JSON.parse(mushafJson).pages);
   hRel.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(hRel.el('quranPagePicker').value, '563');
+  assert.strictEqual(getQuranDisplayedPage(hRel), '563');
 
   const hChv = createHifzHarness({
     fixedNowIso: '2026-12-01T19:35:00+07:00',
@@ -11512,11 +11522,11 @@ test('77. [PENGATURAN LANJUTAN: WAKTU EVALUASI & TIDUR] Clamping 18:00..23:40 & 
   assert.strictEqual(h.engine.getSelection(h.now()).block.id, 'sleep_block');
   assert.strictEqual(h.engine.getSelection(h.now()).targetSecs, 5 * 3600);
   assert.strictEqual(h.el('stateLabel').textContent, 'TERKUNCI · 11:30 PM → 4:30 AM');
-  assert.strictEqual(h.el('stepBarFill').style.width, '0.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.0000)');
 
   h.setNow('2026-11-17T02:00:00+07:00');
   assert.strictEqual(h.getState().gateResultToday, 'unlogged_prev');
-  assert.strictEqual(h.el('stepBarFill').style.width, '50.00%');
+  assert.strictEqual(h.el('stepBarFill').style.transform, 'scaleX(0.5000)');
 
   // 5. Mode Bacaan menggunakan sleepStartTime sebagai langit-langit jadwal
   h.setNow('2026-11-17T08:00:00+07:00');
@@ -11900,7 +11910,7 @@ test('80. [ANDROID BACKGROUND TIMER ALARMS & EXACT ALARM UI] Sinkronisasi Jadwal
   assert.ok(alarmCalls.some((c) => c[0] === 'openExact'));
 
   alarmAudioWarn = 'Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.';
-  h.tick();
+  h.window.__onAndroidSurfaceCheck();
   assert.strictEqual(h.el('alarmVolumeZeroHint').classList.contains('hidden'), false);
   assert.ok(h.el('alarmVolumeZeroHint').textContent.includes('Mode Senyap/Getar aktif'));
   h.click('testTimerAlarmBtn');
@@ -12127,7 +12137,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   const peekEl = h.el('quranSwipePeek');
   scrollEl.clientWidth = 360;
 
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   assert.strictEqual(peekEl.classList.contains('hidden'), true);
 
   // 1. Batas Hal. 1: geser kanan->kiri (dx < 0) memakai rubber-band tanpa menampilkan peek dan tetap di Hal. 1
@@ -12138,7 +12148,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   assert.strictEqual(listEl.style.transform, 'translate3d(-34px, 0, 0)');
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 140, clientY: 202 }], timeStamp: 180 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   assert.strictEqual(listEl.style.transform, '');
 
   // 2. Scroll vertikal (dy > dx) tidak memicu swipe maupun preventDefault dan tidak mengubah halaman
@@ -12151,7 +12161,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   assert.strictEqual(listEl.style.transform, '');
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 310, clientY: 160 }], timeStamp: 390 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
 
   // 3. RTL Hal. 1 -> Hal. 2: seret kiri->kanan (dx > 0) merender peek 1x per drag dan menggeser transform live
   scrollEl.dispatchEvent({ type: 'touchstart', touches: [{ clientX: 60, clientY: 250 }], timeStamp: 1000 });
@@ -12171,7 +12181,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
 
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 200, clientY: 253 }], timeStamp: 1090 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '2');
+  assert.strictEqual(getQuranDisplayedPage(h), '2');
   assert.strictEqual(listEl.style.transform, '');
   assert.strictEqual(peekEl.classList.contains('hidden'), true);
   assert.strictEqual(peekEl.children.length, 0);
@@ -12185,7 +12195,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   assert.strictEqual(peekEl.style.transform, 'translate3d(266px, 0, 0)');
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 190, clientY: 251 }], timeStamp: 2080 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   assert.strictEqual(peekEl.classList.contains('hidden'), true);
 
   // 5. Tarikan pendek lambat (<56px dan vel <0.35) memantul balik ke Hal. 1; flick cepat (>=24px & vel >=0.35) pindah ke Hal. 2
@@ -12193,7 +12203,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 135, clientY: 250 }], timeStamp: 3250 });
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 135, clientY: 250 }], timeStamp: 3260 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '1');
+  assert.strictEqual(getQuranDisplayedPage(h), '1');
   assert.strictEqual(listEl.style.transform, '');
   assert.strictEqual(peekEl.classList.contains('hidden'), true);
 
@@ -12201,7 +12211,7 @@ test('82. [READER RTL SWIPE] Navigasi Geser Live-Tracking (Kanan->Next, Kiri->Pr
   scrollEl.dispatchEvent({ type: 'touchmove', touches: [{ clientX: 132, clientY: 250 }], timeStamp: 4040 });
   scrollEl.dispatchEvent({ type: 'touchend', changedTouches: [{ clientX: 132, clientY: 250 }], timeStamp: 4050 });
   h.flushTimeouts(250);
-  assert.strictEqual(h.el('quranPagePicker').value, '2');
+  assert.strictEqual(getQuranDisplayedPage(h), '2');
 
   // 6. Batas Hal. 604: geser kiri->kanan (dx > 0) rubber-band tanpa melewati 604
   h.click('quranHeaderSearchBtn');
@@ -12278,15 +12288,15 @@ test('83. [LOADING BAR, O(1) EDGE AYAH, LAZY PICKERS & FIT CACHE] On-Demand Fetc
   assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
 
   // Buka pembaca Al-Qur'an: fetch #1 dimulai, #quranLoadProgress tampil, #quranLoadMessage tetap tersembunyi,
-  // dan lazy picker terisi 604 halaman + 114 surah.
+  // dan lazy picker tetap kosong (0 opsi) sampai modal pencarian dibuka.
   hPending.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   assert.strictEqual(fetchCalls, 1);
   assert.strictEqual(hPending.el('quranReader').classList.contains('hidden'), false);
   assert.strictEqual(hPending.el('quranLoadProgress').classList.contains('hidden'), false);
   assert.strictEqual(hPending.el('quranLoadProgress').getAttribute('aria-hidden'), 'false');
   assert.strictEqual(hPending.el('quranLoadMessage').classList.contains('hidden'), true);
-  assert.strictEqual(hPending.el('quranPagePicker').options.length, 604);
-  assert.strictEqual(hPending.el('quranSurahPicker').options.length, 114);
+  assert.strictEqual(hPending.el('quranPagePicker').options.length, 0);
+  assert.strictEqual(hPending.el('quranSurahPicker').options.length, 0);
 
   // Gagal fetch #1 -> #quranLoadProgress bersembunyi, #quranLoadMessage.is-error + tombol 'Coba lagi' tampil
   rejectPendingFetch(new Error('Koneksi terputus'));
@@ -12343,7 +12353,7 @@ test('83. [LOADING BAR, O(1) EDGE AYAH, LAZY PICKERS & FIT CACHE] On-Demand Fetc
   resolveJumpFetch({ ok: true, status: 200, async text() { return mushafJson; } });
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   assert.strictEqual(hJump.el('quranLoadProgress').classList.contains('hidden'), true);
-  assert.strictEqual(hJump.el('quranPagePicker').value, '22');
+  assert.strictEqual(getQuranDisplayedPage(hJump), '22');
 
   // 2. Uji opsi parseQuranMushafAsset: strict default (true) vs fast bundled parse (strict: false)
   const badWordPages = JSON.parse(mushafJson);
@@ -12710,8 +12720,8 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
   assert.strictEqual(exactCheckCalls, 1);
   assert.strictEqual(hSys.el('openExactAlarmSettingsBtn').classList.contains('hidden'), false);
 
-  // 3. Polling 1 detik di tab Sistem hanya memanggil getAlarmAudioWarning() tanpa check surface/permission lain,
-  //    serta hanya memutasi DOM ketika teks atau visibilitas berubah
+  // 3. tickHeartbeat() di tab Sistem tidak melakukan polling bridge; syncAlarmAudioWarningOnly() hanya memanggil getAlarmAudioWarning()
+  //    tanpa check surface/permission lain, serta hanya memutasi DOM ketika teks atau visibilitas berubah
   const hintEl = hSys.el('alarmVolumeZeroHint');
   const origHintToggle = hintEl.classList.toggle;
   let hintToggleCalls = 0;
@@ -12727,6 +12737,12 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
 
   alarmAudioWarn = 'Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.';
   hSys.tick();
+  assert.strictEqual(warnCalls, 0);
+  assert.strictEqual(lockCheckCalls, 0);
+  assert.strictEqual(exactCheckCalls, 0);
+  assert.strictEqual(notifCheckCalls, 0);
+
+  hSys.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(warnCalls, 1);
   assert.strictEqual(lockCheckCalls, 0);
   assert.strictEqual(exactCheckCalls, 0);
@@ -12735,8 +12751,8 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
   assert.strictEqual(hintEl.classList.contains('hidden'), false);
   assert.strictEqual(hintEl.textContent, alarmAudioWarn);
 
-  // Tick berikutnya dengan peringatan identik: tidak memicu classList.toggle lagi
-  hSys.tick();
+  // Pemanggilan berikutnya dengan peringatan identik: tidak memicu classList.toggle lagi
+  hSys.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(warnCalls, 2);
   assert.strictEqual(hintToggleCalls, 1);
   assert.strictEqual(lockCheckCalls, 0);
@@ -12744,18 +12760,18 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
 
   // Perubahan teks peringatan ke mode senyap tanpa mengubah status hidden
   alarmAudioWarn = 'Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.';
-  hSys.tick();
+  hSys.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(warnCalls, 3);
   assert.strictEqual(hintToggleCalls, 1);
   assert.strictEqual(hintEl.textContent, alarmAudioWarn);
 
   // Peringatan hilang -> menyembunyikan hint sekali saja
   alarmAudioWarn = '';
-  hSys.tick();
+  hSys.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(warnCalls, 4);
   assert.strictEqual(hintToggleCalls, 2);
   assert.strictEqual(hintEl.classList.contains('hidden'), true);
-  hSys.tick();
+  hSys.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(warnCalls, 5);
   assert.strictEqual(hintToggleCalls, 2);
 
@@ -12793,7 +12809,7 @@ test('85. [PERF REGRESI] Memoization LRU buildDailySchedule, Skip Pengaturan Ter
   volZeroCalls = 0;
 
   volZero = true;
-  hVol.tick();
+  hVol.ctx.syncAlarmAudioWarningOnly();
   assert.strictEqual(volZeroCalls, 1);
   assert.strictEqual(volLockCalls, 0);
   assert.strictEqual(volExactCalls, 0);
@@ -12856,7 +12872,7 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   // Buka reader di Hal. 23 Bawah (Baris 9–15: 2:150 terbelah B8-B9 dengan B9 .is-current, B10-B15 .is-current-line)
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'quran');
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
-  assert.strictEqual(h.el('quranPagePicker').value, '23');
+  assert.strictEqual(getQuranDisplayedPage(h), '23');
 
   // 1. Flow B Normal Mode (Book Open)
   assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'false');
@@ -15554,7 +15570,11 @@ test('64c. Mode Launcher teks-saja (visibility, A-Z, cari, Enter, swipe, cache r
 
   h.click('openAppLauncherBtn');
   assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), false);
-  assert.strictEqual(h.document.activeElement, h.el('appLauncherSearchInput'));
+  assert.notStrictEqual(
+    h.document.activeElement && h.document.activeElement.id,
+    'appLauncherSearchInput',
+    'openAppLauncher tidak boleh auto-focus agar keyboard IME tidak memicu adjustResize'
+  );
   const items = h.el('appLauncherList').querySelectorAll('.app-launcher-item');
   assert.deepStrictEqual(items.map((b) => b.textContent), ['Alpha Mail', 'browser Mini', 'zeta Notes']);
   assert.ok(items.every((b) => b.querySelectorAll('img, svg').length === 0));

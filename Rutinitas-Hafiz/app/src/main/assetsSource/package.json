@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node esbuild.mjs --minify",
     "build:dev": "node esbuild.mjs",
-    "test": "node esbuild.mjs --minify && node Rutinitas_test.js"
+    "test": "node esbuild.mjs && node Rutinitas_test.js"
   },
   "keywords": [],
   "type": "commonjs",

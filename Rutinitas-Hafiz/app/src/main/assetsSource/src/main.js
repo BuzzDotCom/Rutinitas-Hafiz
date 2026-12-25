@@ -137,21 +137,6 @@ function getFastLocalDateString(now) {
   return cachedHeartbeatDateStr;
 }
 
-const PERF_DIAG_ENABLED = true;
-
-function perfNow() {
-  return (typeof performance !== 'undefined' && typeof performance.now === 'function')
-    ? performance.now()
-    : Date.now();
-}
-
-function logPerf(msg) {
-  if (!PERF_DIAG_ENABLED) return;
-  if (typeof console !== 'undefined' && typeof console.log === 'function') {
-    console.log(`[PERF] ${msg}`);
-  }
-}
-
 function tickHeartbeat() {
   if (document.visibilityState !== 'visible') return;
   const now = new Date();
@@ -963,7 +948,6 @@ let cachedAppRowNodes = null;
 let filteredInstalledApps = [];
 let lastInstalledAppsVersion = -1;
 let launcherInputFocused = false;
-let lastLoadAppsWasCold = false;
 let favoriteAppPkgs = null;
 let launcherMenuTargetApp = null;
 let suppressNextLauncherClickPkg = '';
@@ -1034,7 +1018,6 @@ function invalidateInstalledAppsCache() {
 }
 
 function loadInstalledApps() {
-  lastLoadAppsWasCold = false;
   if (Array.isArray(cachedInstalledApps)) return cachedInstalledApps;
   cachedAppRowNodes = null;
   const bridge = getAndroidBridge();
@@ -1046,7 +1029,6 @@ function loadInstalledApps() {
     const raw = bridge.getInstalledAppsJson();
     // [PERF-NONBLOCKING-APPS] null means native bgExecutor is warming the cache; wait for window.__onInstalledAppsReady().
     if (raw === null || raw === undefined) {
-      lastLoadAppsWasCold = true;
       return [];
     }
     if (typeof bridge.getInstalledAppsVersion === 'function') {
@@ -1132,7 +1114,6 @@ function renderAppLauncherList(rawQuery = '') {
 
 function openAppLauncher() {
   if (!dom.appLauncherOverlay) return;
-  const t0 = perfNow();
   closeCustomSelectPopover();
   closePriorJuzPopover();
   launcherInputFocused = false;
@@ -1140,13 +1121,11 @@ function openAppLauncher() {
   if (dom.openAppLauncherBtn) dom.openAppLauncherBtn.setAttribute('aria-expanded', 'true');
   if (dom.appLauncherSearchInput) dom.appLauncherSearchInput.value = '';
   renderAppLauncherList('');
-  logPerf(`launcher_open ms=${(perfNow() - t0).toFixed(1)} apps=${filteredInstalledApps.length} cold=${lastLoadAppsWasCold ? 1 : 0}`);
 }
 
 function closeAppLauncher() {
   closeAppLauncherMenu();
   if (!dom.appLauncherOverlay) return;
-  const t0 = perfNow();
   const wasOpen = !dom.appLauncherOverlay.classList.contains('hidden');
   const hadFocus = launcherInputFocused || Boolean(
     dom.appLauncherSearchInput
@@ -1174,7 +1153,6 @@ function closeAppLauncher() {
         try { bridge.hideSoftKeyboard(); } catch (_) {}
       }
     }
-    logPerf(`launcher_close ms=${(perfNow() - t0).toFixed(1)} hadFocus=${hadFocus ? 1 : 0}`);
   }
 }
 
@@ -1748,7 +1726,6 @@ function runResumeSync(now = new Date()) {
   const monoMs = getMonotonicSyncMs();
   if (monoMs - lastResumeSyncAtMs < 180) return;
   lastResumeSyncAtMs = monoMs;
-  const t0 = perfNow();
   applyThemeAndClearBootBg();
   uiStore.markSettingsPanels(['system']);
   consumeAndroidFiredAlarms();
@@ -1756,13 +1733,11 @@ function runResumeSync(now = new Date()) {
   syncTimerAlarmsToAndroid(store.getState(), now);
   syncAndroidSurfacePreferencesOnResume();
   renderHome(now);
-  logPerf(`resume_sync ms=${(perfNow() - t0).toFixed(1)}`);
 }
 
 if (typeof window !== 'undefined') {
   window.__onAndroidBack = () => handleBackOrEscape({ fromAndroidBack: true });
   window.__onInstalledAppsReady = () => {
-    logPerf('apps_ready');
     invalidateInstalledAppsCache();
   };
   // [LAUNCHER-READY] Return cleanly to Home screen when system Home intent arrives while in sub-views.
@@ -1824,7 +1799,6 @@ function applyDevicePerformanceClass() {
     cls.add('android-webview');
   }
   cls.remove('low-end-device', 'mid-low-device');
-  let tier = 'capable';
   const metrics = (typeof window !== 'undefined' && window.__ANDROID_DEVICE_METRICS__) || null;
   if (metrics && typeof metrics === 'object') {
     const isLowRam = Boolean(metrics.isLowRam);
@@ -1833,26 +1807,20 @@ function applyDevicePerformanceClass() {
     const midLow = !lowEnd && memClass > 0 && memClass <= 256;
     if (lowEnd) {
       cls.add('low-end-device');
-      tier = 'low-end';
     } else if (midLow) {
       cls.add('mid-low-device');
-      tier = 'mid-low';
     }
-    logPerf(`device_tier tier=${tier} memClass=${memClass} large=${Number(metrics.largeMemoryClass) || 0} lowRam=${isLowRam ? 1 : 0} hz=${Number(metrics.refreshRateHz) || 0}`);
     return;
   }
   const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   if (!isCoarseTouch) {
-    logPerf(`device_tier tier=${tier} src=desktop`);
     return;
   }
   const mem = Number(navigator && navigator.deviceMemory) || 0;
   const cores = Number(navigator && navigator.hardwareConcurrency) || 0;
   if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) {
     cls.add('low-end-device');
-    tier = 'low-end';
   }
-  logPerf(`device_tier tier=${tier} src=nav mem=${mem} cores=${cores}`);
 }
 if (typeof window !== 'undefined') {
   window.__applyDevicePerformanceClass = applyDevicePerformanceClass;
@@ -2266,26 +2234,6 @@ if (quranReaderDom.surahPicker) {
     return quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
   };
 
-  const watchNavFrames = (label, tapT0) => {
-    if (!PERF_DIAG_ENABLED || typeof requestAnimationFrame !== 'function') return;
-    let prev = perfNow();
-    let count = 0;
-    const step = () => {
-      const now = perfNow();
-      const dt = now - prev;
-      prev = now;
-      count += 1;
-      if (dt > 24) {
-        logPerf(`frame_drop ${label} f=${count} dt=${dt.toFixed(1)}`);
-      }
-      if (count === 1 || count === 2) {
-        logPerf(`nav_frame ${label} f=${count} dt=${dt.toFixed(1)} sinceTap=${(now - tapT0).toFixed(1)}`);
-      }
-      if (count < 12) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-
   const applyBottomNavSwitch = (view) => {
     const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
     const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
@@ -2323,13 +2271,14 @@ if (quranReaderDom.surahPicker) {
         const prevPanel = (dom.protocolCatPanelMap && dom.protocolCatPanelMap.get(currentView))
           || document.querySelector(`.protocol-cat-panel[data-cat-panel="${currentView}"]`);
         if (prevPanel) clearViewEnterClasses(prevPanel);
+        const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
         setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
         driveBottomNavVisual(view);
         syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
         const nextPanel = (dom.protocolCatPanelMap && dom.protocolCatPanelMap.get(view))
           || document.querySelector(`.protocol-cat-panel[data-cat-panel="${view}"]`);
         triggerViewEnter(nextPanel, dir, false);
-        if (view === 'system') syncAndroidSurfacePreferences();
+        if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
       }
     }
   };
@@ -2343,13 +2292,8 @@ if (quranReaderDom.surahPicker) {
       const currentView = getRealCurrentView();
       if (view === currentView) return;
 
-      const tapT0 = perfNow();
-      logPerf(`nav_tap from=${currentView} to=${view}`);
       // [PERF-SYNC-PILL-AND-VIEW] Mount target view & drive pill in the same commit so Skia raster work never interrupts the pill mid-glide.
-      const swT0 = perfNow();
       applyBottomNavSwitch(view);
-      logPerf(`nav_switch to=${view} ms=${(perfNow() - swT0).toFixed(1)} sinceTap=${(perfNow() - tapT0).toFixed(1)}`);
-      watchNavFrames(`${currentView}->${view}`, tapT0);
     });
   });
 

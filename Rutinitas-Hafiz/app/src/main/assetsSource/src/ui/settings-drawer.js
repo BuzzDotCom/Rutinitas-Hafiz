@@ -156,8 +156,9 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   }
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
   if (!(opts && opts.skipLazySync) && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+    const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
     syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll });
-    if (nextCategory === 'system') {
+    if (nextCategory === 'system' && !wasSystemDirty) {
       syncAndroidSurfacePreferences();
     }
   }
@@ -1095,8 +1096,9 @@ export function openSettingsDrawer(initialTab = 'schedule', opts = {}) {
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
   dom.settingsOverlay.classList.remove('hidden');
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
+  const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
   syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
-  if (uiState.activeSettingsCategory === 'system') {
+  if (uiState.activeSettingsCategory === 'system' && !wasSystemDirty) {
     syncAndroidSurfacePreferences();
   }
 }

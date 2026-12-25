@@ -245,7 +245,6 @@ function applyAlarmAudioWarningText(rawWarning) {
 }
 
 export function syncAndroidSurfacePreferences() {
-  const perfT0 = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : 0;
   const bridge = getAndroidBridge();
   const st = store.getState();
   const lang = normalizeLang(st && st.language);
@@ -332,12 +331,6 @@ export function syncAndroidSurfacePreferences() {
   } else {
     syncLauncherModeUI(st && st.language);
     syncAlarmAudioWarningOnly();
-  }
-  if (perfT0 > 0) {
-    const dt = performance.now() - perfT0;
-    if (dt >= 2 && typeof console !== 'undefined' && typeof console.log === 'function') {
-      console.log(`[PERF] surface_sync ms=${dt.toFixed(1)} snap=${snap ? 1 : 0}`);
-    }
   }
 }
 
