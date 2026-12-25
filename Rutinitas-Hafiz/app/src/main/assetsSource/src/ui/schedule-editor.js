@@ -88,6 +88,10 @@ let lastScheduleTrackBaseSig = '';
 
 let lastScheduleListSig = '';
 
+let lastScheduleStructSig = '';
+
+let lastScheduleIbadahRefs = null;
+
 let lastScheduleListStateRef = null;
 
 let lastScheduleListMutationEpoch = -1;
@@ -720,6 +724,7 @@ function buildIbadahCardEl(item, ctx) {
       const qualGrid = document.createElement('div');
       qualGrid.className = 'ibadah-qual-grid is-compact';
       const qualKeys = { j: 'ibadahModal.qualJ', a: 'ibadahModal.qualA', l: 'ibadahModal.qualL' };
+      const qualBtns = [];
       IBADAH_QUALITY_CODES.forEach((qCode) => {
         const isSel = isElapsed && curQ === qCode;
         const btn = document.createElement('button');
@@ -741,8 +746,12 @@ function buildIbadahCardEl(item, ctx) {
             meta: { activeOnlySettings: true }
           });
         });
+        qualBtns.push({ code: qCode, btn });
         qualGrid.appendChild(btn);
       });
+      if (ctx.ibadahRefsMap) {
+        ctx.ibadahRefsMap.set(item.id, { kind: 'prayer', prayerKey: pk, qualBtns });
+      }
       row.appendChild(qualGrid);
     }
 
@@ -829,6 +838,9 @@ function buildIbadahCardEl(item, ctx) {
         });
       });
 
+      if (ctx.ibadahRefsMap) {
+        ctx.ibadahRefsMap.set(item.id, { kind: 'rawatib', minusBtn, plusBtn, valEl });
+      }
       ctrWrap.appendChild(minusBtn);
       ctrWrap.appendChild(valEl);
       ctrWrap.appendChild(plusBtn);
@@ -861,6 +873,9 @@ function buildIbadahCardEl(item, ctx) {
           meta: { activeOnlySettings: true }
         });
       });
+      if (ctx.ibadahRefsMap) {
+        ctx.ibadahRefsMap.set(item.id, { kind: 'sunnah', btn: toggleBtn, box, lbl });
+      }
       body.appendChild(toggleBtn);
     }
   }
@@ -1432,7 +1447,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     ? combinedItems
     : combinedItems.filter((item) => item.category === activeScheduleFilter);
 
-  const listSig = [
+  const structSig = [
     activeScheduleFilter,
     isToday ? 1 : 0,
     todayStr,
@@ -1442,9 +1457,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     ceilingMins,
     activePrayerKey || '',
     elapsedKeys.join(','),
-    todayRawatib,
-    todaySunnah.join(','),
-    Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(','),
     visibleItems.map((it) => {
       const d = it.data;
       if (it.kind === 'ibadah') return `ib:${d.id}:${d.start}-${d.end}:${d.title}`;
@@ -1452,15 +1464,54 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     }).join(';')
   ].join('|');
 
+  const listSig = `${structSig}|${todayRawatib}|${todaySunnah.join(',')}|${Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(',')}`;
+
   const canSkipListRebuild = lastScheduleListStateRef === state
     && lastScheduleListMutationEpoch === uiState.stateMutationEpoch
     && listSig === lastScheduleListSig
     && listEl.children.length === visibleItems.length;
 
-  if (!canSkipListRebuild) {
+  const canPatchIbadahInPlace = !canSkipListRebuild
+    && hasIbadah
+    && isToday
+    && Boolean(lastScheduleIbadahRefs)
+    && lastScheduleStructSig === structSig
+    && listEl.children.length === visibleItems.length;
+
+  if (canPatchIbadahInPlace) {
     lastScheduleListStateRef = state;
     lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
     lastScheduleListSig = listSig;
+    lastScheduleIbadahRefs.forEach((ref, itemId) => {
+      if (ref.kind === 'prayer') {
+        const isElapsed = !isToday || Boolean(elapsedSet && elapsedSet.has(ref.prayerKey));
+        const curQ = isToday ? (todayPrayers[ref.prayerKey] || null) : null;
+        ref.qualBtns.forEach(({ code, btn }) => {
+          const isSel = isElapsed && curQ === code;
+          btn.classList.toggle('is-selected', isSel);
+          btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        });
+      } else if (ref.kind === 'rawatib') {
+        ref.valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+        ref.minusBtn.disabled = todayRawatib <= 0;
+        ref.minusBtn.setAttribute('aria-disabled', todayRawatib <= 0 ? 'true' : 'false');
+        ref.plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+        ref.plusBtn.setAttribute('aria-disabled', todayRawatib >= IBADAH_RAWATIB_MAX ? 'true' : 'false');
+      } else if (ref.kind === 'sunnah') {
+        const checked = todaySunnah.includes(itemId);
+        ref.btn.classList.toggle('is-checked', checked);
+        ref.btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+        ref.box.textContent = checked ? '✓' : '';
+        ref.lbl.textContent = t(lang, checked ? 'sched.sunnahDone' : 'sched.sunnahMark');
+      }
+    });
+  } else if (!canSkipListRebuild) {
+    const ibadahRefsMap = new Map();
+    lastScheduleListStateRef = state;
+    lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
+    lastScheduleListSig = listSig;
+    lastScheduleStructSig = structSig;
+    lastScheduleIbadahRefs = ibadahRefsMap;
 
     const listFrag = document.createDocumentFragment();
     const ibadahRenderCtx = {
@@ -1473,7 +1524,8 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       todaySunnah,
       todayRawatib,
       activePrayerKey,
-      elapsedSet
+      elapsedSet,
+      ibadahRefsMap
     };
 
     visibleItems.forEach((item) => {

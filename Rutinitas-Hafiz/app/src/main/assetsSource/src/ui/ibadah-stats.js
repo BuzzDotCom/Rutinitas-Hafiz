@@ -22,6 +22,9 @@ let activeStatsRange = '30d';
 let selectedDayStr = null;
 let selectedMonthKey = null;
 let ibadahEventsBound = false;
+let todayStructSig = '';
+let todayDomRefs = null;
+let statsRangeRefs = null;
 let ibadahUiCallbacks = {
   onBeforeOpen: null,
   onOpenIbadahSettings: null
@@ -76,11 +79,55 @@ function buildQualityPill(code, currentQuality, disabled, lang, onPick) {
 
 function clearPanelContent(panel) {
   if (!panel) return;
+  if (panel === dom.ibadahTodayPanel) {
+    todayStructSig = '';
+    todayDomRefs = null;
+  } else if (panel === dom.ibadahStatsPanel) {
+    statsRangeRefs = null;
+  }
   if (typeof panel.replaceChildren === 'function') {
     panel.replaceChildren();
   } else {
     while (panel.firstChild) panel.removeChild(panel.firstChild);
   }
+}
+
+function patchTodayTabInPlace(refs, activePrayerKey, elapsedSet, todayPrayers, todaySunnah, todayRawatib, lang) {
+  if (refs.activeBadge && activePrayerKey) {
+    const activeQ = todayPrayers[activePrayerKey] || null;
+    refs.activeBadge.className = `ibadah-status-badge${activeQ ? ` is-qual-${activeQ}` : ' is-unrecorded'}`;
+    refs.activeBadge.textContent = activeQ ? getQualityLabel(activeQ, lang) : t(lang, 'ibadahModal.activeBadge');
+    refs.activeQualBtns.forEach(({ code, btn }) => {
+      const isSel = activeQ === code;
+      btn.classList.toggle('is-selected', isSel);
+      btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    });
+  }
+  refs.prayerRows.forEach(({ pk, statusEl, qualBtns }) => {
+    if (!elapsedSet.has(pk)) return;
+    const curQ = todayPrayers[pk] || null;
+    statusEl.className = `ibadah-mini-tag${curQ ? ` is-qual-${curQ}` : ' is-unrecorded-tag'}`;
+    statusEl.textContent = getQualityLabel(curQ, lang);
+    qualBtns.forEach(({ code, btn }) => {
+      const isSel = curQ === code;
+      btn.classList.toggle('is-selected', isSel);
+      btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    });
+  });
+  if (refs.rawatib) {
+    refs.rawatib.row.classList.toggle('is-checked', todayRawatib > 0);
+    refs.rawatib.valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+    refs.rawatib.minusBtn.disabled = todayRawatib <= 0;
+    refs.rawatib.minusBtn.setAttribute('aria-disabled', todayRawatib <= 0 ? 'true' : 'false');
+    refs.rawatib.plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+    refs.rawatib.plusBtn.setAttribute('aria-disabled', todayRawatib >= IBADAH_RAWATIB_MAX ? 'true' : 'false');
+  }
+  refs.sunnahBtns.forEach(({ sid, btn, box }) => {
+    const checked = todaySunnah.includes(sid);
+    btn.classList.toggle('is-checked', checked);
+    btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+    box.textContent = checked ? '✓' : '';
+  });
 }
 
 function commitPanelContent(panel, frag) {
@@ -99,13 +146,16 @@ function commitPanelContent(panel, frag) {
 function renderTodayTab(state, now) {
   const panel = dom.ibadahTodayPanel;
   if (!panel) return;
-  const frag = document.createDocumentFragment();
 
   const lang = normalizeLang(state && state.language);
   const tf = (state && state.timeFormat === '24h') ? '24h' : '12h';
   const presets = normalizeIbadahPresets(state && state.ibadahPresets);
 
   if (!hasAnyIbadahPresetEnabled(state)) {
+    const emptySig = `empty|${lang}`;
+    if (todayStructSig === emptySig && panel.children.length > 0) return;
+
+    const frag = document.createDocumentFragment();
     const emptyCard = document.createElement('div');
     emptyCard.className = 'ibadah-empty-card';
 
@@ -128,6 +178,8 @@ function renderTodayTab(state, now) {
     emptyCard.appendChild(jumpBtn);
     frag.appendChild(emptyCard);
     commitPanelContent(panel, frag);
+    todayStructSig = emptySig;
+    todayDomRefs = null;
     return;
   }
 
@@ -143,6 +195,30 @@ function renderTodayTab(state, now) {
   const todayPrayers = (todayEntry && todayEntry.p) ? todayEntry.p : {};
   const todaySunnah = (todayEntry && Array.isArray(todayEntry.n)) ? todayEntry.n : [];
   const todayRawatib = (todayEntry && Number.isInteger(todayEntry.r)) ? todayEntry.r : 0;
+
+  const anySunnahOn = IBADAH_SUNNAH_IDS.some((sid) => Boolean(presets[sid]));
+  const sunnahItems = anySunnahOn
+    ? getIbadahPresetsForDay(state, now, prayerTimes).filter((item) => item.kind === 'sunnah')
+    : [];
+
+  const prayerTimesSig = IBADAH_PRAYER_KEYS.map((k) => prayerTimes[k] || '').join(',');
+  const presetFlagsSig = `${presets.prayer_5 ? 1 : 0}|${IBADAH_SUNNAH_IDS.map((sid) => (presets[sid] ? 1 : 0)).join(',')}`;
+  const sunnahSig = sunnahItems.map((it) => `${it.id}:${it.start}-${it.end}:${it.title}`).join(',');
+  const nextStructSig = `${todayStr}|${dow}|${lang}|${tf}|${prayerTimesSig}|${presetFlagsSig}|${activePrayerKey || ''}|${elapsedList.join(',')}|${sunnahSig}`;
+
+  if (todayDomRefs && todayStructSig === nextStructSig && panel.children.length > 0) {
+    patchTodayTabInPlace(todayDomRefs, activePrayerKey, elapsedSet, todayPrayers, todaySunnah, todayRawatib, lang);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  const refs = {
+    activeBadge: null,
+    activeQualBtns: [],
+    prayerRows: [],
+    rawatib: null,
+    sunnahBtns: []
+  };
 
   if (presets.prayer_5) {
     // 1. Featured Active Prayer Card
@@ -180,6 +256,7 @@ function renderTodayTab(state, now) {
       const activeQ = todayPrayers[activePrayerKey] || null;
       badge.className = `ibadah-status-badge${activeQ ? ` is-qual-${activeQ}` : ' is-unrecorded'}`;
       badge.textContent = activeQ ? getQualityLabel(activeQ, lang) : t(lang, 'ibadahModal.activeBadge');
+      refs.activeBadge = badge;
 
       topRow.appendChild(leftCol);
       topRow.appendChild(badge);
@@ -188,7 +265,7 @@ function renderTodayTab(state, now) {
       const qualGrid = document.createElement('div');
       qualGrid.className = 'ibadah-qual-grid';
       IBADAH_QUALITY_CODES.forEach((qCode) => {
-        qualGrid.appendChild(buildQualityPill(qCode, activeQ, false, lang, (picked) => {
+        const qBtn = buildQualityPill(qCode, activeQ, false, lang, (picked) => {
           store.dispatch({
             type: 'SET_PRAYER_QUALITY',
             dateStr: todayStr,
@@ -196,7 +273,9 @@ function renderTodayTab(state, now) {
             quality: picked,
             now: new Date()
           });
-        }));
+        });
+        refs.activeQualBtns.push({ code: qCode, btn: qBtn });
+        qualGrid.appendChild(qBtn);
       });
       activeCard.appendChild(qualGrid);
     } else {
@@ -274,8 +353,9 @@ function renderTodayTab(state, now) {
 
       const rowGrid = document.createElement('div');
       rowGrid.className = 'ibadah-qual-grid is-compact';
+      const rowQualBtns = [];
       IBADAH_QUALITY_CODES.forEach((qCode) => {
-        rowGrid.appendChild(buildQualityPill(qCode, isElapsed ? curQ : null, !isElapsed, lang, (picked) => {
+        const qBtn = buildQualityPill(qCode, isElapsed ? curQ : null, !isElapsed, lang, (picked) => {
           if (!elapsedSet.has(pk)) return;
           store.dispatch({
             type: 'SET_PRAYER_QUALITY',
@@ -284,8 +364,11 @@ function renderTodayTab(state, now) {
             quality: picked,
             now: new Date()
           });
-        }));
+        });
+        rowQualBtns.push({ code: qCode, btn: qBtn });
+        rowGrid.appendChild(qBtn);
       });
+      refs.prayerRows.push({ pk, statusEl, qualBtns: rowQualBtns });
       row.appendChild(rowGrid);
       listWrap.appendChild(row);
     });
@@ -295,7 +378,6 @@ function renderTodayTab(state, now) {
   }
 
   // 3. Today's Active Sunnah Checklist
-  const anySunnahOn = IBADAH_SUNNAH_IDS.some((sid) => Boolean(presets[sid]));
   if (anySunnahOn) {
     const sunnahSec = document.createElement('div');
     sunnahSec.className = 'ibadah-sec-block';
@@ -305,7 +387,6 @@ function renderTodayTab(state, now) {
     secLbl.textContent = t(lang, 'ibadahModal.todaySunnahLabel');
     sunnahSec.appendChild(secLbl);
 
-    const sunnahItems = getIbadahPresetsForDay(state, now, prayerTimes).filter((item) => item.kind === 'sunnah');
     const list = document.createElement('div');
     list.className = 'ibadah-sunnah-list';
 
@@ -363,6 +444,8 @@ function renderTodayTab(state, now) {
           store.dispatch({ type: 'STEP_RAWATIB_LOG', dateStr: todayStr, delta: 1, now: new Date() });
         });
 
+        refs.rawatib = { row, minusBtn, plusBtn, valEl };
+
         ctrWrap.appendChild(minusBtn);
         ctrWrap.appendChild(valEl);
         ctrWrap.appendChild(plusBtn);
@@ -409,6 +492,7 @@ function renderTodayTab(state, now) {
           now: new Date()
         });
       });
+      refs.sunnahBtns.push({ sid, btn, box });
       list.appendChild(btn);
     });
 
@@ -447,6 +531,8 @@ function renderTodayTab(state, now) {
     frag.appendChild(sunnahSec);
   }
   commitPanelContent(panel, frag);
+  todayStructSig = nextStructSig;
+  todayDomRefs = refs;
 }
 
 function renderSummaryLegend(parent, stats, lang) {
@@ -1150,38 +1236,53 @@ function renderSunnahConsistencyCards(parent, stats, rangeMode, lang) {
 function renderStatsTab(state, now) {
   const panel = dom.ibadahStatsPanel;
   if (!panel) return;
-  const frag = document.createDocumentFragment();
 
   const lang = normalizeLang(state && state.language);
   const rangeMode = activeStatsRange === '12m' ? '12m' : '30d';
   const stats = computeIbadahStats(state, now, rangeMode);
 
-  // Range Toggle [ 30 Hari | 12 Bulan ]
-  const rangeRow = document.createElement('div');
-  rangeRow.className = 'ibadah-range-tabs';
-  rangeRow.setAttribute('role', 'tablist');
-  rangeRow.setAttribute('aria-label', t(lang, 'ibadahModal.rangeTabsAria'));
+  // Range Toggle [ 30 Hari | 12 Bulan ] — kept mounted so rapid taps play their tactile spring-back
+  if (!statsRangeRefs || panel.children.length !== 2 || panel.firstChild !== statsRangeRefs.rangeRow) {
+    const rangeRow = document.createElement('div');
+    rangeRow.className = 'ibadah-range-tabs';
+    rangeRow.setAttribute('role', 'tablist');
 
-  [
-    { id: '30d', label: t(lang, 'ibadahModal.range30d') },
-    { id: '12m', label: t(lang, 'ibadahModal.range12m') }
-  ].forEach((rOpt) => {
-    const isSel = rangeMode === rOpt.id;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `help-book-tab ibadah-range-btn${isSel ? ' is-active' : ''}`;
-    btn.dataset.ibadahRange = rOpt.id;
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
-    btn.textContent = rOpt.label;
-    btn.addEventListener('click', () => {
-      if (activeStatsRange === rOpt.id) return;
-      selectIbadahStatsRange(rOpt.id, new Date());
+    const buttons = [
+      { id: '30d', key: 'ibadahModal.range30d' },
+      { id: '12m', key: 'ibadahModal.range12m' }
+    ].map((rOpt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'help-book-tab ibadah-range-btn';
+      btn.dataset.ibadahRange = rOpt.id;
+      btn.setAttribute('role', 'tab');
+      btn.addEventListener('click', () => {
+        if (activeStatsRange === rOpt.id) return;
+        selectIbadahStatsRange(rOpt.id, new Date());
+      });
+      rangeRow.appendChild(btn);
+      return { id: rOpt.id, key: rOpt.key, btn };
     });
-    rangeRow.appendChild(btn);
+
+    const statsBody = document.createElement('div');
+    statsBody.className = 'ibadah-stats-body';
+
+    const shellFrag = document.createDocumentFragment();
+    shellFrag.appendChild(rangeRow);
+    shellFrag.appendChild(statsBody);
+    commitPanelContent(panel, shellFrag);
+    statsRangeRefs = { rangeRow, buttons, statsBody };
+  }
+
+  statsRangeRefs.rangeRow.setAttribute('aria-label', t(lang, 'ibadahModal.rangeTabsAria'));
+  statsRangeRefs.buttons.forEach(({ id, key, btn }) => {
+    const isSel = rangeMode === id;
+    btn.classList.toggle('is-active', isSel);
+    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+    btn.textContent = t(lang, key);
   });
 
-  frag.appendChild(rangeRow);
+  const frag = document.createDocumentFragment();
 
   renderSummaryLegend(frag, stats, lang);
 
@@ -1193,7 +1294,7 @@ function renderStatsTab(state, now) {
 
   renderPerPrayerBars(frag, stats, lang);
   renderSunnahConsistencyCards(frag, stats, rangeMode, lang);
-  commitPanelContent(panel, frag);
+  commitPanelContent(statsRangeRefs.statsBody, frag);
 }
 
 export function setIbadahStatsUiCallbacks(cbs) {

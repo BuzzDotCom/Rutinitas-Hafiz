@@ -839,15 +839,28 @@
 
     .sched-filter-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
       gap: 0.35rem;
+      padding: 1px 1px 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+
+    .sched-filter-row::-webkit-scrollbar {
+      display: none;
     }
 
     .sched-filter-pill {
+      flex: 0 0 auto;
       min-height: 34px;
       padding: 0.34rem 0.72rem;
-      border-radius: 9999px;
+      border-radius: 5px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
       color: var(--text-secondary);
@@ -1517,7 +1530,7 @@
     .mini-chip-btn {
       min-height: 32px;
       padding: 0.28rem 0.65rem;
-      border-radius: 9999px;
+      border-radius: 5px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-pure);
       font-family: var(--font-sans);
@@ -1668,6 +1681,7 @@
     }
 
     .prayer-time-cell {
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -1685,7 +1699,7 @@
       width: 100%;
       min-width: 0;
       min-height: 38px;
-      padding: 0 0.35rem;
+      padding: 0 0.4rem;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.76rem;
@@ -1693,7 +1707,7 @@
     }
 
     #manualPrayerPanel .grid-5 {
-      grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
     }
 
     .prayer-pill {

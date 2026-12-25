@@ -2539,15 +2539,28 @@
 
     .sched-filter-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
       gap: 0.35rem;
+      padding: 1px 1px 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+
+    .sched-filter-row::-webkit-scrollbar {
+      display: none;
     }
 
     .sched-filter-pill {
+      flex: 0 0 auto;
       min-height: 34px;
       padding: 0.34rem 0.72rem;
-      border-radius: 9999px;
+      border-radius: 5px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
       color: var(--text-secondary);
@@ -3217,7 +3230,7 @@
     .mini-chip-btn {
       min-height: 32px;
       padding: 0.28rem 0.65rem;
-      border-radius: 9999px;
+      border-radius: 5px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-pure);
       font-family: var(--font-sans);
@@ -3368,6 +3381,7 @@
     }
 
     .prayer-time-cell {
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -3385,7 +3399,7 @@
       width: 100%;
       min-width: 0;
       min-height: 38px;
-      padding: 0 0.35rem;
+      padding: 0 0.4rem;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.76rem;
@@ -3393,7 +3407,7 @@
     }
 
     #manualPrayerPanel .grid-5 {
-      grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
     }
 
     .prayer-pill {
@@ -4289,6 +4303,10 @@
     html.android-webview .help-chapter-trigger,
     html.android-webview .ibadah-qual-pill,
     html.android-webview .ibadah-sunnah-btn,
+    html.android-webview .ibadah-heatmap-cell,
+    html.android-webview .ibadah-month-bar-btn,
+    html.android-webview .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-stub,
     html.android-webview .quran-header-search-btn,
     html.android-webview .quran-reader-small-btn,
     html.android-webview .quran-retry-btn,
@@ -4308,6 +4326,129 @@
 
     html.android-webview .cselect-popover {
       box-shadow: var(--shadow-xs);
+    }
+
+    html.android-webview .ibadah-empty-card,
+    html.android-webview .ibadah-active-card,
+    html.android-webview .ibadah-chart-card {
+      box-shadow: none;
+    }
+
+    html.android-webview .help-book-tab:not(.is-active),
+    html.android-webview .ibadah-qual-pill:not(.is-selected):not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked):not(:disabled) {
+      box-shadow: 0 1.5px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected):not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked):not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D;
+    }
+
+    html.android-webview .help-book-tab.is-active,
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .help-book-tab.is-active,
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #378D66;
+    }
+
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #2C7358;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #286A4E;
+    }
+
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #6B7E70;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #485C4E;
+    }
+
+    html.android-webview .ibadah-sunnah-btn.is-checked:not(:disabled) {
+      box-shadow: 0 1.5px 0 #15745A;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #378D66;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #2C7358;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #286A4E;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #6B7E70;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #485C4E;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #26372D;
+    }
+
+    html.android-webview .help-book-tab:not(.is-active):active,
+    html.android-webview .help-book-tab:not(.is-active)[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active):active,
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active)[data-tactile-pressed="1"],
+    html.android-webview .help-book-tab.is-active:active,
+    html.android-webview .help-book-tab.is-active[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .help-book-tab.is-active:active,
+    html[data-theme="dark"].android-webview .help-book-tab.is-active[data-tactile-pressed="1"],
+    html.android-webview .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
+    html.android-webview .ibadah-qual-pill:not(.is-selected)[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected)[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked):active:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked)[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked):active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked)[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn.is-checked:active:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn.is-checked[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-month-bar-btn:active .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-btn:active .ibadah-month-bar-stub,
+    html.android-webview .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stub {
+      box-shadow: none;
     }
 
 
@@ -4768,7 +4909,8 @@
       padding: 0.25rem 0.9rem 0.72rem;
     }
 
-    .ibadah-tab-panel {
+    .ibadah-tab-panel,
+    .ibadah-stats-body {
       display: flex;
       flex-direction: column;
       gap: 0.95rem;
@@ -5000,7 +5142,7 @@
     .ibadah-qual-pill[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      transform: translateY(1.5px) scale(0.955);
+      transform: translateY(1.5px) scale(0.965);
     }
 
     .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
@@ -5158,7 +5300,7 @@
     .ibadah-sunnah-btn[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      transform: translateY(1.5px) scale(0.98);
+      transform: translateY(1.5px) scale(0.965);
       background-color: var(--bg-press);
       box-shadow: 0 0 0 #C9D4CA, inset 0 1px 2px rgba(23, 35, 29, 0.12);
     }
@@ -5374,7 +5516,7 @@
       align-items: center;
       justify-content: center;
       touch-action: manipulation;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .ibadah-heatmap-cell.is-empty-history {
@@ -24285,11 +24427,54 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   }
   function clearPanelContent(panel) {
     if (!panel) return;
+    if (panel === dom.ibadahTodayPanel) {
+      todayStructSig = "";
+      todayDomRefs = null;
+    } else if (panel === dom.ibadahStatsPanel) {
+      statsRangeRefs = null;
+    }
     if (typeof panel.replaceChildren === "function") {
       panel.replaceChildren();
     } else {
       while (panel.firstChild) panel.removeChild(panel.firstChild);
     }
+  }
+  function patchTodayTabInPlace(refs, activePrayerKey, elapsedSet, todayPrayers, todaySunnah, todayRawatib, lang) {
+    if (refs.activeBadge && activePrayerKey) {
+      const activeQ = todayPrayers[activePrayerKey] || null;
+      refs.activeBadge.className = `ibadah-status-badge${activeQ ? ` is-qual-${activeQ}` : " is-unrecorded"}`;
+      refs.activeBadge.textContent = activeQ ? getQualityLabel(activeQ, lang) : t(lang, "ibadahModal.activeBadge");
+      refs.activeQualBtns.forEach(({ code, btn }) => {
+        const isSel = activeQ === code;
+        btn.classList.toggle("is-selected", isSel);
+        btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+      });
+    }
+    refs.prayerRows.forEach(({ pk, statusEl, qualBtns }) => {
+      if (!elapsedSet.has(pk)) return;
+      const curQ = todayPrayers[pk] || null;
+      statusEl.className = `ibadah-mini-tag${curQ ? ` is-qual-${curQ}` : " is-unrecorded-tag"}`;
+      statusEl.textContent = getQualityLabel(curQ, lang);
+      qualBtns.forEach(({ code, btn }) => {
+        const isSel = curQ === code;
+        btn.classList.toggle("is-selected", isSel);
+        btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+      });
+    });
+    if (refs.rawatib) {
+      refs.rawatib.row.classList.toggle("is-checked", todayRawatib > 0);
+      refs.rawatib.valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+      refs.rawatib.minusBtn.disabled = todayRawatib <= 0;
+      refs.rawatib.minusBtn.setAttribute("aria-disabled", todayRawatib <= 0 ? "true" : "false");
+      refs.rawatib.plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+      refs.rawatib.plusBtn.setAttribute("aria-disabled", todayRawatib >= IBADAH_RAWATIB_MAX ? "true" : "false");
+    }
+    refs.sunnahBtns.forEach(({ sid, btn, box }) => {
+      const checked = todaySunnah.includes(sid);
+      btn.classList.toggle("is-checked", checked);
+      btn.setAttribute("aria-pressed", checked ? "true" : "false");
+      box.textContent = checked ? "\u2713" : "";
+    });
   }
   function commitPanelContent(panel, frag) {
     if (!panel || !frag) return;
@@ -24306,11 +24491,13 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function renderTodayTab(state, now) {
     const panel = dom.ibadahTodayPanel;
     if (!panel) return;
-    const frag = document.createDocumentFragment();
     const lang = normalizeLang(state && state.language);
     const tf = state && state.timeFormat === "24h" ? "24h" : "12h";
     const presets = normalizeIbadahPresets(state && state.ibadahPresets);
     if (!hasAnyIbadahPresetEnabled(state)) {
+      const emptySig = `empty|${lang}`;
+      if (todayStructSig === emptySig && panel.children.length > 0) return;
+      const frag2 = document.createDocumentFragment();
       const emptyCard = document.createElement("div");
       emptyCard.className = "ibadah-empty-card";
       const noteEl = document.createElement("p");
@@ -24328,8 +24515,10 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       });
       emptyCard.appendChild(noteEl);
       emptyCard.appendChild(jumpBtn);
-      frag.appendChild(emptyCard);
-      commitPanelContent(panel, frag);
+      frag2.appendChild(emptyCard);
+      commitPanelContent(panel, frag2);
+      todayStructSig = emptySig;
+      todayDomRefs = null;
       return;
     }
     const todayStr = getLocalDateString(now);
@@ -24343,6 +24532,24 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     const todayPrayers = todayEntry && todayEntry.p ? todayEntry.p : {};
     const todaySunnah = todayEntry && Array.isArray(todayEntry.n) ? todayEntry.n : [];
     const todayRawatib = todayEntry && Number.isInteger(todayEntry.r) ? todayEntry.r : 0;
+    const anySunnahOn = IBADAH_SUNNAH_IDS.some((sid) => Boolean(presets[sid]));
+    const sunnahItems = anySunnahOn ? getIbadahPresetsForDay(state, now, prayerTimes).filter((item) => item.kind === "sunnah") : [];
+    const prayerTimesSig = IBADAH_PRAYER_KEYS.map((k) => prayerTimes[k] || "").join(",");
+    const presetFlagsSig = `${presets.prayer_5 ? 1 : 0}|${IBADAH_SUNNAH_IDS.map((sid) => presets[sid] ? 1 : 0).join(",")}`;
+    const sunnahSig = sunnahItems.map((it) => `${it.id}:${it.start}-${it.end}:${it.title}`).join(",");
+    const nextStructSig = `${todayStr}|${dow}|${lang}|${tf}|${prayerTimesSig}|${presetFlagsSig}|${activePrayerKey || ""}|${elapsedList.join(",")}|${sunnahSig}`;
+    if (todayDomRefs && todayStructSig === nextStructSig && panel.children.length > 0) {
+      patchTodayTabInPlace(todayDomRefs, activePrayerKey, elapsedSet, todayPrayers, todaySunnah, todayRawatib, lang);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    const refs = {
+      activeBadge: null,
+      activeQualBtns: [],
+      prayerRows: [],
+      rawatib: null,
+      sunnahBtns: []
+    };
     if (presets.prayer_5) {
       const activeCard = document.createElement("div");
       activeCard.className = `ibadah-active-card${activePrayerKey ? "" : " is-before-subuh"}`;
@@ -24370,13 +24577,14 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const activeQ = todayPrayers[activePrayerKey] || null;
         badge.className = `ibadah-status-badge${activeQ ? ` is-qual-${activeQ}` : " is-unrecorded"}`;
         badge.textContent = activeQ ? getQualityLabel(activeQ, lang) : t(lang, "ibadahModal.activeBadge");
+        refs.activeBadge = badge;
         topRow.appendChild(leftCol);
         topRow.appendChild(badge);
         activeCard.appendChild(topRow);
         const qualGrid = document.createElement("div");
         qualGrid.className = "ibadah-qual-grid";
         IBADAH_QUALITY_CODES.forEach((qCode) => {
-          qualGrid.appendChild(buildQualityPill(qCode, activeQ, false, lang, (picked) => {
+          const qBtn = buildQualityPill(qCode, activeQ, false, lang, (picked) => {
             store.dispatch({
               type: "SET_PRAYER_QUALITY",
               dateStr: todayStr,
@@ -24384,7 +24592,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
               quality: picked,
               now: /* @__PURE__ */ new Date()
             });
-          }));
+          });
+          refs.activeQualBtns.push({ code: qCode, btn: qBtn });
+          qualGrid.appendChild(qBtn);
         });
         activeCard.appendChild(qualGrid);
       } else {
@@ -24446,8 +24656,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         row.appendChild(rowHead);
         const rowGrid = document.createElement("div");
         rowGrid.className = "ibadah-qual-grid is-compact";
+        const rowQualBtns = [];
         IBADAH_QUALITY_CODES.forEach((qCode) => {
-          rowGrid.appendChild(buildQualityPill(qCode, isElapsed ? curQ : null, !isElapsed, lang, (picked) => {
+          const qBtn = buildQualityPill(qCode, isElapsed ? curQ : null, !isElapsed, lang, (picked) => {
             if (!elapsedSet.has(pk)) return;
             store.dispatch({
               type: "SET_PRAYER_QUALITY",
@@ -24456,15 +24667,17 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
               quality: picked,
               now: /* @__PURE__ */ new Date()
             });
-          }));
+          });
+          rowQualBtns.push({ code: qCode, btn: qBtn });
+          rowGrid.appendChild(qBtn);
         });
+        refs.prayerRows.push({ pk, statusEl, qualBtns: rowQualBtns });
         row.appendChild(rowGrid);
         listWrap.appendChild(row);
       });
       prayerSec.appendChild(listWrap);
       frag.appendChild(prayerSec);
     }
-    const anySunnahOn = IBADAH_SUNNAH_IDS.some((sid) => Boolean(presets[sid]));
     if (anySunnahOn) {
       const sunnahSec = document.createElement("div");
       sunnahSec.className = "ibadah-sec-block";
@@ -24472,7 +24685,6 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       secLbl.className = "ibadah-section-kicker";
       secLbl.textContent = t(lang, "ibadahModal.todaySunnahLabel");
       sunnahSec.appendChild(secLbl);
-      const sunnahItems = getIbadahPresetsForDay(state, now, prayerTimes).filter((item) => item.kind === "sunnah");
       const list = document.createElement("div");
       list.className = "ibadah-sunnah-list";
       sunnahItems.forEach((item) => {
@@ -24520,6 +24732,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             if (plusBtn.disabled) return;
             store.dispatch({ type: "STEP_RAWATIB_LOG", dateStr: todayStr, delta: 1, now: /* @__PURE__ */ new Date() });
           });
+          refs.rawatib = { row, minusBtn, plusBtn, valEl };
           ctrWrap.appendChild(minusBtn);
           ctrWrap.appendChild(valEl);
           ctrWrap.appendChild(plusBtn);
@@ -24558,6 +24771,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             now: /* @__PURE__ */ new Date()
           });
         });
+        refs.sunnahBtns.push({ sid, btn, box });
         list.appendChild(btn);
       });
       if (presets.puasa_senin_kamis && dow !== 1 && dow !== 4) {
@@ -24589,6 +24803,8 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       frag.appendChild(sunnahSec);
     }
     commitPanelContent(panel, frag);
+    todayStructSig = nextStructSig;
+    todayDomRefs = refs;
   }
   function renderSummaryLegend(parent, stats, lang) {
     const sec = document.createElement("div");
@@ -25150,33 +25366,45 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
   function renderStatsTab(state, now) {
     const panel = dom.ibadahStatsPanel;
     if (!panel) return;
-    const frag = document.createDocumentFragment();
     const lang = normalizeLang(state && state.language);
     const rangeMode = activeStatsRange === "12m" ? "12m" : "30d";
     const stats = computeIbadahStats(state, now, rangeMode);
-    const rangeRow = document.createElement("div");
-    rangeRow.className = "ibadah-range-tabs";
-    rangeRow.setAttribute("role", "tablist");
-    rangeRow.setAttribute("aria-label", t(lang, "ibadahModal.rangeTabsAria"));
-    [
-      { id: "30d", label: t(lang, "ibadahModal.range30d") },
-      { id: "12m", label: t(lang, "ibadahModal.range12m") }
-    ].forEach((rOpt) => {
-      const isSel = rangeMode === rOpt.id;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `help-book-tab ibadah-range-btn${isSel ? " is-active" : ""}`;
-      btn.dataset.ibadahRange = rOpt.id;
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-selected", isSel ? "true" : "false");
-      btn.textContent = rOpt.label;
-      btn.addEventListener("click", () => {
-        if (activeStatsRange === rOpt.id) return;
-        selectIbadahStatsRange(rOpt.id, /* @__PURE__ */ new Date());
+    if (!statsRangeRefs || panel.children.length !== 2 || panel.firstChild !== statsRangeRefs.rangeRow) {
+      const rangeRow = document.createElement("div");
+      rangeRow.className = "ibadah-range-tabs";
+      rangeRow.setAttribute("role", "tablist");
+      const buttons = [
+        { id: "30d", key: "ibadahModal.range30d" },
+        { id: "12m", key: "ibadahModal.range12m" }
+      ].map((rOpt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "help-book-tab ibadah-range-btn";
+        btn.dataset.ibadahRange = rOpt.id;
+        btn.setAttribute("role", "tab");
+        btn.addEventListener("click", () => {
+          if (activeStatsRange === rOpt.id) return;
+          selectIbadahStatsRange(rOpt.id, /* @__PURE__ */ new Date());
+        });
+        rangeRow.appendChild(btn);
+        return { id: rOpt.id, key: rOpt.key, btn };
       });
-      rangeRow.appendChild(btn);
+      const statsBody = document.createElement("div");
+      statsBody.className = "ibadah-stats-body";
+      const shellFrag = document.createDocumentFragment();
+      shellFrag.appendChild(rangeRow);
+      shellFrag.appendChild(statsBody);
+      commitPanelContent(panel, shellFrag);
+      statsRangeRefs = { rangeRow, buttons, statsBody };
+    }
+    statsRangeRefs.rangeRow.setAttribute("aria-label", t(lang, "ibadahModal.rangeTabsAria"));
+    statsRangeRefs.buttons.forEach(({ id, key, btn }) => {
+      const isSel = rangeMode === id;
+      btn.classList.toggle("is-active", isSel);
+      btn.setAttribute("aria-selected", isSel ? "true" : "false");
+      btn.textContent = t(lang, key);
     });
-    frag.appendChild(rangeRow);
+    const frag = document.createDocumentFragment();
     renderSummaryLegend(frag, stats, lang);
     if (rangeMode === "12m") {
       renderStackedBarChart12Months(frag, stats, lang);
@@ -25185,7 +25413,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
     }
     renderPerPrayerBars(frag, stats, lang);
     renderSunnahConsistencyCards(frag, stats, rangeMode, lang);
-    commitPanelContent(panel, frag);
+    commitPanelContent(statsRangeRefs.statsBody, frag);
   }
   function setIbadahStatsUiCallbacks(cbs) {
     ibadahUiCallbacks = { ...ibadahUiCallbacks, ...cbs || {} };
@@ -25281,7 +25509,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       dom.ibadahTabStatsBtn.addEventListener("click", () => selectIbadahStatsTab("stats", /* @__PURE__ */ new Date()));
     }
   }
-  var activeIbadahTab, activeStatsRange, selectedDayStr, selectedMonthKey, ibadahEventsBound, ibadahUiCallbacks;
+  var activeIbadahTab, activeStatsRange, selectedDayStr, selectedMonthKey, ibadahEventsBound, todayStructSig, todayDomRefs, statsRangeRefs, ibadahUiCallbacks;
   var init_ibadah_stats = __esm({
     "src/ui/ibadah-stats.js"() {
       init_time();
@@ -25297,6 +25525,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
       selectedDayStr = null;
       selectedMonthKey = null;
       ibadahEventsBound = false;
+      todayStructSig = "";
+      todayDomRefs = null;
+      statsRangeRefs = null;
       ibadahUiCallbacks = {
         onBeforeOpen: null,
         onOpenIbadahSettings: null
@@ -27201,6 +27432,7 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
         const qualGrid = document.createElement("div");
         qualGrid.className = "ibadah-qual-grid is-compact";
         const qualKeys = { j: "ibadahModal.qualJ", a: "ibadahModal.qualA", l: "ibadahModal.qualL" };
+        const qualBtns = [];
         IBADAH_QUALITY_CODES.forEach((qCode) => {
           const isSel = isElapsed && curQ === qCode;
           const btn = document.createElement("button");
@@ -27222,8 +27454,12 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
               meta: { activeOnlySettings: true }
             });
           });
+          qualBtns.push({ code: qCode, btn });
           qualGrid.appendChild(btn);
         });
+        if (ctx.ibadahRefsMap) {
+          ctx.ibadahRefsMap.set(item.id, { kind: "prayer", prayerKey: pk, qualBtns });
+        }
         row.appendChild(qualGrid);
       }
       return row;
@@ -27293,6 +27529,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             meta: { activeOnlySettings: true }
           });
         });
+        if (ctx.ibadahRefsMap) {
+          ctx.ibadahRefsMap.set(item.id, { kind: "rawatib", minusBtn, plusBtn, valEl });
+        }
         ctrWrap.appendChild(minusBtn);
         ctrWrap.appendChild(valEl);
         ctrWrap.appendChild(plusBtn);
@@ -27322,6 +27561,9 @@ Mulai \xB7 Juz ${getJuzNumberForPage(frontier.currentPage)} \xB7 Halaman ${front
             meta: { activeOnlySettings: true }
           });
         });
+        if (ctx.ibadahRefsMap) {
+          ctx.ibadahRefsMap.set(item.id, { kind: "sunnah", btn: toggleBtn, box, lbl });
+        }
         body.appendChild(toggleBtn);
       }
     }
@@ -27823,7 +28065,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     const listEl = document.getElementById("unifiedTimelineList");
     if (!listEl) return;
     const visibleItems = activeScheduleFilter === "all" ? combinedItems : combinedItems.filter((item) => item.category === activeScheduleFilter);
-    const listSig = [
+    const structSig = [
       activeScheduleFilter,
       isToday ? 1 : 0,
       todayStr,
@@ -27833,20 +28075,49 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       ceilingMins,
       activePrayerKey || "",
       elapsedKeys.join(","),
-      todayRawatib,
-      todaySunnah.join(","),
-      Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(","),
       visibleItems.map((it) => {
         const d = it.data;
         if (it.kind === "ibadah") return `ib:${d.id}:${d.start}-${d.end}:${d.title}`;
         return `${it.kind}:${d.id}:${d.title}:${d.origStart}-${d.origEnd}:${d.start}-${d.end}:${d.shiftMins || 0}:${d.compressedFromMins || ""}:${d.effectiveDurationMins || ""}:${d.isCompleted ? 1 : 0}:${d.isDeferred ? 1 : 0}:${d.isParentSkipped ? 1 : 0}:${d.reason || ""}`;
       }).join(";")
     ].join("|");
+    const listSig = `${structSig}|${todayRawatib}|${todaySunnah.join(",")}|${Object.entries(todayPrayers).map(([k, v]) => `${k}:${v}`).join(",")}`;
     const canSkipListRebuild = lastScheduleListStateRef === state && lastScheduleListMutationEpoch === uiState.stateMutationEpoch && listSig === lastScheduleListSig && listEl.children.length === visibleItems.length;
-    if (!canSkipListRebuild) {
+    const canPatchIbadahInPlace = !canSkipListRebuild && hasIbadah && isToday && Boolean(lastScheduleIbadahRefs) && lastScheduleStructSig === structSig && listEl.children.length === visibleItems.length;
+    if (canPatchIbadahInPlace) {
       lastScheduleListStateRef = state;
       lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
       lastScheduleListSig = listSig;
+      lastScheduleIbadahRefs.forEach((ref, itemId) => {
+        if (ref.kind === "prayer") {
+          const isElapsed = !isToday || Boolean(elapsedSet && elapsedSet.has(ref.prayerKey));
+          const curQ = isToday ? todayPrayers[ref.prayerKey] || null : null;
+          ref.qualBtns.forEach(({ code, btn }) => {
+            const isSel = isElapsed && curQ === code;
+            btn.classList.toggle("is-selected", isSel);
+            btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+          });
+        } else if (ref.kind === "rawatib") {
+          ref.valEl.textContent = `${todayRawatib} / ${IBADAH_RAWATIB_MAX}`;
+          ref.minusBtn.disabled = todayRawatib <= 0;
+          ref.minusBtn.setAttribute("aria-disabled", todayRawatib <= 0 ? "true" : "false");
+          ref.plusBtn.disabled = todayRawatib >= IBADAH_RAWATIB_MAX;
+          ref.plusBtn.setAttribute("aria-disabled", todayRawatib >= IBADAH_RAWATIB_MAX ? "true" : "false");
+        } else if (ref.kind === "sunnah") {
+          const checked = todaySunnah.includes(itemId);
+          ref.btn.classList.toggle("is-checked", checked);
+          ref.btn.setAttribute("aria-pressed", checked ? "true" : "false");
+          ref.box.textContent = checked ? "\u2713" : "";
+          ref.lbl.textContent = t(lang, checked ? "sched.sunnahDone" : "sched.sunnahMark");
+        }
+      });
+    } else if (!canSkipListRebuild) {
+      const ibadahRefsMap = /* @__PURE__ */ new Map();
+      lastScheduleListStateRef = state;
+      lastScheduleListMutationEpoch = uiState.stateMutationEpoch;
+      lastScheduleListSig = listSig;
+      lastScheduleStructSig = structSig;
+      lastScheduleIbadahRefs = ibadahRefsMap;
       const listFrag = document.createDocumentFragment();
       const ibadahRenderCtx = {
         lang,
@@ -27858,7 +28129,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
         todaySunnah,
         todayRawatib,
         activePrayerKey,
-        elapsedSet
+        elapsedSet,
+        ibadahRefsMap
       };
       visibleItems.forEach((item) => {
         if (item.kind === "ibadah") {
@@ -28089,7 +28361,7 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
     uiState.dirtySettingsPanels.schedule = false;
     lastSyncedScheduleKey = `${getRenderMinuteKey(nowRef)}|${dow}|${lang}|${tf}`;
   }
-  var timelineFlashTimeout, activeScheduleFilter, lastSyncedScheduleKey, lastScheduleComputeCache, lastScheduleTrackBaseSig, lastScheduleListSig, lastScheduleListStateRef, lastScheduleListMutationEpoch, lastVizBreakSig, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
+  var timelineFlashTimeout, activeScheduleFilter, lastSyncedScheduleKey, lastScheduleComputeCache, lastScheduleTrackBaseSig, lastScheduleListSig, lastScheduleStructSig, lastScheduleIbadahRefs, lastScheduleListStateRef, lastScheduleListMutationEpoch, lastVizBreakSig, unifiedEditingBlockId, unifiedEditorAnchorType, unifiedEditorFlexible, unifiedEditorStartGated, unifiedEditorHifz, unifiedEditorCommute, unifiedEditorDays, pendingDeleteRoutineId, scheduleEditorUiCallbacks;
   var init_schedule_editor = __esm({
     "src/ui/schedule-editor.js"() {
       init_time();
@@ -28109,6 +28381,8 @@ ${extraReasons.join(" \xB7 ")}` : summaryLine;
       lastScheduleComputeCache = null;
       lastScheduleTrackBaseSig = "";
       lastScheduleListSig = "";
+      lastScheduleStructSig = "";
+      lastScheduleIbadahRefs = null;
       lastScheduleListStateRef = null;
       lastScheduleListMutationEpoch = -1;
       lastVizBreakSig = "";

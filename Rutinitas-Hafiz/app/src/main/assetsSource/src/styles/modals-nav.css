@@ -373,6 +373,10 @@
     html.android-webview .help-chapter-trigger,
     html.android-webview .ibadah-qual-pill,
     html.android-webview .ibadah-sunnah-btn,
+    html.android-webview .ibadah-heatmap-cell,
+    html.android-webview .ibadah-month-bar-btn,
+    html.android-webview .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-stub,
     html.android-webview .quran-header-search-btn,
     html.android-webview .quran-reader-small-btn,
     html.android-webview .quran-retry-btn,
@@ -392,6 +396,129 @@
 
     html.android-webview .cselect-popover {
       box-shadow: var(--shadow-xs);
+    }
+
+    html.android-webview .ibadah-empty-card,
+    html.android-webview .ibadah-active-card,
+    html.android-webview .ibadah-chart-card {
+      box-shadow: none;
+    }
+
+    html.android-webview .help-book-tab:not(.is-active),
+    html.android-webview .ibadah-qual-pill:not(.is-selected):not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked):not(:disabled) {
+      box-shadow: 0 1.5px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected):not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked):not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D;
+    }
+
+    html.android-webview .help-book-tab.is-active,
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .help-book-tab.is-active,
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #378D66;
+    }
+
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #2C7358;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #286A4E;
+    }
+
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #6B7E70;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected:not(:disabled) {
+      box-shadow: 0 1.5px 0 #485C4E;
+    }
+
+    html.android-webview .ibadah-sunnah-btn.is-checked:not(:disabled) {
+      box-shadow: 0 1.5px 0 #15745A;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-j {
+      box-shadow: 0 2px 0 #378D66;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #2C7358;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-a {
+      box-shadow: 0 2px 0 #286A4E;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #6B7E70;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-l {
+      box-shadow: 0 2px 0 #485C4E;
+    }
+
+    html.android-webview .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .ibadah-month-bar-stack.has-bottom-u {
+      box-shadow: 0 2px 0 #26372D;
+    }
+
+    html.android-webview .help-book-tab:not(.is-active):active,
+    html.android-webview .help-book-tab:not(.is-active)[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active):active,
+    html[data-theme="dark"].android-webview .help-book-tab:not(.is-active)[data-tactile-pressed="1"],
+    html.android-webview .help-book-tab.is-active:active,
+    html.android-webview .help-book-tab.is-active[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .help-book-tab.is-active:active,
+    html[data-theme="dark"].android-webview .help-book-tab.is-active[data-tactile-pressed="1"],
+    html.android-webview .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
+    html.android-webview .ibadah-qual-pill:not(.is-selected)[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill:not(.is-selected)[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-j.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-j.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-a.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-a.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected:active:not(:disabled),
+    html.android-webview .ibadah-qual-pill.is-qual-l.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-qual-pill.is-qual-l.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked):active:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn:not(.is-checked)[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked):active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn:not(.is-checked)[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn.is-checked:active:not(:disabled),
+    html.android-webview .ibadah-sunnah-btn.is-checked[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked:active:not(:disabled),
+    html[data-theme="dark"].android-webview .ibadah-sunnah-btn.is-checked[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .ibadah-month-bar-btn:active .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stack,
+    html.android-webview .ibadah-month-bar-btn:active .ibadah-month-bar-stub,
+    html.android-webview .ibadah-month-bar-btn[data-tactile-pressed="1"] .ibadah-month-bar-stub {
+      box-shadow: none;
     }
 
 
@@ -852,7 +979,8 @@
       padding: 0.25rem 0.9rem 0.72rem;
     }
 
-    .ibadah-tab-panel {
+    .ibadah-tab-panel,
+    .ibadah-stats-body {
       display: flex;
       flex-direction: column;
       gap: 0.95rem;
@@ -1084,7 +1212,7 @@
     .ibadah-qual-pill[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      transform: translateY(1.5px) scale(0.955);
+      transform: translateY(1.5px) scale(0.965);
     }
 
     .ibadah-qual-pill:not(.is-selected):active:not(:disabled),
@@ -1242,7 +1370,7 @@
     .ibadah-sunnah-btn[data-tactile-pressed="1"]:not(:disabled) {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      transform: translateY(1.5px) scale(0.98);
+      transform: translateY(1.5px) scale(0.965);
       background-color: var(--bg-press);
       box-shadow: 0 0 0 #C9D4CA, inset 0 1px 2px rgba(23, 35, 29, 0.12);
     }
@@ -1458,7 +1586,7 @@
       align-items: center;
       justify-content: center;
       touch-action: manipulation;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .ibadah-heatmap-cell.is-empty-history {
