@@ -2499,6 +2499,9 @@ if (typeof requestIdleCallback === 'function') {
     triggerTapFeedback(mode, isPrimary);
   };
 
+  const POINTER_DOWN_CLICK_GUARD_MS = 650;
+  let lastPointerDownFeedbackBtn = null;
+  let lastPointerDownFeedbackAtMs = 0;
   let activeBtn = null;
   let activePointerId = null;
   let startX = 0;
@@ -2517,7 +2520,12 @@ if (typeof requestIdleCallback === 'function') {
     pressedSince.set(btn, Date.now());
     btn.setAttribute('data-tactile-pressed', '1');
     if (!isInScrollableContainer(btn)) {
+      lastPointerDownFeedbackBtn = btn;
+      lastPointerDownFeedbackAtMs = Date.now();
       fireTapFeedbackFor(btn);
+    } else {
+      lastPointerDownFeedbackBtn = null;
+      lastPointerDownFeedbackAtMs = 0;
     }
   }, { passive: true });
 
@@ -2549,7 +2557,14 @@ if (typeof requestIdleCallback === 'function') {
   document.addEventListener('pointercancel', (e) => onPointerEnd(e, true), { passive: true });
   document.addEventListener('click', (e) => {
     const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(TACTILE_SELECTOR) : null;
-    if (!btn || isDisabledTarget(btn) || !isInScrollableContainer(btn)) return;
+    if (!btn || isDisabledTarget(btn)) return;
+    if (!isInScrollableContainer(btn)
+        && btn === lastPointerDownFeedbackBtn
+        && (Date.now() - lastPointerDownFeedbackAtMs) < POINTER_DOWN_CLICK_GUARD_MS) {
+      lastPointerDownFeedbackBtn = null;
+      lastPointerDownFeedbackAtMs = 0;
+      return;
+    }
     fireTapFeedbackFor(btn);
   }, { passive: true });
   if (typeof window !== 'undefined') {

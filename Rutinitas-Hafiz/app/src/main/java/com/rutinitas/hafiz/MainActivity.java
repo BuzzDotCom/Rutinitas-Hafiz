@@ -17,7 +17,11 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
@@ -130,6 +134,12 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
     }
+    private static final int TAP_LEAD_IN_MS = 6;
+    private static final int TAP_CORE_DURATION_MS = 30;
+    private static final int TAP_TAIL_PAD_MS = 4;
+    private static final int TAP_PRIMER_DURATION_MS = 12;
+    private static final long TAP_PENDING_MAX_AGE_MS = 400L;
+    private static final long TAP_PRIME_DEBOUNCE_MS = 300L;
     // [THREAD-SAFETY-SOUNDPOOL] Guard tapSoundPool/IDs/flags off UI & JavaBridge threads via dedicated HandlerThread.
     private final Object tapSoundLock = new Object();
     private final Object tapHapticLock = new Object();
@@ -138,9 +148,24 @@ public final class MainActivity extends Activity {
     private SoundPool tapSoundPool;
     private volatile int tapSoundIdPrimary;
     private volatile int tapSoundIdSecondary;
+    private volatile int tapSoundIdPrimer;
     private volatile boolean tapSoundLoadedPrimary;
     private volatile boolean tapSoundLoadedSecondary;
+    private volatile boolean tapSoundLoadedPrimer;
     private volatile boolean tapSoundLoading;
+    private volatile boolean audioStateMayBeStale = false;
+    private volatile boolean audioRouteDirty = false;
+    private volatile boolean hasBeenPausedForAudio = false;
+    private volatile int activeTapSampleRate = 48000;
+    private short[] cachedTapPcmPrimary;
+    private short[] cachedTapPcmSecondary;
+    private int cachedTapPcmSampleRate;
+    private AudioTrack fallbackTrackPrimary;
+    private AudioTrack fallbackTrackSecondary;
+    private int fallbackTrackSampleRate;
+    private long lastAudioPrimeMs;
+    private AudioDeviceCallback audioDeviceCallback;
+    private boolean isAudioDeviceCallbackRegistered;
     private long tapSoundLoadingSinceMs;
     private long lastTapHapticMs;
     private long lastTapSoundMs;
@@ -868,19 +893,83 @@ public final class MainActivity extends Activity {
         buf[offset + 1] = (byte) ((value >> 8) & 0xFF);
     }
 
-    private File ensureTapClickWavFile(String fileName, double pitchScale) throws Exception {
-        File legacyV1 = new File(getCacheDir(), "rutinitas_tap_click_v1.wav");
-        if (legacyV1.exists()) {
-            legacyV1.delete();
+    private int resolvePreferredTapSampleRate() {
+        try {
+            AudioManager am = getCachedAudioManager();
+            if (am != null) {
+                String raw = am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
+                if (raw != null && !raw.trim().isEmpty()) {
+                    int parsed = Integer.parseInt(raw.trim());
+                    if (parsed == 44100 || parsed == 48000 || parsed == 96000 || parsed == 32000 || parsed == 24000 || parsed == 22050) {
+                        return parsed > 48000 ? 48000 : parsed;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
         }
-        File legacyV2 = new File(getCacheDir(), "rutinitas_tap_click_v2.wav");
-        if (legacyV2.exists()) {
-            legacyV2.delete();
+        return 48000;
+    }
+
+    private static AudioAttributes buildTapAudioAttributes() {
+        return new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+    }
+
+    private static short[] synthesizeTapClickPcm(int sampleRate, double pitchScale) {
+        final int leadSamples = Math.max(0, (sampleRate * TAP_LEAD_IN_MS) / 1000);
+        final int coreSamples = Math.max(1, (sampleRate * TAP_CORE_DURATION_MS) / 1000);
+        final int tailSamples = Math.max(0, (sampleRate * TAP_TAIL_PAD_MS) / 1000);
+        final int totalSamples = leadSamples + coreSamples + tailSamples;
+        short[] pcm = new short[totalSamples];
+
+        double phase = 0.0;
+        for (int i = 0; i < coreSamples; i++) {
+            double t = (double) i / (double) sampleRate;
+            double attack = Math.min(1.0, t / 0.0020);
+            double release = t > 0.024 ? Math.max(0.0, (0.030 - t) / 0.006) : 1.0;
+            double env = attack * release * Math.exp(-t * 170.0);
+            double freq = (240.0 + 680.0 * Math.exp(-t * 280.0)) * pitchScale;
+            phase += (2.0 * Math.PI * freq) / (double) sampleRate;
+            double wave = (Math.sin(phase) * 0.72 + Math.sin(phase * 0.5) * 0.28) * env * 0.82;
+            pcm[leadSamples + i] = (short) Math.round(Math.max(-1.0, Math.min(1.0, wave)) * 32767.0);
         }
-        File outFile = new File(getCacheDir(), fileName);
-        final int sampleRate = 48000;
-        final int numSamples = 1440;
-        final int dataSize = numSamples * 2;
+        return pcm;
+    }
+
+    private static short[] synthesizeSilentPrimerPcm(int sampleRate) {
+        final int primerSamples = Math.max(64, (sampleRate * TAP_PRIMER_DURATION_MS) / 1000);
+        return new short[primerSamples];
+    }
+
+    private void ensureTapPcmBuffersLocked(int sampleRate) {
+        if (this.cachedTapPcmPrimary != null
+                && this.cachedTapPcmSecondary != null
+                && this.cachedTapPcmSampleRate == sampleRate) {
+            return;
+        }
+        this.cachedTapPcmPrimary = synthesizeTapClickPcm(sampleRate, 0.98);
+        this.cachedTapPcmSecondary = synthesizeTapClickPcm(sampleRate, 1.05);
+        this.cachedTapPcmSampleRate = sampleRate;
+    }
+
+    private File writeWavFileAtomic(String fileName, short[] pcm, int sampleRate) throws Exception {
+        File cacheDir = getCacheDir();
+        String[] legacyFiles = {
+                "rutinitas_tap_click_v1.wav",
+                "rutinitas_tap_click_v2.wav",
+                "rutinitas_tap_primary_v3.wav",
+                "rutinitas_tap_secondary_v3.wav"
+        };
+        for (String legacy : legacyFiles) {
+            File lf = new File(cacheDir, legacy);
+            if (lf.exists()) {
+                lf.delete();
+            }
+        }
+        File outFile = new File(cacheDir, fileName);
+        final int dataSize = pcm.length * 2;
         final int totalSize = 44 + dataSize;
         if (outFile.exists() && outFile.length() == totalSize) {
             return outFile;
@@ -899,21 +988,23 @@ public final class MainActivity extends Activity {
         writeLeShort(buf, 34, 16);
         buf[36] = 'd'; buf[37] = 'a'; buf[38] = 't'; buf[39] = 'a';
         writeLeInt(buf, 40, dataSize);
-
-        double phase = 0.0;
-        for (int i = 0; i < numSamples; i++) {
-            double t = (double) i / (double) sampleRate;
-            double attack = Math.min(1.0, t / 0.0020);
-            double release = t > 0.024 ? Math.max(0.0, (0.030 - t) / 0.006) : 1.0;
-            double env = attack * release * Math.exp(-t * 170.0);
-            double freq = (240.0 + 680.0 * Math.exp(-t * 280.0)) * pitchScale;
-            phase += (2.0 * Math.PI * freq) / (double) sampleRate;
-            double wave = (Math.sin(phase) * 0.72 + Math.sin(phase * 0.5) * 0.28) * env * 0.82;
-            int sample = (int) Math.round(Math.max(-1.0, Math.min(1.0, wave)) * 32767.0);
-            writeLeShort(buf, 44 + (i * 2), sample);
+        for (int i = 0; i < pcm.length; i++) {
+            writeLeShort(buf, 44 + (i * 2), pcm[i]);
         }
-        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+        File tmpFile = new File(cacheDir, fileName + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
             fos.write(buf);
+            fos.flush();
+        }
+        if (outFile.exists() && !outFile.delete()) {
+            // Best-effort replace below.
+        }
+        if (!tmpFile.renameTo(outFile)) {
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(buf);
+                fos.flush();
+            }
+            tmpFile.delete();
         }
         return outFile;
     }
@@ -1002,8 +1093,16 @@ public final class MainActivity extends Activity {
                 );
             }
             this.cachedAlarmAudioWarning = warning;
+            this.audioStateMayBeStale = false;
         } catch (Exception ignored) {
         }
+    }
+
+    private void refreshAudioFeedbackStateIfStale() {
+        if (!this.audioStateMayBeStale) {
+            return;
+        }
+        refreshAudioFeedbackState();
     }
 
     public final void refreshSurfacePermissionState() {
@@ -1089,9 +1188,124 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void releaseFallbackTracksAsync(final AudioTrack t1, final AudioTrack t2) {
+        if (t1 == null && t2 == null) {
+            return;
+        }
+        Runnable releaseTask = () -> {
+            if (t1 != null) {
+                try {
+                    t1.release();
+                } catch (Exception ignored) {
+                }
+            }
+            if (t2 != null) {
+                try {
+                    t2.release();
+                } catch (Exception ignored) {
+                }
+            }
+        };
+        Handler handler = this.tapAudioHandler;
+        if (handler != null) {
+            handler.post(releaseTask);
+        } else {
+            runBg(releaseTask);
+        }
+    }
+
+    private AudioTrack createStaticFallbackTrack(short[] pcm, int sampleRate) {
+        if (pcm == null || pcm.length == 0) {
+            return null;
+        }
+        AudioTrack track = null;
+        try {
+            AudioFormat format = new AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build();
+            AudioTrack.Builder builder = new AudioTrack.Builder()
+                    .setAudioAttributes(buildTapAudioAttributes())
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC);
+            if (Build.VERSION.SDK_INT >= 26) {
+                builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+            }
+            track = builder.build();
+            if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                track.release();
+                return null;
+            }
+            int written = track.write(pcm, 0, pcm.length);
+            if (written != pcm.length) {
+                track.release();
+                return null;
+            }
+            return track;
+        } catch (Exception ignored) {
+            if (track != null) {
+                try {
+                    track.release();
+                } catch (Exception ignored2) {
+                }
+            }
+            return null;
+        }
+    }
+
+    private boolean playFallbackAudioTrackLocked(boolean isPrimary, float vol, long playNowMs, int requestedSampleRate) {
+        int sampleRate = requestedSampleRate > 0 ? requestedSampleRate : (this.activeTapSampleRate > 0 ? this.activeTapSampleRate : 48000);
+        ensureTapPcmBuffersLocked(sampleRate);
+        if (this.fallbackTrackSampleRate != sampleRate) {
+            AudioTrack old1 = this.fallbackTrackPrimary;
+            AudioTrack old2 = this.fallbackTrackSecondary;
+            this.fallbackTrackPrimary = null;
+            this.fallbackTrackSecondary = null;
+            this.fallbackTrackSampleRate = sampleRate;
+            releaseFallbackTracksAsync(old1, old2);
+        }
+        AudioTrack track = isPrimary ? this.fallbackTrackPrimary : this.fallbackTrackSecondary;
+        if (track == null || track.getState() != AudioTrack.STATE_INITIALIZED) {
+            short[] pcm = isPrimary ? this.cachedTapPcmPrimary : this.cachedTapPcmSecondary;
+            track = createStaticFallbackTrack(pcm, sampleRate);
+            if (isPrimary) {
+                this.fallbackTrackPrimary = track;
+            } else {
+                this.fallbackTrackSecondary = track;
+            }
+        }
+        if (track == null || track.getState() != AudioTrack.STATE_INITIALIZED) {
+            return false;
+        }
+        try {
+            if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                track.stop();
+            }
+            track.reloadStaticData();
+            track.setVolume(vol);
+            track.play();
+            if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                this.lastTapSoundMs = playNowMs;
+                this.pendingTapPlayAtMs = 0L;
+                return true;
+            }
+        } catch (Exception ignored) {
+            if (isPrimary) {
+                this.fallbackTrackPrimary = null;
+            } else {
+                this.fallbackTrackSecondary = null;
+            }
+            releaseFallbackTracksAsync(track, null);
+        }
+        return false;
+    }
+
     private void initTapSoundPool() {
         final SoundPool createdPool;
         final long nowInitMs = android.os.SystemClock.elapsedRealtime();
+        final int targetSampleRate = resolvePreferredTapSampleRate();
         synchronized (this.tapSoundLock) {
             if (isFinishing() || isDestroyed()) {
                 return;
@@ -1106,81 +1320,119 @@ public final class MainActivity extends Activity {
             this.tapSoundLoadingSinceMs = nowInitMs;
             this.tapSoundLoadedPrimary = false;
             this.tapSoundLoadedSecondary = false;
+            this.tapSoundLoadedPrimer = false;
             this.tapSoundIdPrimary = 0;
             this.tapSoundIdSecondary = 0;
+            this.tapSoundIdPrimer = 0;
             this.lastTapStreamId = 0;
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build();
+            this.activeTapSampleRate = targetSampleRate;
+            this.audioRouteDirty = false;
             createdPool = new SoundPool.Builder()
                     .setMaxStreams(4)
-                    .setAudioAttributes(attrs)
+                    .setAudioAttributes(buildTapAudioAttributes())
                     .build();
             createdPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
-                boolean releaseFailed = false;
-                synchronized (this.tapSoundLock) {
-                    if (this.tapSoundPool == soundPool) {
-                        boolean isPrimarySample = sampleId == this.tapSoundIdPrimary;
-                        boolean isSecondarySample = sampleId == this.tapSoundIdSecondary;
-                        if (isPrimarySample || isSecondarySample) {
-                            if (status == 0) {
-                                if (isPrimarySample) {
-                                    this.tapSoundLoadedPrimary = true;
-                                } else {
-                                    this.tapSoundLoadedSecondary = true;
-                                }
-                                if (this.tapSoundLoadedPrimary && this.tapSoundLoadedSecondary) {
-                                    this.tapSoundLoading = false;
-                                }
-                                this.consecutivePlayFailures = 0;
-                                long nowMs = android.os.SystemClock.elapsedRealtime();
-                                boolean matchesPending = this.pendingTapIsPrimary ? isPrimarySample : isSecondarySample;
-                                if (matchesPending
-                                        && this.pendingTapPlayAtMs > 0L
-                                        && nowMs - this.pendingTapPlayAtMs <= 250L
-                                        && isAppInForeground
-                                        && this.cachedRingerNormal
-                                        && !this.cachedDndSilent) {
-                                    int streamId = soundPool.play(sampleId, this.pendingTapVol, this.pendingTapVol, 1, 0, 1.0f);
-                                    if (streamId != 0) {
-                                        this.lastTapStreamId = streamId;
-                                        this.lastTapSoundMs = nowMs;
+                Handler cbHandler = this.tapAudioHandler;
+                Runnable completeTask = () -> {
+                    boolean releaseFailed = false;
+                    refreshAudioFeedbackStateIfStale();
+                    synchronized (this.tapSoundLock) {
+                        if (this.tapSoundPool == soundPool) {
+                            boolean isPrimarySample = sampleId == this.tapSoundIdPrimary;
+                            boolean isSecondarySample = sampleId == this.tapSoundIdSecondary;
+                            boolean isPrimerSample = sampleId != 0 && sampleId == this.tapSoundIdPrimer;
+                            if (isPrimerSample) {
+                                if (status == 0) {
+                                    this.tapSoundLoadedPrimer = true;
+                                    long nowMs = android.os.SystemClock.elapsedRealtime();
+                                    if (isAppInForeground
+                                            && this.cachedRingerNormal
+                                            && !this.cachedDndSilent
+                                            && nowMs - this.lastAudioPrimeMs >= TAP_PRIME_DEBOUNCE_MS
+                                            && (this.lastTapSoundMs == 0L || nowMs - this.lastTapSoundMs >= 500L)) {
+                                        this.lastAudioPrimeMs = nowMs;
+                                        soundPool.play(sampleId, 0.0f, 0.0f, 0, 0, 1.0f);
                                     }
-                                    this.pendingTapPlayAtMs = 0L;
-                                } else if (this.pendingTapPlayAtMs > 0L && nowMs - this.pendingTapPlayAtMs > 250L) {
-                                    this.pendingTapPlayAtMs = 0L;
                                 }
-                            } else {
-                                this.tapSoundLoadedPrimary = false;
-                                this.tapSoundLoadedSecondary = false;
-                                this.tapSoundLoading = false;
-                                this.tapSoundPool = null;
-                                this.tapSoundIdPrimary = 0;
-                                this.tapSoundIdSecondary = 0;
-                                this.lastTapStreamId = 0;
-                                releaseFailed = true;
+                            } else if (isPrimarySample || isSecondarySample) {
+                                if (status == 0) {
+                                    if (isPrimarySample) {
+                                        this.tapSoundLoadedPrimary = true;
+                                    } else {
+                                        this.tapSoundLoadedSecondary = true;
+                                    }
+                                    if (this.tapSoundLoadedPrimary && this.tapSoundLoadedSecondary) {
+                                        this.tapSoundLoading = false;
+                                    }
+                                    this.consecutivePlayFailures = 0;
+                                    long nowMs = android.os.SystemClock.elapsedRealtime();
+                                    boolean matchesPending = this.pendingTapIsPrimary ? isPrimarySample : isSecondarySample;
+                                    if (matchesPending
+                                            && this.pendingTapPlayAtMs > 0L
+                                            && nowMs - this.pendingTapPlayAtMs <= TAP_PENDING_MAX_AGE_MS
+                                            && isAppInForeground
+                                            && this.cachedRingerNormal
+                                            && !this.cachedDndSilent) {
+                                        int streamId = soundPool.play(sampleId, this.pendingTapVol, this.pendingTapVol, 1, 0, 1.0f);
+                                        if (streamId != 0) {
+                                            this.lastTapStreamId = streamId;
+                                            this.lastTapSoundMs = nowMs;
+                                        }
+                                        this.pendingTapPlayAtMs = 0L;
+                                    } else if (this.pendingTapPlayAtMs > 0L && nowMs - this.pendingTapPlayAtMs > TAP_PENDING_MAX_AGE_MS) {
+                                        this.pendingTapPlayAtMs = 0L;
+                                    }
+                                } else {
+                                    this.tapSoundLoadedPrimary = false;
+                                    this.tapSoundLoadedSecondary = false;
+                                    this.tapSoundLoadedPrimer = false;
+                                    this.tapSoundLoading = false;
+                                    this.tapSoundPool = null;
+                                    this.tapSoundIdPrimary = 0;
+                                    this.tapSoundIdSecondary = 0;
+                                    this.tapSoundIdPrimer = 0;
+                                    this.lastTapStreamId = 0;
+                                    releaseFailed = true;
+                                }
                             }
                         }
                     }
-                }
-                if (releaseFailed) {
-                    releaseSoundPoolAsync(soundPool);
+                    if (releaseFailed) {
+                        releaseSoundPoolAsync(soundPool);
+                    }
+                };
+                if (cbHandler != null) {
+                    cbHandler.post(completeTask);
+                } else {
+                    runBg(completeTask);
                 }
             });
             this.tapSoundPool = createdPool;
         }
         Handler handler = ensureTapAudioHandler();
+        registerAudioDeviceCallbackIfNeeded();
         Runnable loadTask = () -> {
             boolean scheduledLoad = false;
             try {
-                File primaryWav = ensureTapClickWavFile("rutinitas_tap_primary_v3.wav", 0.98);
-                File secondaryWav = ensureTapClickWavFile("rutinitas_tap_secondary_v3.wav", 1.05);
+                short[] primaryPcm;
+                short[] secondaryPcm;
+                synchronized (this.tapSoundLock) {
+                    ensureTapPcmBuffersLocked(targetSampleRate);
+                    primaryPcm = this.cachedTapPcmPrimary;
+                    secondaryPcm = this.cachedTapPcmSecondary;
+                }
+                short[] primerPcm = synthesizeSilentPrimerPcm(targetSampleRate);
+                File primaryWav = writeWavFileAtomic("rutinitas_tap_primary_v4_" + targetSampleRate + ".wav", primaryPcm, targetSampleRate);
+                File secondaryWav = writeWavFileAtomic("rutinitas_tap_secondary_v4_" + targetSampleRate + ".wav", secondaryPcm, targetSampleRate);
+                File primerWav = writeWavFileAtomic("rutinitas_tap_primer_v4_" + targetSampleRate + ".wav", primerPcm, targetSampleRate);
                 if (primaryWav != null && secondaryWav != null) {
                     synchronized (this.tapSoundLock) {
                         if (this.tapSoundPool == createdPool && !isFinishing() && !isDestroyed()) {
                             this.tapSoundIdPrimary = createdPool.load(primaryWav.getAbsolutePath(), 1);
                             this.tapSoundIdSecondary = createdPool.load(secondaryWav.getAbsolutePath(), 1);
+                            if (primerWav != null) {
+                                this.tapSoundIdPrimer = createdPool.load(primerWav.getAbsolutePath(), 0);
+                            }
                             scheduledLoad = this.tapSoundIdPrimary != 0 && this.tapSoundIdSecondary != 0;
                         }
                     }
@@ -1194,8 +1446,10 @@ public final class MainActivity extends Activity {
                             this.tapSoundPool = null;
                             this.tapSoundIdPrimary = 0;
                             this.tapSoundIdSecondary = 0;
+                            this.tapSoundIdPrimer = 0;
                             this.tapSoundLoadedPrimary = false;
                             this.tapSoundLoadedSecondary = false;
+                            this.tapSoundLoadedPrimer = false;
                             this.tapSoundLoading = false;
                             this.lastTapStreamId = 0;
                             detached = true;
@@ -1226,6 +1480,61 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void registerAudioDeviceCallbackIfNeeded() {
+        Handler handler = this.tapAudioHandler;
+        AudioManager am = getCachedAudioManager();
+        if (handler == null || am == null) {
+            return;
+        }
+        synchronized (this.tapSoundLock) {
+            if (this.isAudioDeviceCallbackRegistered || isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (this.audioDeviceCallback == null) {
+                this.audioDeviceCallback = new AudioDeviceCallback() {
+                    @Override
+                    public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                        MainActivity.this.audioRouteDirty = true;
+                        if (isAppInForeground) {
+                            primeTapSoundPoolAsync(false);
+                        }
+                    }
+
+                    @Override
+                    public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                        MainActivity.this.audioRouteDirty = true;
+                        if (isAppInForeground) {
+                            primeTapSoundPoolAsync(false);
+                        }
+                    }
+                };
+            }
+            try {
+                am.registerAudioDeviceCallback(this.audioDeviceCallback, handler);
+                this.isAudioDeviceCallbackRegistered = true;
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void unregisterAudioDeviceCallback() {
+        AudioDeviceCallback cb;
+        synchronized (this.tapSoundLock) {
+            if (!this.isAudioDeviceCallbackRegistered || this.audioDeviceCallback == null) {
+                return;
+            }
+            cb = this.audioDeviceCallback;
+            this.isAudioDeviceCallbackRegistered = false;
+        }
+        try {
+            AudioManager am = getCachedAudioManager();
+            if (am != null) {
+                am.unregisterAudioDeviceCallback(cb);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void reinitTapSoundPoolAsync() {
         final SoundPool oldPool;
         synchronized (this.tapSoundLock) {
@@ -1239,14 +1548,74 @@ public final class MainActivity extends Activity {
             this.tapSoundPool = null;
             this.tapSoundIdPrimary = 0;
             this.tapSoundIdSecondary = 0;
+            this.tapSoundIdPrimer = 0;
             this.tapSoundLoadedPrimary = false;
             this.tapSoundLoadedSecondary = false;
+            this.tapSoundLoadedPrimer = false;
             this.tapSoundLoading = false;
             this.tapSoundLoadingSinceMs = 0L;
             this.lastTapStreamId = 0;
         }
         releaseSoundPoolAsync(oldPool);
         initTapSoundPool();
+    }
+
+    private void primeTapSoundPoolAsync(final boolean allowReinitIfUnloaded) {
+        if (!isAppInForeground || isFinishing() || isDestroyed()) {
+            return;
+        }
+        final Handler handler = ensureTapAudioHandler();
+        if (handler == null) {
+            return;
+        }
+        handler.post(() -> {
+            if (!isAppInForeground || isFinishing() || isDestroyed()) {
+                return;
+            }
+            refreshAudioFeedbackStateIfStale();
+            if (!this.cachedRingerNormal || this.cachedDndSilent) {
+                return;
+            }
+            boolean needLazyInit = false;
+            boolean needReinit = false;
+            final long nowMs = android.os.SystemClock.elapsedRealtime();
+            synchronized (this.tapSoundLock) {
+                if (nowMs - this.lastAudioPrimeMs < TAP_PRIME_DEBOUNCE_MS) {
+                    return;
+                }
+                this.lastAudioPrimeMs = nowMs;
+                if (this.audioRouteDirty) {
+                    int nextRate = resolvePreferredTapSampleRate();
+                    if (nextRate != this.activeTapSampleRate) {
+                        needReinit = true;
+                    } else {
+                        this.audioRouteDirty = false;
+                    }
+                }
+                if (!needReinit) {
+                    SoundPool pool = this.tapSoundPool;
+                    if (pool == null) {
+                        if (allowReinitIfUnloaded && !this.tapSoundLoading) {
+                            needLazyInit = true;
+                        }
+                    } else {
+                        try {
+                            pool.autoResume();
+                            if (this.tapSoundLoadedPrimer && this.tapSoundIdPrimer != 0) {
+                                pool.play(this.tapSoundIdPrimer, 0.0f, 0.0f, 0, 0, 1.0f);
+                            }
+                        } catch (Exception ignored) {
+                            needReinit = true;
+                        }
+                    }
+                }
+            }
+            if (needReinit) {
+                reinitTapSoundPoolAsync();
+            } else if (needLazyInit) {
+                initTapSoundPool();
+            }
+        });
     }
 
     public final void triggerNativeTapFeedback(String mode, boolean isPrimary) {
@@ -1257,11 +1626,15 @@ public final class MainActivity extends Activity {
         final boolean wantSound = "sound".equals(mode) || "both".equals(mode);
         final long nowMs = android.os.SystemClock.elapsedRealtime();
 
-        if (wantSound && this.cachedRingerNormal && !this.cachedDndSilent) {
+        if (wantSound && (this.audioStateMayBeStale || (this.cachedRingerNormal && !this.cachedDndSilent))) {
             final Handler handler = ensureTapAudioHandler();
             if (handler != null) {
                 handler.post(() -> {
-                    if (!isAppInForeground || !this.cachedRingerNormal || this.cachedDndSilent) {
+                    if (!isAppInForeground) {
+                        return;
+                    }
+                    refreshAudioFeedbackStateIfStale();
+                    if (!this.cachedRingerNormal || this.cachedDndSilent) {
                         return;
                     }
                     final long playNowMs = android.os.SystemClock.elapsedRealtime();
@@ -1272,33 +1645,55 @@ public final class MainActivity extends Activity {
                         if (this.tapSoundLoading && playNowMs - this.tapSoundLoadingSinceMs > 3000L) {
                             this.tapSoundLoading = false;
                         }
+                        int desiredSampleRate = this.activeTapSampleRate > 0 ? this.activeTapSampleRate : 48000;
+                        if (this.audioRouteDirty) {
+                            int nextRate = resolvePreferredTapSampleRate();
+                            if (nextRate != this.activeTapSampleRate) {
+                                desiredSampleRate = nextRate;
+                                needReinit = true;
+                            } else {
+                                this.audioRouteDirty = false;
+                            }
+                        }
                         if (playNowMs - this.lastTapSoundMs >= 16L) {
-                            int targetId = isPrimary ? this.tapSoundIdPrimary : this.tapSoundIdSecondary;
-                            boolean targetLoaded = isPrimary ? this.tapSoundLoadedPrimary : this.tapSoundLoadedSecondary;
-                            if (targetLoaded && this.tapSoundPool != null && targetId != 0) {
-                                int streamId = this.tapSoundPool.play(targetId, vol, vol, 1, 0, 1.0f);
-                                if (streamId != 0) {
-                                    this.lastTapStreamId = streamId;
-                                    this.lastTapSoundMs = playNowMs;
-                                    this.consecutivePlayFailures = 0;
-                                    this.pendingTapPlayAtMs = 0L;
-                                } else {
-                                    this.consecutivePlayFailures += 1;
+                            if (needReinit) {
+                                if (!playFallbackAudioTrackLocked(isPrimary, vol, playNowMs, desiredSampleRate)) {
                                     this.pendingTapPlayAtMs = nowMs;
                                     this.pendingTapIsPrimary = isPrimary;
                                     this.pendingTapVol = vol;
-                                    if (this.consecutivePlayFailures >= 2 && (playNowMs - this.lastSoundReinitMs >= 1500L)) {
-                                        needReinit = true;
-                                    }
                                 }
                             } else {
-                                this.pendingTapPlayAtMs = nowMs;
-                                this.pendingTapIsPrimary = isPrimary;
-                                this.pendingTapVol = vol;
-                                if (this.tapSoundPool == null && !this.tapSoundLoading) {
-                                    needLazyInit = true;
-                                } else if (!this.tapSoundLoading && !targetLoaded) {
-                                    needReinit = true;
+                                int targetId = isPrimary ? this.tapSoundIdPrimary : this.tapSoundIdSecondary;
+                                boolean targetLoaded = isPrimary ? this.tapSoundLoadedPrimary : this.tapSoundLoadedSecondary;
+                                if (targetLoaded && this.tapSoundPool != null && targetId != 0) {
+                                    int streamId = this.tapSoundPool.play(targetId, vol, vol, 1, 0, 1.0f);
+                                    if (streamId != 0) {
+                                        this.lastTapStreamId = streamId;
+                                        this.lastTapSoundMs = playNowMs;
+                                        this.consecutivePlayFailures = 0;
+                                        this.pendingTapPlayAtMs = 0L;
+                                    } else {
+                                        this.consecutivePlayFailures += 1;
+                                        if (!playFallbackAudioTrackLocked(isPrimary, vol, playNowMs, desiredSampleRate)) {
+                                            this.pendingTapPlayAtMs = nowMs;
+                                            this.pendingTapIsPrimary = isPrimary;
+                                            this.pendingTapVol = vol;
+                                        }
+                                        if (playNowMs - this.lastSoundReinitMs >= 1500L) {
+                                            needReinit = true;
+                                        }
+                                    }
+                                } else {
+                                    if (!playFallbackAudioTrackLocked(isPrimary, vol, playNowMs, desiredSampleRate)) {
+                                        this.pendingTapPlayAtMs = nowMs;
+                                        this.pendingTapIsPrimary = isPrimary;
+                                        this.pendingTapVol = vol;
+                                    }
+                                    if (this.tapSoundPool == null && !this.tapSoundLoading) {
+                                        needLazyInit = true;
+                                    } else if (!this.tapSoundLoading && !targetLoaded) {
+                                        needReinit = true;
+                                    }
                                 }
                             }
                         }
@@ -1530,13 +1925,26 @@ public final class MainActivity extends Activity {
             valueCallback.onReceiveValue(null);
         }
         final SoundPool poolToRelease;
+        final AudioTrack oldTrackPrimary;
+        final AudioTrack oldTrackSecondary;
+        unregisterAudioDeviceCallback();
         synchronized (this.tapSoundLock) {
             poolToRelease = this.tapSoundPool;
+            oldTrackPrimary = this.fallbackTrackPrimary;
+            oldTrackSecondary = this.fallbackTrackSecondary;
             this.tapSoundPool = null;
+            this.fallbackTrackPrimary = null;
+            this.fallbackTrackSecondary = null;
+            this.fallbackTrackSampleRate = 0;
+            this.cachedTapPcmPrimary = null;
+            this.cachedTapPcmSecondary = null;
+            this.cachedTapPcmSampleRate = 0;
             this.tapSoundIdPrimary = 0;
             this.tapSoundIdSecondary = 0;
+            this.tapSoundIdPrimer = 0;
             this.tapSoundLoadedPrimary = false;
             this.tapSoundLoadedSecondary = false;
+            this.tapSoundLoadedPrimer = false;
             this.tapSoundLoading = false;
             this.tapSoundLoadingSinceMs = 0L;
             this.lastTapStreamId = 0;
@@ -1545,6 +1953,18 @@ public final class MainActivity extends Activity {
         if (poolToRelease != null) {
             try {
                 poolToRelease.release();
+            } catch (Exception ignored) {
+            }
+        }
+        if (oldTrackPrimary != null) {
+            try {
+                oldTrackPrimary.release();
+            } catch (Exception ignored) {
+            }
+        }
+        if (oldTrackSecondary != null) {
+            try {
+                oldTrackSecondary.release();
             } catch (Exception ignored) {
             }
         }
@@ -1610,6 +2030,7 @@ public final class MainActivity extends Activity {
                 }
                 refreshAudioFeedbackState();
                 refreshSurfacePermissionState();
+                primeTapSoundPoolAsync(false);
                 runOnUiThread(() -> {
                     if (this.webView != null && !isFinishing() && !isDestroyed()) {
                         this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
@@ -1622,6 +2043,18 @@ public final class MainActivity extends Activity {
     @Override // android.app.Activity
     public final void onPause() {
         isAppInForeground = false;
+        this.audioStateMayBeStale = true;
+        this.hasBeenPausedForAudio = true;
+        SoundPool pool;
+        synchronized (this.tapSoundLock) {
+            pool = this.tapSoundPool;
+        }
+        if (pool != null) {
+            try {
+                pool.autoPause();
+            } catch (Exception ignored) {
+            }
+        }
         super.onPause();
     }
 
@@ -1638,6 +2071,9 @@ public final class MainActivity extends Activity {
     @Override // android.app.Activity
     public final void onResume() {
         isAppInForeground = true;
+        this.audioStateMayBeStale = true;
+        final boolean wasPaused = this.hasBeenPausedForAudio;
+        this.hasBeenPausedForAudio = false;
         super.onResume();
         boolean launcherPrefOn = getSurfacePrefs().getBoolean(PREF_LAUNCHER_MODE_ENABLED, false);
         if (launcherPrefOn) {
@@ -1661,6 +2097,7 @@ public final class MainActivity extends Activity {
             }
             refreshAudioFeedbackState();
             refreshSurfacePermissionState();
+            primeTapSoundPoolAsync(wasPaused);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
