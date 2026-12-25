@@ -20,11 +20,26 @@ let lastAndroidLockFingerprint = '';
 
 let homeRenderDirtyWhileOverlay = false;
 
+export function isHomeCovered() {
+  const settingsCovered = Boolean(dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden'));
+  const quranCovered = Boolean(quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden'));
+  return settingsCovered || quranCovered;
+}
+
 export function flushHomeRenderIfDirty(now = new Date()) {
   if (!homeRenderDirtyWhileOverlay) return;
   homeRenderDirtyWhileOverlay = false;
   renderHome(now);
 }
+
+const setStepBarFillScale = (pct) => {
+  if (!dom.stepBarFill) return;
+  const clamped = Math.max(0, Math.min(1, Number(pct) || 0));
+  const nextTransform = `scaleX(${clamped.toFixed(4)})`;
+  if (dom.stepBarFill.style.transform !== nextTransform) {
+    dom.stepBarFill.style.transform = nextTransform;
+  }
+};
 
 const setDomTextIfChanged = (el, txt) => {
   if (el && el.textContent !== txt) el.textContent = txt;
@@ -478,11 +493,6 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   if (applyStaticDomTranslations(lang)) {
     syncCustomSelectTriggers(document);
   }
-  if (dom.languageOnboardingOverlay) {
-    const showOnboarding = !Boolean(state && state.languageSelected);
-    dom.languageOnboardingOverlay.classList.toggle('hidden', !showOnboarding);
-    dom.languageOnboardingOverlay.setAttribute('aria-hidden', showOnboarding ? 'false' : 'true');
-  }
 
   const plan = precomputedPlan || computeHomeViewData(state, uiState, now);
   const {
@@ -910,7 +920,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         totalWaitSecs = Math.max(1, (blockStartM - waitStartM) * 60);
       }
       const waitPct = totalWaitSecs <= 1 ? 1 : Math.max(0, Math.min(1, 1 - (selection.targetSecs / totalWaitSecs)));
-      if (dom.stepBarFill) dom.stepBarFill.style.width = `${(waitPct * 100).toFixed(2)}%`;
+      setStepBarFillScale(waitPct);
       continuousBarMeta = { active: true, mode: 'wait', totalSecs: totalWaitSecs };
     } else {
       let totalTimerSecs = 60;
@@ -922,7 +932,7 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
         totalTimerSecs = Math.max(60, (bEndM - bStartM) * 60);
       }
       const timerPct = isReadyFlex ? 1 : Math.max(0, Math.min(1, selection.targetSecs / totalTimerSecs));
-      if (dom.stepBarFill) dom.stepBarFill.style.width = `${(timerPct * 100).toFixed(2)}%`;
+      setStepBarFillScale(timerPct);
       continuousBarMeta = { active: true, mode: 'timer', totalSecs: totalTimerSecs };
     }
   }
@@ -1423,6 +1433,11 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
 }
 
 export function renderHome(now = new Date()) {
+  // [PERF-SKIP-COVERED-HOME] Defer Home schedule compute & DOM writes while #settingsOverlay or #quranReader covers Home.
+  if (isHomeCovered()) {
+    homeRenderDirtyWhileOverlay = true;
+    return;
+  }
   const state = store.getState();
   const plan = reconcileUiState(state, now);
   render(state, now, plan);
@@ -1457,9 +1472,7 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
   }
 
   // [PERF-SKIP-COVERED-HEARTBEAT] Skip 1s Home DOM writes while #settingsOverlay or #quranReader covers Home; flushed on return.
-  const settingsCovered = Boolean(dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden'));
-  const quranCovered = Boolean(quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden'));
-  if (settingsCovered || quranCovered) {
+  if (isHomeCovered()) {
     homeRenderDirtyWhileOverlay = true;
     return;
   }
@@ -1486,8 +1499,7 @@ export function renderHeartbeat(now = new Date(), onNeedFullRender = null) {
     } else {
       pct = Math.max(0, Math.min(1, targetSecs / Math.max(1, context.continuousProgress.totalSecs)));
     }
-    const nextWidth = `${(pct * 100).toFixed(2)}%`;
-    if (dom.stepBarFill.style.width !== nextWidth) dom.stepBarFill.style.width = nextWidth;
+    setStepBarFillScale(pct);
   }
 
       if (context.isPrimaryHifzActive) {

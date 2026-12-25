@@ -62,6 +62,9 @@
 </head>
 <body>
 
+  <!-- [PERF-HOME-SINGLE-LAYER] Single view wrapper so Home animates as 1 compositor layer instead of 4. -->
+  <div id="homeViewShell" class="home-view-shell">
+
   <!-- BILAH ATAS MINIMALIS: Jam Besar & Shalat Terdekat -->
   <header class="shell-header">
     <div class="header-left">
@@ -236,6 +239,7 @@
       BATALKAN AKSI TERAKHIR
     </button>
   </footer>
+  </div>
 
   <!-- HALAMAN PENGATURAN TERPADU -->
   <div id="settingsOverlay" class="settings-overlay hidden">
@@ -1130,10 +1134,19 @@
       <p id="appLauncherEmptyHint" class="field-hint app-launcher-empty hidden"></p>
     </div>
   </div>
+  <div id="appLauncherMenuOverlay" class="app-launcher-menu-overlay hidden" role="menu" aria-labelledby="appLauncherMenuTitle">
+    <div id="appLauncherMenuModal" class="app-launcher-menu-modal">
+      <div id="appLauncherMenuTitle" class="app-launcher-menu-title"></div>
+      <button id="appLauncherMenuPinBtn" type="button" role="menuitem" class="app-launcher-menu-btn"></button>
+      <button id="appLauncherMenuInfoBtn" type="button" role="menuitem" class="app-launcher-menu-btn" data-i18n="launcher.appInfo">Info Aplikasi</button>
+      <button id="appLauncherMenuUninstallBtn" type="button" role="menuitem" class="app-launcher-menu-btn is-danger" data-i18n="launcher.uninstall">Copot Pemasangan</button>
+    </div>
+  </div>
 
   <!-- FLOATING PILL BOTTOM NAVBAR -->
   <div class="bottom-nav-dock">
     <nav id="appBottomNav" class="floating-pill-nav" aria-label="Navigasi Utama" data-i18n-aria="nav.mainAria">
+      <span class="nav-pill-slider" aria-hidden="true"></span>
       <button type="button" class="nav-pill-btn is-active" data-nav-view="home" aria-label="Beranda" data-i18n-aria="nav.home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10.5L12 4l8 6.5V20"/><path d="M8 20v-5.5h8V20"/><path d="M9 10.5h.01M15 10.5h.01"/></svg>
         <span class="nav-pill-label" data-i18n="nav.home">Beranda</span>

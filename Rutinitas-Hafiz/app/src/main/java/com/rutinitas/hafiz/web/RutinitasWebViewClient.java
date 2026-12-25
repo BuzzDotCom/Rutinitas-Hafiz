@@ -2,11 +2,13 @@ package com.rutinitas.hafiz.web;
 
 import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -50,12 +52,27 @@ public final class RutinitasWebViewClient extends WebViewClient {
         if (MainActivity.isAppAssetUri(Uri.parse(str))) {
             MainActivity mainActivity = this.c;
             ActivityManager activityManager = (ActivityManager) mainActivity.getSystemService(ActivityManager.class);
-            boolean z = true;
-            boolean z2 = activityManager == null || activityManager.isLowRamDevice() || activityManager.getMemoryClass() <= 128;
-            if (activityManager != null && !activityManager.isLowRamDevice() && activityManager.getMemoryClass() > 256) {
-                z = false;
+            int memoryClass = activityManager != null ? activityManager.getMemoryClass() : 0;
+            int largeMemoryClass = activityManager != null ? activityManager.getLargeMemoryClass() : 0;
+            boolean isLowRam = activityManager == null || activityManager.isLowRamDevice();
+            float refreshRateHz = 60.0f;
+            try {
+                if (Build.VERSION.SDK_INT >= 30 && mainActivity.getDisplay() != null) {
+                    refreshRateHz = mainActivity.getDisplay().getRefreshRate();
+                } else {
+                    WindowManager wm = (WindowManager) mainActivity.getSystemService(Context.WINDOW_SERVICE);
+                    if (wm != null && wm.getDefaultDisplay() != null) {
+                        refreshRateHz = wm.getDefaultDisplay().getRefreshRate();
+                    }
+                }
+            } catch (Exception ignored) {
             }
-            webView.evaluateJavascript("document.documentElement.classList.add('android-webview');document.documentElement.classList.toggle('mid-low-device', " + z + ");document.documentElement.classList.toggle('low-end-device', " + z2 + ")", null);
+            String js = "window.__ANDROID_DEVICE_METRICS__={memoryClass:" + memoryClass
+                    + ",largeMemoryClass:" + largeMemoryClass
+                    + ",isLowRam:" + isLowRam
+                    + ",refreshRateHz:" + Math.round(refreshRateHz)
+                    + "};if(window.__applyDevicePerformanceClass)window.__applyDevicePerformanceClass();";
+            webView.evaluateJavascript(js, null);
             if (Build.VERSION.SDK_INT >= 33) {
                 webView.post(mainActivity::registerBackCallback);
             }

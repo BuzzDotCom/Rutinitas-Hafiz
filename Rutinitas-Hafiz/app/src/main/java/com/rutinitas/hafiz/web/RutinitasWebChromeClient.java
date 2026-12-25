@@ -3,6 +3,7 @@ package com.rutinitas.hafiz.web;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
 import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -70,5 +71,17 @@ public final class RutinitasWebChromeClient extends WebChromeClient {
             ).show();
             return false;
         }
+    }
+
+    @Override // android.webkit.WebChromeClient
+    public final boolean onConsoleMessage(ConsoleMessage consoleMessage) {
+        if (consoleMessage != null) {
+            String msg = consoleMessage.message();
+            if (msg != null && msg.startsWith("[PERF]")) {
+                Log.i("RutinitasPerf", msg);
+                return true;
+            }
+        }
+        return super.onConsoleMessage(consoleMessage);
     }
 }

@@ -7,6 +7,8 @@
       justify-content: center;
       background: var(--bg-pure);
       color: var(--text-primary);
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     .quran-reader-shell {
@@ -338,6 +340,8 @@
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
+      overscroll-behavior-x: none;
+      touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
       padding: 0.15rem 0.1rem 0.2rem;
       scrollbar-width: thin;
@@ -352,6 +356,8 @@
       width: auto;
       min-height: calc(100% - 0.35rem);
       pointer-events: none;
+      contain: layout style;
+      backface-visibility: hidden;
     }
 
     .quran-ayah-list.is-swipe-animating {
@@ -434,11 +440,15 @@
     .quran-ayah-list {
       width: 100%;
       color: var(--text-primary);
+      background-color: var(--bg-pure);
       direction: rtl;
       text-align: right;
       display: flex;
       flex-direction: column;
       gap: 0.06rem;
+      contain: layout style;
+      transform: translateZ(0);
+      backface-visibility: hidden;
       font-family: "UthmanicHafs", "Noto Naskh Arabic", "Noto Naskh Arabic UI", "Noto Serif Arabic", serif;
       font-size: calc(var(--quran-mushaf-base, 30px) * var(--quran-mushaf-fit, 0.64));
       font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
@@ -447,6 +457,11 @@
       user-select: text;
       -webkit-user-select: text;
       text-rendering: optimizeLegibility;
+    }
+
+    .quran-ayah-list.is-swiping,
+    .quran-ayah-list.is-swipe-animating {
+      will-change: transform;
     }
 
     .quran-ayah-list.is-full-page {
@@ -458,6 +473,16 @@
       min-height: 100%;
       justify-content: center;
       gap: 0.45rem;
+    }
+
+    /* Pastikan #quranSwipePeek (position: absolute) selalu memakai lebar & tinggi area konten yang persis sama dengan #quranAyahList. */
+    .quran-ayah-list.quran-swipe-peek {
+      width: auto;
+    }
+
+    .quran-ayah-list.quran-swipe-peek.is-full-page,
+    .quran-ayah-list.quran-swipe-peek.is-opening-page {
+      min-height: calc(100% - 0.35rem);
     }
 
     .quran-ayah-list.is-opening-page .quran-mushaf-line {
@@ -622,6 +647,8 @@
 
     @media (prefers-reduced-motion: reduce) {
       .quran-reader *, .quran-reader *::before, .quran-reader *::after { scroll-behavior: auto !important; }
+      .quran-ayah-list.is-swiping,
+      .quran-ayah-list.is-swipe-animating { will-change: auto; }
       .quran-ayah-list.is-swipe-animating { transition: none !important; }
       .quran-load-progress-bar {
         animation: none !important;
@@ -1135,5 +1162,58 @@
     .quran-ayah-list.is-hifz-masked .quran-word,
     .quran-ayah-list.is-hifz-masked .quran-verse-marker {
       cursor: pointer;
+    }
+
+    /* [PERF-WEBVIEW-SHADOWS] Simplify Quran Reader & accordion button shadows under Android WebView. */
+    html.android-webview .surface-setting-card,
+    html.android-webview .hifz-accordion-trigger {
+      box-shadow: none;
+    }
+
+    html.android-webview .quran-header-search-btn,
+    html.android-webview .quran-reader-small-btn:not(:disabled),
+    html.android-webview .quran-retry-btn,
+    html.android-webview .quran-hifz-btn.is-arrow:not(:disabled) {
+      box-shadow: 0 1.5px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .quran-header-search-btn,
+    html[data-theme="dark"].android-webview .quran-reader-small-btn:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-retry-btn,
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-arrow:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D;
+    }
+
+    html.android-webview .quran-reader-small-btn.is-selected:not(:disabled),
+    html.android-webview .quran-hifz-toggle-btn.is-active,
+    html.android-webview .quran-hifz-btn.is-toggle-active {
+      box-shadow: 0 1.5px 0 #15745A;
+    }
+
+    html[data-theme="dark"].android-webview .quran-reader-small-btn.is-selected:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-hifz-toggle-btn.is-active,
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-toggle-active:not(:disabled) {
+      box-shadow: 0 1.5px 0 #3B936B;
+    }
+
+    html.android-webview .quran-hifz-btn.is-reveal-word {
+      box-shadow: 0 2px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word:not(:disabled) {
+      box-shadow: 0 2px 0 #378D66;
+    }
+
+    html.android-webview .quran-header-search-btn:active,
+    html.android-webview .quran-header-search-btn[data-tactile-pressed="1"],
+    html.android-webview .quran-reader-small-btn:active:not(:disabled),
+    html.android-webview .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .quran-retry-btn:active:not(:disabled),
+    html.android-webview .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    html.android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word:not(:disabled):active,
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: none;
     }
 

@@ -245,8 +245,6 @@
       inset: 0;
       z-index: 70;
       background-color: var(--scrim);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -318,10 +316,7 @@
       }
     }
 
-    html.mid-low-device *, html.mid-low-device *::before, html.mid-low-device *::after {
-      animation: none !important;
-    }
-
+    /* [PERF-MOTION-TIERS] low-end-device disables keyframe animations; mid-low-device uses shorter GPU-only motion (configured below). */
     html.low-end-device *, html.low-end-device *::before, html.low-end-device *::after {
       animation: none !important;
     }
@@ -350,6 +345,55 @@
     html.android-webview .state-dot {
       animation: none !important;
     }
+
+    /* [PERF-WEBVIEW-TACTILE] Keep static 0-blur tactile depth and snappy transform/color transitions while skipping expensive shadow blur / filter passes. */
+    html.android-webview .top-prayer-chip,
+    html.android-webview .app-launcher-btn,
+    html.android-webview .app-launcher-item,
+    html.android-webview .btn-primary,
+    html.android-webview .btn-gate-pass,
+    html.android-webview .btn-gate-freeze,
+    html.android-webview .btn-span-nav,
+    html.android-webview .btn-reset-timer,
+    html.android-webview .btn-undo,
+    html.android-webview .close-btn,
+    html.android-webview .opt-btn,
+    html.android-webview .opt-btn-sm,
+    html.android-webview .mini-chip-btn,
+    html.android-webview .stepper-btn,
+    html.android-webview .btn-reset,
+    html.android-webview .help-circle-btn,
+    html.android-webview .ibadah-goto-settings-btn,
+    html.android-webview .cselect-trigger,
+    html.android-webview .cselect-option,
+    html.android-webview .sched-filter-pill,
+    html.android-webview .day-block-seg,
+    html.android-webview .sabqi-freeze-inline-btn,
+    html.android-webview .help-book-tab,
+    html.android-webview .help-chapter-trigger,
+    html.android-webview .ibadah-qual-pill,
+    html.android-webview .ibadah-sunnah-btn,
+    html.android-webview .quran-header-search-btn,
+    html.android-webview .quran-reader-small-btn,
+    html.android-webview .quran-retry-btn,
+    html.android-webview .quran-hifz-btn,
+    html.android-webview .quran-hifz-toggle-btn {
+      transition-property: transform, background-color, border-color, color, opacity;
+    }
+
+    html.android-webview .confirm-modal,
+    html.android-webview .help-circle-btn,
+    html.android-webview .help-circle-btn:active,
+    html.android-webview .help-circle-btn[data-tactile-pressed="1"],
+    html.android-webview .cselect-trigger,
+    html.android-webview .cselect-trigger.is-open {
+      box-shadow: none;
+    }
+
+    html.android-webview .cselect-popover {
+      box-shadow: var(--shadow-xs);
+    }
+
 
     /* Utilitas Aksesibilitas (Tetap di DOM, Tidak Mengganggu Visual) */
     .sr-only {
@@ -1994,11 +2038,72 @@
       contain: layout style;
     }
 
-    /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform & opacity (100% GPU compositor, nol reflow & nol per-frame paint). */
+    /* [UI-NAV-SLIDING-PILL] Grid 6 kolom sama lebar + 1 pil geser GPU translate3d (tanpa overflow:hidden mask stall). */
+    #appBottomNav.floating-pill-nav {
+      --nav-pad-x: 0.35rem;
+      --nav-pad-y: 0.35rem;
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0;
+      padding: var(--nav-pad-y) var(--nav-pad-x);
+    }
+
+    .nav-pill-slider {
+      position: absolute;
+      top: var(--nav-pad-y);
+      bottom: var(--nav-pad-y);
+      left: var(--nav-pad-x);
+      width: calc((100% - (var(--nav-pad-x) * 2)) / 6);
+      border-radius: 9999px;
+      background-color: var(--accent);
+      box-shadow: 0 2px 8px var(--accent-shadow);
+      pointer-events: none;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      transition: transform 220ms cubic-bezier(0.22, 1.08, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .nav-pill-slider {
+      box-shadow: 0 2px 8px var(--nav-active-shadow);
+    }
+
+    html.mid-low-device .nav-pill-slider {
+      box-shadow: 0 1px 4px var(--accent-shadow);
+      transition: transform 185ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.low-end-device .nav-pill-slider {
+      box-shadow: none;
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.android-webview .floating-pill-nav,
+    html[data-theme="dark"].android-webview .floating-pill-nav {
+      box-shadow: none;
+      contain: layout style paint;
+      backface-visibility: hidden;
+    }
+
+    html.android-webview .nav-pill-slider,
+    html[data-theme="dark"].android-webview .nav-pill-slider {
+      box-shadow: none;
+      backface-visibility: hidden;
+      transition: transform 165ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.android-webview.mid-low-device .nav-pill-slider {
+      transition: transform 145ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* [UI-NAV-LIGHT-ANIM] Hanya transisikan transform (dan color di desktop) agar geseran pil 100% compositor-only di WebView. */
     .nav-pill-btn {
+      position: relative;
+      z-index: 1;
+      width: 100%;
       min-height: 44px;
-      min-width: 38px;
-      padding: 0.5rem 0.55rem;
+      min-width: 0;
+      padding: 0.5rem 0;
       border-radius: 9999px;
       display: inline-flex;
       align-items: center;
@@ -2010,12 +2115,19 @@
       font-weight: 600;
       letter-spacing: -0.01em;
       touch-action: manipulation;
-      will-change: transform;
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+    }
+
+    html.android-webview .nav-pill-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.android-webview .nav-pill-btn svg {
+      transition: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .nav-pill-btn:hover {
+      .nav-pill-btn:not(.is-active):hover {
         color: var(--text-primary);
         background-color: var(--bg-subtle);
       }
@@ -2031,44 +2143,46 @@
     }
 
     .nav-pill-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 21px;
+      height: 21px;
       flex-shrink: 0;
       stroke: currentColor;
       fill: none;
       stroke-width: 1.8;
       stroke-linecap: round;
       stroke-linejoin: round;
-      transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 220ms cubic-bezier(0.22, 1.35, 0.36, 1);
     }
 
     .nav-pill-label {
-      display: inline-block;
-      max-width: 0;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
       overflow: hidden;
+      clip: rect(0, 0, 0, 0);
       opacity: 0;
-      transform: translate3d(-4px, 0, 0);
       white-space: nowrap;
-      will-change: opacity, transform;
-      transition: opacity 130ms ease-out, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      border: 0;
     }
 
     .nav-pill-btn.is-active {
       flex: 0 0 auto;
-      background-color: var(--accent);
+      background-color: transparent;
       color: var(--accent-ink);
-      padding: 0.5rem 0.92rem;
-      gap: 0.42rem;
-      box-shadow: 0 2px 8px var(--accent-shadow);
+      padding: 0.5rem 0;
+      gap: 0;
+      box-shadow: none;
     }
 
     .nav-pill-btn.is-active svg {
-      transform: scale(1.04);
+      transform: scale(1.06);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .nav-pill-btn.is-active:hover {
-        background-color: var(--accent-hover);
+        background-color: transparent;
         color: var(--accent-ink);
       }
     }
@@ -2077,21 +2191,20 @@
     .nav-pill-btn.is-active[data-tactile-pressed="1"] {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      background-color: #08392B;
+      background-color: transparent;
       color: var(--accent-ink);
-      transform: translateY(1.5px) scale(0.95);
+      transform: translateY(1.5px) scale(0.92);
     }
 
     html[data-theme="dark"] .nav-pill-btn.is-active:active,
     html[data-theme="dark"] .nav-pill-btn.is-active[data-tactile-pressed="1"] {
-      background-color: #A3E7C9;
+      background-color: transparent;
     }
 
-    /* [FIX-NAV-BERANDA-CROP] Beri ruang max-width & 1px padding kanan agar huruf terakhir 'Beranda' tidak terpotong. */
     .nav-pill-btn.is-active .nav-pill-label {
-      max-width: 6.5rem;
-      padding-right: 1px;
-      opacity: 1;
+      max-width: none;
+      padding-right: 0;
+      opacity: 0;
       transform: translate3d(0, 0, 0);
     }
 
@@ -2100,7 +2213,7 @@
     }
 
     html[data-theme="dark"] .nav-pill-btn.is-active {
-      box-shadow: 0 2px 8px var(--nav-active-shadow);
+      box-shadow: none;
     }
 
     html.low-end-device .floating-pill-nav {
@@ -2108,9 +2221,235 @@
       box-shadow: var(--shadow-sm);
     }
 
+    /* [UI-VIEW-SHARED-AXIS] Transisi geser horizontal searah pill navbar.
+       WebView/low-end/flat memakai translate3d murni tanpa opacity agar tidak mengalokasikan FBO offscreen tambahan. */
+    @keyframes viewSlideRightA {
+      from {
+        opacity: 0.92;
+        transform: translate3d(20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes viewSlideRightB {
+      from {
+        opacity: 0.92;
+        transform: translate3d(20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes viewSlideLeftA {
+      from {
+        opacity: 0.92;
+        transform: translate3d(-20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes viewSlideLeftB {
+      from {
+        opacity: 0.92;
+        transform: translate3d(-20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes viewSlideRightFlatA {
+      from { transform: translate3d(14px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideRightFlatB {
+      from { transform: translate3d(14px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftFlatA {
+      from { transform: translate3d(-14px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftFlatB {
+      from { transform: translate3d(-14px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideRightFastA {
+      from { transform: translate3d(12px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideRightFastB {
+      from { transform: translate3d(12px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftFastA {
+      from { transform: translate3d(-12px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftFastB {
+      from { transform: translate3d(-12px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideRightTinyA {
+      from { transform: translate3d(6px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideRightTinyB {
+      from { transform: translate3d(6px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftTinyA {
+      from { transform: translate3d(-6px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes viewSlideLeftTinyB {
+      from { transform: translate3d(-6px, 0, 0); }
+      to   { transform: translate3d(0, 0, 0); }
+    }
+
+    .is-view-entering {
+      animation: viewSlideRightA 175ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .is-view-entering-b {
+      animation: viewSlideRightB 175ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .is-view-entering-left {
+      animation: viewSlideLeftA 175ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .is-view-entering-left-b {
+      animation: viewSlideLeftB 175ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .is-view-entering.is-view-flat {
+      animation: viewSlideRightFlatA 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    .is-view-entering-b.is-view-flat {
+      animation: viewSlideRightFlatB 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    .is-view-entering-left.is-view-flat {
+      animation: viewSlideLeftFlatA 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    .is-view-entering-left-b.is-view-flat {
+      animation: viewSlideLeftFlatB 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.mid-low-device .is-view-entering {
+      animation: viewSlideRightFlatA 130ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.mid-low-device .is-view-entering-b {
+      animation: viewSlideRightFlatB 130ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.mid-low-device .is-view-entering-left {
+      animation: viewSlideLeftFlatA 130ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.mid-low-device .is-view-entering-left-b {
+      animation: viewSlideLeftFlatB 130ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    /* [PERF-WEBVIEW-VIEW-ANIM] Pure translate3d (no opacity FBO) keeps APK transitions snappy and crisp. */
+    html.android-webview .is-view-entering,
+    html.android-webview .is-view-entering-b,
+    html.android-webview .is-view-entering-left,
+    html.android-webview .is-view-entering-left-b,
+    html.low-end-device .is-view-entering,
+    html.low-end-device .is-view-entering-b,
+    html.low-end-device .is-view-entering-left,
+    html.low-end-device .is-view-entering-left-b {
+      will-change: transform;
+    }
+
+    html.android-webview .is-view-entering {
+      animation: viewSlideRightFastA 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.android-webview .is-view-entering-b {
+      animation: viewSlideRightFastB 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.android-webview .is-view-entering-left {
+      animation: viewSlideLeftFastA 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.android-webview .is-view-entering-left-b {
+      animation: viewSlideLeftFastB 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.android-webview.mid-low-device .is-view-entering,
+    html.android-webview.mid-low-device .is-view-entering-b,
+    html.android-webview.mid-low-device .is-view-entering-left,
+    html.android-webview.mid-low-device .is-view-entering-left-b {
+      animation-duration: 125ms !important;
+    }
+
+    /* Ultra-light 95ms / ±6px translate3d transition for low-end-device (no opacity FBO). */
+    html.low-end-device .is-view-entering {
+      animation: viewSlideRightTinyA 95ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.low-end-device .is-view-entering-b {
+      animation: viewSlideRightTinyB 95ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.low-end-device .is-view-entering-left {
+      animation: viewSlideLeftTinyA 95ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    html.low-end-device .is-view-entering-left-b {
+      animation: viewSlideLeftTinyB 95ms cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .nav-pill-btn, .nav-pill-btn svg, .nav-pill-label {
+      .nav-pill-btn, .nav-pill-btn svg, .nav-pill-slider {
         transition: none !important;
+      }
+
+      .is-view-entering,
+      .is-view-entering-b,
+      .is-view-entering-left,
+      .is-view-entering-left-b,
+      html.android-webview .is-view-entering,
+      html.android-webview .is-view-entering-b,
+      html.android-webview .is-view-entering-left,
+      html.android-webview .is-view-entering-left-b,
+      html.mid-low-device .is-view-entering,
+      html.mid-low-device .is-view-entering-b,
+      html.mid-low-device .is-view-entering-left,
+      html.mid-low-device .is-view-entering-left-b,
+      html.low-end-device .is-view-entering,
+      html.low-end-device .is-view-entering-b,
+      html.low-end-device .is-view-entering-left,
+      html.low-end-device .is-view-entering-left-b {
+        animation: none !important;
+        will-change: auto !important;
       }
     }
 
@@ -2126,28 +2465,13 @@
         padding-right: 0.65rem;
       }
 
-      .floating-pill-nav {
+      .floating-pill-nav.quran-hifz-pill {
         gap: 0.1rem;
         padding: 0.3rem 0.35rem;
       }
 
-      .nav-pill-btn {
-        flex: 1 1 0;
-        min-width: 0;
-        padding-left: 0.35rem;
-        padding-right: 0.35rem;
-      }
-
-      /* Pastikan pil aktif tidak ikut diperas oleh flex: 1 1 0 saat layar sempit <= 380px */
-      .nav-pill-btn.is-active {
-        flex: 0 0 auto;
-        padding-left: 0.78rem;
-        padding-right: 0.85rem;
-        gap: 0.38rem;
-      }
-
-      .nav-pill-btn.is-active .nav-pill-label {
-        max-width: 6.5rem;
+      #appBottomNav.floating-pill-nav {
+        --nav-pad-y: 0.3rem;
       }
     }
 
@@ -2166,6 +2490,7 @@
       background-color: var(--bg-pure);
       border-radius: var(--radius-xl);
       overflow: hidden;
+      contain: layout style;
     }
 
     .app-launcher-head {
@@ -2189,6 +2514,9 @@
       overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.25rem 0.35rem 0.45rem 0.25rem;
+      contain: layout style;
       scrollbar-width: thin;
       scrollbar-color: var(--border-mid) transparent;
     }
@@ -2202,12 +2530,14 @@
 
     .app-launcher-item {
       width: 100%;
-      min-height: 44px;
-      padding: 0.62rem 0.75rem;
-      border: 0;
-      border-bottom: 1px solid var(--border-hairline);
-      border-radius: var(--radius-sm);
-      background-color: transparent;
+      min-height: 46px;
+      padding: 0.62rem 0.85rem;
+      border: 1px solid var(--border-mid);
+      border-bottom-width: 3px;
+      border-bottom-color: #B5C3B7;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      box-shadow: 0 3px 6px rgba(24, 48, 34, 0.06);
       color: var(--text-primary);
       font-family: var(--font-mono);
       font-size: 0.88rem;
@@ -2218,25 +2548,112 @@
       overflow: hidden;
       text-overflow: ellipsis;
       flex-shrink: 0;
+      contain: layout style;
       touch-action: manipulation;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] .app-launcher-item {
+      border-bottom-color: #3A5142;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
     }
 
     .app-launcher-item.is-top-match {
       background-color: var(--accent-soft);
+      border-color: var(--accent);
+      border-bottom-color: #15745A;
+      box-shadow: 0 2px 6px var(--accent-shadow);
       color: var(--accent-text);
       font-weight: 600;
     }
 
+    html[data-theme="dark"] .app-launcher-item.is-top-match {
+      border-bottom-color: #3B936B;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+    }
+
     @media (hover: hover) and (pointer: fine) {
-      .app-launcher-item:hover {
+      .app-launcher-item:not(.is-top-match):hover {
         background-color: var(--bg-subtle);
+        border-color: var(--border-strong);
+        border-bottom-color: #9EB0A1;
+        box-shadow: 0 3px 8px rgba(24, 48, 34, 0.08);
+      }
+
+      html[data-theme="dark"] .app-launcher-item:not(.is-top-match):hover {
+        border-bottom-color: #4E6857;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.38);
+      }
+
+      .app-launcher-item.is-top-match:hover {
+        background-color: var(--accent-soft);
+        border-color: var(--accent);
+        border-bottom-color: #105F49;
+        box-shadow: 0 3px 7px var(--accent-shadow-strong);
+      }
+
+      html[data-theme="dark"] .app-launcher-item.is-top-match:hover {
+        border-bottom-color: #48A87C;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.36);
       }
     }
 
     .app-launcher-item:active,
     .app-launcher-item[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+      transform: translateY(2px) scale(0.975);
       background-color: var(--bg-press);
+      border-color: var(--border-strong);
+      border-bottom-width: 1px;
+      border-bottom-color: var(--border-strong);
+      padding-bottom: calc(0.62rem + 2px);
+      box-shadow: 0 1px 2px rgba(24, 48, 34, 0.05), inset 0 2px 4px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .app-launcher-item:active,
+    html[data-theme="dark"] .app-launcher-item[data-tactile-pressed="1"] {
+      border-bottom-color: var(--border-strong);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.28);
+    }
+
+    .app-launcher-item.is-top-match:active,
+    .app-launcher-item.is-top-match[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
+      border-bottom-color: var(--accent);
+      box-shadow: inset 0 1.5px 3px rgba(11, 38, 25, 0.16);
+    }
+
+    html[data-theme="dark"] .app-launcher-item.is-top-match:active,
+    html[data-theme="dark"] .app-launcher-item.is-top-match[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      border-color: var(--accent);
+      border-bottom-color: var(--accent);
+      box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
+    }
+
+    html.android-webview .app-launcher-item,
+    html.low-end-device .app-launcher-item,
+    html.android-webview .app-launcher-item.is-top-match,
+    html.low-end-device .app-launcher-item.is-top-match,
+    html.android-webview .app-launcher-item:active,
+    html.android-webview .app-launcher-item[data-tactile-pressed="1"],
+    html.low-end-device .app-launcher-item:active,
+    html.low-end-device .app-launcher-item[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .app-launcher-item,
+    html[data-theme="dark"].low-end-device .app-launcher-item,
+    html[data-theme="dark"].android-webview .app-launcher-item.is-top-match,
+    html[data-theme="dark"].low-end-device .app-launcher-item.is-top-match,
+    html[data-theme="dark"].android-webview .app-launcher-item:active,
+    html[data-theme="dark"].android-webview .app-launcher-item[data-tactile-pressed="1"],
+    html[data-theme="dark"].low-end-device .app-launcher-item:active,
+    html[data-theme="dark"].low-end-device .app-launcher-item[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .app-launcher-item.is-top-match:active,
+    html[data-theme="dark"].android-webview .app-launcher-item.is-top-match[data-tactile-pressed="1"],
+    html[data-theme="dark"].low-end-device .app-launcher-item.is-top-match:active,
+    html[data-theme="dark"].low-end-device .app-launcher-item.is-top-match[data-tactile-pressed="1"] {
+      box-shadow: none;
     }
 
     .app-launcher-empty {
@@ -2244,5 +2661,90 @@
       padding: 0.75rem 0.25rem;
       text-align: center;
       flex-shrink: 0;
+    }
+
+    /* Pass 2: Pinned favorite marker & long-press action menu */
+    .app-launcher-item.is-favorite {
+      border-left: 3px solid var(--accent);
+    }
+
+    .app-launcher-menu-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background-color: transparent;
+    }
+
+    .app-launcher-menu-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: max-content;
+      min-width: 10.5rem;
+      max-width: min(14.5rem, calc(100vw - 16px));
+      padding: 0.3rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      box-shadow: 0 8px 24px rgba(23, 35, 29, 0.16), 0 1px 4px rgba(23, 35, 29, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+
+    html[data-theme="dark"] .app-launcher-menu-modal {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    html.android-webview .app-launcher-menu-modal {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    .app-launcher-menu-title {
+      padding: 0.28rem 0.65rem 0.35rem;
+      margin-bottom: 0.12rem;
+      border-bottom: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-launcher-menu-btn {
+      width: 100%;
+      min-height: 36px;
+      padding: 0.42rem 0.65rem;
+      border: none;
+      border-radius: calc(var(--radius-sm) - 1px);
+      background-color: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      line-height: 1.25;
+      text-align: left;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .app-launcher-menu-btn:hover {
+        background-color: var(--bg-subtle);
+      }
+    }
+
+    .app-launcher-menu-btn:active {
+      background-color: var(--bg-press);
+    }
+
+    .app-launcher-menu-btn.is-danger {
+      color: #B42318;
+    }
+    html[data-theme="dark"] .app-launcher-menu-btn.is-danger {
+      color: #F97066;
     }
 

@@ -1,3 +1,15 @@
+    /* [PERF-HOME-SINGLE-LAYER] Single container wrapping Home sections so screen transitions animate 1 layer. */
+    .home-view-shell {
+      width: 100%;
+      max-width: var(--shell-max);
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     /* Bilah Atas Ringkas & Bersih */
     .shell-header {
       width: 100%;
@@ -158,6 +170,7 @@
       border-radius: 6px;
       border: 1px solid var(--border-mid);
       background-color: var(--bg-surface);
+      box-shadow: 0 2px 0 #B5C3B7, 0 2px 5px rgba(24, 48, 34, 0.06);
       color: var(--text-secondary);
       display: inline-flex;
       align-items: center;
@@ -165,9 +178,11 @@
       flex-shrink: 0;
       position: relative;
       touch-action: manipulation;
-      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
+      html[data-theme="dark"] .app-launcher-btn {
+         box-shadow: 0 2px 0 #3A5142, 0 3px 8px rgba(0, 0, 0, 0.32);
+      }
     .app-launcher-btn::after {
       content: '';
       position: absolute;
@@ -186,6 +201,11 @@
         background-color: var(--bg-subtle);
         border-color: var(--border-strong);
         color: var(--text-primary);
+        box-shadow: 0 2px 0 #9EB0A1, 0 3px 7px rgba(24, 48, 34, 0.09);
+      }
+
+      html[data-theme="dark"] .app-launcher-btn:hover {
+        box-shadow: 0 2px 0 #4E6857, 0 3px 9px rgba(0, 0, 0, 0.38);
       }
     }
 
@@ -193,10 +213,16 @@
     .app-launcher-btn[data-tactile-pressed="1"] {
       transition-duration: 0.075s;
       transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-      transform: translateY(1px) scale(0.92);
+      transform: translateY(2px) scale(0.92);
       background-color: var(--bg-press);
       border-color: var(--border-strong);
       color: var(--text-primary);
+      box-shadow: 0 0 0 #B5C3B7, inset 0 1.5px 3px rgba(23, 35, 29, 0.14);
+    }
+
+    html[data-theme="dark"] .app-launcher-btn:active,
+    html[data-theme="dark"] .app-launcher-btn[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #3A5142, inset 0 1.5px 3px rgba(0, 0, 0, 0.28);
     }
 
     .shell-block-fixed {
@@ -284,6 +310,9 @@
         height: auto;
         min-height: 100dvh;
         overflow-y: auto;
+      }
+      .home-view-shell {
+        flex: 0 0 auto;
       }
       .shell-main-slot {
         flex: 0 0 auto;
@@ -492,11 +521,13 @@
 
     .step-bar-fill {
       display: none;
-      width: 0%;
+      width: 100%;
       height: 100%;
       border-radius: 9999px;
       background-color: var(--accent);
-      transition: width 0.25s linear;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.25s linear;
     }
 
     .stepper-bars.is-continuous .step-bar-fill {
@@ -1292,6 +1323,86 @@
       transform: translateY(1px) scale(0.955);
       color: var(--text-primary);
       background-color: var(--bg-press);
+    }
+
+    /* [PERF-WEBVIEW-SHADOWS] Keep 0-blur 3D bottom lip on primary Home controls without multi-layer Gaussian blur passes in Skia. */
+    html.android-webview .substep-card,
+    html.android-webview .prescription-box,
+    html.android-webview .timer-wrap,
+    html.android-webview .shell-main,
+    html[data-theme="dark"].android-webview .shell-main {
+      box-shadow: none;
+    }
+
+    html.android-webview .top-prayer-chip {
+      box-shadow: 0 2px 0 #15745A;
+    }
+
+    html[data-theme="dark"].android-webview .top-prayer-chip {
+      box-shadow: 0 2px 0 #3B936B;
+    }
+
+    html.android-webview .app-launcher-btn {
+      box-shadow: 0 2px 0 #B5C3B7;
+    }
+
+    html[data-theme="dark"].android-webview .app-launcher-btn {
+      box-shadow: 0 2px 0 #3A5142;
+    }
+
+    html.android-webview .btn-primary:not(.is-preview-inspect):not(:disabled),
+    html.android-webview .btn-gate-pass:not(:disabled) {
+      box-shadow: 0 2.5px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview .btn-primary:not(.is-preview-inspect):not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-pass:not(:disabled) {
+      box-shadow: 0 2.5px 0 #378D66;
+    }
+
+    html.android-webview .btn-primary.is-preview-inspect:not(:disabled),
+    html.android-webview .btn-span-nav:not(:disabled),
+    html.android-webview .btn-gate-freeze:not(:disabled),
+    html.android-webview .btn-reset-timer:not(:disabled) {
+      box-shadow: 0 2.5px 0 #B5C3B7;
+    }
+
+    html[data-theme="dark"].android-webview .btn-primary.is-preview-inspect:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-span-nav:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-freeze:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset-timer:not(:disabled) {
+      box-shadow: 0 2.5px 0 #3A5142;
+    }
+
+    html.android-webview .top-prayer-chip:active,
+    html.android-webview .top-prayer-chip[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .top-prayer-chip:active,
+    html[data-theme="dark"].android-webview .top-prayer-chip[data-tactile-pressed="1"],
+    html.android-webview .app-launcher-btn:active,
+    html.android-webview .app-launcher-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .app-launcher-btn:active,
+    html[data-theme="dark"].android-webview .app-launcher-btn[data-tactile-pressed="1"],
+    html.android-webview .btn-primary:active:not(:disabled),
+    html.android-webview .btn-primary[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-primary:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-primary[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .btn-gate-pass:active:not(:disabled),
+    html.android-webview .btn-gate-pass[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-pass:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-pass[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .btn-span-nav:active:not(:disabled),
+    html.android-webview .btn-span-nav[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-span-nav:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-span-nav[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .btn-gate-freeze:active:not(:disabled),
+    html.android-webview .btn-gate-freeze[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-freeze:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-gate-freeze[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .btn-reset-timer:active:not(:disabled),
+    html.android-webview .btn-reset-timer[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset-timer:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset-timer[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: none;
     }
 
     

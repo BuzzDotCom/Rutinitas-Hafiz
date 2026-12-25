@@ -20,6 +20,7 @@ let lastSyncedThemeSig = '';
 
 let lastSyncedLangBridgeRef = null;
 let lastSyncedLang = '';
+let lastLockHintKey = '';
 
 export function forgetSyncedTimerAlarm(tKey) {
   if (tKey) lastSyncedAlarmSpecs.delete(tKey);
@@ -149,6 +150,9 @@ export function syncTimerAlarmsToAndroid(state, now = new Date(), action = null)
 export function renderLockScreenActivationHint(enabled, langOverride = null) {
   if (!dom.lockScreenActivationHint) return;
   const lang = normalizeLang(langOverride || (store.getState() && store.getState().language));
+  const nextKey = `${enabled ? 1 : 0}|${lang}`;
+  if (lastLockHintKey === nextKey && dom.lockScreenActivationHint.childNodes.length > 0) return;
+  lastLockHintKey = nextKey;
   const isEn = lang === 'en';
   dom.lockScreenActivationHint.textContent = '';
   if (enabled) {
@@ -178,56 +182,96 @@ export function getLauncherBridgeState() {
   return { enabled, isDefault };
 }
 
-export function syncLauncherModeUI(langOverride = null) {
+export function syncLauncherModeUI(langOverride = null, stateOverride = null) {
   const bridge = getAndroidBridge();
   const st = store.getState();
   const lang = normalizeLang(langOverride || (st && st.language));
   const isEn = lang === 'en';
-  const { enabled, isDefault } = getLauncherBridgeState();
+  const bridgeState = stateOverride ? null : getLauncherBridgeState();
+  const enabled = stateOverride ? Boolean(stateOverride.enabled) : bridgeState.enabled;
+  const isDefault = stateOverride ? Boolean(stateOverride.isDefault) : bridgeState.isDefault;
   const showTrigger = Boolean(bridge && (enabled || isDefault));
 
   if (dom.toggleLauncherModeBtn) {
-    dom.toggleLauncherModeBtn.classList.toggle('selected', enabled);
-    dom.toggleLauncherModeBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    dom.toggleLauncherModeBtn.textContent = isEn
+    const nextToggleText = isEn
       ? (enabled ? 'LAUNCHER MODE · ON' : 'LAUNCHER MODE · OFF')
       : (enabled ? 'MODE LAUNCHER · AKTIF' : 'MODE LAUNCHER · NONAKTIF');
+    if (dom.toggleLauncherModeBtn.classList.contains('selected') !== enabled) {
+      dom.toggleLauncherModeBtn.classList.toggle('selected', enabled);
+    }
+    const nextPressed = enabled ? 'true' : 'false';
+    if (dom.toggleLauncherModeBtn.getAttribute('aria-pressed') !== nextPressed) {
+      dom.toggleLauncherModeBtn.setAttribute('aria-pressed', nextPressed);
+    }
+    if (dom.toggleLauncherModeBtn.textContent !== nextToggleText) {
+      dom.toggleLauncherModeBtn.textContent = nextToggleText;
+    }
   }
   if (dom.launcherStatusHint) {
+    let nextHintText = '';
     if (isDefault) {
-      dom.launcherStatusHint.textContent = isEn
+      nextHintText = isEn
         ? 'Active as default Home screen. Turning this off clears the default Home role in Android.'
         : 'Aktif sebagai layar utama bawaan. Menonaktifkan mode ini akan melepas peran layar utama bawaan di Android.';
     } else if (enabled) {
-      dom.launcherStatusHint.textContent = isEn
+      nextHintText = isEn
         ? 'Enabled. Open Home screen settings below to choose Rutinitas as your default launcher.'
         : 'Aktif. Buka setelan layar utama di bawah untuk memilih Rutinitas sebagai launcher bawaan.';
     } else {
-      dom.launcherStatusHint.textContent = isEn
+      nextHintText = isEn
         ? 'Inactive: Rutinitas runs as a normal app.'
         : 'Nonaktif: Rutinitas berjalan sebagai aplikasi biasa.';
     }
+    if (dom.launcherStatusHint.textContent !== nextHintText) {
+      dom.launcherStatusHint.textContent = nextHintText;
+    }
   }
-  if (dom.openAppLauncherBtn) {
+  if (dom.openAppLauncherBtn && dom.openAppLauncherBtn.classList.contains('hidden') !== !showTrigger) {
     dom.openAppLauncherBtn.classList.toggle('hidden', !showTrigger);
   }
   return { enabled, isDefault, showTrigger };
 }
 
+function applyAlarmAudioWarningText(rawWarning) {
+  if (!dom.alarmVolumeZeroHint) return;
+  const audioWarning = String(rawWarning || '').trim();
+  const shouldHide = !audioWarning;
+  if (audioWarning && dom.alarmVolumeZeroHint.textContent !== audioWarning) {
+    dom.alarmVolumeZeroHint.textContent = audioWarning;
+  }
+  if (dom.alarmVolumeZeroHint.classList.contains('hidden') !== shouldHide) {
+    dom.alarmVolumeZeroHint.classList.toggle('hidden', shouldHide);
+  }
+}
+
 export function syncAndroidSurfacePreferences() {
+  const perfT0 = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : 0;
   const bridge = getAndroidBridge();
   const st = store.getState();
   const lang = normalizeLang(st && st.language);
   const isEn = lang === 'en';
+  let snap = null;
+  if (bridge && typeof bridge.getSurfaceStateSnapshotJson === 'function') {
+    try {
+      const parsed = JSON.parse(String(bridge.getSurfaceStateSnapshotJson() || '{}'));
+      if (parsed && typeof parsed === 'object') snap = parsed;
+    } catch (_) {
+      snap = null;
+    }
+  }
   try {
     // [LOCKSCREEN-DEFAULT-OFF] Default false jika belum pernah diatur
-    if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
+    if (snap && 'lockScreen' in snap) {
+      uiStore.patch({ lockScreenSurfaceEnabled: Boolean(snap.lockScreen) });
+    } else if (bridge && typeof bridge.isLockScreenSurfaceEnabled === 'function') {
       uiStore.patch({ lockScreenSurfaceEnabled: Boolean(bridge.isLockScreenSurfaceEnabled()) });
     } else {
       const storedLock = localStorage.getItem('rutinitas_lockscreen_surface');
       uiStore.patch({ lockScreenSurfaceEnabled: storedLock === 'true' });
     }
-    if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
+    if (snap && 'notification' in snap) {
+      uiStore.patch({ notificationSurfaceEnabled: Boolean(snap.notification) });
+    } else if (bridge && typeof bridge.isNotificationSurfaceEnabled === 'function') {
       uiStore.patch({ notificationSurfaceEnabled: Boolean(bridge.isNotificationSurfaceEnabled()) });
     } else {
       const stored = localStorage.getItem('rutinitas_notification_surface');
@@ -235,43 +279,66 @@ export function syncAndroidSurfacePreferences() {
     }
   } catch (_) {}
   if (dom.toggleLockScreenSurfaceBtn) {
-    dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', uiState.lockScreenSurfaceEnabled);
-    dom.toggleLockScreenSurfaceBtn.textContent = isEn
+    const nextLockText = isEn
       ? (uiState.lockScreenSurfaceEnabled ? 'SHOW ON LOCK SCREEN · ON' : 'SHOW ON LOCK SCREEN · OFF')
       : (uiState.lockScreenSurfaceEnabled ? 'TAMPIL DI LAYAR KUNCI · AKTIF' : 'TAMPIL DI LAYAR KUNCI · NONAKTIF');
+    if (dom.toggleLockScreenSurfaceBtn.classList.contains('selected') !== uiState.lockScreenSurfaceEnabled) {
+      dom.toggleLockScreenSurfaceBtn.classList.toggle('selected', uiState.lockScreenSurfaceEnabled);
+    }
+    if (dom.toggleLockScreenSurfaceBtn.textContent !== nextLockText) {
+      dom.toggleLockScreenSurfaceBtn.textContent = nextLockText;
+    }
   }
   renderLockScreenActivationHint(uiState.lockScreenSurfaceEnabled, st && st.language);
   if (dom.toggleNotificationSurfaceBtn) {
-    dom.toggleNotificationSurfaceBtn.classList.toggle('selected', uiState.notificationSurfaceEnabled);
-    dom.toggleNotificationSurfaceBtn.textContent = isEn
+    const nextNotifText = isEn
       ? (uiState.notificationSurfaceEnabled ? 'ROUTINE NOTIFICATION · ON' : 'ROUTINE NOTIFICATION · OFF')
       : (uiState.notificationSurfaceEnabled ? 'NOTIFIKASI RUTINITAS · AKTIF' : 'NOTIFIKASI RUTINITAS · NONAKTIF');
+    if (dom.toggleNotificationSurfaceBtn.classList.contains('selected') !== uiState.notificationSurfaceEnabled) {
+      dom.toggleNotificationSurfaceBtn.classList.toggle('selected', uiState.notificationSurfaceEnabled);
+    }
+    if (dom.toggleNotificationSurfaceBtn.textContent !== nextNotifText) {
+      dom.toggleNotificationSurfaceBtn.textContent = nextNotifText;
+    }
   }
-  const showNotifPrompt = Boolean(
-    bridge && (
-      (typeof bridge.canPostNotifications === 'function' && !bridge.canPostNotifications())
-      || (typeof bridge.isTimerAlarmChannelBlocked === 'function' && bridge.isTimerAlarmChannelBlocked())
-    )
-  );
-  if (dom.timerNotifPermissionHint) {
+  const showNotifPrompt = snap
+    ? Boolean(snap.canPost === false || snap.channelBlocked === true)
+    : Boolean(
+      bridge && (
+        (typeof bridge.canPostNotifications === 'function' && !bridge.canPostNotifications())
+        || (typeof bridge.isTimerAlarmChannelBlocked === 'function' && bridge.isTimerAlarmChannelBlocked())
+      )
+    );
+  if (dom.timerNotifPermissionHint && dom.timerNotifPermissionHint.classList.contains('hidden') !== !showNotifPrompt) {
     dom.timerNotifPermissionHint.classList.toggle('hidden', !showNotifPrompt);
   }
-  if (dom.openTimerNotifPermissionBtn) {
+  if (dom.openTimerNotifPermissionBtn && dom.openTimerNotifPermissionBtn.classList.contains('hidden') !== !showNotifPrompt) {
     dom.openTimerNotifPermissionBtn.classList.toggle('hidden', !showNotifPrompt);
   }
 
-  const showExactAlarmPrompt = Boolean(
-    bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms()
-  );
-  if (dom.exactAlarmPermissionHint) {
+  const showExactAlarmPrompt = snap
+    ? Boolean(snap.canExact === false)
+    : Boolean(bridge && typeof bridge.canScheduleExactAlarms === 'function' && !bridge.canScheduleExactAlarms());
+  if (dom.exactAlarmPermissionHint && dom.exactAlarmPermissionHint.classList.contains('hidden') !== !showExactAlarmPrompt) {
     dom.exactAlarmPermissionHint.classList.toggle('hidden', !showExactAlarmPrompt);
   }
-  if (dom.openExactAlarmSettingsBtn) {
+  if (dom.openExactAlarmSettingsBtn && dom.openExactAlarmSettingsBtn.classList.contains('hidden') !== !showExactAlarmPrompt) {
     dom.openExactAlarmSettingsBtn.classList.toggle('hidden', !showExactAlarmPrompt);
   }
 
-  syncLauncherModeUI(st && st.language);
-  syncAlarmAudioWarningOnly();
+  if (snap) {
+    syncLauncherModeUI(st && st.language, { enabled: snap.launcherEnabled, isDefault: snap.isDefaultHome });
+    applyAlarmAudioWarningText(snap.audioWarning);
+  } else {
+    syncLauncherModeUI(st && st.language);
+    syncAlarmAudioWarningOnly();
+  }
+  if (perfT0 > 0) {
+    const dt = performance.now() - perfT0;
+    if (dt >= 2 && typeof console !== 'undefined' && typeof console.log === 'function') {
+      console.log(`[PERF] surface_sync ms=${dt.toFixed(1)} snap=${snap ? 1 : 0}`);
+    }
+  }
 }
 
 // [PERF-SURFACE-DEDUPE] Dedupe back-to-back onResume/visibility -> onWindowFocusChanged(true) calls without throttling explicit actions or standalone checks.
@@ -318,13 +385,7 @@ export function syncAlarmAudioWarningOnly() {
     : ((bridge && typeof bridge.isAlarmVolumeZero === 'function' && bridge.isAlarmVolumeZero())
       ? fallbackVolWarn
       : '');
-  const shouldHide = !audioWarning;
-  if (audioWarning && dom.alarmVolumeZeroHint.textContent !== audioWarning) {
-    dom.alarmVolumeZeroHint.textContent = audioWarning;
-  }
-  if (dom.alarmVolumeZeroHint.classList.contains('hidden') !== shouldHide) {
-    dom.alarmVolumeZeroHint.classList.toggle('hidden', shouldHide);
-  }
+  applyAlarmAudioWarningText(audioWarning);
 }
 
 export function triggerTapFeedback(mode, isPrimary = false) {

@@ -2,8 +2,10 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const rawAssert = require('assert');
 
 function normalizeRealmValue(val, seen = new WeakMap()) {
@@ -15560,7 +15562,9 @@ test('64c. Mode Launcher teks-saja (visibility, A-Z, cari, Enter, swipe, cache r
   const searchEl = h.el('appLauncherSearchInput');
   searchEl.value = 'bro';
   searchEl.dispatchEvent({ type: 'input', target: searchEl });
-  assert.deepStrictEqual(h.el('appLauncherList').querySelectorAll('.app-launcher-item').map((b) => b.dataset.pkg), ['com.example.browser']);
+  const filteredItems = h.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.deepStrictEqual(filteredItems.map((b) => b.dataset.pkg), ['com.example.browser']);
+  assert.strictEqual(filteredItems[0], items[1], 'Filter daftar aplikasi harus memakai ulang node DOM yang sudah dibuat');
   searchEl.dispatchEvent({ type: 'keydown', key: 'Enter' });
   assert.deepStrictEqual(launchedPkgs, ['com.example.browser']);
   assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
@@ -15603,6 +15607,11 @@ test('64d. Kontrak native Launcher di AndroidManifest.xml, MainActivity.java, da
   const mainActSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
   assert.ok(mainActSrc.includes('onNewIntent(') && mainActSrc.includes('window.__onAndroidHomeIntent'));
   assert.ok(mainActSrc.includes('isDefaultHomeApp()') && mainActSrc.includes('FLAG_ACTIVITY_NEW_TASK') && mainActSrc.includes('selfPkg.equals(pkg)'));
+  assert.ok(mainActSrc.includes('cachedInstalledAppsJson') && mainActSrc.includes('packageChangeReceiver'), 'MainActivity harus men-cache daftar aplikasi launcher dan menyegarkan via packageChangeReceiver');
+  assert.ok(mainActSrc.includes('cachedRingerNormal') && mainActSrc.includes('lastTapSoundMs') && mainActSrc.includes('lastTapHapticMs') && mainActSrc.includes('reinitTapSoundPoolAsync'), 'MainActivity harus men-cache status audio dan memulihkan SoundPool jika streamId == 0');
+
+  const modalsCss = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'assetsSource', 'src', 'styles', 'modals-nav.css'), 'utf8');
+  assert.ok(modalsCss.includes('transition-property: transform, background-color, border-color, color, opacity;'), 'modals-nav.css harus menjaga transisi taktil tanpa interpolasi box-shadow di Android WebView');
 
   const bridgeSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
   for (const fn of ['isLauncherModeEnabled', 'setLauncherModeEnabled', 'isDefaultHomeApp', 'openHomeLauncherSettings', 'getInstalledAppsJson', 'launchApp']) {
@@ -15956,20 +15965,244 @@ test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti mul
 // RUNNER
 // ===========================================================================
 
-(async () => {
-  let passed = 0;
-  let failed = 0;
-  for (const t of tests) {
-    try {
-      await t.fn();
-      passed += 1;
-      console.log(`PASS  ${t.name}`);
-    } catch (err) {
-      failed += 1;
-      console.error(`FAIL  ${t.name}`);
-      console.error(err && err.stack ? err.stack : err);
+function getTestId(name, idx) {
+  const m = String(name || '').match(/^(\d+[a-zA-Z]*)\./);
+  return m ? m[1].replace(/^0+(?=\d)/, '') : String(idx + 1);
+}
+
+function wrapCommaList(prefix, contIndent, items, maxWidth) {
+  if (items.length === 0) return [`${prefix}(none)`];
+  const lines = [];
+  let line = prefix;
+  for (let i = 0; i < items.length; i += 1) {
+    const part = i < items.length - 1 ? `${items[i]}, ` : items[i];
+    if (line !== prefix && line !== contIndent && (line.length + part.trimEnd().length) > maxWidth) {
+      lines.push(line.trimEnd());
+      line = contIndent + part;
+    } else {
+      line += part;
     }
   }
-  console.log(`\nRingkasan Pengujian Terpadu Rutinitas: ${passed}/${tests.length} LULUS, ${failed} GAGAL.`);
-  process.exit(failed > 0 ? 1 : 0);
-})();
+  if (line.trim().length > 0) lines.push(line.trimEnd());
+  return lines;
+}
+
+function countPhysicalRows(lines, cols) {
+  const width = Math.max(1, cols || 80);
+  return lines.reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / width)), 0);
+}
+
+if (!isMainThread && workerData && workerData.isTestWorker) {
+  parentPort.on('message', async (msg) => {
+    if (msg.type === 'close') {
+      parentPort.close();
+      return;
+    }
+    if (msg.type !== 'run') return;
+    const t = tests[msg.idx];
+    try {
+      await t.fn();
+      parentPort.postMessage({ type: 'pass', idx: msg.idx });
+    } catch (err) {
+      parentPort.postMessage({
+        type: 'fail',
+        idx: msg.idx,
+        name: t.name,
+        error: err && err.stack ? err.stack : String(err)
+      });
+    }
+  });
+} else {
+  (async () => {
+    const isTTY = Boolean(process.stdout.isTTY);
+    const defaultJobs = typeof os.availableParallelism === 'function'
+      ? os.availableParallelism()
+      : Math.max(1, (os.cpus() || []).length);
+    const envJobs = Number.parseInt(process.env.TEST_JOBS || '', 10);
+    const workerCount = Math.max(
+      1,
+      Math.min(
+        Number.isFinite(envJobs) && envJobs > 0 ? envJobs : Math.min(defaultJobs, 4),
+        Math.max(1, tests.length)
+      )
+    );
+
+    let nextPtr = 0;
+    let doneCount = 0;
+    let failedCount = 0;
+    let failHeaderPrinted = false;
+    let finished = false;
+    let lastLiveLines = [];
+    let activeSingleIdx = null;
+
+    const passIndices = [];
+    const failures = [];
+    const activeByWorker = new Map();
+
+    const clearLive = () => {
+      if (!isTTY || lastLiveLines.length === 0) return;
+      const rows = countPhysicalRows(lastLiveLines, process.stdout.columns);
+      process.stdout.write(`\x1b[${rows}A\r\x1b[J`);
+      lastLiveLines = [];
+    };
+
+    const renderLive = () => {
+      if (!isTTY) return;
+      clearLive();
+      const maxWidth = Math.max(20, (process.stdout.columns || 80) - 1);
+      const passIds = passIndices
+        .slice()
+        .sort((a, b) => a - b)
+        .map((idx) => getTestId(tests[idx].name, idx));
+      const runningIndices = workerCount === 1
+        ? (activeSingleIdx !== null ? [activeSingleIdx] : [])
+        : Array.from(activeByWorker.values()).sort((a, b) => a - b);
+      const runningIds = runningIndices.map((idx) => getTestId(tests[idx].name, idx));
+
+      const lines = [
+        ...wrapCommaList('pass: ', '      ', passIds, maxWidth),
+        ...wrapCommaList(
+          `running (${doneCount}/${tests.length}, ${failedCount} fail): `,
+          '  ',
+          runningIds,
+          maxWidth
+        )
+      ];
+      process.stdout.write(`${lines.join('\n')}\n`);
+      lastLiveLines = lines;
+    };
+
+    const recordResult = (res) => {
+      doneCount += 1;
+      if (res.type === 'pass') {
+        passIndices.push(res.idx);
+        return;
+      }
+      failedCount += 1;
+      failures.push(res);
+      if (isTTY) {
+        clearLive();
+        if (!failHeaderPrinted) {
+          process.stdout.write('fail:\n\n');
+          failHeaderPrinted = true;
+        }
+        process.stdout.write(`FAIL  ${res.name}\n${res.error}\n\n`);
+      }
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      const passIds = passIndices
+        .slice()
+        .sort((a, b) => a - b)
+        .map((idx) => getTestId(tests[idx].name, idx));
+
+      if (isTTY) {
+        clearLive();
+        const maxWidth = Math.max(20, (process.stdout.columns || 80) - 1);
+        process.stdout.write(`${wrapCommaList('pass: ', '      ', passIds, maxWidth).join('\n')}\n`);
+      } else {
+        process.stdout.write(`pass: ${passIds.join(', ') || '(none)'}\n`);
+        if (failures.length > 0) {
+          process.stdout.write('\nfail:\n\n');
+          for (const f of failures) {
+            process.stdout.write(`FAIL  ${f.name}\n${f.error}\n\n`);
+          }
+        }
+      }
+
+      console.log(`\nRingkasan Pengujian Terpadu Rutinitas: ${passIds.length}/${tests.length} LULUS, ${failedCount} GAGAL.`);
+      process.exitCode = failedCount > 0 ? 1 : 0;
+    };
+
+    if (tests.length === 0) {
+      finish();
+      return;
+    }
+
+    if (workerCount === 1) {
+      for (let idx = 0; idx < tests.length; idx += 1) {
+        activeSingleIdx = idx;
+        if (isTTY) renderLive();
+        try {
+          await tests[idx].fn();
+          recordResult({ type: 'pass', idx });
+        } catch (err) {
+          recordResult({
+            type: 'fail',
+            idx,
+            name: tests[idx].name,
+            error: err && err.stack ? err.stack : String(err)
+          });
+        }
+      }
+      activeSingleIdx = null;
+      finish();
+      return;
+    }
+
+    const assignNext = (worker) => {
+      if (nextPtr >= tests.length) {
+        activeByWorker.delete(worker);
+        worker.postMessage({ type: 'close' });
+        return;
+      }
+      const idx = nextPtr++;
+      activeByWorker.set(worker, idx);
+      worker.postMessage({ type: 'run', idx });
+    };
+
+    const spawnWorker = () => {
+      const worker = new Worker(__filename, {
+        argv: process.argv.slice(2),
+        workerData: { isTestWorker: true }
+      });
+
+      const handleWorkerCrash = (errMsg) => {
+        if (!activeByWorker.has(worker)) return;
+        const idx = activeByWorker.get(worker);
+        activeByWorker.delete(worker);
+        recordResult({
+          type: 'fail',
+          idx,
+          name: tests[idx].name,
+          error: errMsg
+        });
+        if (doneCount === tests.length) {
+          finish();
+          return;
+        }
+        if (nextPtr < tests.length) spawnWorker();
+        if (isTTY) renderLive();
+      };
+
+      worker.on('message', (msg) => {
+        activeByWorker.delete(worker);
+        recordResult(msg);
+        if (doneCount === tests.length) {
+          worker.postMessage({ type: 'close' });
+          finish();
+          return;
+        }
+        assignNext(worker);
+        if (isTTY) renderLive();
+      });
+
+      worker.on('error', (err) => {
+        handleWorkerCrash(err && err.stack ? err.stack : String(err));
+      });
+
+      worker.on('exit', (code) => {
+        if (activeByWorker.has(worker)) {
+          handleWorkerCrash(`Worker exited unexpectedly with code ${code}`);
+        }
+      });
+
+      assignNext(worker);
+    };
+
+    for (let i = 0; i < workerCount; i += 1) spawnWorker();
+    if (isTTY) renderLive();
+  })();
+}

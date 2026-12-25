@@ -143,7 +143,10 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
     const titleDict = SETTINGS_TAB_TITLES[lang] || SETTINGS_TAB_TITLES.id;
     dom.settingsModalTitle.textContent = titleDict[uiState.activeSettingsCategory] || titleDict.schedule;
   }
-  document.querySelectorAll('.protocol-cat-panel').forEach((panel) => {
+  const panels = (dom.protocolCatPanels && dom.protocolCatPanels.length)
+    ? dom.protocolCatPanels
+    : document.querySelectorAll('.protocol-cat-panel');
+  panels.forEach((panel) => {
     panel.classList.toggle('hidden', panel.dataset.catPanel !== uiState.activeSettingsCategory);
   });
   if (resetScroll && dom.drawerScrollBody) dom.drawerScrollBody.scrollTop = 0;
@@ -153,9 +156,8 @@ export function setSettingsCategory(cat, resetScroll = true, opts = {}) {
   }
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
   if (!(opts && opts.skipLazySync) && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
-    const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
     syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll });
-    if (nextCategory === 'system' && !wasSystemDirty) {
+    if (nextCategory === 'system') {
       syncAndroidSurfacePreferences();
     }
   }
@@ -1009,7 +1011,9 @@ export function syncSettingsDrawerUI(opts = {}) {
   }
 
   if ((needSchedule || needHifz || needPrayer || needSystem) && typeof syncCompactSelects === 'function') {
-    const activePanel = activeOnly ? document.querySelector(`.protocol-cat-panel[data-cat-panel="${targetCat}"]`) : null;
+    const activePanel = activeOnly
+      ? ((dom.protocolCatPanelMap && dom.protocolCatPanelMap.get(targetCat)) || document.querySelector(`.protocol-cat-panel[data-cat-panel="${targetCat}"]`))
+      : null;
     syncCompactSelects(activePanel);
   }
   if (scrollEl && prevScrollTop > 0 && !(opts && opts.resetScroll)) scrollEl.scrollTop = prevScrollTop;
@@ -1091,9 +1095,8 @@ export function openSettingsDrawer(initialTab = 'schedule', opts = {}) {
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
   dom.settingsOverlay.classList.remove('hidden');
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
-  const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
   syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
-  if (uiState.activeSettingsCategory === 'system' && !wasSystemDirty) {
+  if (uiState.activeSettingsCategory === 'system') {
     syncAndroidSurfacePreferences();
   }
 }

@@ -76,7 +76,7 @@ public final class RutinitasJsBridge {
 
     @JavascriptInterface
     public void setLauncherModeEnabled(boolean enabled) {
-        this.a.runOnUiThread(() -> this.a.setLauncherModeEnabled(enabled));
+        this.a.setLauncherModeEnabled(enabled);
     }
 
     @JavascriptInterface
@@ -95,8 +95,38 @@ public final class RutinitasJsBridge {
     }
 
     @JavascriptInterface
+    public int getInstalledAppsVersion() {
+        return this.a.getInstalledAppsVersion();
+    }
+
+    @JavascriptInterface
+    public void hideSoftKeyboard() {
+        this.a.hideSoftKeyboard();
+    }
+
+    @JavascriptInterface
     public void launchApp(String pkg) {
         this.a.runOnUiThread(() -> this.a.launchApp(pkg));
+    }
+
+    @JavascriptInterface
+    public String getFavoriteAppsJson() {
+        return this.a.getFavoriteAppsJson();
+    }
+
+    @JavascriptInterface
+    public String toggleFavoriteApp(String pkg) {
+        return this.a.toggleFavoriteApp(pkg);
+    }
+
+    @JavascriptInterface
+    public void openAppInfo(String pkg) {
+        this.a.runOnUiThread(() -> this.a.openAppInfo(pkg));
+    }
+
+    @JavascriptInterface
+    public void uninstallApp(String pkg) {
+        this.a.runOnUiThread(() -> this.a.uninstallApp(pkg));
     }
 
     @JavascriptInterface
@@ -187,32 +217,22 @@ public final class RutinitasJsBridge {
 
     @JavascriptInterface
     public boolean canScheduleExactAlarms() {
-        return TimerAlarmReceiver.canScheduleExactAlarms(this.a);
+        return this.a.canScheduleExactAlarmsCached();
     }
 
     @JavascriptInterface
     public boolean canPostNotifications() {
-        MainActivity mainActivity = this.a;
-        if (Build.VERSION.SDK_INT >= 33
-                && mainActivity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            return false;
-        }
-        NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
-        return nm != null && nm.areNotificationsEnabled();
+        return this.a.canPostNotificationsCached();
     }
 
     @JavascriptInterface
     public boolean isTimerAlarmChannelBlocked() {
-        MainActivity mainActivity = this.a;
-        if (Build.VERSION.SDK_INT < 26) {
-            return false;
-        }
-        NotificationManager nm = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
-        if (nm == null) {
-            return true;
-        }
-        NotificationChannel ch = nm.getNotificationChannel(TimerAlarmReceiver.CHANNEL_ID);
-        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
+        return this.a.isTimerAlarmChannelBlockedCached();
+    }
+
+    @JavascriptInterface
+    public String getSurfaceStateSnapshotJson() {
+        return this.a.getSurfaceStateSnapshotJson();
     }
 
     @JavascriptInterface
@@ -234,67 +254,7 @@ public final class RutinitasJsBridge {
 
     @JavascriptInterface
     public String getAlarmAudioWarning() {
-        AudioManager am = (AudioManager) this.a.getSystemService(Context.AUDIO_SERVICE);
-        NotificationManager nm = (NotificationManager) this.a.getSystemService(NotificationManager.class);
-        boolean alarmMuted = false;
-        boolean mediaMuted = false;
-        int ringerMode = AudioManager.RINGER_MODE_NORMAL;
-        if (am != null) {
-            int alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
-            int musicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            boolean alarmMinHit = Build.VERSION.SDK_INT >= 28
-                    && am.getStreamMinVolume(AudioManager.STREAM_ALARM) > 0
-                    && alarmVol <= am.getStreamMinVolume(AudioManager.STREAM_ALARM)
-                    && musicVol == 0;
-            alarmMuted = alarmVol == 0 || am.isStreamMute(AudioManager.STREAM_ALARM) || alarmMinHit;
-            mediaMuted = musicVol == 0 || am.isStreamMute(AudioManager.STREAM_MUSIC);
-            ringerMode = am.getRingerMode();
-        }
-        boolean dndActive = false;
-        if (nm != null) {
-            int filter = nm.getCurrentInterruptionFilter();
-            dndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL
-                    && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
-        }
-        boolean silentMode = ringerMode == AudioManager.RINGER_MODE_SILENT
-                || ringerMode == AudioManager.RINGER_MODE_VIBRATE;
-
-        if (alarmMuted && mediaMuted) {
-            return MainActivity.pickText(
-                    this.a,
-                    "Volume Media & Alarm 0/bisu. Naikkan volume agar alarm terdengar.",
-                    "Media & Alarm volume is 0/muted. Raise volume so the alarm is audible."
-            );
-        }
-        if (alarmMuted) {
-            return MainActivity.pickText(
-                    this.a,
-                    "Volume Alarm Android 0/bisu. Naikkan volume alarm untuk layar mati.",
-                    "Android Alarm volume is 0/muted. Raise alarm volume for screen-off alerts."
-            );
-        }
-        if (mediaMuted) {
-            return MainActivity.pickText(
-                    this.a,
-                    "Volume Media Android 0/bisu. Naikkan volume media untuk bunyi di aplikasi.",
-                    "Android Media volume is 0/muted. Raise media volume for in-app sound."
-            );
-        }
-        if (dndActive) {
-            return MainActivity.pickText(
-                    this.a,
-                    "Mode Jangan Ganggu (DND) aktif. Alarm bisa dibisukan oleh sistem.",
-                    "Do Not Disturb (DND) is active. The alarm may be muted by Android."
-            );
-        }
-        if (silentMode) {
-            return MainActivity.pickText(
-                    this.a,
-                    "Mode Senyap/Getar aktif. Pastikan alarm tidak dibisukan.",
-                    "Silent/Vibrate mode is active. Ensure alarms are not muted."
-            );
-        }
-        return "";
+        return this.a.getCachedAlarmAudioWarning();
     }
 
     @JavascriptInterface
@@ -392,6 +352,7 @@ public final class RutinitasJsBridge {
     public void setLanguage(String lang) {
         String safeLang = "en".equals(lang) ? "en" : "id";
         this.a.getSurfacePrefs().edit().putString(MainActivity.PREF_APP_LANGUAGE, safeLang).apply();
+        this.a.refreshAudioFeedbackState();
         this.a.runOnUiThread(() -> {
             this.a.ensureOngoingNotificationChannel();
             TimerAlarmReceiver.ensureTimerAlarmChannel(this.a);

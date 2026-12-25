@@ -73,6 +73,14 @@ export const uiStore = {
     if (partial.selectedScheduleDay !== undefined) uiState.selectedScheduleDay = partial.selectedScheduleDay;
     return uiState;
   },
+  markSettingsPanels(panels) {
+    if (!Array.isArray(panels) || panels.length === 0) return;
+    panels.forEach((p) => {
+      if (p === 'schedule' || p === 'hifz' || p === 'prayer' || p === 'system') {
+        uiState.dirtySettingsPanels[p] = true;
+      }
+    });
+  },
   markSettingsPanelsDirty() {
     uiState.dirtySettingsPanels._meta = true;
     uiState.dirtySettingsPanels.schedule = true;
@@ -93,6 +101,31 @@ export const uiStore = {
     uiState.pendingNavToLastSpan = false;
     uiState.lastRenderedBlockId = null;
   }
+};
+
+const DIRTY_PANELS_BY_ACTION = {
+  MARK_ALARMS_FIRED: [],
+  START_TIMER: ['schedule'],
+  RESET_TIMER: ['schedule'],
+  COMPLETE_BLOCK: ['schedule', 'hifz'],
+  DAWN_STEP_PASS: ['schedule', 'hifz'],
+  DAWN_STEP_REPEAT: ['schedule', 'hifz'],
+  STEP_BACK: ['schedule', 'hifz'],
+  TOGGLE_FREEZE: ['schedule', 'hifz'],
+  SAVE_ROUTINE: ['schedule'],
+  DELETE_ROUTINE: ['schedule'],
+  TOGGLE_ROUTINE: ['schedule'],
+  SWITCH_PROFILE: ['schedule'],
+  SET_PRAYER_QUALITY: ['schedule'],
+  TOGGLE_SUNNAH_LOG: ['schedule'],
+  STEP_RAWATIB_LOG: ['schedule'],
+  TOGGLE_IBADAH_PRESET: ['schedule', 'prayer'],
+  UPDATE_PRAYER: ['schedule', 'prayer'],
+  SET_THEME: ['system'],
+  SET_TAP_FEEDBACK: ['system'],
+  TOGGLE_TIMER_ALARM: ['system'],
+  UPDATE_ADVANCED_SETTINGS: ['schedule', 'system'],
+  RESET_ADVANCED_SETTINGS: ['schedule', 'system']
 };
 
 export const store = {
@@ -122,7 +155,9 @@ export const store = {
       nextState = { ...nextState, updatedAt: Date.now() };
     }
     storeCurrentState = nextState;
-    uiStore.markSettingsPanelsDirty();
+    const dirtyTargets = DIRTY_PANELS_BY_ACTION[action.type];
+    if (dirtyTargets) uiStore.markSettingsPanels(dirtyTargets);
+    else uiStore.markSettingsPanelsDirty();
     if (action.type === 'PATCH_ENGINE_STATE' || action.type === 'RESET_ENGINE_STATE'
         || action.type === 'IMPORT_STATE' || action.type === 'RESTORE_IDB_STATE') {
       uiStore.bumpStateMutationEpoch();

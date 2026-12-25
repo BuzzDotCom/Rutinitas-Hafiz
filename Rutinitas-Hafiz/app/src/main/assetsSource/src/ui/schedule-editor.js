@@ -92,6 +92,8 @@ let lastScheduleListStateRef = null;
 
 let lastScheduleListMutationEpoch = -1;
 
+let lastVizBreakSig = '';
+
 export let unifiedEditingBlockId = null;
 
 export let unifiedEditorAnchorType = 'fixed';
@@ -890,7 +892,8 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   const selUnifiedDayEl = document.getElementById('selUnifiedDay');
   if (selUnifiedDayEl) selUnifiedDayEl.value = String(dow);
   if (!(opts && opts.skipSelectSync) && typeof syncCustomSelectTriggers === 'function') {
-    const schedPanel = document.querySelector('.protocol-cat-panel[data-cat-panel="schedule"]');
+    const schedPanel = (dom.protocolCatPanelMap && dom.protocolCatPanelMap.get('schedule'))
+      || document.querySelector('.protocol-cat-panel[data-cat-panel="schedule"]');
     syncCustomSelectTriggers(schedPanel || document);
   }
 
@@ -1100,7 +1103,6 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
   }
 
   if (vizBreakEl) {
-    vizBreakEl.textContent = '';
     const metricParts = [
       `${isHifzActive ? (isEn ? 'HIFZ' : 'HAFALAN') : (isEn ? 'READING' : 'BACAAN')} ${formatDurationMins(totalHifz, lang, 'upper')}`,
       `${isEn ? 'ACTIVITIES' : 'AKTIVITAS'} ${formatDurationMins(totalCustom, lang, 'upper')}`,
@@ -1108,13 +1110,18 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
         ? `${isEn ? 'BUFFER' : 'JEDA'} ${formatDisplayTime(bounds.evalStartTime, tf)}`
         : `${isEn ? 'BEDTIME BUFFER' : 'JEDA TIDUR'} ${formatDisplayTime(bounds.sleepStartTime, tf)}`}: ${formatDurationMins(schedule.slackBeforeGateMins, lang, 'upper')}`
     ];
-    metricParts.forEach((txt, idx) => {
-      if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
-      const span = document.createElement('span');
-      span.className = 'viz-metric-item';
-      span.textContent = txt;
-      vizBreakEl.appendChild(span);
-    });
+    const nextVizBreakSig = metricParts.join(' · ');
+    if (nextVizBreakSig !== lastVizBreakSig || vizBreakEl.children.length !== metricParts.length) {
+      lastVizBreakSig = nextVizBreakSig;
+      vizBreakEl.textContent = '';
+      metricParts.forEach((txt, idx) => {
+        if (idx > 0) vizBreakEl.appendChild(document.createTextNode(' · '));
+        const span = document.createElement('span');
+        span.className = 'viz-metric-item';
+        span.textContent = txt;
+        vizBreakEl.appendChild(span);
+      });
+    }
   }
 
   const axisEl = document.querySelector('.day-block-axis');

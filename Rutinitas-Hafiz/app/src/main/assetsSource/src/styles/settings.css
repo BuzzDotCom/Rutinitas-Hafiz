@@ -1,33 +1,4 @@
-/* Panel Pengaturan Terpadu */
-    .settings-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background-color: var(--scrim);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: center;
-      padding-top: max(0.75rem, env(safe-area-inset-top));
-    }
-
-    .settings-modal {
-      width: 100%;
-      max-width: var(--sheet-max);
-      background-color: var(--bg-pure);
-      border-top: 1px solid var(--border-hairline);
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-      padding: 0.6rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-      display: flex;
-      flex-direction: column;
-      height: 92dvh;
-      box-shadow: var(--shadow-sheet);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: transform;
-    }
-
+/* Panel Pengaturan Terpadu (tata letak layar penuh didefinisikan di modals-nav.css) */
     .modal-header {
       display: flex;
       align-items: center;
@@ -104,6 +75,7 @@
     }
 
     .drawer-scroll {
+      position: relative;
       flex: 1 1 0%;
       min-height: 0;
       overflow-y: auto;
@@ -129,10 +101,9 @@
       display: flex;
       flex-direction: column;
       gap: 1rem;
-      /* [PERF-CSS-CONTAIN] Isolate layout & style recalcs between settings panels. */
-      contain: layout style;
+      /* [PERF-CSS-CONTAIN] Isolate layout & style recalcs between settings panels; hidden panels use display:none via .hidden. */
+      contain: layout style paint;
     }
-    .protocol-cat-panel.hidden { display: none !important; }
 
     .protocol-cat-panel[data-cat-panel="schedule"] {
       --ibadah-ontime: #43A07C;
@@ -2113,5 +2084,132 @@
 
     html:not(.is-android-apk) .apk-only {
       display: none !important;
+    }
+
+    /* [PERF-WEBVIEW-SHADOWS] Eliminate filter:brightness and Gaussian box-shadow blur passes in Settings under Android WebView. */
+    html.android-webview .day-block-seg {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    html.android-webview .day-block-seg:active,
+    html.android-webview .day-block-seg[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .day-block-seg:active,
+    html[data-theme="dark"].android-webview .day-block-seg[data-tactile-pressed="1"] {
+      filter: none;
+      opacity: 0.82;
+    }
+
+    html.android-webview .sub-card,
+    html.android-webview .sabaq-target-card,
+    html.android-webview .day-block-viz,
+    html.android-webview .prayer-subbox,
+    html.android-webview .prayer-pill,
+    html.android-webview .day-stepper,
+    html.android-webview .hv-table-box,
+    html.android-webview .hv-row,
+    html.android-webview .is-toggle-btn::after,
+    html[data-theme="dark"].android-webview .is-toggle-btn::after {
+      box-shadow: none;
+    }
+
+    html.android-webview .close-btn,
+    html.android-webview .opt-btn:not(:disabled),
+    html.android-webview .opt-btn-sm:not(:disabled),
+    html.android-webview .btn-reset:not(:disabled) {
+      box-shadow: 0 1.5px 0 #C9D4CA;
+    }
+
+    html[data-theme="dark"].android-webview .close-btn,
+    html[data-theme="dark"].android-webview .opt-btn:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn-sm:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset:not(:disabled) {
+      box-shadow: 0 1.5px 0 #26372D;
+    }
+
+    html.android-webview .opt-btn.selected:not(:disabled),
+    html.android-webview .opt-btn-sm.selected:not(:disabled),
+    html.android-webview .mini-chip-btn.is-on {
+      box-shadow: 0 1.5px 0 #15745A;
+    }
+
+    html[data-theme="dark"].android-webview .opt-btn.selected:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn-sm.selected:not(:disabled),
+    html[data-theme="dark"].android-webview .mini-chip-btn.is-on {
+      box-shadow: 0 1.5px 0 #3B936B;
+    }
+
+    html.android-webview #saveUnifiedBlockBtn.selected:not(:disabled),
+    html.android-webview #confirmDeleteOkBtn.selected:not(:disabled),
+    html.android-webview #confirmJuzSwitchOkBtn.selected:not(:disabled),
+    html.android-webview #openUnifiedBlockEditorBtn.is-on,
+    html.android-webview .sched-filter-pill.is-selected {
+      box-shadow: 0 1.5px 0 #0B4937;
+    }
+
+    html[data-theme="dark"].android-webview #saveUnifiedBlockBtn.selected:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmDeleteOkBtn.selected:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmJuzSwitchOkBtn.selected:not(:disabled),
+    html[data-theme="dark"].android-webview #openUnifiedBlockEditorBtn.is-on,
+    html[data-theme="dark"].android-webview .sched-filter-pill.is-selected {
+      box-shadow: 0 1.5px 0 #378D66;
+    }
+
+    html.android-webview .sched-filter-pill:not(.is-selected),
+    html.android-webview .mini-chip-btn,
+    html.android-webview .stepper-btn:not(:disabled) {
+      box-shadow: 0 1px 0 var(--border-mid);
+    }
+
+    html[data-theme="dark"].android-webview .sched-filter-pill:not(.is-selected),
+    html[data-theme="dark"].android-webview .mini-chip-btn,
+    html[data-theme="dark"].android-webview .stepper-btn:not(:disabled) {
+      box-shadow: 0 1px 0 #26372D;
+    }
+
+    html.android-webview .close-btn:active,
+    html.android-webview .close-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .close-btn:active,
+    html[data-theme="dark"].android-webview .close-btn[data-tactile-pressed="1"],
+    html.android-webview .opt-btn:active:not(:disabled),
+    html.android-webview .opt-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn:active:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .opt-btn-sm:active:not(:disabled),
+    html.android-webview .opt-btn-sm[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn-sm:active:not(:disabled),
+    html[data-theme="dark"].android-webview .opt-btn-sm[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview #saveUnifiedBlockBtn.selected:active:not(:disabled),
+    html.android-webview #saveUnifiedBlockBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview #confirmDeleteOkBtn.selected:active:not(:disabled),
+    html.android-webview #confirmDeleteOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview #confirmJuzSwitchOkBtn.selected:active:not(:disabled),
+    html.android-webview #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview #saveUnifiedBlockBtn.selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview #saveUnifiedBlockBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmDeleteOkBtn.selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmDeleteOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmJuzSwitchOkBtn.selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview #confirmJuzSwitchOkBtn.selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .sched-filter-pill:active,
+    html.android-webview .sched-filter-pill[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .sched-filter-pill:active,
+    html[data-theme="dark"].android-webview .sched-filter-pill[data-tactile-pressed="1"],
+    html.android-webview .mini-chip-btn:active,
+    html.android-webview .mini-chip-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .mini-chip-btn:active,
+    html[data-theme="dark"].android-webview .mini-chip-btn[data-tactile-pressed="1"],
+    html.android-webview #openUnifiedBlockEditorBtn.is-on:active,
+    html.android-webview #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview #openUnifiedBlockEditorBtn.is-on:active,
+    html[data-theme="dark"].android-webview #openUnifiedBlockEditorBtn.is-on[data-tactile-pressed="1"],
+    html.android-webview .stepper-btn:active:not(:disabled),
+    html.android-webview .stepper-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .stepper-btn:active:not(:disabled),
+    html[data-theme="dark"].android-webview .stepper-btn[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .btn-reset:active:not(:disabled),
+    html.android-webview .btn-reset[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset:active:not(:disabled),
+    html[data-theme="dark"].android-webview .btn-reset[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: none;
     }
 

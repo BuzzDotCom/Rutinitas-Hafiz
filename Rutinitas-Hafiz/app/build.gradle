@@ -51,7 +51,8 @@ android {
             manifestPlaceholders = [appName: "Rutinitas Debug"]
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             manifestPlaceholders = [appName: "Rutinitas Hafiz"]
             if (hasReleaseSigning) {

@@ -235,6 +235,12 @@ export const dom = {
   appLauncherSearchInput: document.getElementById('appLauncherSearchInput'),
   appLauncherList: document.getElementById('appLauncherList'),
   appLauncherEmptyHint: document.getElementById('appLauncherEmptyHint'),
+  appLauncherMenuOverlay: document.getElementById('appLauncherMenuOverlay'),
+  appLauncherMenuModal: document.getElementById('appLauncherMenuModal'),
+  appLauncherMenuTitle: document.getElementById('appLauncherMenuTitle'),
+  appLauncherMenuPinBtn: document.getElementById('appLauncherMenuPinBtn'),
+  appLauncherMenuInfoBtn: document.getElementById('appLauncherMenuInfoBtn'),
+  appLauncherMenuUninstallBtn: document.getElementById('appLauncherMenuUninstallBtn'),
   exportScheduleBtn: document.getElementById('exportScheduleBtn'),
   importScheduleBtn: document.getElementById('importScheduleBtn'),
   importScheduleFileInput: document.getElementById('importScheduleFileInput'),
@@ -258,7 +264,16 @@ export const dom = {
   schedFilterIbadahBtn: document.getElementById('schedFilterIbadahBtn'),
   schedFilterCustomBtn: document.getElementById('schedFilterCustomBtn'),
   bottomNavDock: document.querySelector('.bottom-nav-dock'),
-  appBottomNav: document.getElementById('appBottomNav')
+  appBottomNav: document.getElementById('appBottomNav'),
+  homeViewShell: document.getElementById('homeViewShell'),
+  navPillSlider: document.querySelector('#appBottomNav .nav-pill-slider'),
+  navPillBtns: Array.from(document.querySelectorAll('#appBottomNav .nav-pill-btn')),
+  protocolCatPanels: Array.from(document.querySelectorAll('.protocol-cat-panel')),
+  protocolCatPanelMap: new Map(
+    Array.from(document.querySelectorAll('.protocol-cat-panel'))
+      .map((el) => [el.dataset && el.dataset.catPanel, el])
+      .filter(([k]) => Boolean(k))
+  )
 };
 
 export const quranReaderDom = {

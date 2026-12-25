@@ -84,6 +84,49 @@ export function parseQuranMushafAsset(rawText, options) {
   };
 }
 
+function parseQuranMushafOffMainThread(rawText, lang) {
+  const isDev = typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
+  const isEn = lang === 'en';
+  if (isDev || typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return Promise.resolve(parseQuranMushafAsset(rawText, { strict: isDev, lang: isEn ? 'en' : 'id' }));
+  }
+  return new Promise((resolve) => {
+    let worker = null;
+    let url = '';
+    const cleanup = () => {
+      if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }
+      if (url) { try { URL.revokeObjectURL(url); } catch (_) {} url = ''; }
+    };
+    try {
+      const src = 'self.onmessage=function(e){try{var t=e.data;if(t&&t.charCodeAt(0)===0xFEFF)t=t.slice(1);var p=JSON.parse(t);self.postMessage({ok:true,data:p});}catch(err){self.postMessage({ok:false});}};';
+      url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = (ev) => {
+        cleanup();
+        const msg = ev && ev.data;
+        if (msg && msg.ok && msg.data && Array.isArray(msg.data.pages) && msg.data.pages.length === 604) {
+          const meta = msg.data.meta && typeof msg.data.meta === 'object' ? msg.data.meta : {};
+          resolve({
+            meta: {
+              name: String(meta.name || 'QCF V2 (1421H print)'),
+              script: String(meta.script || 'KFGQPC Hafs'),
+              basmala: typeof meta.basmala === 'string' && meta.basmala.trim() ? meta.basmala.trim() : QURAN_DEFAULT_BASMALA
+            },
+            pages: msg.data.pages
+          });
+        } else {
+          resolve(parseQuranMushafAsset(rawText, { strict: false, lang: isEn ? 'en' : 'id' }));
+        }
+      };
+      worker.onerror = () => { cleanup(); resolve(parseQuranMushafAsset(rawText, { strict: false, lang: isEn ? 'en' : 'id' })); };
+      worker.postMessage(rawText);
+    } catch (_) {
+      cleanup();
+      resolve(parseQuranMushafAsset(rawText, { strict: false, lang: isEn ? 'en' : 'id' }));
+    }
+  });
+}
+
 export async function ensureQuranAssetsLoaded(lang = 'id') {
   if (quranMushafData) return quranMushafData;
   const isEn = lang === 'en';
@@ -96,8 +139,10 @@ export async function ensureQuranAssetsLoaded(lang = 'id') {
         return response.text();
       })
       .then((rawText) => {
-        const isDev = typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
-        quranMushafData = parseQuranMushafAsset(rawText, { strict: isDev, lang: isEn ? 'en' : 'id' });
+        return parseQuranMushafOffMainThread(rawText, isEn ? 'en' : 'id');
+      })
+      .then((parsed) => {
+        quranMushafData = parsed;
         return quranMushafData;
       })
       .catch((error) => {

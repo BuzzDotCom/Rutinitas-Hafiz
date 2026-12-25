@@ -62,7 +62,8 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, syncBottomNavPill, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
+import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
 store.init(loadState());
@@ -76,8 +77,9 @@ setScheduleEditorUiCallbacks({
   onClosePriorJuzPopover: closePriorJuzPopover,
   onToast: showDrawerToast
 });
+
 setSettingsDrawerUiCallbacks({
-  onSyncBottomNavPill: syncBottomNavPill
+  onSyncBottomNavPill: syncBottomNavVisual
 });
 setHelpManualUiCallbacks({
   onBeforeOpen: () => closePriorJuzPopover()
@@ -135,6 +137,21 @@ function getFastLocalDateString(now) {
   return cachedHeartbeatDateStr;
 }
 
+const PERF_DIAG_ENABLED = true;
+
+function perfNow() {
+  return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now()
+    : Date.now();
+}
+
+function logPerf(msg) {
+  if (!PERF_DIAG_ENABLED) return;
+  if (typeof console !== 'undefined' && typeof console.log === 'function') {
+    console.log(`[PERF] ${msg}`);
+  }
+}
+
 function tickHeartbeat() {
   if (document.visibilityState !== 'visible') return;
   const now = new Date();
@@ -148,12 +165,6 @@ function tickHeartbeat() {
     syncTime(tickNow);
     renderHome(tickNow);
   });
-  //! [PERF-ALARM-AUDIO-HINT] Poll only audio/silent/DND hint during 1s heartbeat in Sistem tab.
-  if (hasAndroidBridge()
-      && dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')
-      && uiState.activeSettingsCategory === 'system') {
-    syncAlarmAudioWarningOnly();
-  }
 }
 
 function syncOnboardingDisplayPlacement(state = store.getState()) {
@@ -277,6 +288,7 @@ if (dom.subStepStartPill) {
   dom.subStepStartPill.addEventListener('click', (e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     openQuranForActiveSpan();
+    syncBottomNavVisual();
   });
 }
 
@@ -284,6 +296,7 @@ if (dom.rxStartPill) {
   dom.rxStartPill.addEventListener('click', (e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     openQuranForActiveSpan();
+    syncBottomNavVisual();
   });
 }
 
@@ -408,6 +421,7 @@ function handleBackOrEscape({ fromAndroidBack = false } = {}) {
   if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) {
     return fromAndroidBack ? 'exit' : 'blocked';
   }
+  if (dom.appLauncherMenuOverlay && !dom.appLauncherMenuOverlay.classList.contains('hidden')) { closeAppLauncherMenu(); return 'closed'; }
   if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains('hidden')) { closeAppLauncher(); return 'closed'; }
   if (dom.priorJuzPopover && !dom.priorJuzPopover.classList.contains('hidden')) { closePriorJuzPopover(); return 'closed'; }
   if (dom.helpManualOverlay && !dom.helpManualOverlay.classList.contains('hidden')) { closeHelpManual(); return 'closed'; }
@@ -418,7 +432,8 @@ function handleBackOrEscape({ fromAndroidBack = false } = {}) {
       setQuranHifzHiddenMode(false);
       return 'closed';
     }
-    closeQuranReader();
+    closeQuranReader({ skipNavSync: true });
+    syncBottomNavVisual();
     flushHomeRenderIfDirty(new Date());
     return 'closed';
   }
@@ -944,17 +959,84 @@ dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
 });
 
 let cachedInstalledApps = null;
+let cachedAppRowNodes = null;
 let filteredInstalledApps = [];
+let lastInstalledAppsVersion = -1;
+let launcherInputFocused = false;
+let lastLoadAppsWasCold = false;
+let favoriteAppPkgs = null;
+let launcherMenuTargetApp = null;
+let suppressNextLauncherClickPkg = '';
+
+function loadFavoriteAppPkgs(force = false) {
+  if (!force && favoriteAppPkgs instanceof Set) return favoriteAppPkgs;
+  const next = new Set();
+  const bridge = getAndroidBridge();
+  if (bridge && typeof bridge.getFavoriteAppsJson === 'function') {
+    try {
+      const parsed = JSON.parse(String(bridge.getFavoriteAppsJson() || '[]'));
+      if (Array.isArray(parsed)) {
+        parsed.forEach((p) => { if (typeof p === 'string' && p.trim()) next.add(p.trim()); });
+      }
+    } catch (_) {}
+  }
+  favoriteAppPkgs = next;
+  return next;
+}
+
+// [LAUNCHER-SORT-HOOK] Dedicated sort helper so Pass 2 pinned/favorite apps can plug in cleanly.
+function sortAppLauncherItems(items) {
+  const favs = loadFavoriteAppPkgs();
+  return items.sort((a, b) => {
+    const aFav = favs.has(a.pkg) ? 1 : 0;
+    const bFav = favs.has(b.pkg) ? 1 : 0;
+    if (aFav !== bFav) return bFav - aFav;
+    const cmp = a.label.toLowerCase().localeCompare(b.label.toLowerCase());
+    return cmp !== 0 ? cmp : a.pkg.localeCompare(b.pkg);
+  });
+}
+
+function openAppLauncherMenu(app, x = 0, y = 0) {
+  if (!dom.appLauncherMenuOverlay || !app) return;
+  launcherMenuTargetApp = app;
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const isFav = loadFavoriteAppPkgs().has(app.pkg);
+  if (dom.appLauncherMenuTitle) dom.appLauncherMenuTitle.textContent = app.label;
+  if (dom.appLauncherMenuPinBtn) dom.appLauncherMenuPinBtn.textContent = t(lang, isFav ? 'launcher.unpin' : 'launcher.pin');
+  dom.appLauncherMenuOverlay.classList.remove('hidden');
+  const menuEl = dom.appLauncherMenuModal;
+  if (menuEl && menuEl.style) {
+    const pad = 8;
+    const vw = (typeof window !== 'undefined' && window.innerWidth) || 360;
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || 640;
+    const rect = typeof menuEl.getBoundingClientRect === 'function' ? menuEl.getBoundingClientRect() : null;
+    const mw = (rect && rect.width) || 184;
+    const mh = (rect && rect.height) || 148;
+    const left = Math.max(pad, Math.min(vw - mw - pad, x));
+    const top = Math.max(pad, Math.min(vh - mh - pad, y));
+    menuEl.style.left = `${Math.round(left)}px`;
+    menuEl.style.top = `${Math.round(top)}px`;
+  }
+}
+
+function closeAppLauncherMenu() {
+  launcherMenuTargetApp = null;
+  if (dom.appLauncherMenuOverlay) dom.appLauncherMenuOverlay.classList.add('hidden');
+}
 
 function invalidateInstalledAppsCache() {
   cachedInstalledApps = null;
+  cachedAppRowNodes = null;
+  lastInstalledAppsVersion = -1;
   if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains('hidden')) {
     renderAppLauncherList(dom.appLauncherSearchInput ? dom.appLauncherSearchInput.value : '');
   }
 }
 
 function loadInstalledApps() {
+  lastLoadAppsWasCold = false;
   if (Array.isArray(cachedInstalledApps)) return cachedInstalledApps;
+  cachedAppRowNodes = null;
   const bridge = getAndroidBridge();
   if (!bridge || typeof bridge.getInstalledAppsJson !== 'function') {
     cachedInstalledApps = [];
@@ -962,48 +1044,76 @@ function loadInstalledApps() {
   }
   try {
     const raw = bridge.getInstalledAppsJson();
+    // [PERF-NONBLOCKING-APPS] null means native bgExecutor is warming the cache; wait for window.__onInstalledAppsReady().
+    if (raw === null || raw === undefined) {
+      lastLoadAppsWasCold = true;
+      return [];
+    }
+    if (typeof bridge.getInstalledAppsVersion === 'function') {
+      const ver = Number(bridge.getInstalledAppsVersion());
+      if (Number.isFinite(ver)) lastInstalledAppsVersion = ver;
+    }
     const parsed = JSON.parse(String(raw || '[]'));
     if (!Array.isArray(parsed)) {
       cachedInstalledApps = [];
       return cachedInstalledApps;
     }
-    cachedInstalledApps = parsed
-      .filter((item) => item && typeof item.pkg === 'string' && item.pkg.trim().length > 0)
-      .map((item) => {
-        const pkg = item.pkg.trim();
-        const label = (typeof item.label === 'string' && item.label.trim().length > 0) ? item.label.trim() : pkg;
-        return { label, pkg };
-      })
-      .sort((a, b) => {
-        const cmp = a.label.toLowerCase().localeCompare(b.label.toLowerCase());
-        return cmp !== 0 ? cmp : a.pkg.localeCompare(b.pkg);
-      });
+    cachedInstalledApps = sortAppLauncherItems(
+      parsed
+        .filter((item) => item && typeof item.pkg === 'string' && item.pkg.trim().length > 0)
+        .map((item) => {
+          const pkg = item.pkg.trim();
+          const label = (typeof item.label === 'string' && item.label.trim().length > 0) ? item.label.trim() : pkg;
+          return { label, pkg };
+        })
+    );
   } catch (_) {
     cachedInstalledApps = [];
   }
   return cachedInstalledApps;
 }
 
-function renderAppLauncherList(rawQuery = '') {
-  if (!dom.appLauncherList) return;
-  const lang = normalizeLang(store.getState() && store.getState().language);
-  const allApps = loadInstalledApps();
-  const q = String(rawQuery || '').trim().toLowerCase();
-  filteredInstalledApps = q
-    ? allApps.filter((app) => app.label.toLowerCase().includes(q) || app.pkg.toLowerCase().includes(q))
-    : allApps.slice();
-
-  const frag = document.createDocumentFragment();
-  filteredInstalledApps.forEach((app, idx) => {
+function getAppLauncherRowNodes(allApps) {
+  if (Array.isArray(cachedAppRowNodes)) return cachedAppRowNodes;
+  const favs = loadFavoriteAppPkgs();
+  cachedAppRowNodes = allApps.map((app) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'app-launcher-item' + (q && idx === 0 ? ' is-top-match' : '');
+    btn.className = 'app-launcher-item' + (favs.has(app.pkg) ? ' is-favorite' : '');
     btn.setAttribute('role', 'listitem');
     btn.setAttribute('data-pkg', app.pkg);
     btn.dataset.pkg = app.pkg;
     btn.textContent = app.label;
-    frag.appendChild(btn);
+    return {
+      app,
+      btn,
+      labelLower: app.label.toLowerCase(),
+      pkgLower: app.pkg.toLowerCase()
+    };
   });
+  return cachedAppRowNodes;
+}
+
+function renderAppLauncherList(rawQuery = '') {
+  if (!dom.appLauncherList) return;
+  const lang = normalizeLang(store.getState() && store.getState().language);
+  const allApps = loadInstalledApps();
+  const rowNodes = getAppLauncherRowNodes(allApps);
+  const q = String(rawQuery || '').trim().toLowerCase();
+  const nextFiltered = [];
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < rowNodes.length; i += 1) {
+    const row = rowNodes[i];
+    if (q && !row.labelLower.includes(q) && !row.pkgLower.includes(q)) continue;
+    const isTop = Boolean(q && nextFiltered.length === 0);
+    if (row.btn.classList.contains('is-top-match') !== isTop) {
+      row.btn.classList.toggle('is-top-match', isTop);
+    }
+    nextFiltered.push(row.app);
+    frag.appendChild(row.btn);
+  }
+  filteredInstalledApps = nextFiltered;
+
   if (typeof dom.appLauncherList.replaceChildren === 'function') {
     dom.appLauncherList.replaceChildren(frag);
   } else {
@@ -1022,21 +1132,62 @@ function renderAppLauncherList(rawQuery = '') {
 
 function openAppLauncher() {
   if (!dom.appLauncherOverlay) return;
+  const t0 = perfNow();
   closeCustomSelectPopover();
   closePriorJuzPopover();
+  launcherInputFocused = false;
   dom.appLauncherOverlay.classList.remove('hidden');
   if (dom.openAppLauncherBtn) dom.openAppLauncherBtn.setAttribute('aria-expanded', 'true');
   if (dom.appLauncherSearchInput) dom.appLauncherSearchInput.value = '';
   renderAppLauncherList('');
-  if (dom.appLauncherSearchInput && typeof dom.appLauncherSearchInput.focus === 'function') {
-    dom.appLauncherSearchInput.focus();
-  }
+  logPerf(`launcher_open ms=${(perfNow() - t0).toFixed(1)} apps=${filteredInstalledApps.length} cold=${lastLoadAppsWasCold ? 1 : 0}`);
 }
 
 function closeAppLauncher() {
+  closeAppLauncherMenu();
   if (!dom.appLauncherOverlay) return;
+  const t0 = perfNow();
+  const wasOpen = !dom.appLauncherOverlay.classList.contains('hidden');
+  const hadFocus = launcherInputFocused || Boolean(
+    dom.appLauncherSearchInput
+    && typeof document !== 'undefined'
+    && document.activeElement === dom.appLauncherSearchInput
+  );
+  launcherInputFocused = false;
+  if (hadFocus && dom.appLauncherSearchInput && typeof dom.appLauncherSearchInput.blur === 'function') {
+    dom.appLauncherSearchInput.blur();
+  }
   dom.appLauncherOverlay.classList.add('hidden');
   if (dom.openAppLauncherBtn) dom.openAppLauncherBtn.setAttribute('aria-expanded', 'false');
+  if (wasOpen) {
+    if (dom.appLauncherList) {
+      if (typeof dom.appLauncherList.replaceChildren === 'function') {
+        dom.appLauncherList.replaceChildren();
+      } else {
+        dom.appLauncherList.innerHTML = '';
+      }
+    }
+    filteredInstalledApps = [];
+    if (hadFocus) {
+      const bridge = getAndroidBridge();
+      if (bridge && typeof bridge.hideSoftKeyboard === 'function') {
+        try { bridge.hideSoftKeyboard(); } catch (_) {}
+      }
+    }
+    logPerf(`launcher_close ms=${(perfNow() - t0).toFixed(1)} hadFocus=${hadFocus ? 1 : 0}`);
+  }
+}
+
+let lastKeySubmitFeedbackAtMs = 0;
+
+function triggerKeySubmitFeedback() {
+  const nowMs = Date.now();
+  if (nowMs - lastKeySubmitFeedbackAtMs < 150) return;
+  const st = store.getState();
+  const mode = (st && st.tapFeedbackMode) || 'haptic';
+  if (mode === 'off') return;
+  lastKeySubmitFeedbackAtMs = nowMs;
+  triggerTapFeedback(mode, false);
 }
 
 function launchAppFromLauncher(pkg) {
@@ -1058,8 +1209,16 @@ if (dom.toggleLauncherModeBtn) {
     if (bridge && typeof bridge.setLauncherModeEnabled === 'function') {
       bridge.setLauncherModeEnabled(nextEnabled);
     }
-    invalidateInstalledAppsCache();
-    syncLauncherModeUI(store.getState() && store.getState().language);
+    if (nextEnabled) {
+      invalidateInstalledAppsCache();
+    } else {
+      cachedInstalledApps = null;
+      cachedAppRowNodes = null;
+    }
+    syncLauncherModeUI(store.getState() && store.getState().language, {
+      enabled: nextEnabled,
+      isDefault: nextEnabled ? cur.isDefault : false
+    });
     showDrawerToast(isEn
       ? (nextEnabled ? 'LAUNCHER MODE ON' : 'LAUNCHER MODE OFF')
       : (nextEnabled ? 'MODE LAUNCHER AKTIF' : 'MODE LAUNCHER NONAKTIF'));
@@ -1095,6 +1254,12 @@ if (dom.appLauncherOverlay) {
 }
 
 if (dom.appLauncherSearchInput) {
+  dom.appLauncherSearchInput.addEventListener('focus', () => {
+    launcherInputFocused = true;
+  });
+  dom.appLauncherSearchInput.addEventListener('blur', () => {
+    launcherInputFocused = false;
+  });
   dom.appLauncherSearchInput.addEventListener('input', () => {
     renderAppLauncherList(dom.appLauncherSearchInput.value);
   });
@@ -1103,19 +1268,104 @@ if (dom.appLauncherSearchInput) {
     if (!isEnter) return;
     if (typeof e.preventDefault === 'function') e.preventDefault();
     if (filteredInstalledApps.length > 0) {
+      triggerKeySubmitFeedback();
       launchAppFromLauncher(filteredInstalledApps[0].pkg);
     }
   });
 }
 
 if (dom.appLauncherList) {
+  let lpTimer = 0;
+  let lpPkg = '';
+  let lpStartX = 0;
+  let lpStartY = 0;
+  const clearLongPress = () => {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
+    lpPkg = '';
+  };
+  dom.appLauncherList.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    const itemBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.app-launcher-item') : null;
+    const pkg = itemBtn && ((itemBtn.dataset && itemBtn.dataset.pkg) || (typeof itemBtn.getAttribute === 'function' && itemBtn.getAttribute('data-pkg')));
+    if (!pkg) return;
+    clearLongPress();
+    lpPkg = pkg;
+    lpStartX = Number(e.clientX) || 0;
+    lpStartY = Number(e.clientY) || 0;
+    lpTimer = setTimeout(() => {
+      const targetPkg = lpPkg;
+      lpTimer = 0;
+      lpPkg = '';
+      const app = loadInstalledApps().find((a) => a.pkg === targetPkg);
+      if (app) {
+        suppressNextLauncherClickPkg = targetPkg;
+        openAppLauncherMenu(app, lpStartX, lpStartY);
+      }
+    }, 500);
+  }, { passive: true });
+  dom.appLauncherList.addEventListener('pointermove', (e) => {
+    if (!lpTimer) return;
+    if (Math.abs((Number(e.clientX) || 0) - lpStartX) > 10 || Math.abs((Number(e.clientY) || 0) - lpStartY) > 10) {
+      clearLongPress();
+    }
+  }, { passive: true });
+  dom.appLauncherList.addEventListener('pointerup', clearLongPress, { passive: true });
+  dom.appLauncherList.addEventListener('pointercancel', clearLongPress, { passive: true });
+  dom.appLauncherList.addEventListener('contextmenu', (e) => {
+    if (e.target && typeof e.target.closest === 'function' && e.target.closest('.app-launcher-item')) {
+      e.preventDefault();
+    }
+  });
   dom.appLauncherList.addEventListener('click', (e) => {
     const target = e && e.target;
     const itemBtn = (target && typeof target.closest === 'function')
       ? target.closest('.app-launcher-item')
       : target;
     const pkg = itemBtn && ((itemBtn.dataset && itemBtn.dataset.pkg) || (typeof itemBtn.getAttribute === 'function' && itemBtn.getAttribute('data-pkg')));
+    if (pkg && pkg === suppressNextLauncherClickPkg) {
+      suppressNextLauncherClickPkg = '';
+      return;
+    }
     if (pkg) launchAppFromLauncher(pkg);
+  });
+}
+
+if (dom.appLauncherMenuOverlay) {
+  dom.appLauncherMenuOverlay.addEventListener('click', (e) => {
+    if (e.target === dom.appLauncherMenuOverlay) closeAppLauncherMenu();
+  });
+}
+if (dom.appLauncherMenuPinBtn) {
+  dom.appLauncherMenuPinBtn.addEventListener('click', () => {
+    const app = launcherMenuTargetApp;
+    closeAppLauncherMenu();
+    if (!app) return;
+    const bridge = getAndroidBridge();
+    if (bridge && typeof bridge.toggleFavoriteApp === 'function') {
+      try { bridge.toggleFavoriteApp(app.pkg); } catch (_) {}
+    }
+    loadFavoriteAppPkgs(true);
+    cachedInstalledApps = null;
+    cachedAppRowNodes = null;
+    renderAppLauncherList(dom.appLauncherSearchInput ? dom.appLauncherSearchInput.value : '');
+  });
+}
+if (dom.appLauncherMenuInfoBtn) {
+  dom.appLauncherMenuInfoBtn.addEventListener('click', () => {
+    const app = launcherMenuTargetApp;
+    closeAppLauncherMenu();
+    if (!app) return;
+    const bridge = getAndroidBridge();
+    if (bridge && typeof bridge.openAppInfo === 'function') { try { bridge.openAppInfo(app.pkg); } catch (_) {} }
+  });
+}
+if (dom.appLauncherMenuUninstallBtn) {
+  dom.appLauncherMenuUninstallBtn.addEventListener('click', () => {
+    const app = launcherMenuTargetApp;
+    closeAppLauncherMenu();
+    if (!app) return;
+    const bridge = getAndroidBridge();
+    if (bridge && typeof bridge.uninstallApp === 'function') { try { bridge.uninstallApp(app.pkg); } catch (_) {} }
   });
 }
 
@@ -1488,8 +1738,33 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
+let lastResumeSyncAtMs = -1000;
+function getMonotonicSyncMs() {
+  return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now()
+    : Date.now();
+}
+function runResumeSync(now = new Date()) {
+  const monoMs = getMonotonicSyncMs();
+  if (monoMs - lastResumeSyncAtMs < 180) return;
+  lastResumeSyncAtMs = monoMs;
+  const t0 = perfNow();
+  applyThemeAndClearBootBg();
+  uiStore.markSettingsPanels(['system']);
+  consumeAndroidFiredAlarms();
+  syncTime(now);
+  syncTimerAlarmsToAndroid(store.getState(), now);
+  syncAndroidSurfacePreferencesOnResume();
+  renderHome(now);
+  logPerf(`resume_sync ms=${(perfNow() - t0).toFixed(1)}`);
+}
+
 if (typeof window !== 'undefined') {
   window.__onAndroidBack = () => handleBackOrEscape({ fromAndroidBack: true });
+  window.__onInstalledAppsReady = () => {
+    logPerf('apps_ready');
+    invalidateInstalledAppsCache();
+  };
   // [LAUNCHER-READY] Return cleanly to Home screen when system Home intent arrives while in sub-views.
   window.__onAndroidHomeIntent = () => {
     const st = store.getState();
@@ -1508,35 +1783,30 @@ if (typeof window !== 'undefined') {
     if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
       closeSettingsDrawer({ skipNavSync: true });
     }
-    syncBottomNavPill();
+    syncBottomNavVisual();
     flushHomeRenderIfDirty(new Date());
   };
   window.__onAndroidSurfaceCheck = () => {
     if (hasAndroidBridge()) syncAndroidSurfacePreferencesOnCheck();
   };
   window.__onAndroidAppResume = () => {
-    const now = new Date();
-    applyThemeAndClearBootBg();
-    uiStore.markSettingsPanelsDirty();
-    invalidateInstalledAppsCache();
-    consumeAndroidFiredAlarms();
-    syncTime(now);
-    syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferencesOnResume();
-    renderHome(now);
+    const bridge = getAndroidBridge();
+    if (bridge && typeof bridge.getInstalledAppsVersion === 'function') {
+      let ver = -1;
+      try { ver = Number(bridge.getInstalledAppsVersion()); } catch (_) { ver = -1; }
+      if (!Number.isFinite(ver) || ver !== lastInstalledAppsVersion) {
+        invalidateInstalledAppsCache();
+      }
+    } else {
+      invalidateInstalledAppsCache();
+    }
+    runResumeSync(new Date());
   };
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
-    const now = new Date();
-    applyThemeAndClearBootBg();
-    uiStore.markSettingsPanelsDirty();
-    consumeAndroidFiredAlarms();
-    syncTime(now);
-    syncTimerAlarmsToAndroid(store.getState(), now);
-    syncAndroidSurfacePreferencesOnResume();
-    renderHome(now);
+    runResumeSync(new Date());
   } else {
     commitPendingSettingsInputs();
     flushPendingIDBBackup();
@@ -1544,22 +1814,50 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-(function applyDevicePerformanceClass() {
+function applyDevicePerformanceClass() {
   if (typeof document === 'undefined' || !document.documentElement) return;
+  const cls = document.documentElement.classList;
   const isApk = hasAndroidBridge();
-  document.documentElement.classList.toggle('is-android-apk', isApk);
+  cls.toggle('is-android-apk', isApk);
   // [PERF-ANDROID-WEBVIEW-CLASS] Activate android-webview CSS fast paths whenever RutinitasAndroid is present.
   if (isApk) {
-    document.documentElement.classList.add('android-webview');
+    cls.add('android-webview');
+  }
+  cls.remove('low-end-device', 'mid-low-device');
+  let tier = 'capable';
+  const metrics = (typeof window !== 'undefined' && window.__ANDROID_DEVICE_METRICS__) || null;
+  if (metrics && typeof metrics === 'object') {
+    const isLowRam = Boolean(metrics.isLowRam);
+    const memClass = Number(metrics.memoryClass) || 0;
+    const lowEnd = isLowRam || (memClass > 0 && memClass <= 128);
+    const midLow = !lowEnd && memClass > 0 && memClass <= 256;
+    if (lowEnd) {
+      cls.add('low-end-device');
+      tier = 'low-end';
+    } else if (midLow) {
+      cls.add('mid-low-device');
+      tier = 'mid-low';
+    }
+    logPerf(`device_tier tier=${tier} memClass=${memClass} large=${Number(metrics.largeMemoryClass) || 0} lowRam=${isLowRam ? 1 : 0} hz=${Number(metrics.refreshRateHz) || 0}`);
+    return;
   }
   const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  if (!isCoarseTouch) return;
+  if (!isCoarseTouch) {
+    logPerf(`device_tier tier=${tier} src=desktop`);
+    return;
+  }
   const mem = Number(navigator && navigator.deviceMemory) || 0;
   const cores = Number(navigator && navigator.hardwareConcurrency) || 0;
   if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) {
-    document.documentElement.classList.add('low-end-device');
+    cls.add('low-end-device');
+    tier = 'low-end';
   }
-})();
+  logPerf(`device_tier tier=${tier} src=nav mem=${mem} cores=${cores}`);
+}
+if (typeof window !== 'undefined') {
+  window.__applyDevicePerformanceClass = applyDevicePerformanceClass;
+}
+applyDevicePerformanceClass();
 
 uiStore.patch({ selectedScheduleDay: new Date().getDay() });
 applyThemeAndClearBootBg();
@@ -1779,8 +2077,8 @@ if (quranReaderDom.surahPicker) {
       closeQuranSearchOverlay();
     }
   });
-  const goPrevPage = () => { if (quranCurrentPage > 1) renderQuranPage(quranCurrentPage - 1, null); };
-  const goNextPage = () => { if (quranCurrentPage < 604) renderQuranPage(quranCurrentPage + 1, null); };
+  const goPrevPage = () => { if (quranCurrentPage > 1) animateQuranPageStep(-1); };
+  const goNextPage = () => { if (quranCurrentPage < 604) animateQuranPageStep(1); };
   if (quranReaderDom.prevPage) quranReaderDom.prevPage.addEventListener('click', goPrevPage);
   if (quranReaderDom.nextPage) quranReaderDom.nextPage.addEventListener('click', goNextPage);
   if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.addEventListener('click', openQuranSearchOverlay);
@@ -1822,6 +2120,7 @@ if (quranReaderDom.surahPicker) {
   if (quranReaderDom.pageJumpForm) {
     quranReaderDom.pageJumpForm.addEventListener('submit', (event) => {
       event.preventDefault();
+      triggerKeySubmitFeedback();
       jumpToQuranPage();
     });
   }
@@ -1835,6 +2134,7 @@ if (quranReaderDom.surahPicker) {
     quranReaderDom.pageJumpInput.addEventListener('keydown', (event) => {
       if (isEnterSubmitKey(event)) {
         event.preventDefault();
+        triggerKeySubmitFeedback();
         jumpToQuranPage();
       }
     });
@@ -1842,6 +2142,7 @@ if (quranReaderDom.surahPicker) {
   if (quranReaderDom.jumpForm) {
     quranReaderDom.jumpForm.addEventListener('submit', (event) => {
       event.preventDefault();
+      triggerKeySubmitFeedback();
       jumpToQuranReference();
     });
   }
@@ -1852,6 +2153,7 @@ if (quranReaderDom.surahPicker) {
   quranReaderDom.jumpInput.addEventListener('keydown', (event) => {
     if (isEnterSubmitKey(event)) {
       event.preventDefault();
+      triggerKeySubmitFeedback();
       jumpToQuranReference();
     }
   });
@@ -1862,7 +2164,8 @@ if (quranReaderDom.surahPicker) {
   if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
   if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
   quranReaderDom.close.addEventListener('click', () => {
-    closeQuranReader();
+    closeQuranReader({ skipNavSync: true });
+    syncBottomNavVisual();
     flushHomeRenderIfDirty(new Date());
   });
   quranReaderDom.root.addEventListener('keydown', (event) => {
@@ -1876,13 +2179,16 @@ if (quranReaderDom.surahPicker) {
         setQuranHifzHiddenMode(false);
         return;
       }
-      closeQuranReader();
+      closeQuranReader({ skipNavSync: true });
+      syncBottomNavVisual();
       flushHomeRenderIfDirty(new Date());
     }
   });
   window.addEventListener('resize', () => {
     invalidateQuranFitCache();
-    if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
+    if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+      fitQuranMushafLines();
+    }
   });
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
@@ -1895,78 +2201,155 @@ if (quranReaderDom.surahPicker) {
 }
 
 (function initPillNavAndSelects() {
-  let pendingNavRafId = 0;
-  let pendingNavTimerId = 0;
-  let pendingNavTargetView = null;
+  const VIEW_ENTER_CLASSES = [
+    'is-view-entering',
+    'is-view-entering-b',
+    'is-view-entering-left',
+    'is-view-entering-left-b',
+    'is-view-flat'
+  ];
+  const viewEnterTimers = new WeakMap();
+
+  const clearViewEnterClasses = (el) => {
+    if (!el || !el.classList) return;
+    const tid = viewEnterTimers.get(el);
+    if (tid) {
+      clearTimeout(tid);
+      viewEnterTimers.delete(el);
+    }
+    el.classList.remove(...VIEW_ENTER_CLASSES);
+  };
+
+  const triggerViewEnter = (el, dir = 1, flat = false) => {
+    if (!el || !el.classList) return;
+    clearViewEnterClasses(el);
+    let forceFlat = flat;
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      const rootCls = document.documentElement.classList;
+      if (rootCls.contains('android-webview') || rootCls.contains('low-end-device')) {
+        forceFlat = true;
+      }
+    }
+    const useAlt = Boolean(el.dataset && el.dataset.viewAnimAlt === '1');
+    if (el.dataset) el.dataset.viewAnimAlt = useAlt ? '0' : '1';
+    if (forceFlat) el.classList.add('is-view-flat');
+    const cls = dir < 0
+      ? (useAlt ? 'is-view-entering-left-b' : 'is-view-entering-left')
+      : (useAlt ? 'is-view-entering-b' : 'is-view-entering');
+    el.classList.add(cls);
+    if (typeof el.addEventListener === 'function' && el.dataset && el.dataset.viewAnimBound !== '1') {
+      el.dataset.viewAnimBound = '1';
+      el.addEventListener('animationend', (ev) => {
+        const name = ev && ev.animationName;
+        if (!name || name.indexOf('viewSlide') === 0) {
+          clearViewEnterClasses(el);
+        }
+      });
+    }
+    if (typeof setTimeout === 'function') {
+      viewEnterTimers.set(el, setTimeout(() => {
+        viewEnterTimers.delete(el);
+        el.classList.remove(...VIEW_ENTER_CLASSES);
+      }, 200));
+    }
+  };
+
+  const triggerHomeEnter = (dir = -1) => {
+    if (dom.homeViewShell) {
+      triggerViewEnter(dom.homeViewShell, dir, true);
+    }
+  };
+
+  const getRealCurrentView = () => {
+    const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
+    const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
+    return quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
+  };
+
+  const watchNavFrames = (label, tapT0) => {
+    if (!PERF_DIAG_ENABLED || typeof requestAnimationFrame !== 'function') return;
+    let prev = perfNow();
+    let count = 0;
+    const step = () => {
+      const now = perfNow();
+      const dt = now - prev;
+      prev = now;
+      count += 1;
+      if (dt > 24) {
+        logPerf(`frame_drop ${label} f=${count} dt=${dt.toFixed(1)}`);
+      }
+      if (count === 1 || count === 2) {
+        logPerf(`nav_frame ${label} f=${count} dt=${dt.toFixed(1)} sinceTap=${(now - tapT0).toFixed(1)}`);
+      }
+      if (count < 12) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
 
   const applyBottomNavSwitch = (view) => {
     const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
     const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
     const currentView = quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home');
     if (view === currentView) {
-      syncBottomNavPill();
+      driveBottomNavVisual(view);
       return;
     }
+
+    const fromIdx = Object.prototype.hasOwnProperty.call(NAV_ORDER, currentView) ? NAV_ORDER[currentView] : 0;
+    const toIdx = Object.prototype.hasOwnProperty.call(NAV_ORDER, view) ? NAV_ORDER[view] : 0;
+    const dir = toIdx >= fromIdx ? 1 : -1;
 
     if (view === 'home') {
       if (quranOpen) closeQuranReader({ skipNavSync: true });
       if (overlayOpen) closeSettingsDrawer({ skipNavSync: true });
-      syncBottomNavPill();
+      driveBottomNavVisual('home');
       flushHomeRenderIfDirty(new Date());
+      triggerHomeEnter(dir);
     } else if (view === 'quran') {
       openQuranReader();
+      driveBottomNavVisual('quran');
+      triggerViewEnter(
+        (quranReaderDom.root && quranReaderDom.root.querySelector('.quran-reader-shell')) || quranReaderDom.root,
+        dir,
+        true
+      );
     } else {
       if (quranOpen) closeQuranReader({ skipNavSync: true });
       if (!overlayOpen) {
-        // [PERF-SKIP-REDUNDANT-NAV-SYNC] Click handler already updated .is-active unless switching from Quran reader.
-        openSettingsDrawer(view, { skipNavSync: !quranOpen });
+        openSettingsDrawer(view, { skipNavSync: true });
+        driveBottomNavVisual(view);
+        triggerViewEnter(dom.settingsSheetModal || dom.settingsOverlay, dir, true);
       } else {
-        const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
+        const prevPanel = (dom.protocolCatPanelMap && dom.protocolCatPanelMap.get(currentView))
+          || document.querySelector(`.protocol-cat-panel[data-cat-panel="${currentView}"]`);
+        if (prevPanel) clearViewEnterClasses(prevPanel);
         setSettingsCategory(view, true, { skipNavSync: true, skipLazySync: true });
-        if (quranOpen) syncBottomNavPill();
+        driveBottomNavVisual(view);
         syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
-        if (view === 'system' && !wasSystemDirty) syncAndroidSurfacePreferences();
+        const nextPanel = (dom.protocolCatPanelMap && dom.protocolCatPanelMap.get(view))
+          || document.querySelector(`.protocol-cat-panel[data-cat-panel="${view}"]`);
+        triggerViewEnter(nextPanel, dir, false);
+        if (view === 'system') syncAndroidSurfacePreferences();
       }
     }
   };
 
-  document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((btn) => {
+  const navBtns = (dom.navPillBtns && dom.navPillBtns.length)
+    ? dom.navPillBtns
+    : Array.from(document.querySelectorAll('#appBottomNav .nav-pill-btn'));
+  navBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const view = btn.dataset.navView;
-      const quranOpen = quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden');
-      const overlayOpen = dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden');
-      const currentView = pendingNavTargetView || (quranOpen ? 'quran' : (overlayOpen ? uiState.activeSettingsCategory : 'home'));
+      const currentView = getRealCurrentView();
       if (view === currentView) return;
 
-      pendingNavTargetView = view;
-      document.querySelectorAll('#appBottomNav .nav-pill-btn').forEach((navBtn) => {
-        navBtn.classList.toggle('is-active', navBtn.dataset.navView === view);
-      });
-
-      if (pendingNavRafId && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(pendingNavRafId);
-        pendingNavRafId = 0;
-      }
-      if (pendingNavTimerId) {
-        clearTimeout(pendingNavTimerId);
-        pendingNavTimerId = 0;
-      }
-      const runSwitch = () => {
-        pendingNavRafId = 0;
-        pendingNavTimerId = 0;
-        const target = pendingNavTargetView;
-        pendingNavTargetView = null;
-        if (target) applyBottomNavSwitch(target);
-      };
-      // [PERF-PAINT-FIRST-NAV] In WebView, defer panel mount past Frame 1 paint via rAF->setTimeout(0) so pill transition renders immediately; headless tests without rAF still run synchronously.
-      if (typeof requestAnimationFrame === 'function') {
-        pendingNavRafId = requestAnimationFrame(() => {
-          pendingNavRafId = 0;
-          pendingNavTimerId = setTimeout(runSwitch, 0);
-        });
-      } else {
-        runSwitch();
-      }
+      const tapT0 = perfNow();
+      logPerf(`nav_tap from=${currentView} to=${view}`);
+      // [PERF-SYNC-PILL-AND-VIEW] Mount target view & drive pill in the same commit so Skia raster work never interrupts the pill mid-glide.
+      const swT0 = perfNow();
+      applyBottomNavSwitch(view);
+      logPerf(`nav_switch to=${view} ms=${(perfNow() - swT0).toFixed(1)} sinceTap=${(perfNow() - tapT0).toFixed(1)}`);
+      watchNavFrames(`${currentView}->${view}`, tapT0);
     });
   });
 
@@ -2045,7 +2428,7 @@ if (quranReaderDom.surahPicker) {
     });
   }
 
-  syncBottomNavPill();
+  syncBottomNavVisual();
   syncCompactSelects();
 })();
 
@@ -2064,7 +2447,7 @@ const prewarmScheduleTab = () => {
         && uiState.activeSettingsCategory === 'schedule')) {
     renderUnifiedScheduleTab();
   }
-  // [PERF-PREWARM-SURAH] Populate 114-surah dropdowns and Hifz corpus list during idle so opening Hifz tab is instant.
+  // [PERF-PREWARM-SURAH] Populate 114-surah dropdowns and Hifz corpus list during idle so tab switches stay instant.
   const st = store.getState();
   populateSurahDropdown(st && st.language);
   prewarmHifzCorpusIfIdle();
@@ -2102,6 +2485,7 @@ if (typeof requestIdleCallback === 'function') {
     '.cselect-option',
     '.top-prayer-chip',
     '.app-launcher-btn',
+    '.app-launcher-item',
     '.help-circle-btn',
     '.help-book-tab',
     '.help-chapter-trigger',
@@ -2155,12 +2539,18 @@ if (typeof requestIdleCallback === 'function') {
     }
   };
 
-  const SCROLLABLE_ANCESTOR_SEL = '.drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll';
+  const SCROLLABLE_ANCESTOR_SEL = '.drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll, .app-launcher-list';
   const isInScrollableContainer = (el) => Boolean(el && typeof el.closest === 'function' && el.closest(SCROLLABLE_ANCESTOR_SEL));
+  let lastFeedbackBtn = null;
+  let lastFeedbackAtMs = 0;
   const fireTapFeedbackFor = (el) => {
+    const nowMs = Date.now();
+    if (el && el === lastFeedbackBtn && (nowMs - lastFeedbackAtMs) < 45) return;
     const st = store.getState();
     const mode = (st && st.tapFeedbackMode) || 'haptic';
     if (mode === 'off') return;
+    lastFeedbackBtn = el;
+    lastFeedbackAtMs = nowMs;
     const isPrimary = Boolean(el && el.classList && (el.classList.contains('btn-primary') || el.classList.contains('btn-gate-pass')));
     triggerTapFeedback(mode, isPrimary);
   };
@@ -2191,7 +2581,7 @@ if (typeof requestIdleCallback === 'function') {
     if (!activeBtn || (activePointerId !== null && e.pointerId !== activePointerId)) return;
     const dx = Math.abs((e.clientX || 0) - startX);
     const dy = Math.abs((e.clientY || 0) - startY);
-    if (dx > 10 || dy > 10) {
+    if (dx > 14 || dy > 14) {
       const target = activeBtn;
       activeBtn = null;
       activePointerId = null;
@@ -2213,6 +2603,11 @@ if (typeof requestIdleCallback === 'function') {
 
   document.addEventListener('pointerup', (e) => onPointerEnd(e, false), { passive: true });
   document.addEventListener('pointercancel', (e) => onPointerEnd(e, true), { passive: true });
+  document.addEventListener('click', (e) => {
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(TACTILE_SELECTOR) : null;
+    if (!btn || isDisabledTarget(btn) || !isInScrollableContainer(btn)) return;
+    fireTapFeedbackFor(btn);
+  }, { passive: true });
   if (typeof window !== 'undefined') {
     window.addEventListener('blur', () => onPointerEnd(null, true), { passive: true });
   }
