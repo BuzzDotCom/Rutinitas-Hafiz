@@ -18,7 +18,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 // Match exact Android launcher background color from colors.xml (fallback #15745A)
 let bgHex = '#15745A';
-const colorsXmlPath = path.join(repoRoot,'Rutinitas-Hafiz','app', 'src', 'main', 'res', 'values', 'colors.xml');
+const colorsXmlPath = path.join(repoRoot,'app', 'src', 'main', 'res', 'values', 'colors.xml');
 if (fs.existsSync(colorsXmlPath)) {
   const colorsXml = fs.readFileSync(colorsXmlPath, 'utf8');
   const m = colorsXml.match(/name="ic_launcher_background"[^>]*>\s*(#[0-9a-fA-F]{6})\s*</);
@@ -159,7 +159,7 @@ const svgIcon = [
 fs.writeFileSync(path.join(outDir, 'icon.svg'), svgIcon, 'utf8');
 
 let appName = 'Rutinitas Hafiz';
-const stringsXmlPath = path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'res', 'values', 'strings.xml');
+const stringsXmlPath = path.join(repoRoot, 'app', 'src', 'main', 'res', 'values', 'strings.xml');
 if (fs.existsSync(stringsXmlPath)) {
   const stringsXml = fs.readFileSync(stringsXmlPath, 'utf8');
   const m = stringsXml.match(/name="app_name"[^>]*>\s*([^<]+?)\s*</);
