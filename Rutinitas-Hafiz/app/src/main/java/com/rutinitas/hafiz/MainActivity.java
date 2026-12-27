@@ -1624,8 +1624,6 @@ public final class MainActivity extends Activity {
                                     this.tapSoundLoadedPrimer = true;
                                     long nowMs = android.os.SystemClock.elapsedRealtime();
                                     if (isAppInForeground
-                                            && this.cachedRingerNormal
-                                            && !this.cachedDndSilent
                                             && nowMs - this.lastAudioPrimeMs >= TAP_PRIME_DEBOUNCE_MS
                                             && (this.lastTapSoundMs == 0L || nowMs - this.lastTapSoundMs >= 500L)) {
                                         this.lastAudioPrimeMs = nowMs;
@@ -1648,9 +1646,7 @@ public final class MainActivity extends Activity {
                                     if (matchesPending
                                             && this.pendingTapPlayAtMs > 0L
                                             && nowMs - this.pendingTapPlayAtMs <= TAP_PENDING_MAX_AGE_MS
-                                            && isAppInForeground
-                                            && this.cachedRingerNormal
-                                            && !this.cachedDndSilent) {
+                                            && isAppInForeground) {
                                         int streamId = soundPool.play(sampleId, this.pendingTapVol, this.pendingTapVol, 1, 0, 1.0f);
                                         if (streamId != 0) {
                                             this.lastTapStreamId = streamId;
@@ -1851,9 +1847,6 @@ public final class MainActivity extends Activity {
                 return;
             }
             refreshAudioFeedbackStateIfStale();
-            if (!this.cachedRingerNormal || this.cachedDndSilent) {
-                return;
-            }
             boolean needLazyInit = false;
             boolean needReinit = false;
             final long nowMs = android.os.SystemClock.elapsedRealtime();
@@ -1904,7 +1897,7 @@ public final class MainActivity extends Activity {
         final boolean wantSound = "sound".equals(mode) || "both".equals(mode);
         final long nowMs = android.os.SystemClock.elapsedRealtime();
 
-        if (wantSound && (this.audioStateMayBeStale || (this.cachedRingerNormal && !this.cachedDndSilent))) {
+        if (wantSound) {
             final Handler handler = ensureTapAudioHandler();
             if (handler != null) {
                 handler.post(() -> {
@@ -1912,9 +1905,6 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     refreshAudioFeedbackStateIfStale();
-                    if (!this.cachedRingerNormal || this.cachedDndSilent) {
-                        return;
-                    }
                     final long playNowMs = android.os.SystemClock.elapsedRealtime();
                     final float vol = isPrimary ? 0.72f : 0.58f;
                     boolean needLazyInit = false;
