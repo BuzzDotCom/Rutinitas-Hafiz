@@ -7,6 +7,9 @@
 *Offline-first daily routine, Quran memorization (Hifz), and revision (Muraja'ah) tracker*
 
 <p>
+  <a href="#screenshots">
+    <img src="https://img.shields.io/badge/Screenshots-6f42c1?style=flat-square" alt="Screenshots" />
+  </a>
   <a href="#android">
     <img src="https://img.shields.io/badge/Android-Dedicated_APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Dedicated APK" />
   </a>
@@ -49,7 +52,71 @@
 > **Catatan (iOS / PWA):** Karna Aplikasinya lebih dirancang untuk APK Android, versi PWA di iOS tidak memiliki fitur **Haptic + Suara ketukan**, **Tampilan layar kunci**, dan **notifikasi**.  
 > **Note (iOS / PWA):** since the App is built for Android APK in mind, the iOS PWA lacks the **Haptic + Sound Feedback**, **display in lock-screen**, and **notifications** features.
 ---
+<a id="screenshots"></a>
+## 📸 Tangkapan Layar / Screenshots
 
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="screenshots/Reader1.jpg" alt="Screenshot 1" width="190" /><br />
+      <sub>Al-Quran</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/Reader1Dark.jpg" alt="Screenshot 2" width="190" /><br />
+      <sub>Al-Quran Dark</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/Reader2.jpg" alt="Screenshot 3" width="190" /><br />
+      <sub>Al-Quran</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/Reader2Dark.jpg" alt="Screenshot 4" width="190" /><br />
+      <sub>Al-Quran Dark</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="screenshots/Hafalan.jpg" alt="Screenshot 5" width="190" /><br />
+      <sub>Tracker Hafalan/Bacaan/Murajaah Harian</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/HafalanDark.jpg" alt="Screenshot 6" width="190" /><br />
+      <sub>Tracker Hafalan/Bacaan/Murajaah Harian Dark</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/HabitTracker.jpg" alt="Screenshot 7" width="190" /><br />
+      <sub>Rutinitas Harian</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/HabitTrackerDark.jpg" alt="Screenshot 8" width="190" /><br />
+      <sub>Rutinitas Harian Dark</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="screenshots/ListHafalan.jpg" alt="Screenshot 9" width="190" /><br />
+      <sub>List Hafalan 7 Hari</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/ListHafalan2.jpg" alt="Screenshot 10" width="190" /><br />
+      <sub>List Hafalan Lama beserta kapan harus dimurajaah</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/VisualisasiJadwal.jpg" alt="Screenshot 11" width="190" /><br />
+      <sub>Visualisasi Rutinitas Harian</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/JadwalDark.jpg" alt="Screenshot 12" width="190" /><br />
+      <sub>List Rutinitas Harian Dark</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+<p align="right"><a href="#top">⬆️ Kembali ke atas / Back to top</a></p>
+
+---
 <a id="id"></a>
 ## 🇮🇩 Bahasa Indonesia
 
