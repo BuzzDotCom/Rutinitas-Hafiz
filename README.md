@@ -59,55 +59,61 @@
 <table>
   <tr>
     <td align="center">
-      <img src="screenshots/Reader1.jpg" alt="Screenshot 1" width="190" /><br />
+      <img src="screenshots/Reader1.jpg" alt="Screenshot 1" width="220" /><br />
       <sub>Al-Quran</sub>
     </td>
     <td align="center">
-      <img src="screenshots/Reader1Dark.jpg" alt="Screenshot 2" width="190" /><br />
-      <sub>Al-Quran Dark</sub>
-    </td>
-    <td align="center">
-      <img src="screenshots/Reader2.jpg" alt="Screenshot 3" width="190" /><br />
-      <sub>Al-Quran</sub>
-    </td>
-    <td align="center">
-      <img src="screenshots/Reader2Dark.jpg" alt="Screenshot 4" width="190" /><br />
+      <img src="screenshots/Reader1Dark.jpg" alt="Screenshot 2" width="220" /><br />
       <sub>Al-Quran Dark</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/Hafalan.jpg" alt="Screenshot 5" width="190" /><br />
-      <sub>Tracker Hafalan/Bacaan/Murajaah Harian</sub>
+      <img src="screenshots/Reader2.jpg" alt="Screenshot 3" width="220" /><br />
+      <sub>Al-Quran</sub>
     </td>
     <td align="center">
-      <img src="screenshots/HafalanDark.jpg" alt="Screenshot 6" width="190" /><br />
-      <sub>Tracker Hafalan/Bacaan/Murajaah Harian Dark</sub>
+      <img src="screenshots/Reader2Dark.jpg" alt="Screenshot 4" width="220" /><br />
+      <sub>Al-Quran Dark</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="screenshots/Hafalan.jpg" alt="Screenshot 5" width="220" /><br />
+      <sub>Tracker Hafalan / Bacaan / Murajaah Harian</sub>
     </td>
     <td align="center">
-      <img src="screenshots/HabitTracker.jpg" alt="Screenshot 7" width="190" /><br />
+      <img src="screenshots/HafalanDark.jpg" alt="Screenshot 6" width="220" /><br />
+      <sub>Tracker Hafalan / Bacaan / Murajaah Harian Dark</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="screenshots/HabitTracker.jpg" alt="Screenshot 7" width="220" /><br />
       <sub>Rutinitas Harian</sub>
     </td>
     <td align="center">
-      <img src="screenshots/HabitTrackerDark.jpg" alt="Screenshot 8" width="190" /><br />
+      <img src="screenshots/HabitTrackerDark.jpg" alt="Screenshot 8" width="220" /><br />
       <sub>Rutinitas Harian Dark</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/ListHafalan.jpg" alt="Screenshot 9" width="190" /><br />
+      <img src="screenshots/ListHafalan.jpg" alt="Screenshot 9" width="220" /><br />
       <sub>List Hafalan 7 Hari</sub>
     </td>
     <td align="center">
-      <img src="screenshots/ListHafalan2.jpg" alt="Screenshot 10" width="190" /><br />
+      <img src="screenshots/ListHafalan2.jpg" alt="Screenshot 10" width="220" /><br />
       <sub>List Hafalan Lama beserta kapan harus dimurajaah</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center">
-      <img src="screenshots/VisualisasiJadwal.jpg" alt="Screenshot 11" width="190" /><br />
+      <img src="screenshots/VisualisasiJadwal.jpg" alt="Screenshot 11" width="220" /><br />
       <sub>Visualisasi Rutinitas Harian</sub>
     </td>
     <td align="center">
-      <img src="screenshots/JadwalDark.jpg" alt="Screenshot 12" width="190" /><br />
+      <img src="screenshots/JadwalDark.jpg" alt="Screenshot 12" width="220" /><br />
       <sub>List Rutinitas Harian Dark</sub>
     </td>
   </tr>
