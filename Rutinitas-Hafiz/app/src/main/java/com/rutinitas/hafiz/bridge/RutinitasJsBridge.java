@@ -62,11 +62,8 @@ public final class RutinitasJsBridge {
 
     @JavascriptInterface
     public void setLockScreenSurfaceEnabled(boolean z) {
-        this.a.runOnUiThread(() -> {
-            MainActivity mainActivity = this.a;
-            mainActivity.getSurfacePrefs().edit().putBoolean("lockscreen_enabled", z).apply();
-            mainActivity.applyLockScreenSetting(z, z);
-        });
+        this.a.getSurfacePrefs().edit().putBoolean("lockscreen_enabled", z).apply();
+        this.a.runOnUiThread(() -> this.a.applyLockScreenSetting(z, z));
     }
 
     @JavascriptInterface
@@ -117,6 +114,11 @@ public final class RutinitasJsBridge {
     @JavascriptInterface
     public String toggleFavoriteApp(String pkg) {
         return this.a.toggleFavoriteApp(pkg);
+    }
+
+    @JavascriptInterface
+    public String setFavoriteAppsJson(String jsonArray) {
+        return this.a.setFavoriteAppsJson(jsonArray);
     }
 
     @JavascriptInterface
@@ -294,18 +296,48 @@ public final class RutinitasJsBridge {
 
 
     @JavascriptInterface
+    public String saveNativeBackup(String storesJson, String savedAtIso) {
+        return this.a.getBackupManager().saveSnapshotAsync(storesJson, savedAtIso);
+    }
+
+    @JavascriptInterface
+    public String loadNativeBackup() {
+        return this.a.getBackupManager().loadBestSnapshot();
+    }
+
+    @JavascriptInterface
+    public String getNativeBackupMeta() {
+        return this.a.getBackupManager().getMetadataJson();
+    }
+
+    @JavascriptInterface
+    public String archiveBeforeReset() {
+        return this.a.getBackupManager().archiveBeforeReset();
+    }
+
+    @JavascriptInterface
+    public String archiveSnapshotForImport() {
+        return this.a.getBackupManager().archiveSnapshotForImport();
+    }
+
+    @JavascriptInterface
+    public void launchShortcut(String pkg, String shortcutId, long userSerial) {
+        this.a.runOnUiThread(() -> this.a.launchShortcut(pkg, shortcutId, userSerial));
+    }
+
+    @JavascriptInterface
+    public void unpinShortcut(String pkg, String shortcutId, long userSerial) {
+        this.a.unpinShortcut(pkg, shortcutId, userSerial);
+    }
+
+    @JavascriptInterface
     public void saveJson(String str, String str2) {
         this.a.runOnUiThread(() -> {
             MainActivity mainActivity = this.a;
             String fileName = (str == null || str.isEmpty()) ? "rutin-schedule.json" : str;
             String jsonPayload = (str2 == null) ? "{}" : str2;
             String safeFileName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
-            try {
-                mainActivity.stagePendingBackup(safeFileName, jsonPayload);
-            } catch (Exception unused) {
-                mainActivity.pendingBackupFileName = safeFileName;
-                mainActivity.pendingBackupJson = jsonPayload;
-            }
+            mainActivity.stagePendingBackupAsync(safeFileName, jsonPayload);
             Intent intent = new Intent("android.intent.action.CREATE_DOCUMENT");
             intent.addCategory("android.intent.category.OPENABLE");
             intent.setType("application/json");
@@ -320,15 +352,16 @@ public final class RutinitasJsBridge {
                         MainActivity.pickText(mainActivity, "Tidak ada penyimpanan berkas yang tersedia.", "No file storage app available."),
                         Toast.LENGTH_SHORT
                 ).show();
+                mainActivity.notifyExportResult("failed");
             }
         });
     }
 
     @JavascriptInterface
     public void setNotificationSurfaceEnabled(boolean z) {
+        this.a.getSurfacePrefs().edit().putBoolean("notification_enabled", z).apply();
         this.a.runOnUiThread(() -> {
             MainActivity mainActivity = this.a;
-            mainActivity.getSurfacePrefs().edit().putBoolean("notification_enabled", z).apply();
             if (!z) {
                 NotificationManager notificationManager = (NotificationManager) mainActivity.getSystemService(NotificationManager.class);
                 if (notificationManager != null) {

@@ -188,18 +188,18 @@ export function syncLauncherModeUI(langOverride = null, stateOverride = null) {
   const lang = normalizeLang(langOverride || (st && st.language));
   const isEn = lang === 'en';
   const bridgeState = stateOverride ? null : getLauncherBridgeState();
-  const enabled = stateOverride ? Boolean(stateOverride.enabled) : bridgeState.enabled;
   const isDefault = stateOverride ? Boolean(stateOverride.isDefault) : bridgeState.isDefault;
-  const showTrigger = Boolean(bridge && (enabled || isDefault));
+  const isActive = Boolean(bridge && isDefault);
+  const showTrigger = isActive;
 
   if (dom.toggleLauncherModeBtn) {
     const nextToggleText = isEn
-      ? (enabled ? 'LAUNCHER MODE · ON' : 'LAUNCHER MODE · OFF')
-      : (enabled ? 'MODE LAUNCHER · AKTIF' : 'MODE LAUNCHER · NONAKTIF');
-    if (dom.toggleLauncherModeBtn.classList.contains('selected') !== enabled) {
-      dom.toggleLauncherModeBtn.classList.toggle('selected', enabled);
+      ? (isActive ? 'LAUNCHER MODE · ON' : 'LAUNCHER MODE · OFF')
+      : (isActive ? 'MODE LAUNCHER · AKTIF' : 'MODE LAUNCHER · NONAKTIF');
+    if (dom.toggleLauncherModeBtn.classList.contains('selected') !== isActive) {
+      dom.toggleLauncherModeBtn.classList.toggle('selected', isActive);
     }
-    const nextPressed = enabled ? 'true' : 'false';
+    const nextPressed = isActive ? 'true' : 'false';
     if (dom.toggleLauncherModeBtn.getAttribute('aria-pressed') !== nextPressed) {
       dom.toggleLauncherModeBtn.setAttribute('aria-pressed', nextPressed);
     }
@@ -209,14 +209,10 @@ export function syncLauncherModeUI(langOverride = null, stateOverride = null) {
   }
   if (dom.launcherStatusHint) {
     let nextHintText = '';
-    if (isDefault) {
+    if (isActive) {
       nextHintText = isEn
         ? 'Active as default Home screen. Turning this off clears the default Home role in Android.'
         : 'Aktif sebagai layar utama bawaan. Menonaktifkan mode ini akan melepas peran layar utama bawaan di Android.';
-    } else if (enabled) {
-      nextHintText = isEn
-        ? 'Enabled. Open Home screen settings below to choose Rutinitas as your default launcher.'
-        : 'Aktif. Buka setelan layar utama di bawah untuk memilih Rutinitas sebagai launcher bawaan.';
     } else {
       nextHintText = isEn
         ? 'Inactive: Rutinitas runs as a normal app.'
@@ -229,7 +225,7 @@ export function syncLauncherModeUI(langOverride = null, stateOverride = null) {
   if (dom.openAppLauncherBtn && dom.openAppLauncherBtn.classList.contains('hidden') !== !showTrigger) {
     dom.openAppLauncherBtn.classList.toggle('hidden', !showTrigger);
   }
-  return { enabled, isDefault, showTrigger };
+  return { enabled: isActive, isDefault: isActive, showTrigger };
 }
 
 function applyAlarmAudioWarningText(rawWarning) {

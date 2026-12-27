@@ -47,8 +47,8 @@ import {
   normalizeIbadahPresets,
   normalizeIbadahLogs
 } from './domain/ibadah.js';
-import { saveState, loadState, restoreFromIndexedDBIfNeeded, flushPendingIDBBackup } from './state/persistence.js';
-import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle } from './state/schema.js';
+import { saveState, loadState, runStartupRecoveryGate, restoreFromIndexedDBIfNeeded, flushPendingIDBBackup, flushPendingNativeBackup, configureBackupExtraStores, archiveBackupBeforeReset, archiveBackupBeforeImport, getNativeBackupStatusMeta } from './state/persistence.js';
+import { createDefaultState, normalizeState, validateAndParseBundle, buildExportBundle, buildFullBackupEnvelope, verifyAndParseFullBackupEnvelope, sha256Hex } from './state/schema.js';
 import { hydrateCanonicalState } from './state/hydration.js';
 import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel, formatProfileDisplayName } from './i18n/index.js';
 import { dom, quranReaderDom } from './ui/dom-refs.js';
@@ -62,11 +62,82 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
 import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
-store.init(loadState());
+let cachedInstalledApps = null;
+let cachedAppRowNodes = null;
+let filteredInstalledApps = [];
+let lastInstalledAppsVersion = -1;
+let launcherInputFocused = false;
+let favoriteAppPkgs = null;
+let launcherMenuTargetApp = null;
+let suppressNextLauncherClickPkg = '';
+
+function applyRestoredNativePrefs(nativePrefs) {
+  if (!nativePrefs || typeof nativePrefs !== 'object') return;
+  const bridge = getAndroidBridge();
+  if (Array.isArray(nativePrefs.favoriteItems)) {
+    const favList = Array.from(new Set(
+      nativePrefs.favoriteItems
+        .filter((x) => typeof x === 'string' && x.trim().length > 0)
+        .map((x) => x.trim())
+    ));
+    if (bridge && typeof bridge.setFavoriteAppsJson === 'function') {
+      try { bridge.setFavoriteAppsJson(JSON.stringify(favList)); } catch (_) {}
+    }
+    favoriteAppPkgs = new Set(favList);
+    cachedInstalledApps = null;
+    cachedAppRowNodes = null;
+    if (dom.appLauncherOverlay && !dom.appLauncherOverlay.classList.contains('hidden')) {
+      renderAppLauncherList(dom.appLauncherSearchInput ? dom.appLauncherSearchInput.value : '');
+    }
+  }
+  if (typeof nativePrefs.lockScreenSurfaceEnabled === 'boolean') {
+    const nextLock = Boolean(nativePrefs.lockScreenSurfaceEnabled);
+    uiStore.patch({ lockScreenSurfaceEnabled: nextLock });
+    try { localStorage.setItem('rutinitas_lockscreen_surface', String(nextLock)); } catch (_) {}
+    if (bridge && typeof bridge.setLockScreenSurfaceEnabled === 'function') {
+      try { bridge.setLockScreenSurfaceEnabled(nextLock); } catch (_) {}
+    }
+  }
+  if (typeof nativePrefs.notificationSurfaceEnabled === 'boolean') {
+    const nextNotif = Boolean(nativePrefs.notificationSurfaceEnabled);
+    uiStore.patch({ notificationSurfaceEnabled: nextNotif });
+    try { localStorage.setItem('rutinitas_notification_surface', String(nextNotif)); } catch (_) {}
+    if (bridge && typeof bridge.setNotificationSurfaceEnabled === 'function') {
+      try { bridge.setNotificationSurfaceEnabled(nextNotif); } catch (_) {}
+    }
+  }
+}
+
+configureBackupExtraStores({
+  provider: () => {
+    const favs = [];
+    const bridge = getAndroidBridge();
+    if (bridge && typeof bridge.getFavoriteAppsJson === 'function') {
+      try {
+        const parsed = JSON.parse(String(bridge.getFavoriteAppsJson() || '[]'));
+        if (Array.isArray(parsed)) parsed.forEach((p) => { if (typeof p === 'string' && p.trim()) favs.push(p.trim()); });
+      } catch (_) {}
+    }
+    return {
+      quranPrefs: { ...quranPrefs },
+      nativePrefs: {
+        favoriteItems: favs,
+        lockScreenSurfaceEnabled: Boolean(uiState.lockScreenSurfaceEnabled),
+        notificationSurfaceEnabled: uiState.notificationSurfaceEnabled !== false
+      }
+    };
+  },
+  restorer: (stores) => {
+    if (stores && stores.quranPrefs) replaceQuranPrefs(stores.quranPrefs);
+    if (stores && stores.nativePrefs) applyRestoredNativePrefs(stores.nativePrefs);
+  }
+});
+
+store.init(runStartupRecoveryGate());
 store.setPersistHandler((nextState) => saveState(nextState));
 setForegroundTimerCancelHandler((tKey) => forgetSyncedTimerAlarm(tKey));
 
@@ -809,24 +880,33 @@ document.getElementById('toggleUnifiedCommuteBtn').addEventListener('click', tog
 
 dom.exportScheduleBtn.addEventListener('click', () => {
   const syncedState = syncActiveRoutineProfileStore(store.getState());
-  const exportPayload = buildExportBundle(syncedState, getActiveLVPace(syncedState));
+  const favs = Array.from(loadFavoriteAppPkgs(true));
+  const env = buildFullBackupEnvelope({
+    appState: syncedState,
+    quranPrefs: { ...quranPrefs },
+    nativePrefs: {
+      favoriteItems: favs,
+      lockScreenSurfaceEnabled: Boolean(uiState.lockScreenSurfaceEnabled),
+      notificationSurfaceEnabled: uiState.notificationSurfaceEnabled !== false
+    }
+  });
   const filename = `rutin-schedule-${getLocalDateString()}.json`;
   const bridge = getAndroidBridge();
   if (bridge && typeof bridge.saveJson === 'function') {
-    bridge.saveJson(filename, JSON.stringify(exportPayload, null, 2));
-  } else {
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    bridge.saveJson(filename, env.json);
+    return;
   }
+  const blob = new Blob([env.json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
   const isEnExport = normalizeLang(store.getState() && store.getState().language) === 'en';
-  showDrawerToast(isEnExport ? 'SCHEDULE DOWNLOADED' : 'JADWAL SUDAH DIDOWNLOAD');
+  showDrawerToast(isEnExport ? 'BACKUP DOWNLOADED' : 'CADANGAN SUDAH DIUNDUH');
 });
 
 dom.importScheduleBtn.addEventListener('click', () => { dom.importScheduleFileInput.value = ''; dom.importScheduleFileInput.click(); });
@@ -838,23 +918,43 @@ dom.importScheduleFileInput.addEventListener('change', (e) => {
   reader.onload = () => {
     const curLang = normalizeLang(store.getState() && store.getState().language);
     const curIsEn = curLang === 'en';
-    try {
-      const parsed = JSON.parse(String(reader.result || '{}'));
-      const result = validateAndParseBundle(parsed, curLang);
-      if (!result.ok) {
-        showDrawerToast(`${curIsEn ? 'UPLOAD FAILED' : 'UPLOAD GAGAL'}: ${result.errors[0]}`);
-        return;
-      }
-
-      uiStore.resetSpanNavigation();
-      firedAlarmKeys.clear();
-      syncWakeLock(false);
-      const nextState = store.dispatch({ type: 'IMPORT_STATE', bundle: parsed, parsedPatch: result.statePatch, now: new Date() });
-      const nextIsEn = normalizeLang(nextState && nextState.language) === 'en';
-      showDrawerToast(nextIsEn ? 'SCHEDULE UPLOADED & VALIDATED' : 'JADWAL DIUPLOAD & TERVALIDASI');
-    } catch (err) {
-      showDrawerToast(curIsEn ? 'JSON PARSING ERROR' : 'KESALAHAN PARSING JSON');
+    const rawText = String(reader.result || '');
+    const verified = verifyAndParseFullBackupEnvelope(rawText, curLang);
+    if (!verified.ok) {
+      showDrawerToast(`${curIsEn ? 'UPLOAD FAILED' : 'UPLOAD GAGAL'}: ${verified.errors[0]}`);
+      return;
     }
+    archiveBackupBeforeImport();
+    uiStore.resetSpanNavigation();
+    firedAlarmKeys.clear();
+    syncWakeLock(false);
+    const importedState = verified.stores.appState;
+    const bundlePatch = {
+      ...importedState,
+      completedDate: getLocalDateString(),
+      completedBlocksToday: [],
+      primarySubStep: 0,
+      hifzCarriedRemainingSecs: null,
+      gateResultToday: null,
+      gateAdvancedDate: null,
+      manzilFailedToday: false,
+      sabqiFailedToday: false,
+      manzilDawnPassedToday: false,
+      manzilMaghribPassedToday: false,
+      sabqiDawnPassedToday: false,
+      blockTimers: {},
+      undoStack: []
+    };
+    const nextState = store.dispatch({
+      type: 'IMPORT_STATE',
+      bundle: { schemaVersion: importedState.schemaVersion },
+      parsedPatch: bundlePatch,
+      now: new Date()
+    });
+    if (verified.stores.quranPrefs) replaceQuranPrefs(verified.stores.quranPrefs);
+    if (verified.stores.nativePrefs) applyRestoredNativePrefs(verified.stores.nativePrefs);
+    const nextIsEn = normalizeLang(nextState && nextState.language) === 'en';
+    showDrawerToast(nextIsEn ? 'BACKUP RESTORED & VERIFIED' : 'CADANGAN DIPULIHKAN & TERVERIFIKASI');
   };
   reader.readAsText(file);
 });
@@ -943,15 +1043,6 @@ dom.openDeviceDateTimeSettingsBtn.addEventListener('click', () => {
   }
 });
 
-let cachedInstalledApps = null;
-let cachedAppRowNodes = null;
-let filteredInstalledApps = [];
-let lastInstalledAppsVersion = -1;
-let launcherInputFocused = false;
-let favoriteAppPkgs = null;
-let launcherMenuTargetApp = null;
-let suppressNextLauncherClickPkg = '';
-
 function loadFavoriteAppPkgs(force = false) {
   if (!force && favoriteAppPkgs instanceof Set) return favoriteAppPkgs;
   const next = new Set();
@@ -968,15 +1059,27 @@ function loadFavoriteAppPkgs(force = false) {
   return next;
 }
 
-// [LAUNCHER-SORT-HOOK] Dedicated sort helper so Pass 2 pinned/favorite apps can plug in cleanly.
+// [LAUNCHER-SORT-HOOK] Dedicated sort helper so pinned/favorite apps & shortcuts float to the top without categories.
+function getLauncherItemFavKey(item) {
+  if (!item) return '';
+  return item.kind === 'shortcut' && item.id ? item.id : item.pkg;
+}
+
+function isLauncherItemFavorite(favs, item) {
+  if (!favs || !item) return false;
+  const key = getLauncherItemFavKey(item);
+  return key ? favs.has(key) : false;
+}
+
 function sortAppLauncherItems(items) {
   const favs = loadFavoriteAppPkgs();
   return items.sort((a, b) => {
-    const aFav = favs.has(a.pkg) ? 1 : 0;
-    const bFav = favs.has(b.pkg) ? 1 : 0;
+    const aFav = isLauncherItemFavorite(favs, a) ? 1 : 0;
+    const bFav = isLauncherItemFavorite(favs, b) ? 1 : 0;
     if (aFav !== bFav) return bFav - aFav;
     const cmp = a.label.toLowerCase().localeCompare(b.label.toLowerCase());
-    return cmp !== 0 ? cmp : a.pkg.localeCompare(b.pkg);
+    if (cmp !== 0) return cmp;
+    return String(a.id || a.pkg).localeCompare(String(b.id || b.pkg));
   });
 }
 
@@ -984,9 +1087,14 @@ function openAppLauncherMenu(app, x = 0, y = 0) {
   if (!dom.appLauncherMenuOverlay || !app) return;
   launcherMenuTargetApp = app;
   const lang = normalizeLang(store.getState() && store.getState().language);
-  const isFav = loadFavoriteAppPkgs().has(app.pkg);
+  const favs = loadFavoriteAppPkgs();
+  const isFav = isLauncherItemFavorite(favs, app);
+  const isShortcut = app.kind === 'shortcut';
   if (dom.appLauncherMenuTitle) dom.appLauncherMenuTitle.textContent = app.label;
   if (dom.appLauncherMenuPinBtn) dom.appLauncherMenuPinBtn.textContent = t(lang, isFav ? 'launcher.unpin' : 'launcher.pin');
+  if (dom.appLauncherMenuUninstallBtn) {
+    dom.appLauncherMenuUninstallBtn.textContent = t(lang, isShortcut ? 'launcher.removeShortcut' : 'launcher.uninstall');
+  }
   dom.appLauncherMenuOverlay.classList.remove('hidden');
   const menuEl = dom.appLauncherMenuModal;
   if (menuEl && menuEl.style) {
@@ -1045,8 +1153,18 @@ function loadInstalledApps() {
         .filter((item) => item && typeof item.pkg === 'string' && item.pkg.trim().length > 0)
         .map((item) => {
           const pkg = item.pkg.trim();
+          const kind = item.kind === 'shortcut' && typeof item.shortcutId === 'string' && item.shortcutId.trim()
+            ? 'shortcut'
+            : 'app';
+          const shortcutId = kind === 'shortcut' ? item.shortcutId.trim() : '';
+          const userSerial = kind === 'shortcut' && Number.isFinite(Number(item.userSerial)) ? Number(item.userSerial) : 0;
+          const id = (typeof item.id === 'string' && item.id.trim())
+            ? item.id.trim()
+            : (kind === 'shortcut' ? `sc:${userSerial}:${pkg}:${shortcutId}` : `app:${pkg}`);
           const label = (typeof item.label === 'string' && item.label.trim().length > 0) ? item.label.trim() : pkg;
-          return { label, pkg };
+          return kind === 'shortcut'
+            ? { id, kind, label, pkg, shortcutId, userSerial }
+            : { id, kind, label, pkg };
         })
     );
   } catch (_) {
@@ -1061,16 +1179,18 @@ function getAppLauncherRowNodes(allApps) {
   cachedAppRowNodes = allApps.map((app) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'app-launcher-item' + (favs.has(app.pkg) ? ' is-favorite' : '');
+    const isFav = isLauncherItemFavorite(favs, app);
+    btn.className = 'app-launcher-item' + (isFav ? ' is-favorite' : '');
     btn.setAttribute('role', 'listitem');
     btn.setAttribute('data-pkg', app.pkg);
+    btn.setAttribute('data-item-id', app.id || app.pkg);
     btn.dataset.pkg = app.pkg;
+    btn.dataset.itemId = app.id || app.pkg;
     btn.textContent = app.label;
     return {
       app,
       btn,
-      labelLower: app.label.toLowerCase(),
-      pkgLower: app.pkg.toLowerCase()
+      labelLower: app.label.toLowerCase()
     };
   });
   return cachedAppRowNodes;
@@ -1086,7 +1206,7 @@ function renderAppLauncherList(rawQuery = '') {
   const frag = document.createDocumentFragment();
   for (let i = 0; i < rowNodes.length; i += 1) {
     const row = rowNodes[i];
-    if (q && !row.labelLower.includes(q) && !row.pkgLower.includes(q)) continue;
+    if (q && !row.labelLower.includes(q)) continue;
     const isTop = Boolean(q && nextFiltered.length === 0);
     if (row.btn.classList.contains('is-top-match') !== isTop) {
       row.btn.classList.toggle('is-top-match', isTop);
@@ -1168,11 +1288,14 @@ function triggerKeySubmitFeedback() {
   triggerTapFeedback(mode, false);
 }
 
-function launchAppFromLauncher(pkg) {
-  const safePkg = String(pkg || '').trim();
+function launchAppFromLauncher(target) {
+  const item = (target && typeof target === 'object') ? target : null;
+  const safePkg = item ? String(item.pkg || '').trim() : String(target || '').trim();
   if (!safePkg) return;
   const bridge = getAndroidBridge();
-  if (bridge && typeof bridge.launchApp === 'function') {
+  if (item && item.kind === 'shortcut' && item.shortcutId && bridge && typeof bridge.launchShortcut === 'function') {
+    bridge.launchShortcut(safePkg, item.shortcutId, Number(item.userSerial) || 0);
+  } else if (bridge && typeof bridge.launchApp === 'function') {
     bridge.launchApp(safePkg);
   }
   closeAppLauncher();
@@ -1182,24 +1305,28 @@ if (dom.toggleLauncherModeBtn) {
   dom.toggleLauncherModeBtn.addEventListener('click', () => {
     const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
     const cur = getLauncherBridgeState();
-    const nextEnabled = !cur.enabled;
+    const nextEnabled = !cur.isDefault;
     const bridge = getAndroidBridge();
     if (bridge && typeof bridge.setLauncherModeEnabled === 'function') {
       bridge.setLauncherModeEnabled(nextEnabled);
     }
     if (nextEnabled) {
-      invalidateInstalledAppsCache();
+      if (bridge && typeof bridge.openHomeLauncherSettings === 'function') {
+        bridge.openHomeLauncherSettings();
+      } else {
+        showDrawerToast(isEn
+          ? 'OPEN ANDROID SETTINGS · DEFAULT HOME APP'
+          : 'BUKA SETELAN ANDROID · APLIKASI LAYAR UTAMA');
+      }
     } else {
       cachedInstalledApps = null;
       cachedAppRowNodes = null;
+      showDrawerToast(isEn ? 'LAUNCHER MODE OFF' : 'MODE LAUNCHER NONAKTIF');
     }
     syncLauncherModeUI(store.getState() && store.getState().language, {
       enabled: nextEnabled,
-      isDefault: nextEnabled ? cur.isDefault : false
+      isDefault: false
     });
-    showDrawerToast(isEn
-      ? (nextEnabled ? 'LAUNCHER MODE ON' : 'LAUNCHER MODE OFF')
-      : (nextEnabled ? 'MODE LAUNCHER AKTIF' : 'MODE LAUNCHER NONAKTIF'));
   });
 }
 
@@ -1247,36 +1374,42 @@ if (dom.appLauncherSearchInput) {
     if (typeof e.preventDefault === 'function') e.preventDefault();
     if (filteredInstalledApps.length > 0) {
       triggerKeySubmitFeedback();
-      launchAppFromLauncher(filteredInstalledApps[0].pkg);
+      launchAppFromLauncher(filteredInstalledApps[0]);
     }
   });
 }
 
 if (dom.appLauncherList) {
   let lpTimer = 0;
-  let lpPkg = '';
+  let lpItemId = '';
   let lpStartX = 0;
   let lpStartY = 0;
   const clearLongPress = () => {
     if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
-    lpPkg = '';
+    lpItemId = '';
+  };
+  const findLauncherItem = (idOrPkg) => {
+    if (!idOrPkg) return null;
+    const apps = loadInstalledApps();
+    return apps.find((a) => a.id === idOrPkg) || apps.find((a) => a.pkg === idOrPkg) || null;
   };
   dom.appLauncherList.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
     const itemBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.app-launcher-item') : null;
-    const pkg = itemBtn && ((itemBtn.dataset && itemBtn.dataset.pkg) || (typeof itemBtn.getAttribute === 'function' && itemBtn.getAttribute('data-pkg')));
-    if (!pkg) return;
+    const itemId = itemBtn && ((itemBtn.dataset && (itemBtn.dataset.itemId || itemBtn.dataset.pkg))
+      || (typeof itemBtn.getAttribute === 'function' && (itemBtn.getAttribute('data-item-id') || itemBtn.getAttribute('data-pkg'))));
+    if (!itemId) return;
     clearLongPress();
-    lpPkg = pkg;
+    lpItemId = itemId;
     lpStartX = Number(e.clientX) || 0;
     lpStartY = Number(e.clientY) || 0;
     lpTimer = setTimeout(() => {
-      const targetPkg = lpPkg;
+      const targetId = lpItemId;
       lpTimer = 0;
-      lpPkg = '';
-      const app = loadInstalledApps().find((a) => a.pkg === targetPkg);
+      lpItemId = '';
+      const app = findLauncherItem(targetId);
       if (app) {
-        suppressNextLauncherClickPkg = targetPkg;
+        suppressNextLauncherClickPkg = targetId;
         openAppLauncherMenu(app, lpStartX, lpStartY);
       }
     }, 500);
@@ -1299,12 +1432,16 @@ if (dom.appLauncherList) {
     const itemBtn = (target && typeof target.closest === 'function')
       ? target.closest('.app-launcher-item')
       : target;
-    const pkg = itemBtn && ((itemBtn.dataset && itemBtn.dataset.pkg) || (typeof itemBtn.getAttribute === 'function' && itemBtn.getAttribute('data-pkg')));
-    if (pkg && pkg === suppressNextLauncherClickPkg) {
+    const itemId = itemBtn && ((itemBtn.dataset && (itemBtn.dataset.itemId || itemBtn.dataset.pkg))
+      || (typeof itemBtn.getAttribute === 'function' && (itemBtn.getAttribute('data-item-id') || itemBtn.getAttribute('data-pkg'))));
+    if (itemId && itemId === suppressNextLauncherClickPkg) {
       suppressNextLauncherClickPkg = '';
       return;
     }
-    if (pkg) launchAppFromLauncher(pkg);
+    if (itemId) {
+      const item = findLauncherItem(itemId);
+      launchAppFromLauncher(item || itemId);
+    }
   });
 }
 
@@ -1320,7 +1457,7 @@ if (dom.appLauncherMenuPinBtn) {
     if (!app) return;
     const bridge = getAndroidBridge();
     if (bridge && typeof bridge.toggleFavoriteApp === 'function') {
-      try { bridge.toggleFavoriteApp(app.pkg); } catch (_) {}
+      try { bridge.toggleFavoriteApp(getLauncherItemFavKey(app)); } catch (_) {}
     }
     loadFavoriteAppPkgs(true);
     cachedInstalledApps = null;
@@ -1343,6 +1480,11 @@ if (dom.appLauncherMenuUninstallBtn) {
     closeAppLauncherMenu();
     if (!app) return;
     const bridge = getAndroidBridge();
+    if (app.kind === 'shortcut' && app.shortcutId && bridge && typeof bridge.unpinShortcut === 'function') {
+      try { bridge.unpinShortcut(app.pkg, app.shortcutId, Number(app.userSerial) || 0); } catch (_) {}
+      invalidateInstalledAppsCache();
+      return;
+    }
     if (bridge && typeof bridge.uninstallApp === 'function') { try { bridge.uninstallApp(app.pkg); } catch (_) {} }
   });
 }
@@ -1709,10 +1851,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('pagehide', () => {
     commitPendingSettingsInputs();
     flushPendingIDBBackup();
+    flushPendingNativeBackup();
   });
   window.addEventListener('beforeunload', () => {
     commitPendingSettingsInputs();
     flushPendingIDBBackup();
+    flushPendingNativeBackup();
   });
 }
 
@@ -1737,6 +1881,21 @@ function runResumeSync(now = new Date()) {
 
 if (typeof window !== 'undefined') {
   window.__onAndroidBack = () => handleBackOrEscape({ fromAndroidBack: true });
+  window.__onAndroidFlushBackup = () => {
+    commitPendingSettingsInputs();
+    flushPendingIDBBackup();
+    flushPendingNativeBackup();
+  };
+  window.__onAndroidExportResult = (status) => {
+    const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
+    if (status === 'saved') {
+      showDrawerToast(isEn ? 'BACKUP SAVED' : 'CADANGAN TERSIMPAN');
+    } else if (status === 'cancelled') {
+      showDrawerToast(isEn ? 'EXPORT CANCELLED' : 'EKSPOR DIBATALKAN');
+    } else {
+      showDrawerToast(isEn ? 'FAILED TO SAVE BACKUP' : 'GAGAL MENYIMPAN CADANGAN');
+    }
+  };
   window.__onInstalledAppsReady = () => {
     invalidateInstalledAppsCache();
   };
@@ -1785,6 +1944,7 @@ document.addEventListener('visibilitychange', () => {
   } else {
     commitPendingSettingsInputs();
     flushPendingIDBBackup();
+    flushPendingNativeBackup();
     syncWakeLock(false);
   }
 });
@@ -1852,6 +2012,29 @@ syncTimerAlarmsToAndroid(store.getState(), bootNow);
 syncAndroidSurfacePreferences();
 renderHome(bootNow);
 
+if (uiState.restoredFromBackup && typeof showDrawerToast === 'function') {
+  const isEnRestored = normalizeLang(store.getState() && store.getState().language) === 'en';
+  const rawTs = uiState.restoredFromBackup.savedAt || '';
+  let tsLabel = '';
+  if (rawTs) {
+    try {
+      const dt = new Date(rawTs);
+      if (Number.isFinite(dt.getTime())) {
+        tsLabel = dt.toLocaleString(isEnRestored ? 'en-US' : 'id-ID', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+    } catch (_) {}
+  }
+  showDrawerToast(isEnRestored
+    ? (tsLabel ? `DATA RESTORED FROM BACKUP (${tsLabel})` : 'DATA RESTORED FROM BACKUP')
+    : (tsLabel ? `DATA DIPULIHKAN DARI CADANGAN (${tsLabel})` : 'DATA DIPULIHKAN DARI CADANGAN'));
+  uiStore.patch({ restoredFromBackup: null });
+}
+
 if (typeof window.matchMedia === 'function') {
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemThemeChange = () => {
@@ -1884,6 +2067,7 @@ globalThis.__ROUTINE_ENGINE__ = {
     meta: { skipPersist: true, skipNotify: true }
   }),
   resetState: (fresh) => {
+    archiveBackupBeforeReset();
     uiStore.resetSpanNavigation();
     firedAlarmKeys.clear();
     return store.dispatch({ type: 'RESET_ENGINE_STATE', fresh });
@@ -2023,7 +2207,12 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     fitQuranMushafLines,
     invalidateQuranFitCache,
     ensureQuranPickersPopulated,
-    renderUnifiedScheduleTab
+    renderUnifiedScheduleTab,
+    buildFullBackupEnvelope,
+    verifyAndParseFullBackupEnvelope,
+    sha256Hex,
+    getNativeBackupStatusMeta,
+    archiveBackupBeforeReset
   };
 }
 

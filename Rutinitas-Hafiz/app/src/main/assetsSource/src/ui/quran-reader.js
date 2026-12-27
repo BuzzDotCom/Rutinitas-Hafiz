@@ -616,6 +616,26 @@ export function saveQuranPrefs() {
   try { localStorage.setItem(QURAN_PREFS_KEY, JSON.stringify(quranPrefs)); } catch (_) { /* Private mode may disable storage. */ }
 }
 
+export function replaceQuranPrefs(rawPrefs) {
+  const src = (rawPrefs && typeof rawPrefs === 'object' && !Array.isArray(rawPrefs)) ? rawPrefs : {};
+  const lastRead = (src.lastRead && typeof src.lastRead === 'object') ? src.lastRead : {};
+  const surah = Number(lastRead.surah);
+  const ayah = Number(lastRead.ayah);
+  quranPrefs.lastRead = {
+    surah: (Number.isInteger(surah) && surah >= 1 && surah <= 114) ? surah : 1,
+    ayah: (Number.isInteger(ayah) && ayah >= 1) ? ayah : 1
+  };
+  const lastTargetPage = Number(src.lastTargetPage);
+  quranPrefs.lastTargetPage = (Number.isInteger(lastTargetPage) && lastTargetPage >= 1 && lastTargetPage <= 604) ? lastTargetPage : 0;
+  const rawTargetRef = src.lastTargetRef;
+  quranPrefs.lastTargetRef = (rawTargetRef && Number.isInteger(Number(rawTargetRef.surah)) && Number(rawTargetRef.surah) >= 1
+    && Number.isInteger(Number(rawTargetRef.ayah)) && Number(rawTargetRef.ayah) >= 1)
+    ? { surah: Number(rawTargetRef.surah), ayah: Number(rawTargetRef.ayah) }
+    : null;
+  quranPrefs.lastTargetKey = typeof src.lastTargetKey === 'string' ? src.lastTargetKey : '';
+  saveQuranPrefs();
+}
+
 export function isCumInRanges(cum, ranges) {
   if (!Array.isArray(ranges) || !ranges.length) return false;
   for (let i = 0; i < ranges.length; i += 1) {

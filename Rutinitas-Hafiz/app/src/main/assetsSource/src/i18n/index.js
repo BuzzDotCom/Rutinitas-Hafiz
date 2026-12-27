@@ -175,6 +175,7 @@ const ID_MESSAGES = {
   'launcher.unpin': 'Lepas Sematan',
   'launcher.appInfo': 'Info Aplikasi',
   'launcher.uninstall': 'Copot Pemasangan',
+  'launcher.removeShortcut': 'Hapus Pintasan',
   'sys.timerNotifHint': 'Izin notifikasi Android belum aktif agar alarm berbunyi saat layar mati atau di luar aplikasi.',
   'sys.openTimerNotif': 'IZINKAN NOTIFIKASI ALARM',
   'sys.exactAlarmHint': 'Izin alarm tepat waktu belum aktif di Android agar bunyi tidak tertunda saat layar mati.',

@@ -843,13 +843,23 @@
       flex-wrap: nowrap;
       align-items: stretch;
       gap: 0.35rem;
-      padding: 1px 1px 4px;
+      width: 100%;
+      padding: 0.35rem 0.35rem 0.42rem;
+      background-color: #EAEFE9;
+      border: 1px solid var(--border-mid);
+      border-radius: 2px;
+      box-shadow: inset 0 1px 2px rgba(23, 35, 29, 0.045);
       overflow-x: auto;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-x: contain;
       scrollbar-width: none;
       flex-shrink: 0;
+    }
+
+    html[data-theme="dark"] .sched-filter-row {
+      background-color: #1A251E;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
     }
 
     .sched-filter-row::-webkit-scrollbar {
@@ -2116,6 +2126,8 @@
     html.android-webview .sub-card,
     html.android-webview .sabaq-target-card,
     html.android-webview .day-block-viz,
+    html.android-webview .sched-filter-row,
+    html[data-theme="dark"].android-webview .sched-filter-row,
     html.android-webview .prayer-subbox,
     html.android-webview .prayer-pill,
     html.android-webview .day-stepper,

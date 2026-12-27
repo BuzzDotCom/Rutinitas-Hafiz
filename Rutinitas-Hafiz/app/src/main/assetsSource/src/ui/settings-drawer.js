@@ -1000,12 +1000,32 @@ export function syncSettingsDrawerUI(opts = {}) {
       const isContentUri = typeof window !== 'undefined' && window.location && window.location.protocol === 'content:';
       if (isContentUri || uiState.storageWarning) {
         dom.storageEngineStatus.textContent = isEn
-          ? 'Storage Status: LIMITED (Temporary Viewer / Full) · BACKUP SCHEDULE regularly.'
-          : 'Status Penyimpanan: TERBATAS (Viewer Sementara / Penuh) · BACKUP JADWAL secara berkala.';
+          ? 'Storage limited or full · Download a backup regularly.'
+          : 'Penyimpanan terbatas atau penuh · Unduh cadangan secara berkala.';
       } else {
-        dom.storageEngineStatus.textContent = isEn
-          ? `Storage Status: ACTIVE (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`
-          : `Status Penyimpanan: AKTIF (v10 · localStorage + ${uiState.idbAvailable ? 'IndexedDB' : 'window.name'})`;
+        const meta = uiState.lastBackupMeta;
+        const savedAt = meta && meta.exists && typeof meta.savedAt === 'string' ? meta.savedAt : '';
+        if (savedAt) {
+          let stamp = savedAt;
+          try {
+            const dt = new Date(savedAt);
+            if (Number.isFinite(dt.getTime())) {
+              stamp = dt.toLocaleString(isEn ? 'en-US' : 'id-ID', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit'
+              });
+            }
+          } catch (_) {}
+          dom.storageEngineStatus.textContent = isEn
+            ? `Saved on this device · Last auto-backup: ${stamp}`
+            : `Tersimpan di perangkat · Cadangan otomatis terakhir: ${stamp}`;
+        } else {
+          dom.storageEngineStatus.textContent = isEn
+            ? 'Saved on this device'
+            : 'Tersimpan di perangkat';
+        }
       }
     }
     uiState.dirtySettingsPanels.system = false;

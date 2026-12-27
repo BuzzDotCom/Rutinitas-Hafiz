@@ -171,6 +171,7 @@ export const EN_MESSAGES = {
   'launcher.unpin': 'Unpin Favorite',
   'launcher.appInfo': 'App Info',
   'launcher.uninstall': 'Uninstall',
+  'launcher.removeShortcut': 'Remove Shortcut',
   'sys.timerNotifHint': 'Android notification permission is not active for the alarm to ring while the screen is off or outside the app.',
   'sys.openTimerNotif': 'ALLOW ALARM NOTIFICATIONS',
   'sys.exactAlarmHint': 'Exact alarm permission is not active on Android so ringing is not delayed while the screen is off.',

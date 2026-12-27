@@ -476,7 +476,7 @@ export const HELP_BOOKS_EN = [
           {
             type: 'p',
             parts: [
-              'To guard against accidental loss from routine device cleanup, the app also keeps an automatic backup copy inside local device storage.'
+              'To protect against accidental data loss, the app also keeps verified automatic backups inside your device storage and restores them automatically if app storage is cleared.'
             ]
           },
           {
@@ -500,7 +500,7 @@ export const HELP_BOOKS_EN = [
           {
             type: 'ul',
             items: [
-              [['b', 'What is saved in the backup file?'], ['b','Your Display & Device'], ' Preferences, all activity lists across ', ['b', 'Profiles 1–3'], ' plus which profile is active, full Qur\'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0–8), and Advanced Settings.'],
+              [['b', 'What is saved in the backup file?'], ' ', ['b', 'Your Display & Device'], ' Preferences, all activity lists across ', ['b', 'Profiles 1–3'], ' plus which profile is active, full Qur\'an progress (Reading/Hifz mode, daily target size, page/Juz/ayah scope, Manzil & Sabqi records, Previously Memorized Juz, Sunday rule, Manzil pace & Maghrib sessions, manual pause, Manzil turn & reading position), prayer times with Fajr offset, Worship tracking presets and up to 370 days of prayer/Sunnah logs (including Rawatib 0–8), and Advanced Settings.'],
               [['b', 'Why might an uploaded backup file be rejected?'], ' Before applying a file, the app validates its full structure and consistency. If the file comes from an unknown source, is corrupted/incomplete, or contains invalid rules (such as reversed page bounds, empty active days, duplicate activity IDs, or more than 7 Sabqi items), the upload is rejected automatically and your current schedule ', ['b', 'remains safely untouched'], '.'],
               [['b', 'Today\'s status after a successful Upload:'], ' your activity lists and long-term progress are restored immediately from the backup file. Today\'s completion checkmarks, running timers, temporary repeat flags, and Undo history start clean for today\'s date so your schedule is ready to run.']
             ]

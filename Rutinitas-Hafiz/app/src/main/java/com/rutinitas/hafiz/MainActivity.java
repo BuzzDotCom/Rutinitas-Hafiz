@@ -12,8 +12,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.LauncherApps;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.ShortcutInfo;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioAttributes;
@@ -28,6 +31,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -41,6 +47,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import com.rutinitas.hafiz.R;
+import com.rutinitas.hafiz.backup.NativeBackupManager;
 import com.rutinitas.hafiz.bridge.RutinitasJsBridge;
 import com.rutinitas.hafiz.web.RutinitasAssetLoader;
 import com.rutinitas.hafiz.web.RutinitasWebViewClient;
@@ -83,8 +90,8 @@ public final class MainActivity extends Activity {
     public ValueCallback filePathCallback;
     public GeolocationPermissions.Callback geoCallback;
     public String geoOrigin;
-    public String pendingBackupFileName;
-    public String pendingBackupJson;
+    public volatile String pendingBackupFileName;
+    public volatile String pendingBackupJson;
     public String lockScreenTitle;
     public String lockScreenText;
     public int remainingSeconds;
@@ -99,6 +106,9 @@ public final class MainActivity extends Activity {
     private BroadcastReceiver surfaceChangeReceiver;
     private BroadcastReceiver packageChangeReceiver;
     private boolean isPackageChangeReceiverRegistered = false;
+    private LauncherApps.Callback launcherAppsCallback;
+    private boolean isLauncherAppsCallbackRegistered = false;
+    private NativeBackupManager backupManager;
     private AudioManager cachedAudioManager;
     private NotificationManager cachedNotificationManager;
     // [PERF-LAUNCHER-CACHE] Cache PackageManager queries off hot UI/JS bridge paths.
@@ -106,8 +116,10 @@ public final class MainActivity extends Activity {
     private volatile String cachedInstalledAppsJson = null;
     private volatile int installedAppsVersion = 1;
     private volatile boolean isAppsRefreshRunning = false;
+    private boolean pendingAppsRefresh = false;
     private volatile Boolean cachedDefaultHomeApp = null;
     private volatile Boolean cachedLauncherModeEnabled = null;
+    private volatile boolean awaitingHomePickerResult = false;
     private volatile long ignorePkgChangeUntilMs = 0L;
     private Boolean lastAppliedLockScreenEnabled = null;
     // [PERF-AUDIO-CACHE] Cache ringer/DND state refreshed by surfaceChangeReceiver & onResume.
@@ -238,10 +250,12 @@ public final class MainActivity extends Activity {
             }
             this.isLauncherRoleRefreshRunning = true;
         }
+        final boolean forceFromPicker = this.awaitingHomePickerResult;
+        this.awaitingHomePickerResult = false;
         runBg(() -> {
             try {
                 if (isFinishing() || isDestroyed()
-                        || android.os.SystemClock.elapsedRealtime() < this.ignorePkgChangeUntilMs) {
+                        || (!forceFromPicker && android.os.SystemClock.elapsedRealtime() < this.ignorePkgChangeUntilMs)) {
                     return;
                 }
                 Boolean prevHome = this.cachedDefaultHomeApp;
@@ -268,11 +282,37 @@ public final class MainActivity extends Activity {
                 } catch (Exception ignored) {
                     nextHome = false;
                 }
-                if (android.os.SystemClock.elapsedRealtime() >= this.ignorePkgChangeUntilMs) {
-                    this.cachedLauncherModeEnabled = nextEnabled;
-                    this.cachedDefaultHomeApp = nextHome;
-                    boolean changed = !Boolean.valueOf(nextEnabled).equals(prevEnabled)
+                if (forceFromPicker || android.os.SystemClock.elapsedRealtime() >= this.ignorePkgChangeUntilMs) {
+                    boolean lostDefaultHome = nextEnabled && !nextHome;
+                    if (lostDefaultHome) {
+                        this.cachedLauncherModeEnabled = Boolean.FALSE;
+                        this.cachedDefaultHomeApp = Boolean.FALSE;
+                        getSurfacePrefs().edit().putBoolean(PREF_LAUNCHER_MODE_ENABLED, false).apply();
+                        synchronized (this.installedAppsLock) {
+                            this.cachedInstalledAppsJson = null;
+                            this.installedAppsVersion += 1;
+                        }
+                        try {
+                            getPackageManager().setComponentEnabledSetting(
+                                    new ComponentName(this, HOME_LAUNCHER_ALIAS),
+                                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                    PackageManager.DONT_KILL_APP
+                            );
+                        } catch (Exception ignored) {
+                        }
+                        runOnUiThread(() -> syncPackageChangeReceiver(false));
+                        nextEnabled = false;
+                    } else {
+                        this.cachedLauncherModeEnabled = nextEnabled;
+                        this.cachedDefaultHomeApp = nextHome;
+                    }
+                    boolean becameDefaultHome = nextHome && !Boolean.TRUE.equals(prevHome);
+                    boolean changed = lostDefaultHome
+                            || !Boolean.valueOf(nextEnabled).equals(prevEnabled)
                             || !Boolean.valueOf(nextHome).equals(prevHome);
+                    if (becameDefaultHome) {
+                        invalidateInstalledAppsAndRefreshAsync();
+                    }
                     if (changed && isAppInForeground) {
                         runOnUiThread(() -> {
                             if (this.webView != null && !isFinishing() && !isDestroyed()) {
@@ -294,25 +334,23 @@ public final class MainActivity extends Activity {
         this.cachedDefaultHomeApp = enabled ? null : Boolean.FALSE;
         this.ignorePkgChangeUntilMs = android.os.SystemClock.elapsedRealtime() + 2500L;
         getSurfacePrefs().edit().putBoolean(PREF_LAUNCHER_MODE_ENABLED, enabled).apply();
-        if (enabled) {
-            refreshInstalledAppsCacheAsync(true);
-        } else {
+        if (!enabled) {
+            this.awaitingHomePickerResult = false;
             synchronized (this.installedAppsLock) {
                 this.cachedInstalledAppsJson = null;
                 this.installedAppsVersion += 1;
             }
         }
         runOnUiThread(() -> syncPackageChangeReceiver(enabled));
-        runBg(() -> {
-            try {
-                getPackageManager().setComponentEnabledSetting(
-                        new ComponentName(this, HOME_LAUNCHER_ALIAS),
-                        enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                        PackageManager.DONT_KILL_APP
-                );
-            } catch (Exception ignored) {
-            }
-        });
+        // Apply component state on the caller (JavaBridge) thread so Home settings sees the alias immediately.
+        try {
+            getPackageManager().setComponentEnabledSetting(
+                    new ComponentName(this, HOME_LAUNCHER_ALIAS),
+                    enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     public final void openHomeLauncherSettings() {
@@ -321,6 +359,7 @@ public final class MainActivity extends Activity {
                 : new String[]{Settings.ACTION_HOME_SETTINGS, Settings.ACTION_SETTINGS};
         for (String action : actions) {
             try {
+                this.awaitingHomePickerResult = true;
                 startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             } catch (ActivityNotFoundException ignored) {
@@ -333,6 +372,79 @@ public final class MainActivity extends Activity {
         ).show();
     }
 
+    public final NativeBackupManager getBackupManager() {
+        if (this.backupManager == null) {
+            this.backupManager = new NativeBackupManager(this, getAppVersionName());
+        }
+        return this.backupManager;
+    }
+
+    public final String getAppVersionName() {
+        try {
+            PackageInfo info = Build.VERSION.SDK_INT >= 33
+                    ? getPackageManager().getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0))
+                    : getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (info != null && info.versionName != null && !info.versionName.trim().isEmpty()) {
+                return info.versionName.trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return "0";
+    }
+
+    private void addPinnedShortcutsToEntries(List<JSONObject> entries, UserManager um) {
+        if (Build.VERSION.SDK_INT < 25) {
+            return;
+        }
+        try {
+            LauncherApps la = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (la == null || !la.hasShortcutHostPermission()) {
+                return;
+            }
+            List<UserHandle> profiles = um != null ? um.getUserProfiles()
+                    : Collections.singletonList(android.os.Process.myUserHandle());
+            if (profiles == null || profiles.isEmpty()) {
+                return;
+            }
+            LauncherApps.ShortcutQuery query = new LauncherApps.ShortcutQuery();
+            query.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+            Set<String> seenIds = new HashSet<>();
+            for (UserHandle user : profiles) {
+                if (user == null) continue;
+                List<ShortcutInfo> shortcuts;
+                try {
+                    shortcuts = la.getShortcuts(query, user);
+                } catch (SecurityException ignored) {
+                    continue;
+                }
+                if (shortcuts == null) continue;
+                long serial = um != null ? um.getSerialNumberForUser(user) : 0L;
+                for (ShortcutInfo sc : shortcuts) {
+                    if (sc == null || !sc.isEnabled()) continue;
+                    String pkg = sc.getPackage();
+                    String scId = sc.getId();
+                    if (pkg == null || pkg.isEmpty() || scId == null || scId.isEmpty()) continue;
+                    String itemId = "sc:" + serial + ":" + pkg + ":" + scId;
+                    if (!seenIds.add(itemId)) continue;
+                    CharSequence rawLabel = sc.getShortLabel();
+                    if (rawLabel == null || rawLabel.toString().trim().isEmpty()) {
+                        rawLabel = sc.getLongLabel();
+                    }
+                    String label = rawLabel == null ? "" : rawLabel.toString().trim();
+                    JSONObject obj = new JSONObject();
+                    obj.put("id", itemId);
+                    obj.put("kind", "shortcut");
+                    obj.put("label", label.isEmpty() ? pkg : label);
+                    obj.put("pkg", pkg);
+                    obj.put("shortcutId", scId);
+                    obj.put("userSerial", serial);
+                    entries.add(obj);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private String queryInstalledAppsJsonUncached() {
         try {
             PackageManager pm = getPackageManager();
@@ -343,35 +455,30 @@ public final class MainActivity extends Activity {
                     : pm.queryIntentActivities(queryIntent, 0);
             String selfPkg = getPackageName();
             Set<String> seenPkgs = new HashSet<>();
-            List<String[]> entries = new ArrayList<>();
+            List<JSONObject> entries = new ArrayList<>();
             if (resolved != null) {
                 for (ResolveInfo info : resolved) {
-                    if (info == null || info.activityInfo == null) {
-                        continue;
-                    }
+                    if (info == null || info.activityInfo == null) continue;
                     String pkg = info.activityInfo.packageName;
-                    if (pkg == null || pkg.isEmpty() || selfPkg.equals(pkg) || !seenPkgs.add(pkg)) {
-                        continue;
-                    }
+                    if (pkg == null || pkg.isEmpty() || selfPkg.equals(pkg) || !seenPkgs.add(pkg)) continue;
                     CharSequence rawLabel = info.loadLabel(pm);
                     String label = rawLabel == null ? "" : rawLabel.toString().trim();
-                    if (label.isEmpty()) {
-                        label = pkg;
-                    }
-                    entries.add(new String[]{label, pkg});
+                    JSONObject obj = new JSONObject();
+                    obj.put("id", "app:" + pkg);
+                    obj.put("kind", "app");
+                    obj.put("label", label.isEmpty() ? pkg : label);
+                    obj.put("pkg", pkg);
+                    entries.add(obj);
                 }
             }
+            addPinnedShortcutsToEntries(entries, (UserManager) getSystemService(Context.USER_SERVICE));
             Collections.sort(entries, (a, b) -> {
-                int cmp = a[0].toLowerCase(Locale.ROOT).compareTo(b[0].toLowerCase(Locale.ROOT));
-                return cmp != 0 ? cmp : a[1].compareTo(b[1]);
+                int cmp = a.optString("label", "").toLowerCase(Locale.ROOT)
+                        .compareTo(b.optString("label", "").toLowerCase(Locale.ROOT));
+                return cmp != 0 ? cmp : a.optString("id", "").compareTo(b.optString("id", ""));
             });
             JSONArray arr = new JSONArray();
-            for (String[] entry : entries) {
-                JSONObject obj = new JSONObject();
-                obj.put("label", entry[0]);
-                obj.put("pkg", entry[1]);
-                arr.put(obj);
-            }
+            for (JSONObject entry : entries) arr.put(entry);
             return arr.toString();
         } catch (Exception ignored) {
             return "[]";
@@ -381,27 +488,38 @@ public final class MainActivity extends Activity {
     private void refreshInstalledAppsCacheAsync(boolean force) {
         synchronized (this.installedAppsLock) {
             if (this.isAppsRefreshRunning) {
+                if (force) {
+                    this.pendingAppsRefresh = true;
+                }
                 return;
             }
             if (!force && this.cachedInstalledAppsJson != null) {
                 return;
             }
             this.isAppsRefreshRunning = true;
+            this.pendingAppsRefresh = false;
         }
         runBg(() -> {
             boolean updated = false;
             try {
-                if (!isFinishing() && !isDestroyed()) {
+                while (!isFinishing() && !isDestroyed()) {
                     String json = queryInstalledAppsJsonUncached();
+                    boolean runAgain;
                     synchronized (this.installedAppsLock) {
                         this.cachedInstalledAppsJson = json;
                         this.installedAppsVersion += 1;
+                        runAgain = this.pendingAppsRefresh;
+                        this.pendingAppsRefresh = false;
                     }
                     updated = true;
+                    if (!runAgain) {
+                        break;
+                    }
                 }
             } finally {
                 synchronized (this.installedAppsLock) {
                     this.isAppsRefreshRunning = false;
+                    this.pendingAppsRefresh = false;
                 }
             }
             if (updated && isAppInForeground) {
@@ -440,6 +558,108 @@ public final class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    public final boolean launchShortcut(String pkg, String shortcutId, long userSerial) {
+        if (Build.VERSION.SDK_INT < 25 || pkg == null || shortcutId == null) {
+            return false;
+        }
+        String safePkg = pkg.trim();
+        String safeId = shortcutId.trim();
+        if (safePkg.isEmpty() || safeId.isEmpty()) {
+            return false;
+        }
+        try {
+            LauncherApps la = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            UserManager um = (UserManager) getSystemService(Context.USER_SERVICE);
+            if (la == null || um == null) {
+                return false;
+            }
+            UserHandle user = um.getUserForSerialNumber(userSerial);
+            if (user == null) {
+                user = android.os.Process.myUserHandle();
+            }
+            la.startShortcut(safePkg, safeId, null, null, user);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public final void unpinShortcut(String pkg, String shortcutId, long userSerial) {
+        if (Build.VERSION.SDK_INT < 25 || pkg == null || shortcutId == null) {
+            return;
+        }
+        final String safePkg = pkg.trim();
+        final String safeId = shortcutId.trim();
+        if (safePkg.isEmpty() || safeId.isEmpty()) {
+            return;
+        }
+        runBg(() -> {
+            try {
+                LauncherApps la = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                UserManager um = (UserManager) getSystemService(Context.USER_SERVICE);
+                if (la == null || um == null || !la.hasShortcutHostPermission()) {
+                    return;
+                }
+                UserHandle user = um.getUserForSerialNumber(userSerial);
+                if (user == null) {
+                    user = android.os.Process.myUserHandle();
+                }
+                LauncherApps.ShortcutQuery query = new LauncherApps.ShortcutQuery();
+                query.setPackage(safePkg);
+                query.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                List<ShortcutInfo> current = la.getShortcuts(query, user);
+                List<String> keepIds = new ArrayList<>();
+                if (current != null) {
+                    for (ShortcutInfo sc : current) {
+                        if (sc != null && sc.getId() != null && !safeId.equals(sc.getId())) {
+                            keepIds.add(sc.getId());
+                        }
+                    }
+                }
+                la.pinShortcuts(safePkg, keepIds, user);
+                invalidateInstalledAppsAndRefreshAsync();
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private void invalidateInstalledAppsAndRefreshAsync() {
+        synchronized (this.installedAppsLock) {
+            this.cachedInstalledAppsJson = null;
+            this.installedAppsVersion += 1;
+        }
+        if (isLauncherModeEnabled() || isDefaultHomeApp()) {
+            refreshInstalledAppsCacheAsync(true);
+        }
+    }
+
+    private void handlePinShortcutIntent(Intent intent) {
+        if (Build.VERSION.SDK_INT < 26 || intent == null) {
+            return;
+        }
+        if (!LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT.equals(intent.getAction())) {
+            return;
+        }
+        try {
+            LauncherApps la = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (la == null) {
+                return;
+            }
+            LauncherApps.PinItemRequest req = la.getPinItemRequest(intent);
+            if (req != null && req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT && req.isValid()) {
+                if (req.accept()) {
+                    invalidateInstalledAppsAndRefreshAsync();
+                    Toast.makeText(
+                            this,
+                            pickText(this, "Pintasan ditambahkan ke daftar aplikasi.", "Shortcut added to your app list."),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public final boolean launchApp(String pkg) {
@@ -494,6 +714,25 @@ public final class MainActivity extends Activity {
                 next.remove(safePkg);
             }
             prefs.edit().putStringSet(PREF_LAUNCHER_FAVORITE_PKGS, next).apply();
+        } catch (Exception ignored) {
+        }
+        return getFavoriteAppsJson();
+    }
+
+    public final String setFavoriteAppsJson(String jsonArray) {
+        try {
+            Set<String> next = new HashSet<>();
+            if (jsonArray != null && !jsonArray.trim().isEmpty()) {
+                JSONArray arr = new JSONArray(jsonArray);
+                String selfPkg = getPackageName();
+                for (int i = 0; i < arr.length(); i++) {
+                    String raw = arr.optString(i, "").trim();
+                    if (!raw.isEmpty() && !selfPkg.equals(raw)) {
+                        next.add(raw);
+                    }
+                }
+            }
+            getSurfacePrefs().edit().putStringSet(PREF_LAUNCHER_FAVORITE_PKGS, next).apply();
         } catch (Exception ignored) {
         }
         return getFavoriteAppsJson();
@@ -588,7 +827,30 @@ public final class MainActivity extends Activity {
         nm.createNotificationChannel(notificationChannel);
     }
 
+    public final void notifyExportResult(String status) {
+        final String safe = ("saved".equals(status) || "cancelled".equals(status)) ? status : "failed";
+        runOnUiThread(() -> {
+            if (this.webView != null && !isFinishing() && !isDestroyed()) {
+                this.webView.evaluateJavascript("if(window.__onAndroidExportResult)window.__onAndroidExportResult('" + safe + "');", null);
+            }
+        });
+    }
+
+    public final void stagePendingBackupAsync(String fileName, String jsonPayload) {
+        this.pendingBackupFileName = fileName;
+        this.pendingBackupJson = jsonPayload;
+        runBg(() -> {
+            try {
+                stagePendingBackup(fileName, jsonPayload);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
     public final void stagePendingBackup(String fileName, String jsonPayload) throws IOException {
+        if (this.pendingBackupJson != jsonPayload) {
+            return;
+        }
         this.pendingBackupFileName = fileName;
         this.pendingBackupJson = jsonPayload;
         File cacheFile = new File(getCacheDir(), PENDING_BACKUP_CACHE_FILE);
@@ -807,34 +1069,50 @@ public final class MainActivity extends Activity {
         }
         if (i == 4104) {
             if (i2 == -1 && intent != null && intent.getData() != null) {
-                byte[] backupBytes = loadPendingBackupBytes();
+                final Uri targetUri = intent.getData();
+                final byte[] backupBytes = loadPendingBackupBytes();
                 if (backupBytes == null) {
+                    clearPendingBackup();
                     Toast.makeText(
                             this,
                             pickText(this, "Data cadangan tidak ditemukan. Silakan ekspor ulang.", "Backup data not found. Please export again."),
                             Toast.LENGTH_LONG
                     ).show();
+                    notifyExportResult("failed");
                 } else {
-                    try (OutputStream outputStreamOpenOutputStream = getContentResolver().openOutputStream(intent.getData())) {
-                        if (outputStreamOpenOutputStream == null) {
-                            throw new IllegalStateException("Output stream unavailable");
+                    clearPendingBackup();
+                    runBg(() -> {
+                        boolean ok = false;
+                        try (OutputStream os = getContentResolver().openOutputStream(targetUri)) {
+                            if (os == null) {
+                                throw new IllegalStateException("Output stream unavailable");
+                            }
+                            os.write(backupBytes);
+                            os.flush();
+                            ok = true;
+                        } catch (Exception ignored) {
+                            ok = false;
                         }
-                        outputStreamOpenOutputStream.write(backupBytes);
-                        Toast.makeText(
-                                this,
-                                pickText(this, "Cadangan jadwal berhasil disimpan.", "Schedule backup saved."),
-                                Toast.LENGTH_SHORT
-                        ).show();
-                    } catch (Exception unused) {
-                        Toast.makeText(
-                                this,
-                                pickText(this, "Gagal menyimpan cadangan jadwal.", "Failed to save schedule backup."),
-                                Toast.LENGTH_LONG
-                        ).show();
-                    }
+                        final boolean saved = ok;
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    saved
+                                            ? pickText(MainActivity.this, "Cadangan jadwal berhasil disimpan.", "Schedule backup saved.")
+                                            : pickText(MainActivity.this, "Gagal menyimpan cadangan jadwal.", "Failed to save schedule backup."),
+                                    saved ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG
+                            ).show();
+                            notifyExportResult(saved ? "saved" : "failed");
+                        });
+                    });
                 }
+            } else {
+                clearPendingBackup();
+                notifyExportResult("cancelled");
             }
-            clearPendingBackup();
         }
     }
 
@@ -1785,12 +2063,69 @@ public final class MainActivity extends Activity {
                 this.isPackageChangeReceiverRegistered = true;
             } catch (Exception ignored) {
             }
-        } else if (this.isPackageChangeReceiverRegistered && this.packageChangeReceiver != null) {
-            try {
-                unregisterReceiver(this.packageChangeReceiver);
-            } catch (Exception ignored) {
+            syncLauncherAppsCallback(true);
+        } else {
+            if (this.isPackageChangeReceiverRegistered && this.packageChangeReceiver != null) {
+                try {
+                    unregisterReceiver(this.packageChangeReceiver);
+                } catch (Exception ignored) {
+                }
+                this.isPackageChangeReceiverRegistered = false;
             }
-            this.isPackageChangeReceiverRegistered = false;
+            syncLauncherAppsCallback(false);
+        }
+    }
+
+    private void syncLauncherAppsCallback(boolean shouldRegister) {
+        try {
+            LauncherApps la = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (la == null) {
+                return;
+            }
+            if (shouldRegister) {
+                if (this.isLauncherAppsCallbackRegistered || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (this.launcherAppsCallback == null) {
+                    this.launcherAppsCallback = new LauncherApps.Callback() {
+                        @Override
+                        public void onPackageRemoved(String packageName, UserHandle user) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+
+                        @Override
+                        public void onPackageAdded(String packageName, UserHandle user) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+
+                        @Override
+                        public void onPackageChanged(String packageName, UserHandle user) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+
+                        @Override
+                        public void onPackagesAvailable(String[] packageNames, UserHandle user, boolean replacing) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+
+                        @Override
+                        public void onPackagesUnavailable(String[] packageNames, UserHandle user, boolean replacing) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+
+                        @Override
+                        public void onShortcutsChanged(String packageName, List<ShortcutInfo> shortcuts, UserHandle user) {
+                            invalidateInstalledAppsAndRefreshAsync();
+                        }
+                    };
+                }
+                la.registerCallback(this.launcherAppsCallback, new Handler(Looper.getMainLooper()));
+                this.isLauncherAppsCallbackRegistered = true;
+            } else if (this.isLauncherAppsCallbackRegistered && this.launcherAppsCallback != null) {
+                la.unregisterCallback(this.launcherAppsCallback);
+                this.isLauncherAppsCallbackRegistered = false;
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -1841,11 +2176,7 @@ public final class MainActivity extends Activity {
         }, 120L);
         boolean launcherPrefOn = getSurfacePrefs().getBoolean(PREF_LAUNCHER_MODE_ENABLED, false);
         if (launcherPrefOn) {
-            runBg(() -> {
-                if (!isFinishing() && !isDestroyed() && (isLauncherModeEnabled() || isDefaultHomeApp())) {
-                    refreshInstalledAppsCacheAsync(true);
-                }
-            });
+            refreshLauncherRoleStateAsync();
         } else {
             this.cachedLauncherModeEnabled = Boolean.FALSE;
             this.cachedDefaultHomeApp = Boolean.FALSE;
@@ -1856,6 +2187,7 @@ public final class MainActivity extends Activity {
         }
         this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
         registerBackCallback();
+        handlePinShortcutIntent(getIntent());
         this.timeChangeReceiver = new TimerAlarmReceiver();
         IntentFilter timeFilter = new IntentFilter();
         timeFilter.addAction(Intent.ACTION_TIME_CHANGED);
@@ -1985,6 +2317,9 @@ public final class MainActivity extends Activity {
             this.webView.destroy();
         }
         this.bgExecutor.shutdownNow();
+        if (this.backupManager != null) {
+            this.backupManager.shutdownGracefully();
+        }
         super.onDestroy();
     }
 
@@ -2045,6 +2380,9 @@ public final class MainActivity extends Activity {
         isAppInForeground = false;
         this.audioStateMayBeStale = true;
         this.hasBeenPausedForAudio = true;
+        if (this.webView != null) {
+            this.webView.evaluateJavascript("if(window.__onAndroidFlushBackup)window.__onAndroidFlushBackup();", null);
+        }
         SoundPool pool;
         synchronized (this.tapSoundLock) {
             pool = this.tapSoundPool;
@@ -2058,13 +2396,24 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
-    // [LAUNCHER-READY] Handle system Home button presses cleanly without reloading WebView.
+    @Override // android.app.Activity
+    protected final void onStop() {
+        if (this.webView != null && !isDestroyed()) {
+            this.webView.evaluateJavascript("if(window.__onAndroidFlushBackup)window.__onAndroidFlushBackup();", null);
+        }
+        super.onStop();
+    }
+
+    // [LAUNCHER-READY] Handle system Home button presses and pinned shortcut confirmations cleanly.
     @Override // android.app.Activity
     protected final void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME) && this.webView != null) {
-            this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
+        if (intent != null) {
+            handlePinShortcutIntent(intent);
+            if (intent.hasCategory(Intent.CATEGORY_HOME) && this.webView != null) {
+                this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
+            }
         }
     }
 
@@ -2078,10 +2427,10 @@ public final class MainActivity extends Activity {
         boolean launcherPrefOn = getSurfacePrefs().getBoolean(PREF_LAUNCHER_MODE_ENABLED, false);
         if (launcherPrefOn) {
             syncPackageChangeReceiver(true);
-            if (android.os.SystemClock.elapsedRealtime() >= this.ignorePkgChangeUntilMs) {
+            if (this.awaitingHomePickerResult || android.os.SystemClock.elapsedRealtime() >= this.ignorePkgChangeUntilMs) {
                 refreshLauncherRoleStateAsync();
             }
-            if (this.cachedInstalledAppsJson == null && !Boolean.FALSE.equals(this.cachedLauncherModeEnabled)) {
+            if (this.cachedInstalledAppsJson == null && Boolean.TRUE.equals(this.cachedDefaultHomeApp)) {
                 refreshInstalledAppsCacheAsync(false);
             }
         } else {

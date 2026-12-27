@@ -1901,10 +1901,10 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
 
   const h2 = createHifzHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
   const fi = h2.el('importScheduleFileInput');
-  const parsedExportCheck = h2.ctx.validateAndParseBundle(JSON.parse(exported));
+  const parsedExportCheck = h2.ctx.verifyAndParseFullBackupEnvelope(exported);
   assert.strictEqual(parsedExportCheck.ok, true);
   assert.strictEqual(parsedExportCheck.errors.length, 0);
-  assert.ok(parsedExportCheck.statePatch && parsedExportCheck.statePatch.targetRange.targetJuz === 30);
+  assert.ok(parsedExportCheck.stores && parsedExportCheck.stores.appState.targetRange.targetJuz === 30);
 
   const badVectors = [
     '{broken',
@@ -1921,7 +1921,7 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
   for (const bad of badVectors) {
     fi.files = [{ _text: bad }];
     fi.dispatchEvent({ type: 'change', target: fi });
-    assert.ok(h2.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:') || h2.el('drawerFeedback').textContent === 'KESALAHAN PARSING JSON');
+    assert.ok(h2.el('drawerFeedback').textContent.startsWith('UPLOAD GAGAL:'));
   }
 
   fi.files = [{ _text: exported }];
@@ -1937,9 +1937,9 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
   assert.strictEqual(h2.getState().activeRoutineProfileId, 'profile_3');
   assert.strictEqual(h2.getState().routineProfiles.profile_3.customRoutines[0].title, 'Rutinitas Umum');
 
-  const emptyBundle = JSON.stringify({
-    schemaVersion: 10,
-    hifzProgress: {
+  const emptyBundle = h2.ctx.buildFullBackupEnvelope({
+    appState: {
+      ...h2.ctx.createDefaultState(),
       phaseDay: 1,
       sabaqMode: 'one_page',
       targetRange: h2.ctx.getDefaultTargetRange(),
@@ -1947,7 +1947,7 @@ test('08. Round-trip Ekspor/Impor JSON lengkap (targetJuz + priorJuzList + tema 
       priorJuzList: [],
       manzilCursor: null
     }
-  });
+  }).json;
   fi.files = [{ _text: emptyBundle }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(h2.getState().manzilCursor, null);
@@ -2001,7 +2001,8 @@ test('09. Nol-migrasi v1-v9, tie-break updatedAt window.name vs localStorage, In
 
   const hContent = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', protocol: 'content:' });
   assert.strictEqual(hContent.el('freezeBanner').classList.contains('hidden'), false);
-  assert.match(hContent.el('freezeReasonText').textContent, /content:\/\//);
+  assert.match(hContent.el('freezeReasonText').textContent, /PENAMPIL TERBATAS/);
+  assert.strictEqual(hContent.el('freezeReasonText').textContent.includes('content://'), false);
 
   const hQuota = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00', throwOnSetItem: true });
   hQuota.click('primaryActionBtn');
@@ -4203,7 +4204,13 @@ test('35. [REGRESI BUG-10, BUG-16] Impor JSON Parsial Tidak Membocorkan State La
   assert.strictEqual(partialParsed.ok, true);
   assert.strictEqual(partialParsed.statePatch.HighVolumeMaghribOn, true);
 
-  fi.files = [{ _text: JSON.stringify(partialImportObj) }];
+  const partialImportEnvelope = h.ctx.buildFullBackupEnvelope({
+    appState: h.ctx.normalizeState({
+      ...h.ctx.createDefaultState(),
+      ...partialImportObj.hifzProgress
+    })
+  }).json;
+  fi.files = [{ _text: partialImportEnvelope }];
   fi.dispatchEvent({ type: 'change', target: fi });
 
   const st = h.getState();
@@ -6283,7 +6290,8 @@ test('50. [BACAAN DEFAULT] Instalasi Baru Mode Bacaan, Rename Target Bacaan, Gre
 
   h.click('exportScheduleBtn');
   const exportedJson = JSON.parse(h.getLastExportedText());
-  assert.strictEqual(exportedJson.hifzProgress.hifzEnabled, true);
+  assert.strictEqual(exportedJson.format, 'rutinitas_backup');
+  assert.strictEqual(exportedJson.stores.appState.hifzEnabled, true);
 });
 
 test('51. [PAGE-SIDE] Header Pembaca Al-Qur\'an Menampilkan Kanan (Ganjil) & Kiri (Genap) di Seluruh Jalur Navigasi', async () => {
@@ -9495,16 +9503,15 @@ test('64. [AUDIT BUG PROGRESI REAL] splitSingleJuz Hal. 582 An-Naba 78:1-5 (13 H
   assert.strictEqual(hLegacy.getState().gateResultToday, null);
 
   const fi = hLegacy.el('importScheduleFileInput');
-  fi.files = [{
-    _text: JSON.stringify({
-      schemaVersion: 10,
+  const legacyPrayerEnv = hLegacy.ctx.buildFullBackupEnvelope({
+    appState: {
+      ...hLegacy.ctx.createDefaultState(),
       customRoutines: [],
-      prayerSettings: {
-        prayerSource: 'fixed',
-        manualPrayerTimes: { subuh: '04:20', dzuhur: '11:45', ashar: '15:05', maghrib: '17:50', isya: '19:02' }
-      }
-    })
-  }];
+      prayerSource: 'fixed',
+      manualPrayerTimes: { subuh: '04:20', dzuhur: '11:45', ashar: '15:05', maghrib: '17:50', isya: '19:02' }
+    }
+  }).json;
+  fi.files = [{ _text: legacyPrayerEnv }];
   fi.dispatchEvent({ type: 'change', target: fi });
   assert.strictEqual(hLegacy.getState().prayerSource, 'manual');
   assert.strictEqual(hLegacy.getState().manualPrayerTimes.subuh, '04:20');
@@ -10275,7 +10282,8 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
     }
   });
   hSrc.click('exportScheduleBtn');
-  const fullExportObj = JSON.parse(hSrc.getLastExportedText());
+  const fullExportText = hSrc.getLastExportedText();
+  const fullExportObj = JSON.parse(fullExportText);
 
   const hImp = createHifzHarness({
     fixedNowIso: '2026-11-16T08:00:00+07:00',
@@ -10379,21 +10387,22 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
     assert.strictEqual(hImp.getState().customRoutines[0].id, 'keep_me');
   }
 
-  const partialValidBundle = {
-    schemaVersion: 10,
-    activeRoutineProfileId: 'profile_2',
-    customRoutines: [],
-    hifzProgress: {
+  const partialValidEnvelope = hImp.ctx.buildFullBackupEnvelope({
+    appState: {
+      ...hImp.ctx.createDefaultState(),
+      hifzEnabled: true,
+      activeRoutineProfileId: 'profile_2',
+      customRoutines: [],
       phaseDay: 1,
       sabaqMode: 'one_page',
       targetRange: defTr70,
       memorizedUnits: [{ kind: 'line', startLineIdx: 1, endLineIdx: 195, status: 'manzil', sabqiPasses: 7, unitMode: 'multi_page' }]
     }
-  };
-  assert.strictEqual(hImp.ctx.validateAndParseBundle(partialValidBundle).ok, true);
-  fi.files = [{ _text: JSON.stringify(partialValidBundle) }];
+  });
+  assert.strictEqual(hImp.ctx.verifyAndParseFullBackupEnvelope(partialValidEnvelope.json).ok, true);
+  fi.files = [{ _text: partialValidEnvelope.json }];
   fi.dispatchEvent({ type: 'change', target: fi });
-  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'CADANGAN DIPULIHKAN & TERVERIFIKASI');
   assert.strictEqual(hImp.getState().activeRoutineProfileId, 'profile_2');
   assert.strictEqual(hImp.ctx.deriveActiveFrontier(hImp.getState()).currentPage, 15);
   assert.strictEqual(hImp.getState().sabaqFrozen, false);
@@ -10402,9 +10411,9 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
   assert.strictEqual(hImp.getState().lvPace, 10);
   assert.strictEqual(hImp.getState().HighVolumeJuzPerDay, 1);
 
-  fi.files = [{ _text: JSON.stringify(fullExportObj) }];
+  fi.files = [{ _text: fullExportText }];
   fi.dispatchEvent({ type: 'change', target: fi });
-  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'CADANGAN DIPULIHKAN & TERVERIFIKASI');
   assert.strictEqual(hImp.getState().sabaqMode, 'half_page');
   const fImp = hImp.ctx.deriveActiveFrontier(hImp.getState());
   assert.strictEqual(fImp.currentPage, 25);
@@ -10507,13 +10516,13 @@ test('70. [REGRESI VALIDASI JSON KETAT, RELOAD LASTTARGETPAGE & CUSTOM HIFZ MODE
 test('71. [REGRESI BUG-1 TARGETRANGE SHRINK & EXPORT/IMPORT ROUND-TRIP] Penyusutan inpSabaqRangeStart/End, selSabaqEndSurah, inpSabaqEndAyah & Mode Bacaan Tanpa Meninggalkan Sabqi Luar Range', () => {
   const assertExportRoundTripValid = (har, label) => {
     const st = har.getState();
-    const bundle = har.ctx.buildExportBundle(st, har.ctx.getActiveLVPace(st));
-    const parsed = har.ctx.validateAndParseBundle(bundle);
+    const env = har.ctx.buildFullBackupEnvelope({ appState: st });
+    const parsed = har.ctx.verifyAndParseFullBackupEnvelope(env.json);
     assert.strictEqual(parsed.ok, true, `${label}: validasi ekspor gagal -> ${parsed.errors && parsed.errors.join('; ')}`);
     const fi = har.el('importScheduleFileInput');
-    fi.files = [{ _text: JSON.stringify(bundle) }];
+    fi.files = [{ _text: env.json }];
     fi.dispatchEvent({ type: 'change', target: fi });
-    assert.strictEqual(har.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI', `${label}: impor UI gagal`);
+    assert.strictEqual(har.el('drawerFeedback').textContent, 'CADANGAN DIPULIHKAN & TERVERIFIKASI', `${label}: impor UI gagal`);
   };
 
   // A. Gap wrap + inpSabaqRangeEnd (!clamped) dan clamped === true dengan sabqi di luar targetRange baru
@@ -13293,9 +13302,9 @@ test('87. [I18N LANGKAH 1] Onboarding Awal (Bahasa, Format Waktu, Tema, Ketukan;
   hReload.click('exportScheduleBtn');
   const exportedText = hReload.getLastExportedText();
   const exportedObj = JSON.parse(exportedText);
-  assert.strictEqual(exportedObj.appearanceSettings.language, 'en');
-  assert.strictEqual(hReload.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { language: 'fr' } }).ok, false);
-  assert.strictEqual(hReload.ctx.validateAndParseBundle({ schemaVersion: 10, appearanceSettings: { themePreference: 'dark' } }).ok, true);
+  assert.strictEqual(exportedObj.stores.appState.language, 'en');
+  assert.strictEqual(hReload.ctx.verifyAndParseFullBackupEnvelope(JSON.stringify({ format: 'rutinitas_backup', envelopeVersion: 1, schemaVersion: 10 })).ok, false);
+  assert.strictEqual(hReload.ctx.verifyAndParseFullBackupEnvelope(exportedText).ok, true);
 
   const hImportFresh = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
   assert.strictEqual(hImportFresh.el('languageOnboardingOverlay').classList.contains('hidden'), false);
@@ -13309,7 +13318,10 @@ test('87. [I18N LANGKAH 1] Onboarding Awal (Bahasa, Format Waktu, Tema, Ketukan;
 
   const hImportPartial = createAppHarness({ fixedNowIso: '2026-11-16T05:00:00+07:00' });
   const fiPartial = hImportPartial.el('importScheduleFileInput');
-  fiPartial.files = [{ _text: JSON.stringify({ schemaVersion: 10, customRoutines: [] }) }];
+  const partialEnv = hImportPartial.ctx.buildFullBackupEnvelope({
+    appState: { ...hImportPartial.ctx.createDefaultState(), languageSelected: true, customRoutines: [] }
+  });
+  fiPartial.files = [{ _text: partialEnv.json }];
   fiPartial.dispatchEvent({ type: 'change', target: fiPartial });
   assert.strictEqual(hImportPartial.getState().languageSelected, true);
   assert.strictEqual(hImportPartial.el('languageOnboardingOverlay').classList.contains('hidden'), true);
@@ -13886,7 +13898,7 @@ test('89. [FORMAT WAKTU 12 JAM AM/PM & 24 JAM] Penghilangan :00 saat Tepat Jam, 
   assert.strictEqual(h.el('drawerFeedback').textContent, 'TIME FORMAT: 24-HOUR');
   h.click('exportScheduleBtn');
   const exported24 = h.getLastExportedText();
-  assert.strictEqual(JSON.parse(exported24).appearanceSettings.timeFormat, '24h');
+  assert.strictEqual(JSON.parse(exported24).stores.appState.timeFormat, '24h');
 
   const hReload = h.reload();
   assert.strictEqual(hReload.getState().timeFormat, '24h');
@@ -14498,9 +14510,10 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
   hLog.click('exportScheduleBtn');
   const exportedJsonText = hLog.getLastExportedText();
   const exportedObj = JSON.parse(exportedJsonText);
-  assert.ok(exportedObj.ibadahData);
-  assert.strictEqual(exportedObj.ibadahData.ibadahPresets.prayer_5, true);
-  assert.strictEqual(exportedObj.ibadahData.ibadahLogs['2026-11-12'].p.maghrib, 'j');
+  assert.strictEqual(exportedObj.format, 'rutinitas_backup');
+  assert.ok(exportedObj.stores && exportedObj.stores.appState);
+  assert.strictEqual(exportedObj.stores.appState.ibadahPresets.prayer_5, true);
+  assert.strictEqual(exportedObj.stores.appState.ibadahLogs['2026-11-12'].p.maghrib, 'j');
 
   const hImp = createAppHarness({ fixedNowIso: '2026-11-16T14:00:00+07:00' });
   const fi = hImp.el('importScheduleFileInput');
@@ -14540,11 +14553,22 @@ test('91. [IBADAH TRACKING LANGKAH 1] 7 Preset Default False, UI Tab Ibadah/Wors
   }
 
   // Impor valid bundel penuh (termasuk ibadahData dengan .r) + pemangkasan >370 hari saat IMPORT_STATE
-  exportedObj.ibadahData.ibadahLogs['2025-01-01'] = { p: { subuh: 'a' } };
-  exportedObj.ibadahData.ibadahLogs['2026-11-15'] = { r: 7 };
-  fi.files = [{ _text: JSON.stringify(exportedObj) }];
+  const mutatedIbadahState = {
+    ...exportedObj.stores.appState,
+    ibadahLogs: {
+      ...exportedObj.stores.appState.ibadahLogs,
+      '2025-01-01': { p: { subuh: 'a' } },
+      '2026-11-15': { r: 7 }
+    }
+  };
+  const validIbadahEnv = hImp.ctx.buildFullBackupEnvelope({
+    appState: mutatedIbadahState,
+    quranPrefs: exportedObj.stores.quranPrefs,
+    nativePrefs: exportedObj.stores.nativePrefs
+  }).json;
+  fi.files = [{ _text: validIbadahEnv }];
   fi.dispatchEvent({ type: 'change', target: fi });
-  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'JADWAL DIUPLOAD & TERVALIDASI');
+  assert.strictEqual(hImp.el('drawerFeedback').textContent, 'CADANGAN DIPULIHKAN & TERVERIFIKASI');
   assert.strictEqual(hImp.getState().ibadahPresets.prayer_5, true);
   assert.strictEqual(hImp.getState().ibadahPresets.puasa_senin_kamis, true);
   assert.strictEqual(hImp.getState().ibadahLogs['2026-11-12'].p.maghrib, 'j');
@@ -15564,9 +15588,17 @@ test('64c. Mode Launcher teks-saja (visibility, A-Z, cari, Enter, swipe, cache r
   h.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
   h.click('toggleLauncherModeBtn');
   assert.strictEqual(launcherEnabled, true);
-  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), false);
+  assert.strictEqual(openHomeSettingsCalls, 1, 'Menyalakan Mode Launcher harus langsung membuka setelan layar utama');
+  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), true, 'Tidak boleh masuk status pseudo-launcher sebelum dipilih sebagai Home bawaan');
+  assert.strictEqual(h.el('toggleLauncherModeBtn').classList.contains('selected'), false);
   h.click('openHomeSettingsBtn');
-  assert.strictEqual(openHomeSettingsCalls, 1);
+  assert.strictEqual(openHomeSettingsCalls, 2);
+
+  // Android menetapkan Rutinitas sebagai Home bawaan -> toggle & tombol daftar aplikasi aktif saat resume
+  defaultHome = true;
+  h.window.__onAndroidAppResume();
+  assert.strictEqual(h.el('toggleLauncherModeBtn').classList.contains('selected'), true);
+  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), false);
 
   h.click('openAppLauncherBtn');
   assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), false);
@@ -15615,6 +15647,14 @@ test('64c. Mode Launcher teks-saja (visibility, A-Z, cari, Enter, swipe, cache r
   h.window.__onAndroidHomeIntent();
   assert.strictEqual(h.el('appLauncherOverlay').classList.contains('hidden'), true);
   assert.strictEqual(h.el('settingsOverlay').classList.contains('hidden'), true);
+
+  // Mengganti launcher di setelan Android -> toggle & tombol daftar aplikasi otomatis nonaktif saat resume
+  defaultHome = false;
+  h.advanceMs(250);
+  h.window.__onAndroidAppResume();
+  assert.strictEqual(h.el('toggleLauncherModeBtn').classList.contains('selected'), false);
+  assert.strictEqual(h.el('toggleLauncherModeBtn').getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(h.el('openAppLauncherBtn').classList.contains('hidden'), true);
 });
 
 test('64d. Kontrak native Launcher di AndroidManifest.xml, MainActivity.java, dan RutinitasJsBridge.java', () => {
@@ -15634,9 +15674,387 @@ test('64d. Kontrak native Launcher di AndroidManifest.xml, MainActivity.java, da
   assert.ok(modalsCss.includes('transition-property: transform, background-color, border-color, color, opacity;'), 'modals-nav.css harus menjaga transisi taktil tanpa interpolasi box-shadow di Android WebView');
 
   const bridgeSrc = fs.readFileSync(path.join(repoRoot,'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
-  for (const fn of ['isLauncherModeEnabled', 'setLauncherModeEnabled', 'isDefaultHomeApp', 'openHomeLauncherSettings', 'getInstalledAppsJson', 'launchApp']) {
+  for (const fn of ['isLauncherModeEnabled', 'setLauncherModeEnabled', 'isDefaultHomeApp', 'openHomeLauncherSettings', 'getInstalledAppsJson', 'launchApp', 'setFavoriteAppsJson']) {
     assert.ok(bridgeSrc.includes(fn + '('), `RutinitasJsBridge.java harus mengekspos ${fn}`);
   }
+});
+
+test('96. [ARSITEKTUR BACKUP/RESTORE, FAVORIT, SHORTCUT & PENCARIAN NAMA] Verifikasi Menyeluruh', () => {
+  const crypto = require('crypto');
+  const nodeSha256 = (s) => crypto.createHash('sha256').update(Buffer.from(s, 'utf8')).digest('hex');
+
+  // 1. Parity SHA-256 lintas panjang blok & karakter UTF-8/Arab/emoji + raw slice zero double-escaping
+  const baseH = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00' });
+  for (const sample of [
+    '',
+    'a',
+    'abc',
+    'x'.repeat(55),
+    'x'.repeat(56),
+    'x'.repeat(63),
+    'x'.repeat(64),
+    'x'.repeat(65),
+    'x'.repeat(119),
+    'x'.repeat(120),
+    'x'.repeat(128),
+    'Khatam "Juz\\" {1} [2]" السورة 📖',
+    JSON.stringify({ a: 'line1\nline2', b: '{not:"an obj"}', c: 'سورة الفاتحة' })
+  ]) {
+    assert.strictEqual(baseH.ctx.sha256Hex(sample), nodeSha256(sample), `SHA-256 mismatch for len=${sample.length}`);
+  }
+
+  const trickyState = baseH.ctx.normalizeState({
+    ...baseH.ctx.createDefaultState(),
+    hifzEnabled: true,
+    language: 'en',
+    languageSelected: true,
+    phaseDay: 4,
+    customRoutines: [{
+      id: 'tricky_1',
+      title: 'Read "Al-Kahf" {Pg. 293} [Fri] الكهف',
+      protocol: 'Quote \\ backslash & braces }]}',
+      anchor: { type: 'fixed', time: '09:00' },
+      windowMins: 30,
+      durationMins: 30,
+      daysOfWeek: [5],
+      enabled: true
+    }]
+  });
+  const trickyEnv = baseH.ctx.buildFullBackupEnvelope({
+    appState: trickyState,
+    quranPrefs: { lastRead: { surah: 18, ayah: 1 }, lastTargetPage: 293, lastTargetRef: { surah: 18, ayah: 1 }, lastTargetKey: 'sabaq:1' },
+    nativePrefs: {
+      favoriteItems: ['com.example.mail', 'sc:0:com.android.chrome:web-quran'],
+      lockScreenSurfaceEnabled: true,
+      notificationSurfaceEnabled: false
+    },
+    appVersion: '1.2',
+    savedAt: '2026-11-16T01:00:00.000Z'
+  });
+  assert.strictEqual(trickyEnv.sha256, nodeSha256(trickyEnv.storesJson));
+  assert.strictEqual(baseH.ctx.verifyAndParseFullBackupEnvelope(trickyEnv.json, 'en').ok, true);
+
+  // Pretty-printed envelope keeps identical raw "stores" slice hash and verifies cleanly
+  const prettyStores = JSON.stringify(JSON.parse(trickyEnv.storesJson), null, 2);
+  const prettyEnv = `{\n  "format": "rutinitas_backup",\n  "envelopeVersion": 1,\n  "schemaVersion": 10,\n  "appVersion": "1.2",\n  "savedAt": "2026-11-16T01:00:00.000Z",\n  "sha256": "${nodeSha256(prettyStores)}",\n  "stores": ${prettyStores}\n}`;
+  assert.strictEqual(baseH.ctx.verifyAndParseFullBackupEnvelope(prettyEnv, 'en').ok, true);
+
+  // Tamper & envelope rejection matrix (single-byte flip, format/version/sha/size/legacy/missing fields)
+  const tamperedJson = trickyEnv.json.replace('"phaseDay":4', '"phaseDay":5');
+  assert.strictEqual(baseH.ctx.verifyAndParseFullBackupEnvelope(tamperedJson, 'en').ok, false);
+  const tamperedFavJson = trickyEnv.json.replace('com.example.mail', 'com.example.evil');
+  assert.strictEqual(baseH.ctx.verifyAndParseFullBackupEnvelope(tamperedFavJson, 'en').ok, false);
+  const badEnvelopes = [
+    '',
+    '   ',
+    '{broken',
+    '[]',
+    JSON.stringify({ format: 'wrong', envelopeVersion: 1, schemaVersion: 10, sha256: trickyEnv.sha256, stores: trickyEnv.stores }),
+    JSON.stringify({ format: 'rutinitas_backup', envelopeVersion: 2, schemaVersion: 10, sha256: trickyEnv.sha256, stores: trickyEnv.stores }),
+    JSON.stringify({ format: 'rutinitas_backup', envelopeVersion: 1, schemaVersion: 9, sha256: trickyEnv.sha256, stores: trickyEnv.stores }),
+    JSON.stringify({ format: 'rutinitas_backup', envelopeVersion: 1, schemaVersion: 10, sha256: 'abc', stores: trickyEnv.stores }),
+    JSON.stringify({ format: 'rutinitas_backup', envelopeVersion: 1, schemaVersion: 10, sha256: '0'.repeat(64), stores: trickyEnv.stores }),
+    JSON.stringify({ schemaVersion: 10, customRoutines: [] }),
+    'x'.repeat(5 * 1024 * 1024 + 10)
+  ];
+  for (const bad of badEnvelopes) {
+    assert.strictEqual(baseH.ctx.verifyAndParseFullBackupEnvelope(bad, 'en').ok, false, `Harus menolak envelope tidak valid: ${bad.slice(0, 80)}`);
+  }
+
+  // 2. Full upload round-trip with nativePrefs.favoriteItems, lockscreen, notification, quranPrefs & export callbacks
+  const makeLauncherBridge = ({
+    initialFavs = [],
+    initialLock = false,
+    initialNotif = true,
+    nativeBackupJson = '',
+    nativeMeta = { exists: false, resetActive: false, fileUsed: '', savedAt: '' },
+    apps = [
+      { id: 'app:com.example.zeta', kind: 'app', label: 'Zeta Notes', pkg: 'com.example.zeta' },
+      { id: 'app:com.android.chrome', kind: 'app', label: 'Chrome', pkg: 'com.android.chrome' },
+      { id: 'sc:0:com.android.chrome:web-quran', kind: 'shortcut', label: 'Quran Daily', pkg: 'com.android.chrome', shortcutId: 'web-quran', userSerial: 0 },
+      { id: 'sc:0:com.android.chrome:web-news', kind: 'shortcut', label: 'News Feed', pkg: 'com.android.chrome', shortcutId: 'web-news', userSerial: 0 },
+      { id: 'app:com.example.alpha', kind: 'app', label: 'Alpha Mail', pkg: 'com.example.alpha' }
+    ]
+  } = {}) => {
+    let favs = initialFavs.slice();
+    let lockOn = initialLock;
+    let notifOn = initialNotif;
+    let appsVer = 1;
+    const calls = {
+      setFavCalls: [],
+      archiveImport: 0,
+      archiveReset: 0,
+      saveNativeCalls: [],
+      saveJsonCalls: [],
+      launchedApps: [],
+      launchedShortcuts: [],
+      unpinnedShortcuts: []
+    };
+    const bridge = {
+      isSystemDarkMode: () => false,
+      isLauncherModeEnabled: () => true,
+      isDefaultHomeApp: () => true,
+      getInstalledAppsJson: () => JSON.stringify(apps),
+      getInstalledAppsVersion: () => appsVer,
+      getFavoriteAppsJson: () => JSON.stringify(favs),
+      toggleFavoriteApp: (k) => {
+        const idx = favs.indexOf(k);
+        if (idx >= 0) favs.splice(idx, 1);
+        else favs.push(k);
+        return JSON.stringify(favs);
+      },
+      setFavoriteAppsJson: (jsonArr) => {
+        calls.setFavCalls.push(jsonArr);
+        const parsed = JSON.parse(jsonArr || '[]');
+        favs = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : [];
+        return JSON.stringify(favs);
+      },
+      isLockScreenSurfaceEnabled: () => lockOn,
+      setLockScreenSurfaceEnabled: (v) => { lockOn = Boolean(v); },
+      isNotificationSurfaceEnabled: () => notifOn,
+      setNotificationSurfaceEnabled: (v) => { notifOn = Boolean(v); },
+      getSurfaceStateSnapshotJson: () => JSON.stringify({
+        lockScreen: lockOn,
+        notification: notifOn,
+        canPost: true,
+        channelBlocked: false,
+        canExact: true,
+        launcherEnabled: true,
+        isDefaultHome: true,
+        audioWarning: '',
+        appsVersion: appsVer
+      }),
+      launchApp: (pkg) => calls.launchedApps.push(pkg),
+      launchShortcut: (pkg, scId, serial) => calls.launchedShortcuts.push({ pkg, scId, serial }),
+      unpinShortcut: (pkg, scId, serial) => calls.unpinnedShortcuts.push({ pkg, scId, serial }),
+      saveJson: (fileName, payload) => calls.saveJsonCalls.push({ fileName, payload }),
+      saveNativeBackup: (storesJson, savedAtIso) => {
+        calls.saveNativeCalls.push({ storesJson, savedAtIso });
+        return 'queued';
+      },
+      loadNativeBackup: () => nativeBackupJson,
+      getNativeBackupMeta: () => JSON.stringify(nativeMeta),
+      archiveBeforeReset: () => { calls.archiveReset += 1; return 'ok'; },
+      archiveSnapshotForImport: () => { calls.archiveImport += 1; return 'ok'; }
+    };
+    return {
+      bridge,
+      calls,
+      getFavs: () => favs.slice(),
+      getLock: () => lockOn,
+      getNotif: () => notifOn,
+      bumpAppsVer: () => { appsVer += 1; }
+    };
+  };
+
+  const bUpload = makeLauncherBridge({ initialFavs: ['com.example.zeta'], initialLock: false, initialNotif: true });
+  const hUpload = createAppHarness({
+    fixedNowIso: '2026-11-16T08:00:00+07:00',
+    androidBridge: bUpload.bridge,
+    initialStorage: { [STORAGE_KEY]: { schemaVersion: 10, languageSelected: true, language: 'id', completedDate: '2026-11-16' } }
+  });
+
+  // Upload envelope with favoriteItems (mixed app + shortcut, dupes & blanks) + nativePrefs + quranPrefs
+  const uploadEnv = hUpload.ctx.buildFullBackupEnvelope({
+    appState: {
+      ...trickyState,
+      completedDate: '2026-11-15',
+      completedBlocksToday: ['primary_hifz'],
+      primarySubStep: 2,
+      manzilFailedToday: true,
+      blockTimers: { primary_hifz_step_0: { startedAtMs: 123, durSecs: 1800 } },
+      undoStack: [{ type: 'block', blockId: 'primary_hifz' }]
+    },
+    quranPrefs: { lastRead: { surah: 18, ayah: 10 }, lastTargetPage: 294, lastTargetRef: { surah: 18, ayah: 10 }, lastTargetKey: 'sabaq:18' },
+    nativePrefs: {
+      favoriteItems: ['  com.example.alpha  ', 'sc:0:com.android.chrome:web-quran', 'com.example.alpha', '   '],
+      lockScreenSurfaceEnabled: true,
+      notificationSurfaceEnabled: false
+    }
+  }).json;
+
+  hUpload.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  const fiUpload = hUpload.el('importScheduleFileInput');
+  fiUpload.files = [{ _text: uploadEnv }];
+  fiUpload.dispatchEvent({ type: 'change', target: fiUpload });
+
+  assert.strictEqual(bUpload.calls.archiveImport, 1, 'archiveSnapshotForImport harus dipanggil sebelum menimpa data');
+  assert.deepStrictEqual(bUpload.getFavs(), ['com.example.alpha', 'sc:0:com.android.chrome:web-quran']);
+  assert.strictEqual(bUpload.getLock(), true);
+  assert.strictEqual(bUpload.getNotif(), false);
+  assert.strictEqual(JSON.parse(hUpload.storageMap.get('rutinitas_quran_reader_v1')).lastTargetPage, 294);
+  assert.strictEqual(hUpload.getState().completedDate, '2026-11-16');
+  assert.deepStrictEqual(Array.from(hUpload.getState().completedBlocksToday), []);
+  assert.deepStrictEqual(hUpload.getState().blockTimers, {});
+  assert.deepStrictEqual(Array.from(hUpload.getState().undoStack), []);
+  assert.strictEqual(hUpload.getState().manzilFailedToday, false);
+  assert.strictEqual(hUpload.el('drawerFeedback').textContent, 'BACKUP RESTORED & VERIFIED');
+
+  // Verify favorites pinned at top (shortcut pin must NOT pin Chrome itself or other Chrome shortcuts)
+  hUpload.click('openAppLauncherBtn');
+  let launcherBtns = hUpload.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.deepStrictEqual(
+    launcherBtns.map((b) => b.textContent),
+    ['Alpha Mail', 'Quran Daily', 'Chrome', 'News Feed', 'Zeta Notes']
+  );
+  assert.strictEqual(launcherBtns[0].classList.contains('is-favorite'), true);
+  assert.strictEqual(launcherBtns[1].classList.contains('is-favorite'), true);
+  assert.strictEqual(launcherBtns[2].classList.contains('is-favorite'), false);
+  assert.strictEqual(launcherBtns[3].classList.contains('is-favorite'), false);
+
+  // Strict displayed-name search: package names and shortcut IDs must NOT match
+  const searchInput = hUpload.el('appLauncherSearchInput');
+  for (const pkgQuery of ['com.android', 'com.example', 'example.alpha', 'web-quran', 'sc:0:']) {
+    searchInput.value = pkgQuery;
+    searchInput.dispatchEvent({ type: 'input', target: searchInput });
+    assert.strictEqual(
+      hUpload.el('appLauncherList').querySelectorAll('.app-launcher-item').length,
+      0,
+      `Pencarian paket/ID "${pkgQuery}" tidak boleh cocok dengan nama tampil`
+    );
+  }
+  searchInput.value = 'quran daily';
+  searchInput.dispatchEvent({ type: 'input', target: searchInput });
+  const qMatches = hUpload.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.strictEqual(qMatches.length, 1);
+  assert.strictEqual(qMatches[0].textContent, 'Quran Daily');
+  qMatches[0].click();
+  assert.strictEqual(bUpload.calls.launchedShortcuts.length, 1);
+  assert.deepStrictEqual(bUpload.calls.launchedShortcuts[0], { pkg: 'com.android.chrome', scId: 'web-quran', serial: 0 });
+  assert.strictEqual(bUpload.calls.launchedApps.length, 0);
+
+  // Uploading an envelope with empty favoriteItems clears previously pinned favorites
+  // Also verify pinning the Chrome app does NOT pin Chrome shortcuts
+  const chromeOnlyFavEnv = hUpload.ctx.buildFullBackupEnvelope({
+    appState: hUpload.getState(),
+    nativePrefs: { favoriteItems: ['com.android.chrome'], lockScreenSurfaceEnabled: false, notificationSurfaceEnabled: true }
+  }).json;
+  fiUpload.files = [{ _text: chromeOnlyFavEnv }];
+  fiUpload.dispatchEvent({ type: 'change', target: fiUpload });
+  searchInput.value = '';
+  searchInput.dispatchEvent({ type: 'input', target: searchInput });
+  hUpload.click('openAppLauncherBtn');
+  launcherBtns = hUpload.el('appLauncherList').querySelectorAll('.app-launcher-item');
+  assert.deepStrictEqual(
+    launcherBtns.map((b) => b.textContent),
+    ['Chrome', 'Alpha Mail', 'News Feed', 'Quran Daily', 'Zeta Notes']
+  );
+  assert.strictEqual(launcherBtns[0].classList.contains('is-favorite'), true);
+  assert.strictEqual(launcherBtns[2].classList.contains('is-favorite'), false);
+  assert.strictEqual(launcherBtns[3].classList.contains('is-favorite'), false);
+
+  const clearFavEnv = hUpload.ctx.buildFullBackupEnvelope({
+    appState: hUpload.getState(),
+    nativePrefs: { favoriteItems: [], lockScreenSurfaceEnabled: false, notificationSurfaceEnabled: true }
+  }).json;
+  fiUpload.files = [{ _text: clearFavEnv }];
+  fiUpload.dispatchEvent({ type: 'change', target: fiUpload });
+  assert.deepStrictEqual(bUpload.getFavs(), []);
+  assert.strictEqual(bUpload.getLock(), false);
+  assert.strictEqual(bUpload.getNotif(), true);
+
+  // Android SAF export does NOT show premature toast and responds to __onAndroidExportResult
+  hUpload.el('drawerFeedback').textContent = '';
+  hUpload.click('exportScheduleBtn');
+  assert.strictEqual(bUpload.calls.saveJsonCalls.length, 1);
+  assert.strictEqual(hUpload.el('drawerFeedback').textContent, '');
+  hUpload.window.__onAndroidExportResult('cancelled');
+  assert.strictEqual(hUpload.el('drawerFeedback').textContent, 'EXPORT CANCELLED');
+  hUpload.window.__onAndroidExportResult('failed');
+  assert.strictEqual(hUpload.el('drawerFeedback').textContent, 'FAILED TO SAVE BACKUP');
+  hUpload.window.__onAndroidExportResult('saved');
+  assert.strictEqual(hUpload.el('drawerFeedback').textContent, 'BACKUP SAVED');
+
+  // Flush backup dirty-check + archiveBeforeReset hook
+  hUpload.window.__onAndroidFlushBackup();
+  const flushCountAfterFirst = bUpload.calls.saveNativeCalls.length;
+  hUpload.window.__onAndroidFlushBackup();
+  assert.strictEqual(bUpload.calls.saveNativeCalls.length, flushCountAfterFirst, 'Flush berulang tanpa perubahan tidak boleh menulis ulang');
+  hUpload.engine.resetState({});
+  assert.strictEqual(bUpload.calls.archiveReset, 1, 'RESET_ENGINE_STATE harus memanggil archiveBeforeReset()');
+
+  // 3. Startup Recovery Gate: Case A (WebView wiped -> restores appState + favoriteItems + surface prefs without TDZ error)
+  const recoveryEnv = baseH.ctx.buildFullBackupEnvelope({
+    appState: { ...baseH.ctx.createDefaultState(), hifzEnabled: true, languageSelected: true, language: 'en', phaseDay: 7 },
+    quranPrefs: { lastRead: { surah: 2, ayah: 255 }, lastTargetPage: 42, lastTargetRef: { surah: 2, ayah: 255 }, lastTargetKey: 'manzil:42' },
+    nativePrefs: { favoriteItems: ['sc:0:com.android.chrome:web-news', 'com.example.zeta'], lockScreenSurfaceEnabled: true, notificationSurfaceEnabled: false },
+    savedAt: '2026-11-16T00:30:00.000Z'
+  }).json;
+  const bRec = makeLauncherBridge({
+    nativeBackupJson: recoveryEnv,
+    nativeMeta: { exists: true, resetActive: false, fileUsed: 'snapshot_latest.json', savedAt: '2026-11-16T00:30:00.000Z' }
+  });
+  const hRec = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', androidBridge: bRec.bridge });
+  assert.strictEqual(hRec.getState().phaseDay, 7);
+  assert.strictEqual(hRec.getState().hifzEnabled, true);
+  assert.deepStrictEqual(bRec.getFavs(), ['sc:0:com.android.chrome:web-news', 'com.example.zeta']);
+  assert.strictEqual(bRec.getLock(), true);
+  assert.strictEqual(bRec.getNotif(), false);
+  assert.strictEqual(JSON.parse(hRec.storageMap.get('rutinitas_quran_reader_v1')).lastTargetPage, 42);
+  hRec.click('openAppLauncherBtn');
+  assert.deepStrictEqual(
+    hRec.el('appLauncherList').querySelectorAll('.app-launcher-item').slice(0, 2).map((b) => b.textContent),
+    ['News Feed', 'Zeta Notes']
+  );
+
+  // Case A with resetActive: true -> must NOT resurrect snapshot
+  const bReset = makeLauncherBridge({
+    nativeBackupJson: recoveryEnv,
+    nativeMeta: { exists: false, resetActive: true, fileUsed: '', savedAt: '' }
+  });
+  const hReset = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', androidBridge: bReset.bridge });
+  assert.strictEqual(hReset.getState().phaseDay, 1);
+  assert.strictEqual(hReset.getState().languageSelected, false);
+  assert.deepStrictEqual(bReset.getFavs(), []);
+
+  // Case A with corrupted snapshot -> must NOT crash or apply partial data
+  const bCorrupt = makeLauncherBridge({
+    nativeBackupJson: recoveryEnv.replace('"phaseDay":7', '"phaseDay":99'),
+    nativeMeta: { exists: true, resetActive: false, fileUsed: 'snapshot_latest.json', savedAt: '2026-11-16T00:30:00.000Z' }
+  });
+  const hCorrupt = createAppHarness({ fixedNowIso: '2026-11-16T08:00:00+07:00', androidBridge: bCorrupt.bridge });
+  assert.strictEqual(hCorrupt.getState().phaseDay, 1);
+  assert.deepStrictEqual(bCorrupt.getFavs(), []);
+
+  // UI jargon check on storageEngineStatus
+  hRec.clickSelector('.nav-pill-btn', (b) => b.dataset.navView === 'system');
+  const statusTxt = hRec.el('storageEngineStatus').textContent;
+  for (const jargon of ['v10', 'localStorage', 'IndexedDB', 'window.name', 'content://', 'DOWNLOAD JSON']) {
+    assert.strictEqual(statusTxt.includes(jargon), false, `storageEngineStatus tidak boleh memuat "${jargon}"`);
+  }
+
+  // 4. Native Android contracts for backup, shortcut pin routing, refresh race fix & favorites restore
+  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..', '..');
+  const manifestSrc = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  assert.ok(manifestSrc.includes('android:allowBackup="true"'));
+  assert.ok(manifestSrc.includes('android:fullBackupContent="@xml/backup_rules"'));
+  assert.ok(manifestSrc.includes('android:dataExtractionRules="@xml/data_extraction_rules"'));
+  assert.match(manifestSrc, /<action\s+android:name="android\.content\.pm\.action\.CONFIRM_PIN_SHORTCUT"\s*\/>\s*<category\s+android:name="android\.intent\.category\.DEFAULT"\s*\/>/);
+
+  const backupRulesXml = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'res', 'xml', 'backup_rules.xml'), 'utf8');
+  const dataExtractXml = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'res', 'xml', 'data_extraction_rules.xml'), 'utf8');
+  for (const xml of [backupRulesXml, dataExtractXml]) {
+    assert.ok(xml.includes('rutinitas_backups') && xml.includes('routine_surfaces.xml'));
+    assert.strictEqual(xml.includes('rutinitas_backups_staging'), false);
+    assert.strictEqual(xml.includes('routine_alarms'), false);
+  }
+
+  const backupMgrSrc = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'backup', 'NativeBackupManager.java'), 'utf8');
+  for (const sym of ['saveSnapshotAsync', 'loadBestSnapshot', 'getMetadataJson', 'archiveBeforeReset', 'archiveSnapshotForImport', 'shutdownGracefully', 'extractRawJsonObjectField', 'sha256Hex', 'isDegradedOverwriteLocked', 'FILE_PREV', 'FILE_DAILY', 'FILE_PRE_RESET', 'FILE_RESET_MARKER']) {
+    assert.ok(backupMgrSrc.includes(sym), `NativeBackupManager.java harus memuat ${sym}`);
+  }
+
+  const mainActSrc = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'MainActivity.java'), 'utf8');
+  for (const sym of ['volatile String pendingBackupJson', 'pendingAppsRefresh', 'becameDefaultHome', 'awaitingHomePickerResult', 'lostDefaultHome', 'if (req.accept())', 'setFavoriteAppsJson(', 'addPinnedShortcutsToEntries(', 'onStop(', 'window.__onAndroidFlushBackup', 'window.__onAndroidExportResult']) {
+    assert.ok(mainActSrc.includes(sym), `MainActivity.java harus memuat ${sym}`);
+  }
+
+  const jsBridgeSrc = fs.readFileSync(path.join(repoRoot, 'Rutinitas-Hafiz', 'app', 'src', 'main', 'java', 'com', 'rutinitas', 'hafiz', 'bridge', 'RutinitasJsBridge.java'), 'utf8');
+  for (const sym of ['saveNativeBackup(', 'loadNativeBackup(', 'getNativeBackupMeta(', 'archiveBeforeReset(', 'archiveSnapshotForImport(', 'launchShortcut(', 'unpinShortcut(', 'setFavoriteAppsJson(']) {
+    assert.ok(jsBridgeSrc.includes(sym), `RutinitasJsBridge.java harus memuat ${sym}`);
+  }
+  assert.match(jsBridgeSrc, /setLockScreenSurfaceEnabled\(boolean z\)\s*\{\s*this\.a\.getSurfacePrefs\(\)\.edit\(\)\.putBoolean\("lockscreen_enabled", z\)\.apply\(\);/);
+  assert.match(jsBridgeSrc, /setNotificationSurfaceEnabled\(boolean z\)\s*\{\s*this\.a\.getSurfacePrefs\(\)\.edit\(\)\.putBoolean\("notification_enabled", z\)\.apply\(\);/);
 });
 
 test('65. (masukkan test sebelum test ini, test ini terlama) Fuzzer properti multi-hari (50.000 langkah acak x konservasi ketat Manzil/Sabqi/Unmemorized + lompat mundur + parsial + targetJuz + range shrink + mode + undo + resetToday + rollover 7 hari + reload + round-trip)', () => {

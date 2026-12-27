@@ -488,10 +488,7 @@ export const HELP_BOOKS = [
           {
             type: 'note',
             parts: [
-              ['b', 'Jika muncul peringatan: '],
-              'Bila di Beranda tampil spanduk ',
-              ['b', 'PENYIMPANAN PENUH · BACKUP JADWAL'],
-              ' atau peringatan pembuka file terbatas, segera tekan ',
+              'Jika muncul peringatan di Beranda mengenai penyimpanan penuh atau terbatas, segera tekan ',
               ['b', 'Download Jadwal & Settings'],
               ' di menu Sistem untuk menyimpan file cadangan aman ke folder perangkat Anda.'
             ]

@@ -613,8 +613,8 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
   } else if (isContentUri) {
     dom.freezeBanner.classList.remove('hidden');
     dom.freezeBanner.classList.add('is-sabaq-only');
-    dom.freezeReasonText.textContent = isEn ? 'LIMITED VIEWER (content://) · OPEN IN CHROME' : 'VIEWER TERBATAS (content://) · BUKA DI CHROME';
-    dom.freezeDayText.textContent = 'DOWNLOAD JSON';
+    dom.freezeReasonText.textContent = isEn ? 'LIMITED VIEWER · OPEN IN BROWSER' : 'PENAMPIL TERBATAS · BUKA DI BROWSER';
+    dom.freezeDayText.textContent = isEn ? 'DOWNLOAD BACKUP' : 'UNDUH CADANGAN';
   } else {
     dom.freezeBanner.classList.add('hidden');
   }
