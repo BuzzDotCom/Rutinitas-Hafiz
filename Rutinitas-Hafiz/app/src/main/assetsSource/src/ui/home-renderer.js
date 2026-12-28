@@ -5,7 +5,7 @@ import { t, applyStaticDomTranslations, normalizeLang, getPrayerLabel } from '..
 import { getActivePrayerWindowKey } from '../domain/ibadah.js';
 import { deriveActiveFrontier, describeCurrentSabaqUnit } from '../domain/sabaq-engine.js';
 import { formatReadingTargetForDisplay, getCustomHifzBlockView } from '../domain/manzil-engine.js';
-import { getDayBounds, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
+import { getDayBounds, getWakeAnchorMins, getDailyManzilStatus, getDailySabqiStatus, buildDailySchedule, getPrimaryHifzMilestoneInfo, getPrimaryHifzWindowStatus, getBlockDurationSecs, getBlockTimerKey, getCurrentOrNextBlock } from '../domain/schedule-engine.js';
 import { dom, quranReaderDom } from './dom-refs.js';
 import { syncCustomSelectTriggers } from './custom-select.js';
 import { getAndroidBridge } from '../platform/android-native.js';
@@ -910,9 +910,10 @@ export function render(state = store.getState(), now = new Date(), precomputedPl
       } else {
         const blockStartM = typeof block.startMins === 'number' ? block.startMins : toMinutes(block.start);
         const nonSleepToday = schedule.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
+        const fajrWakeMins = getWakeAnchorMins(schedule.prayerTimes);
         const wakeBoundary = nonSleepToday.length
-          ? Math.min(toMinutes('04:30'), ...nonSleepToday.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : toMinutes(b.start))))
-          : toMinutes('04:30');
+          ? Math.min(fajrWakeMins, ...nonSleepToday.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : toMinutes(b.start))))
+          : fajrWakeMins;
         const prevEndList = schedule.blocks
           .filter((b) => b.id !== 'sleep_block' && typeof b.endMins === 'number' && b.endMins <= blockStartM)
           .map((b) => b.endMins);

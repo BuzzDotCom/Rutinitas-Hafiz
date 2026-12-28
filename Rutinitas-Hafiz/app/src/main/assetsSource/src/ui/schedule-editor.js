@@ -3,7 +3,7 @@ import { DEFAULT_MANUAL_PRAYER_TIMES } from '../state/constants.js';
 import { t, normalizeLang, getDayName, formatDurationMins, formatProfileDisplayName } from '../i18n/index.js';
 import { store, uiState, nextRoutineUid } from '../state/store.js';
 import { normalizeCustomRoutine, syncActiveRoutineProfileStore, resolveAnchorStartMins, formatDaysShortLabel, getAfterBlockDescendantIds, getAfterBlockParentInfo, cascadeSyncAfterBlockChildren, getEffectiveRoutineDisplay, formatAnchorHuman } from '../domain/routine-model.js';
-import { getDayBounds, buildDailySchedule } from '../domain/schedule-engine.js';
+import { getDayBounds, getWakeAnchorMins, buildDailySchedule } from '../domain/schedule-engine.js';
 import {
   IBADAH_QUALITY_CODES,
   IBADAH_RAWATIB_MAX,
@@ -1158,7 +1158,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
     const spanStart = 0;
     const spanEnd = 1440;
     const spanTotal = spanEnd - spanStart;
-    const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : toMinutes('04:30');
+    const wakeMins = sleepBlk ? toMinutes(sleepBlk.end) : getWakeAnchorMins(schedule && schedule.prayerTimes);
     const allDayAndDeferred = [...dayActiveBlocks, ...schedule.deferredBlocks];
 
     const topLaneItems = [
@@ -1432,7 +1432,7 @@ export function renderUnifiedScheduleTab(prebuiltTodaySchedule = null, opts = {}
       const summaryLine = `⚠ ${warnFlags.join(' · ')}`;
       const extraReasons = Array.isArray(schedule.nonDeferredConflicts) ? schedule.nonDeferredConflicts : [];
       conflictBox.textContent = extraReasons.length > 0
-        ? `${summaryLine}\n${extraReasons.join(' · ')}`
+        ? `${summaryLine}\n${extraReasons.map((reason) => `• ${reason}`).join('\n')}`
         : summaryLine;
     } else {
       conflictBox.classList.add('hidden');

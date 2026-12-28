@@ -155,28 +155,17 @@ export function playTimerClockChime(forceTest = false) {
   }
 }
 
-export async function syncWakeLock(shouldKeepAwake) {
-  if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+// [OLED-SAFE-SLEEP] Screen wake locks are intentionally disabled so the device can always sleep
+// in normal, launcher, and lockscreen modes; TimerAlarmReceiver handles background/screen-off alarms.
+export async function syncWakeLock(_shouldKeepAwake) {
+  wakeLockPending = false;
+  if (!wakeLockSentinel) return;
   try {
-    if (shouldKeepAwake && !wakeLockSentinel && !wakeLockPending && document.visibilityState === 'visible') {
-      wakeLockPending = true;
-      const sentinel = await navigator.wakeLock.request('screen');
-      wakeLockPending = false;
-      const stNow = store.getState();
-      const hasActive = stNow && stNow.blockTimers && Object.keys(stNow.blockTimers).length > 0;
-      if (document.visibilityState !== 'visible' || !hasActive) {
-        await sentinel.release();
-        return;
-      }
-      wakeLockSentinel = sentinel;
-      wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
-    } else if (!shouldKeepAwake && wakeLockSentinel) {
-      const sentinel = wakeLockSentinel;
-      wakeLockSentinel = null;
-      await sentinel.release();
-    }
+    const sentinel = wakeLockSentinel;
+    wakeLockSentinel = null;
+    await sentinel.release();
   } catch (e) {
-    wakeLockPending = false;
+    wakeLockSentinel = null;
   }
 }
 
@@ -185,9 +174,9 @@ export function evaluateStartGatedAlarms(now) {
   const blockTimers = (state && state.blockTimers) || null;
   const timerKeys = blockTimers ? Object.keys(blockTimers) : [];
   const hasAnyRunningTimer = timerKeys.length > 0;
-  // [PERF-WAKELOCK-GUARD] Skip creating async Promise every 1s when wakeLockSentinel state already matches.
-  if (hasAnyRunningTimer ? (!wakeLockSentinel && !wakeLockPending) : Boolean(wakeLockSentinel)) {
-    syncWakeLock(hasAnyRunningTimer);
+  // [PERF-WAKELOCK-GUARD] Release only if a sentinel somehow exists; never request a screen wake lock.
+  if (wakeLockSentinel) {
+    syncWakeLock(false);
   }
 
   if (!state || !state.timerAlarmEnabled || !hasAnyRunningTimer) return;

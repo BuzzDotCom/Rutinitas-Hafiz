@@ -2087,7 +2087,8 @@ test('11. Batas bangun dinamis (03:59..22:00), hitung mundur Subuh & pratinjau b
   });
   const selNight = h.engine.getSelection(new Date('2026-11-16T23:00:00+07:00'));
   assert.strictEqual(selNight.block.id, 'sleep_block');
-  assert.strictEqual(selNight.targetSecs, 5 * 3600);
+  assert.strictEqual(selNight.block.end, '03:50');
+  assert.strictEqual(selNight.targetSecs, 290 * 60);
   h.engine.setState({ completedBlocksToday: ['primary_hifz'] });
   assert.strictEqual(h.engine.getSelection(new Date('2026-11-16T21:14:00+07:00')).block.id, 'presleep_gate');
   assert.strictEqual(h.engine.getSelection(new Date('2026-11-16T21:14:00+07:00')).status, 'UPCOMING');
@@ -2493,8 +2494,8 @@ test('16. Lonceng WebAudio multi-timer, mute saat nonaktif, resume suspended, Wa
   await Promise.resolve();
 
   assert.strictEqual(h.getChimeCount(), 0);
-  assert.strictEqual(h.wakeLockLog.requests, 1);
-  assert.strictEqual(h.wakeLockLog.active, true);
+  assert.strictEqual(h.wakeLockLog.requests, 0);
+  assert.strictEqual(h.wakeLockLog.active, false);
 
   h.setNow('2026-11-16T08:20:00+07:00');
   assert.strictEqual(h.getChimeCount(), 1);
@@ -2519,7 +2520,8 @@ test('16. Lonceng WebAudio multi-timer, mute saat nonaktif, resume suspended, Wa
   h.document.visibilityState = 'hidden';
   h.document.dispatchEvent({ type: 'visibilitychange' });
   await Promise.resolve();
-  assert.strictEqual(h.wakeLockLog.releases, 1);
+  assert.strictEqual(h.wakeLockLog.requests, 0);
+  assert.strictEqual(h.wakeLockLog.active, false);
 
   const hReload = h.reload();
   assert.strictEqual(hReload.getChimeCount(), 0);
@@ -3104,8 +3106,8 @@ test('25. [REGRESI] Batas keras Evaluasi 21:15 pada keterlambatan ekstrem & pree
   }
 });
 
-test('26. [REGRESI] Hitung mundur tidur lintas tengah malam, batas bangun 03:30..04:30 & rollover ganti hari', () => {
-  for (const [subuhStr, off, expectedHours] of [['03:20', 10, 4.0], ['03:50', 10, 4.5], ['04:45', 15, 5.0]]) {
+test('26. [REGRESI] Hitung mundur tidur lintas tengah malam, batas bangun dinamis mengikuti Subuh & rollover ganti hari', () => {
+  for (const [subuhStr, off, expectedMins] of [['03:20', 10, 230], ['03:50', 10, 260], ['04:11', 15, 281], ['04:45', 15, 315]]) {
     const h = createHifzHarness({
       fixedNowIso: '2026-11-16T23:30:00+07:00',
       initialStorage: {
@@ -3123,7 +3125,18 @@ test('26. [REGRESI] Hitung mundur tidur lintas tengah malam, batas bangun 03:30.
     });
     const nightSel = h.engine.getSelection(h.now());
     assert.strictEqual(nightSel.block.id, 'sleep_block');
-    assert.strictEqual(nightSel.targetSecs, expectedHours * 3600);
+    assert.strictEqual(nightSel.block.end, subuhStr);
+    assert.strictEqual(nightSel.targetSecs, expectedMins * 60);
+
+    if (subuhStr === '04:11') {
+      // Pada 04:11 tepat (Subuh) dengan offset 15m -> bangun dulu (UPCOMING menuju Hifz 04:26), bukan langsung mulai Hifz
+      h.setNow('2026-11-17T04:11:00+07:00');
+      const fajrSel = h.engine.getSelection(h.now());
+      assert.strictEqual(fajrSel.block.id, 'primary_hifz');
+      assert.strictEqual(fajrSel.status, 'UPCOMING');
+      assert.strictEqual(fajrSel.block.start, '04:26');
+      assert.strictEqual(fajrSel.targetSecs, 15 * 60);
+    }
 
     h.setNow('2026-11-18T05:05:00+07:00');
     const st = h.getState();
@@ -8732,7 +8745,7 @@ test('61. [AUDIT BACAAN & TRANSISI MODE] Anti-Drift Timer Mode Bacaan (30m x 5 M
 
   // Cek status TERKUNCI (22:05), BERIKUTNYA (04:45 saat Subuh 04:45), BESOK (21:30 setelah gate), & presleep_gate tanpa #blockProtocol berulang
   hBanner.setNow('2026-11-16T22:05:00+07:00');
-  assert.strictEqual(hBanner.el('stateLabel').textContent, 'TERKUNCI · 10 PM → 4:30 AM');
+  assert.strictEqual(hBanner.el('stateLabel').textContent, 'TERKUNCI · 10 PM → 4:45 AM');
   hBanner.setNow('2026-11-16T04:45:00+07:00');
   assert.strictEqual(hBanner.el('stateLabel').textContent, 'BERIKUTNYA · 5 AM → 6:30 AM');
   hBanner.engine.setState({ completedBlocksToday: ['primary_hifz'], sabaqFrozen: false, sabaqManualFrozen: false, manzilDawnPassedToday: true, sabqiDawnPassedToday: true, customRoutines: [] });

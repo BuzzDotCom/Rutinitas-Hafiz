@@ -2,6 +2,7 @@ import { toMinutes, minutesToHHMM, getLocalDateString, formatDisplayTime } from 
 import { normalizeLang } from '../i18n/index.js';
 import {
   PRIMARY_HIFZ_WINDOW_KEY,
+  DEFAULT_MANUAL_PRAYER_TIMES,
   DEFAULT_EVAL_START_TIME,
   DEFAULT_SLEEP_START_TIME,
   MIN_EVAL_START_MINS,
@@ -22,6 +23,14 @@ import {
   getPrimaryHifzWindowMins,
   getReadingDurationMins
 } from './manzil-engine.js';
+
+// [DYNAMIC-WAKE-FAJR] Derive the wake-up boundary from active Fajr time instead of a hardcoded 04:30.
+export function getWakeAnchorMins(prayerTimes) {
+  const subuhMins = toMinutes((prayerTimes && prayerTimes.subuh) || DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+  return Number.isFinite(subuhMins)
+    ? Math.max(0, Math.min(1439, Math.round(subuhMins)))
+    : toMinutes(DEFAULT_MANUAL_PRAYER_TIMES.subuh);
+}
 
 // [ADVANCED-SETTINGS] Mengembalikan batas jam evaluasi & waktu tidur tervalidasi dari state.
 export function getDayBounds(state) {
@@ -892,10 +901,11 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
       : `Cek Hafalan hari ini SEBELUM ${formatDisplayTime(bounds.sleepStartTime, tf)}.`
   };
 
+  const fajrWakeMins = getWakeAnchorMins(prayerTimes);
   const earliestDayStartMins = dayBlocks.length
     ? Math.min(...dayBlocks.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : b.startMins)))
-    : toMinutes('04:30');
-  const wakeMins = Math.min(toMinutes('04:30'), earliestDayStartMins);
+    : fajrWakeMins;
+  const wakeMins = Math.min(fajrWakeMins, earliestDayStartMins);
   const wakeHHMM = minutesToHHMM(wakeMins);
   const sleepDurationMins = (1440 - bounds.sleepStartMins) + wakeMins;
 
@@ -1092,10 +1102,11 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
   const completed = new Set(refState.completedBlocksToday);
 
   const computeWakeBoundary = (schedObj) => {
+    const fajrWakeMins = getWakeAnchorMins(schedObj && schedObj.prayerTimes);
     const nonSleep = schedObj.blocks.filter((b) => b.id !== 'presleep_gate' && b.id !== 'sleep_block');
     return nonSleep.length
-      ? Math.min(toMinutes('04:30'), ...nonSleep.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : toMinutes(b.start))))
-      : toMinutes('04:30');
+      ? Math.min(fajrWakeMins, ...nonSleep.map((b) => (typeof b.origStartMins === 'number' ? b.origStartMins : toMinutes(b.start))))
+      : fajrWakeMins;
   };
 
   const mStatusToday = isHifzActive
