@@ -894,7 +894,10 @@ export function syncSettingsDrawerUI(opts = {}) {
   }
 
   if (needSchedule) {
-    renderUnifiedScheduleTab(uiState.selectedScheduleDay === now.getDay() ? schedule : null, { skipSelectSync: true });
+    renderUnifiedScheduleTab(
+      uiState.selectedScheduleDay === now.getDay() ? schedule : null,
+      { skipSelectSync: true, resetScroll: Boolean(opts && opts.resetScroll) }
+    );
   }
 
   if (needSystem) {
@@ -1115,6 +1118,7 @@ export function openSettingsDrawer(initialTab = 'schedule', opts = {}) {
   if (typeof clearDrawerToast === 'function') clearDrawerToast();
   setSettingsCategory(initialTab, true, { skipNavSync: true, skipLazySync: true });
   dom.settingsOverlay.classList.remove('hidden');
+  if (dom.drawerScrollBody) dom.drawerScrollBody.scrollTop = 0;
   if (!(opts && opts.skipNavSync)) settingsDrawerUiCallbacks.onSyncBottomNavPill();
   const wasSystemDirty = Boolean(uiState.dirtySettingsPanels && uiState.dirtySettingsPanels.system);
   syncSettingsDrawerUI({ activeOnly: true, skipCategorySync: true, resetScroll: true });
