@@ -1,6 +1,7 @@
 package com.rutinitas.hafiz;
 
 import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -49,6 +50,10 @@ import android.window.OnBackInvokedCallback;
 import com.rutinitas.hafiz.R;
 import com.rutinitas.hafiz.backup.NativeBackupManager;
 import com.rutinitas.hafiz.bridge.RutinitasJsBridge;
+import com.rutinitas.hafiz.core.CoreEngineClient;
+import com.rutinitas.hafiz.ui.AppDrawerOverlay;
+import com.rutinitas.hafiz.ui.compose.ComposeHost;
+import com.rutinitas.hafiz.ui.compose.CoreUiController;
 import com.rutinitas.hafiz.web.RutinitasAssetLoader;
 import com.rutinitas.hafiz.web.RutinitasWebViewClient;
 import com.rutinitas.hafiz.web.RutinitasWebChromeClient;
@@ -72,7 +77,7 @@ import org.json.JSONObject;
 
 /* JADX INFO: compiled from: r8-map-id-5c458ee2a56990e4d9e55d0fb0827a3bd74b6ca0376d690a22b39c4bf5556454 */
 /* JADX INFO: loaded from: classes.dex */
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     public static final /* synthetic */ int r = 0;
     public static final int COLOR_BG_DARK = 0xFF0F1612;
     public static final int COLOR_BG_LIGHT = 0xFFF5F7F3;
@@ -82,9 +87,15 @@ public final class MainActivity extends Activity {
     private static final String HOME_LAUNCHER_ALIAS = "com.rutinitas.hafiz.HomeLauncherAlias";
     private static final String PREF_LAUNCHER_MODE_ENABLED = "launcher_mode_enabled";
     private static final String PREF_LAUNCHER_FAVORITE_PKGS = "launcher_favorite_pkgs";
+    public static final boolean USE_NATIVE_UI = true;
+    public static final int REQ_QURAN_READER = 4107;
+    private static final int REQ_GPS_PERMISSION = 4108;
     public static volatile boolean isAppInForeground = false;
     public WebView webView;
     public FrameLayout rootContainer;
+    private CoreEngineClient coreEngineClient;
+    private AppDrawerOverlay nativeAppDrawer;
+    private CoreUiController nativeUiController;
     public OnBackInvokedCallback backCallback;
     public boolean isBackCallbackRegistered;
     public ValueCallback filePathCallback;
@@ -365,11 +376,10 @@ public final class MainActivity extends Activity {
             } catch (ActivityNotFoundException ignored) {
             }
         }
-        Toast.makeText(
-                this,
+        showUiToast(
                 pickText(this, "Setelan layar utama tidak tersedia.", "Home screen settings are unavailable."),
-                Toast.LENGTH_LONG
-        ).show();
+                true
+        );
     }
 
     public final NativeBackupManager getBackupManager() {
@@ -377,6 +387,186 @@ public final class MainActivity extends Activity {
             this.backupManager = new NativeBackupManager(this, getAppVersionName());
         }
         return this.backupManager;
+    }
+
+    public final CoreEngineClient getCoreEngineClient() {
+        if (this.coreEngineClient == null) {
+            this.coreEngineClient = new CoreEngineClient(this, getBackupManager(), getAppVersionName());
+            if (USE_NATIVE_UI) {
+                this.coreEngineClient.setSurfaceSyncListener(new CoreEngineClient.SurfaceSyncListener() {
+                    @Override
+                    public void onLockScreenUpdate(String title, String text, int secs, boolean isActive, boolean hasCountdownNow) {
+                        MainActivity.this.isLockScreenActive = isActive;
+                        if (isActive) {
+                            MainActivity.this.lockScreenTitle = title;
+                            MainActivity.this.lockScreenText = text;
+                            MainActivity.this.remainingSeconds = Math.max(0, secs);
+                            MainActivity.this.hasCountdown = hasCountdownNow;
+                            if (getSurfacePrefs().getBoolean("notification_enabled", true)
+                                    && (Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED)) {
+                                updateOngoingNotification();
+                                return;
+                            }
+                        }
+                        NotificationManager nm = getCachedNotificationManager();
+                        if (nm != null) {
+                            nm.cancel(2401);
+                        }
+                        MainActivity.this.lastNotificationSignature = "";
+                    }
+
+                    @Override
+                    public void onLanguageChanged(String lang) {
+                        String safeLang = "en".equals(lang) ? "en" : "id";
+                        getSurfacePrefs().edit().putString(PREF_APP_LANGUAGE, safeLang).apply();
+                        ensureOngoingNotificationChannel();
+                        TimerAlarmReceiver.ensureTimerAlarmChannel(MainActivity.this);
+                        if (MainActivity.this.nativeAppDrawer != null) {
+                            MainActivity.this.nativeAppDrawer.applyLanguage("en".equals(safeLang));
+                        }
+                    }
+
+                    @Override
+                    public void onThemePreferenceChanged(String pref) {
+                        String safePref = ("dark".equals(pref) || "light".equals(pref) || "system".equals(pref)) ? pref : "system";
+                        getSurfacePrefs().edit().putString("theme_preference", safePref).apply();
+                        boolean dark = resolveInitialDarkTheme();
+                        applyNativeTheme(dark);
+                    }
+                });
+            }
+        }
+        return this.coreEngineClient;
+    }
+
+    public final String getCurrentTapFeedbackMode() {
+        if (this.nativeUiController != null) {
+            return this.nativeUiController.getTapFeedbackMode();
+        }
+        return getSurfacePrefs().getString("tap_feedback_mode", "haptic");
+    }
+
+    public final void showUiToast(String message, boolean isLong) {
+        if (message == null || message.trim().isEmpty()) {
+            return;
+        }
+        if (USE_NATIVE_UI && this.nativeUiController != null) {
+            runOnUiThread(() -> {
+                if (this.nativeUiController != null && !isFinishing() && !isDestroyed()) {
+                    this.nativeUiController.showToast(message);
+                }
+            });
+            return;
+        }
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                Toast.makeText(this, message, isLong ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    public final void detectGpsLocationForNativeUi() {
+        if (Build.VERSION.SDK_INT >= 23) {
+            boolean fine = checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+            boolean coarse = checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+            if (!fine && !coarse) {
+                requestPermissions(
+                        new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"},
+                        REQ_GPS_PERMISSION
+                );
+                return;
+            }
+        }
+        final android.location.LocationManager lm = (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            showUiToast(pickText(this, "Layanan lokasi tidak tersedia.", "Location service is unavailable."), true);
+            return;
+        }
+        try {
+            android.location.Location best = null;
+            for (String provider : new String[]{
+                    android.location.LocationManager.GPS_PROVIDER,
+                    android.location.LocationManager.NETWORK_PROVIDER,
+                    android.location.LocationManager.PASSIVE_PROVIDER
+            }) {
+                try {
+                    android.location.Location loc = lm.getLastKnownLocation(provider);
+                    if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                        best = loc;
+                    }
+                } catch (SecurityException | IllegalArgumentException ignored) {
+                }
+            }
+            if (best != null) {
+                applyDetectedLocation(best);
+                return;
+            }
+            showUiToast(pickText(this, "Mendeteksi lokasi GPS…", "Detecting GPS location…"), false);
+            String reqProvider = lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
+                    ? android.location.LocationManager.NETWORK_PROVIDER
+                    : android.location.LocationManager.GPS_PROVIDER;
+            if (Build.VERSION.SDK_INT >= 30) {
+                lm.getCurrentLocation(reqProvider, null, getMainExecutor(), loc -> {
+                    if (loc != null) {
+                        applyDetectedLocation(loc);
+                    } else {
+                        showUiToast(
+                                pickText(this, "Lokasi GPS belum tersedia. Coba isi koordinat manual.", "GPS location unavailable. Try manual coordinates."),
+                                true
+                        );
+                    }
+                });
+            } else {
+                lm.requestSingleUpdate(reqProvider, new android.location.LocationListener() {
+                    @Override
+                    public void onLocationChanged(android.location.Location loc) {
+                        if (loc != null) {
+                            applyDetectedLocation(loc);
+                        }
+                    }
+                    @Override public void onStatusChanged(String p, int s, Bundle b) {}
+                    @Override public void onProviderEnabled(String p) {}
+                    @Override public void onProviderDisabled(String p) {}
+                }, Looper.getMainLooper());
+            }
+        } catch (SecurityException ignored) {
+            showUiToast(pickText(this, "Izin lokasi ditolak.", "Location permission denied."), true);
+        } catch (Exception ignored) {
+            showUiToast(pickText(this, "Gagal mendeteksi lokasi GPS.", "Failed to detect GPS location."), true);
+        }
+    }
+
+    private void applyDetectedLocation(android.location.Location loc) {
+        final double lat = Math.round(loc.getLatitude() * 10000.0) / 10000.0;
+        final double lon = Math.round(loc.getLongitude() * 10000.0) / 10000.0;
+        final double tzHrs = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
+        final String label = String.format(Locale.ROOT, "%.4f, %.4f", lat, lon);
+        runOnUiThread(() -> {
+            if (this.nativeUiController != null && !isFinishing() && !isDestroyed()) {
+                this.nativeUiController.applyGpsLocation(lat, lon, label, tzHrs);
+            }
+        });
+    }
+
+    public final void showNativeAppDrawer() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || this.rootContainer == null) {
+                return;
+            }
+            if (this.nativeAppDrawer == null) {
+                this.nativeAppDrawer = new AppDrawerOverlay(this);
+                this.rootContainer.addView(this.nativeAppDrawer, new FrameLayout.LayoutParams(-1, -1));
+            }
+            this.nativeAppDrawer.show();
+        });
+    }
+
+    public final void hideNativeAppDrawer() {
+        runOnUiThread(() -> {
+            if (this.nativeAppDrawer != null) {
+                this.nativeAppDrawer.hide();
+            }
+        });
     }
 
     public final String getAppVersionName() {
@@ -524,6 +714,9 @@ public final class MainActivity extends Activity {
             }
             if (updated && isAppInForeground) {
                 runOnUiThread(() -> {
+                    if (this.nativeAppDrawer != null && !isFinishing() && !isDestroyed()) {
+                        this.nativeAppDrawer.refreshIfAppsUpdated();
+                    }
                     if (this.webView != null && !isFinishing() && !isDestroyed()) {
                         this.webView.evaluateJavascript("if(window.__onInstalledAppsReady)window.__onInstalledAppsReady();", null);
                     }
@@ -651,11 +844,10 @@ public final class MainActivity extends Activity {
             if (req != null && req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT && req.isValid()) {
                 if (req.accept()) {
                     invalidateInstalledAppsAndRefreshAsync();
-                    Toast.makeText(
-                            this,
+                    showUiToast(
                             pickText(this, "Pintasan ditambahkan ke daftar aplikasi.", "Shortcut added to your app list."),
-                            Toast.LENGTH_SHORT
-                    ).show();
+                            false
+                    );
                 }
             }
         } catch (Exception ignored) {
@@ -974,6 +1166,19 @@ public final class MainActivity extends Activity {
     }
 
     public final void handleBackNavigation() {
+        if (this.nativeAppDrawer != null && this.nativeAppDrawer.isShowing()) {
+            this.nativeAppDrawer.hide();
+            return;
+        }
+        if (USE_NATIVE_UI && this.nativeUiController != null) {
+            if (this.nativeUiController.handleBack()) {
+                return;
+            }
+            if (!isDefaultHomeApp()) {
+                finish();
+            }
+            return;
+        }
         WindowInsets rootWindowInsets;
         if (this.webView == null) {
             if (!isDefaultHomeApp()) {
@@ -1055,6 +1260,121 @@ public final class MainActivity extends Activity {
         this.isBackCallbackRegistered = true;
     }
 
+    public final void startNativeBackupExport(String fileName, String jsonPayload) {
+        if (jsonPayload == null || jsonPayload.isEmpty()) {
+            return;
+        }
+        stagePendingBackupAsync(fileName, jsonPayload);
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            startActivityForResult(intent, 4104);
+        } catch (Exception e) {
+            showUiToast(
+                    pickText(this, "Gagal membuka pemilih file.", "Could not open file picker."),
+                    false
+            );
+        }
+    }
+
+    public final void startNativeBackupImport() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain"});
+            startActivityForResult(intent, 4106);
+        } catch (Exception e) {
+            showUiToast(
+                    pickText(this, "Gagal membuka pemilih file.", "Could not open file picker."),
+                    false
+            );
+        }
+    }
+
+    public final void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4102);
+        }
+    }
+
+    public final void openOverlaySettingsFromNativeUi() {
+        try {
+            startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION",
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            } catch (Exception ignored2) {
+            }
+        }
+    }
+
+    public final void openNotificationSettingsFromNativeUi() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                startActivity(intent);
+            } else {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public final void openDateTimeSettingsFromNativeUi() {
+        try {
+            startActivity(new Intent(Settings.ACTION_DATE_SETTINGS));
+        } catch (Exception ignored) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Exception ignored2) {
+            }
+        }
+    }
+
+    public final void testTimerAlarmSoundFromNativeUi() {
+        try {
+            Uri uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM);
+            if (uri == null) {
+                uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+            }
+            android.media.Ringtone ringtone = android.media.RingtoneManager.getRingtone(this, uri);
+            if (ringtone != null) {
+                ringtone.play();
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    try {
+                        if (ringtone.isPlaying()) ringtone.stop();
+                    } catch (Exception ignored) {
+                    }
+                }, 1800L);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public final void openExactAlarmSettingsFromNativeUi() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override // android.app.Activity
     public final void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
@@ -1073,11 +1393,10 @@ public final class MainActivity extends Activity {
                 final byte[] backupBytes = loadPendingBackupBytes();
                 if (backupBytes == null) {
                     clearPendingBackup();
-                    Toast.makeText(
-                            this,
+                    showUiToast(
                             pickText(this, "Data cadangan tidak ditemukan. Silakan ekspor ulang.", "Backup data not found. Please export again."),
-                            Toast.LENGTH_LONG
-                    ).show();
+                            true
+                    );
                     notifyExportResult("failed");
                 } else {
                     clearPendingBackup();
@@ -1098,13 +1417,12 @@ public final class MainActivity extends Activity {
                             if (isFinishing() || isDestroyed()) {
                                 return;
                             }
-                            Toast.makeText(
-                                    MainActivity.this,
+                            showUiToast(
                                     saved
                                             ? pickText(MainActivity.this, "Cadangan jadwal berhasil disimpan.", "Schedule backup saved.")
                                             : pickText(MainActivity.this, "Gagal menyimpan cadangan jadwal.", "Failed to save schedule backup."),
-                                    saved ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG
-                            ).show();
+                                    !saved
+                            );
                             notifyExportResult(saved ? "saved" : "failed");
                         });
                     });
@@ -1113,6 +1431,57 @@ public final class MainActivity extends Activity {
                 clearPendingBackup();
                 notifyExportResult("cancelled");
             }
+            return;
+        }
+        if (i == REQ_QURAN_READER && i2 == RESULT_OK && intent != null) {
+            String nextTab = intent.getStringExtra(QuranReaderActivity.EXTRA_NEXT_TAB);
+            if (nextTab != null && this.nativeUiController != null) {
+                ComposeHost.selectTabByName(this.nativeUiController, nextTab);
+            }
+            return;
+        }
+        if (i == 4106 && i2 == -1 && intent != null && intent.getData() != null) {
+            final Uri srcUri = intent.getData();
+            runBg(() -> {
+                String rawJson = null;
+                try (java.io.InputStream is = getContentResolver().openInputStream(srcUri);
+                     ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    if (is != null) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        int total = 0;
+                        while ((n = is.read(buf)) >= 0) {
+                            total += n;
+                            if (total > 5 * 1024 * 1024) {
+                                throw new IOException("Backup exceeds 5MB");
+                            }
+                            bos.write(buf, 0, n);
+                        }
+                        rawJson = bos.toString("UTF-8");
+                    }
+                } catch (Exception ignored) {
+                    rawJson = null;
+                }
+                final String finalRaw = rawJson;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (finalRaw == null || finalRaw.trim().isEmpty()) {
+                        showUiToast(
+                                pickText(MainActivity.this, "File cadangan kosong atau tidak terbaca.", "Backup file is empty or unreadable."),
+                                true
+                        );
+                        return;
+                    }
+                    if (MainActivity.this.nativeUiController != null) {
+                        MainActivity.this.nativeUiController.importBackupRaw(finalRaw, (ok, msg) -> {
+                            showUiToast(msg, !ok);
+                            return kotlin.Unit.INSTANCE;
+                        });
+                    }
+                });
+            });
         }
     }
 
@@ -1148,6 +1517,9 @@ public final class MainActivity extends Activity {
         }
         if (this.webView != null) {
             this.webView.setBackgroundColor(color);
+        }
+        if (this.nativeAppDrawer != null) {
+            this.nativeAppDrawer.applyTheme(isDark);
         }
         View decorView = getWindow().getDecorView();
         int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -1975,7 +2347,7 @@ public final class MainActivity extends Activity {
             }
         }
 
-        if (wantHaptic && this.webView != null) {
+        if (wantHaptic && (this.webView != null || this.rootContainer != null)) {
             boolean allowHaptic = false;
             synchronized (this.tapHapticLock) {
                 if (nowMs - this.lastTapHapticMs >= 24L) {
@@ -1988,8 +2360,9 @@ public final class MainActivity extends Activity {
                         ? HapticFeedbackConstants.KEYBOARD_TAP
                         : (Build.VERSION.SDK_INT >= 21 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.KEYBOARD_TAP);
                 runOnUiThread(() -> {
-                    if (this.webView != null) {
-                        this.webView.performHapticFeedback(hapticCode, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    View targetView = this.webView != null ? this.webView : this.rootContainer;
+                    if (targetView != null) {
+                        targetView.performHapticFeedback(hapticCode, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                     }
                 });
             }
@@ -2127,43 +2500,62 @@ public final class MainActivity extends Activity {
         int i = Build.VERSION.SDK_INT;
         FrameLayout frameLayout = new FrameLayout(this);
         this.rootContainer = frameLayout;
-        WebView webView = new WebView(this);
-        this.webView = webView;
-        this.webView.setOverScrollMode(2);
-        this.webView.setScrollBarStyle(0);
-        frameLayout.addView(this.webView, new FrameLayout.LayoutParams(-1, -1));
-        applyNativeTheme(initialDark);
-        frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { // from class: t
-            @Override // android.view.View.OnApplyWindowInsetsListener
-            public final WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
-                int i3 = MainActivity.r;
-                int l = windowInsets.getSystemWindowInsetLeft();
-                int t = windowInsets.getSystemWindowInsetTop();
-                int r = windowInsets.getSystemWindowInsetRight();
-                int b = windowInsets.getSystemWindowInsetBottom();
-                if (MainActivity.this.webView.getPaddingLeft() != l
-                        || MainActivity.this.webView.getPaddingTop() != t
-                        || MainActivity.this.webView.getPaddingRight() != r
-                        || MainActivity.this.webView.getPaddingBottom() != b) {
-                    MainActivity.this.webView.setPadding(l, t, r, b);
+        if (USE_NATIVE_UI) {
+            kotlin.Pair<View, CoreUiController> created = ComposeHost.createRootView(this, getCoreEngineClient());
+            this.nativeUiController = created.getSecond();
+            frameLayout.addView(created.getFirst(), new FrameLayout.LayoutParams(-1, -1));
+            applyNativeTheme(initialDark);
+            setContentView(frameLayout);
+            runBg(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    refreshAudioFeedbackState();
+                    refreshSurfacePermissionState();
                 }
-                return windowInsets;
-            }
-        });
-        setContentView(frameLayout);
-        setupWebView();
-        // [PERF-DEFER-SOUNDPOOL] Warm SoundPool promptly after initial WebView paint without delaying first taps.
-        runBg(() -> {
-            if (!isFinishing() && !isDestroyed()) {
-                refreshAudioFeedbackState();
-                refreshSurfacePermissionState();
-            }
-        });
-        this.webView.postDelayed(() -> {
-            if (!isFinishing() && !isDestroyed()) {
-                initTapSoundPool();
-            }
-        }, 120L);
+            });
+            frameLayout.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    initTapSoundPool();
+                }
+            }, 120L);
+        } else {
+            WebView webView = new WebView(this);
+            this.webView = webView;
+            this.webView.setOverScrollMode(2);
+            this.webView.setScrollBarStyle(0);
+            frameLayout.addView(this.webView, new FrameLayout.LayoutParams(-1, -1));
+            applyNativeTheme(initialDark);
+            frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { // from class: t
+                @Override // android.view.View.OnApplyWindowInsetsListener
+                public final WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
+                    int i3 = MainActivity.r;
+                    int l = windowInsets.getSystemWindowInsetLeft();
+                    int t = windowInsets.getSystemWindowInsetTop();
+                    int r = windowInsets.getSystemWindowInsetRight();
+                    int b = windowInsets.getSystemWindowInsetBottom();
+                    if (MainActivity.this.webView.getPaddingLeft() != l
+                            || MainActivity.this.webView.getPaddingTop() != t
+                            || MainActivity.this.webView.getPaddingRight() != r
+                            || MainActivity.this.webView.getPaddingBottom() != b) {
+                        MainActivity.this.webView.setPadding(l, t, r, b);
+                    }
+                    return windowInsets;
+                }
+            });
+            setContentView(frameLayout);
+            setupWebView();
+            // [PERF-DEFER-SOUNDPOOL] Warm SoundPool promptly after initial WebView paint without delaying first taps.
+            runBg(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    refreshAudioFeedbackState();
+                    refreshSurfacePermissionState();
+                }
+            });
+            this.webView.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    initTapSoundPool();
+                }
+            }, 120L);
+        }
         boolean launcherPrefOn = getSurfacePrefs().getBoolean(PREF_LAUNCHER_MODE_ENABLED, false);
         if (launcherPrefOn) {
             refreshLauncherRoleStateAsync();
@@ -2175,9 +2567,16 @@ public final class MainActivity extends Activity {
             ensureOngoingNotificationChannel();
             TimerAlarmReceiver.ensureTimerAlarmChannel(this);
         }
-        this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
+        if (this.webView != null) {
+            this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html");
+        }
         registerBackCallback();
         handlePinShortcutIntent(getIntent());
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            getCoreEngineClient().runDebugSelfCheckAsync(null);
+        } else if (USE_NATIVE_UI) {
+            getCoreEngineClient().warmupAsync(null);
+        }
         this.timeChangeReceiver = new TimerAlarmReceiver();
         IntentFilter timeFilter = new IntentFilter();
         timeFilter.addAction(Intent.ACTION_TIME_CHANGED);
@@ -2307,6 +2706,10 @@ public final class MainActivity extends Activity {
             this.webView.destroy();
         }
         this.bgExecutor.shutdownNow();
+        if (this.coreEngineClient != null) {
+            this.coreEngineClient.close();
+            this.coreEngineClient = null;
+        }
         if (this.backupManager != null) {
             this.backupManager.shutdownGracefully();
         }
@@ -2327,10 +2730,23 @@ public final class MainActivity extends Activity {
                 }
                 return;
             }
+            if (i == REQ_GPS_PERMISSION) {
+                boolean granted = checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    detectGpsLocationForNativeUi();
+                } else {
+                    showUiToast(pickText(this, "Izin lokasi ditolak.", "Location permission denied."), true);
+                }
+                return;
+            }
             if (i == 4105) {
                 refreshSurfacePermissionState();
                 if (this.webView != null) {
                     this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
+                }
+                if (this.nativeUiController != null) {
+                    this.nativeUiController.onResume();
                 }
                 return;
             }
@@ -2373,6 +2789,9 @@ public final class MainActivity extends Activity {
         if (this.webView != null) {
             this.webView.evaluateJavascript("if(window.__onAndroidFlushBackup)window.__onAndroidFlushBackup();", null);
         }
+        if (this.coreEngineClient != null) {
+            this.coreEngineClient.flushBackupAsync();
+        }
         SoundPool pool;
         synchronized (this.tapSoundLock) {
             pool = this.tapSoundPool;
@@ -2391,6 +2810,9 @@ public final class MainActivity extends Activity {
         if (this.webView != null && !isDestroyed()) {
             this.webView.evaluateJavascript("if(window.__onAndroidFlushBackup)window.__onAndroidFlushBackup();", null);
         }
+        if (this.coreEngineClient != null) {
+            this.coreEngineClient.flushBackupAsync();
+        }
         super.onStop();
     }
 
@@ -2401,8 +2823,13 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         if (intent != null) {
             handlePinShortcutIntent(intent);
-            if (intent.hasCategory(Intent.CATEGORY_HOME) && this.webView != null) {
-                this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
+            if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+                if (this.webView != null) {
+                    this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
+                }
+                if (this.nativeUiController != null) {
+                    this.nativeUiController.handleBack();
+                }
             }
         }
     }
@@ -2448,6 +2875,9 @@ public final class MainActivity extends Activity {
                 }
                 if (this.webView != null) {
                     this.webView.evaluateJavascript("if(window.__onAndroidAppResume)window.__onAndroidAppResume();", null);
+                }
+                if (this.nativeUiController != null) {
+                    this.nativeUiController.onResume();
                 }
             });
         });

@@ -51,6 +51,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name="com.rutinitas.hafiz.QuranReaderActivity"
+            android:exported="false"
+            android:screenOrientation="sensorPortrait"
+            android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard"
+            android:windowSoftInputMode="adjustResize" />
         <activity-alias
             android:name="com.rutinitas.hafiz.HomeLauncherAlias"
             android:targetActivity="com.rutinitas.hafiz.MainActivity"

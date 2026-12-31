@@ -45,7 +45,9 @@ let quranPrewarmTimerId = 0;
 let quranPrewarmIdleId = 0;
 
 function getQuranSwipeCacheKey() {
-  const lang = normalizeLang(store.getState() && store.getState().language);
+  const lang = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && (window.__NATIVE_QURAN_TARGET__.lang === 'en' || window.__NATIVE_QURAN_TARGET__.lang === 'id'))
+    ? window.__NATIVE_QURAN_TARGET__.lang
+    : normalizeLang(store.getState() && store.getState().language);
   const hl = quranActiveHighlight || {};
   const scrollEl = quranReaderDom.scroll;
   const availW = scrollEl ? (Number(scrollEl.clientWidth) || 0) : 0;
@@ -1090,7 +1092,9 @@ export function isRefInTargetHighlight(surahNum, ayahNum, page, hl) {
 export function syncQuranTargetPicker(isHighlighted = false) {
   const sel = quranReaderDom.targetPicker;
   if (!sel) return;
-  const lang = normalizeLang(store.getState() && store.getState().language);
+  const lang = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && (window.__NATIVE_QURAN_TARGET__.lang === 'en' || window.__NATIVE_QURAN_TARGET__.lang === 'id'))
+    ? window.__NATIVE_QURAN_TARGET__.lang
+    : normalizeLang(store.getState() && store.getState().language);
   const isEn = lang === 'en';
   const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
   const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
@@ -1155,7 +1159,9 @@ export function syncQuranTargetPicker(isHighlighted = false) {
 }
 
 export function setQuranCurrentRef(ref, persist = true) {
-  const lang = normalizeLang(store.getState() && store.getState().language);
+  const lang = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && (window.__NATIVE_QURAN_TARGET__.lang === 'en' || window.__NATIVE_QURAN_TARGET__.lang === 'id'))
+    ? window.__NATIVE_QURAN_TARGET__.lang
+    : normalizeLang(store.getState() && store.getState().language);
   const isEn = lang === 'en';
   const surahNum = Math.max(1, Math.min(114, Number(ref.surah) || 1));
   const surah = SURAHS_114[surahNum - 1];
@@ -1716,7 +1722,9 @@ export async function openQuranReader(opts = {}) {
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
   closeQuranSearchOverlay();
   resetQuranSwipeState();
-  quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
+  quranActiveHighlight = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && typeof window.__NATIVE_QURAN_TARGET__ === 'object')
+    ? window.__NATIVE_QURAN_TARGET__
+    : getActiveQuranHifzTarget(new Date(), store.getState());
   const prevTargetKey = quranPrefs.lastTargetKey || '';
   const nextTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
   const jumpOverride = opts && opts.jumpOverride && Number(opts.jumpOverride.page) >= 1
@@ -1786,7 +1794,9 @@ export async function openQuranReader(opts = {}) {
     };
   };
 
-  const lang = normalizeLang(store.getState() && store.getState().language);
+  const lang = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && (window.__NATIVE_QURAN_TARGET__.lang === 'en' || window.__NATIVE_QURAN_TARGET__.lang === 'id'))
+    ? window.__NATIVE_QURAN_TARGET__.lang
+    : normalizeLang(store.getState() && store.getState().language);
   const isEn = lang === 'en';
   const initialDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === nextTargetKey));
   const fKey = initialDest.focusRef ? `${initialDest.focusRef.surah}:${initialDest.focusRef.ayah}` : '';
@@ -1845,7 +1855,9 @@ export async function openQuranReader(opts = {}) {
     }
     await ensureQuranAssetsLoaded(lang);
     setQuranLoadProgressVisible(false);
-    quranActiveHighlight = getActiveQuranHifzTarget(new Date(), store.getState());
+    quranActiveHighlight = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && typeof window.__NATIVE_QURAN_TARGET__ === 'object')
+    ? window.__NATIVE_QURAN_TARGET__
+    : getActiveQuranHifzTarget(new Date(), store.getState());
     const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
     const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
     if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
@@ -2379,6 +2391,10 @@ export function closeQuranReader(opts = {}) {
   quranReaderDom.root.setAttribute('aria-hidden', 'true');
   syncQuranHifzUI();
   if (typeof closePriorJuzPopover === 'function') closePriorJuzPopover();
+  if (typeof window !== 'undefined' && window.RutinitasQuranHost && typeof window.RutinitasQuranHost.closeReader === 'function') {
+    window.RutinitasQuranHost.closeReader();
+    return;
+  }
   if (!(opts && opts.skipNavSync) && typeof syncBottomNavPill === 'function') syncBottomNavPill();
 }
 
