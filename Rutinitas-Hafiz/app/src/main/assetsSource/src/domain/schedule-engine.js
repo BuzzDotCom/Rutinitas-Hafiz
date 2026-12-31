@@ -1,4 +1,4 @@
-import { toMinutes, minutesToHHMM, getLocalDateString, formatDisplayTime } from '../lib/time.js';
+import { toMinutes, minutesToHHMM, getLocalDateString, formatDisplayTime, makeDateLike, shiftDateByDays } from '../lib/time.js';
 import { normalizeLang } from '../i18n/index.js';
 import {
   PRIMARY_HIFZ_WINDOW_KEY,
@@ -120,7 +120,7 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
   const futureStepsMins = hifz.steps.slice(stepIdx + 1).reduce((sum, s) => sum + (s.durationMins || 30), 0);
 
   if (winRec && Number.isFinite(Number(winRec.startedAtMs))) {
-    const startedDt = new Date(Number(winRec.startedAtMs));
+    const startedDt = makeDateLike(Number(winRec.startedAtMs), now);
     const startedMins = startedDt.getHours() * 60 + startedDt.getMinutes();
     const stepRec = state.blockTimers && (
       state.blockTimers[`primary_hifz_step_${stepIdx}`]
@@ -129,7 +129,7 @@ export function getLivePrimaryHifzWindow(state, plannedStartMins, plannedEndMins
 
     let liveFloorEnd;
     if (stepRec && Number.isFinite(Number(stepRec.startedAtMs))) {
-      const stepStartedDt = new Date(Number(stepRec.startedAtMs));
+      const stepStartedDt = makeDateLike(Number(stepRec.startedAtMs), now);
       const stepStartedMins = stepStartedDt.getHours() * 60 + stepStartedDt.getMinutes();
       const stepPlannedDurMins = Math.ceil((Number(stepRec.durSecs) || remStepsMins * 60) / 60);
       liveFloorEnd = Math.max(stepStartedMins + stepPlannedDurMins, nowMins) + futureStepsMins;
@@ -508,7 +508,7 @@ function buildDailyScheduleUncached(state, dateObj = new Date(), manzilAhead = 0
 
       const runRec = sameCompletedDate && refState.blockTimers && refState.blockTimers[blk.id];
       if (runRec && Number.isFinite(Number(runRec.startedAtMs))) {
-        const startedDt = new Date(runRec.startedAtMs);
+        const startedDt = makeDateLike(runRec.startedAtMs, dateObj);
         const sMins = startedDt.getHours() * 60 + startedDt.getMinutes();
         const durMins = Math.max(1, Math.ceil((Number(runRec.durSecs) || blk.durationMins * 60) / 60));
         const eMins = Math.max(nowMins + 1, sMins + durMins);
@@ -1121,8 +1121,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     let wakeMins = todayWakeMins;
     let previewSched = schedule;
     if (nowMins >= bounds.sleepStartMins) {
-      const tomorrow = new Date(now.getTime());
-      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrow = shiftDateByDays(now, 1);
       previewSched = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
       wakeMins = computeWakeBoundary(previewSched);
     }
@@ -1213,8 +1212,7 @@ export function getCurrentOrNextBlock(state, now = new Date(), scheduleOverride 
     return { block: gateBlk, status: 'ACTIVE', targetSecs: Math.max(0, (bounds.sleepStartMins * 60) - nowSecs), timerRunning: true };
   }
 
-  const tomorrow = new Date(now.getTime());
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrow = shiftDateByDays(now, 1);
   const tomorrowSchedule = buildDailySchedule(refState, tomorrow, canAdvancePreviewManzil ? 1 : 0, true);
   const nextMorningBlock = tomorrowSchedule.blocks[0];
   const secsUntilMidnight = (24 * 3600) - nowSecs;

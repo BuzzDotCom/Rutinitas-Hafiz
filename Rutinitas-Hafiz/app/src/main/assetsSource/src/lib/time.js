@@ -80,3 +80,53 @@ export function formatHMS(totalSeconds) {
 export function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+export function makeZonedDate(nowMs, tzOffsetMins = null) {
+  const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const baseUtc = new Date(ms);
+  if (typeof tzOffsetMins !== 'number' || !Number.isFinite(tzOffsetMins)) {
+    return baseUtc;
+  }
+  const offMins = Math.round(tzOffsetMins);
+  const shifted = new Date(ms + offMins * 60000);
+  return {
+    __tzOffsetMins: offMins,
+    getTime: () => ms,
+    valueOf: () => ms,
+    getFullYear: () => shifted.getUTCFullYear(),
+    getMonth: () => shifted.getUTCMonth(),
+    getDate: () => shifted.getUTCDate(),
+    getDay: () => shifted.getUTCDay(),
+    getHours: () => shifted.getUTCHours(),
+    getMinutes: () => shifted.getUTCMinutes(),
+    getSeconds: () => shifted.getUTCSeconds(),
+    getMilliseconds: () => shifted.getUTCMilliseconds(),
+    getTimezoneOffset: () => -offMins,
+    getUTCFullYear: () => baseUtc.getUTCFullYear(),
+    getUTCMonth: () => baseUtc.getUTCMonth(),
+    getUTCDate: () => baseUtc.getUTCDate(),
+    getUTCDay: () => baseUtc.getUTCDay(),
+    getUTCHours: () => baseUtc.getUTCHours(),
+    getUTCMinutes: () => baseUtc.getUTCMinutes(),
+    getUTCSeconds: () => baseUtc.getUTCSeconds(),
+    getUTCMilliseconds: () => baseUtc.getUTCMilliseconds(),
+    toISOString: () => baseUtc.toISOString()
+  };
+}
+
+export function makeDateLike(ms, refDate = null) {
+  if (refDate && typeof refDate.__tzOffsetMins === 'number' && Number.isFinite(refDate.__tzOffsetMins)) {
+    return makeZonedDate(ms, refDate.__tzOffsetMins);
+  }
+  return new Date(ms);
+}
+
+export function shiftDateByDays(refDate, deltaDays) {
+  const days = Math.round(Number(deltaDays) || 0);
+  if (refDate && typeof refDate.__tzOffsetMins === 'number' && Number.isFinite(refDate.__tzOffsetMins)) {
+    return makeZonedDate(refDate.getTime() + days * 86400000, refDate.__tzOffsetMins);
+  }
+  const next = new Date(refDate.getTime());
+  next.setDate(next.getDate() + days);
+  return next;
+}

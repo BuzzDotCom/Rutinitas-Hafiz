@@ -53,15 +53,88 @@ for (const [p0, p1, p2, p3] of crescentCurves) {
 
 const starPoly = [[76, 31], [78, 36], [83, 38], [78, 40], [76, 45], [74, 40], [69, 38], [74, 36]];
 
-function pointInPoly(x, y, poly) {
-  let inside = false;
+function buildEdgeList(poly) {
+  const edges = [];
+  let minY = Infinity;
+  let maxY = -Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i];
     const [xj, yj] = poly[j];
-    const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-12) + xi);
-    if (intersect) inside = !inside;
+    if (yi < minY) minY = yi;
+    if (yi > maxY) maxY = yi;
+    if (yi === yj) continue;
+    edges.push({
+      xi,
+      yi,
+      yj,
+      yMin: yi < yj ? yi : yj,
+      yMax: yi < yj ? yj : yi,
+      invSlope: (xj - xi) / (yj - yi)
+    });
   }
-  return inside;
+  return { edges, minY, maxY };
+}
+
+const crescentShape = buildEdgeList(crescentPoly);
+const starShape = buildEdgeList(starPoly);
+
+function getScanlineIntervals(shape, y) {
+  if (y < shape.minY || y > shape.maxY) return [];
+  const xs = [];
+  const edges = shape.edges;
+  for (let i = 0; i < edges.length; i += 1) {
+    const e = edges[i];
+    if (y >= e.yMin && y <= e.yMax && ((e.yi > y) !== (e.yj > y))) {
+      xs.push(e.xi + (y - e.yi) * e.invSlope);
+    }
+  }
+  if (xs.length < 2) return [];
+  xs.sort((a, b) => a - b);
+  const intervals = [];
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    if (xs[i + 1] > xs[i]) intervals.push([xs[i], xs[i + 1]]);
+  }
+  return intervals;
+}
+
+function getCombinedIntervalsAtY(y) {
+  const c = getScanlineIntervals(crescentShape, y);
+  const s = getScanlineIntervals(starShape, y);
+  if (!c.length) return s;
+  if (!s.length) return c;
+  const all = c.concat(s);
+  all.sort((a, b) => a[0] - b[0]);
+  const merged = [all[0]];
+  for (let i = 1; i < all.length; i += 1) {
+    const last = merged[merged.length - 1];
+    const cur = all[i];
+    if (cur[0] <= last[1]) {
+      if (cur[1] > last[1]) last[1] = cur[1];
+    } else {
+      merged.push(cur);
+    }
+  }
+  return merged;
+}
+
+const crcTable = new Uint32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  crcTable[n] = c;
+}
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const t = Buffer.from(type, 'ascii');
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+  return Buffer.concat([len, t, data, crc]);
 }
 
 function roundedRectAlpha(px, py, size, radius) {
@@ -77,25 +150,6 @@ function roundedRectAlpha(px, py, size, radius) {
 function makeExactApkIcon(size, filePath, opts) {
   const isMaskable = Boolean(opts && opts.maskable);
   const isRounded = Boolean(opts && opts.rounded);
-  const crcTable = new Uint32Array(256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    crcTable[n] = c;
-  }
-  function crc32(buf) {
-    let c = 0xffffffff;
-    for (let i = 0; i < buf.length; i += 1) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  }
-  function chunk(type, data) {
-    const t = Buffer.from(type, 'ascii');
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length, 0);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
-    return Buffer.concat([len, t, data, crc]);
-  }
   const viewMin = isMaskable ? 0 : 15;
   const viewSpan = isMaskable ? 108 : 78;
   const cornerRadius = size * 0.225;
@@ -103,13 +157,41 @@ function makeExactApkIcon(size, filePath, opts) {
   const raw = Buffer.alloc(rowSize * size);
   const grid = 8;
   const invGrid = 1 / grid;
-  const sampleWeight = 1 / (grid * grid);
+  const pxSpan = viewSpan / size;
+  const invPxSpan = size / viewSpan;
+  const rowCov = new Float64Array(size);
+  const dR = fgR - bgR;
+  const dG = fgG - bgG;
+  const dB = fgB - bgB;
 
   for (let y = 0; y < size; y += 1) {
+    rowCov.fill(0);
+    for (let sy = 0; sy < grid; sy += 1) {
+      const vy = viewMin + (y + (sy + 0.5) * invGrid) * pxSpan;
+      const intervals = getCombinedIntervalsAtY(vy);
+      if (!intervals.length) continue;
+      for (let k = 0; k < intervals.length; k += 1) {
+        const a = intervals[k][0];
+        const b = intervals[k][1];
+        let xStart = Math.floor((a - viewMin) * invPxSpan);
+        let xEnd = Math.floor((b - viewMin) * invPxSpan);
+        if (xStart < 0) xStart = 0;
+        if (xEnd >= size) xEnd = size - 1;
+        for (let x = xStart; x <= xEnd; x += 1) {
+          const vx0 = viewMin + x * pxSpan;
+          const vx1 = vx0 + pxSpan;
+          const lo = a > vx0 ? a : vx0;
+          const hi = b < vx1 ? b : vx1;
+          if (hi > lo) rowCov[x] += (hi - lo) * invPxSpan * invGrid;
+        }
+      }
+    }
+
     const rowOff = y * rowSize;
     raw[rowOff] = 0;
+    const py = y + 0.5;
     for (let x = 0; x < size; x += 1) {
-      const alpha = isRounded ? roundedRectAlpha(x + 0.5, y + 0.5, size, cornerRadius) : 1;
+      const alpha = isRounded ? roundedRectAlpha(x + 0.5, py, size, cornerRadius) : 1;
       const idx = rowOff + 1 + x * 4;
       if (alpha <= 0) {
         raw[idx] = 0;
@@ -118,18 +200,21 @@ function makeExactApkIcon(size, filePath, opts) {
         raw[idx + 3] = 0;
         continue;
       }
-      let cov = 0;
-      for (let sy = 0; sy < grid; sy += 1) {
-        const vy = viewMin + ((y + (sy + 0.5) * invGrid) / size) * viewSpan;
-        for (let sx = 0; sx < grid; sx += 1) {
-          const vx = viewMin + ((x + (sx + 0.5) * invGrid) / size) * viewSpan;
-          if (pointInPoly(vx, vy, crescentPoly) || pointInPoly(vx, vy, starPoly)) cov += sampleWeight;
-        }
+      const cov = rowCov[x];
+      if (cov <= 0) {
+        raw[idx] = bgR;
+        raw[idx + 1] = bgG;
+        raw[idx + 2] = bgB;
+      } else if (cov >= 1) {
+        raw[idx] = fgR;
+        raw[idx + 1] = fgG;
+        raw[idx + 2] = fgB;
+      } else {
+        raw[idx] = Math.round(bgR + dR * cov);
+        raw[idx + 1] = Math.round(bgG + dG * cov);
+        raw[idx + 2] = Math.round(bgB + dB * cov);
       }
-      raw[idx] = Math.round(bgR + (fgR - bgR) * cov);
-      raw[idx + 1] = Math.round(bgG + (fgG - bgG) * cov);
-      raw[idx + 2] = Math.round(bgB + (fgB - bgB) * cov);
-      raw[idx + 3] = Math.round(alpha * 255);
+      raw[idx + 3] = alpha >= 1 ? 255 : Math.round(alpha * 255);
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -138,7 +223,7 @@ function makeExactApkIcon(size, filePath, opts) {
   ihdr[8] = 8;
   ihdr[9] = 6;
   const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  const png = Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+  const png = Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 6 })), pngChunk('IEND', Buffer.alloc(0))]);
   fs.writeFileSync(filePath, png);
 }
 

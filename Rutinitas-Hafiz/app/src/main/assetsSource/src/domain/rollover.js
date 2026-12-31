@@ -1,4 +1,4 @@
-import { getLocalDateString } from '../lib/time.js';
+import { getLocalDateString, makeDateLike } from '../lib/time.js';
 import { normalizeMemorizedUnits } from './interval-math.js';
 import { normalizeTargetConfig } from './sabaq-engine.js';
 import { getSabqiUnits, finalizeTargetJuzGraduationIfDrained, graduateAgedSabqiUnits } from './sabqi-engine.js';
@@ -146,7 +146,7 @@ export function rolloverIfNewDay(state, now = new Date()) {
     );
     let next = { ...state };
     if (autoFinalizeStoppedDay) {
-      const yestDate = new Date(now.getTime() - 86400000);
+      const yestDate = makeDateLike(now.getTime() - 86400000, now);
       next = applyStoppedDayProgression(next, yestDate);
     }
     const wasFailedYesterday = prevGate === 'failed';

@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+          cache-dependency-path: Rutinitas-Hafiz/app/src/main/assetsSource/package-lock.json
 
       - name: Install bundler dependencies
         working-directory: Rutinitas-Hafiz/app/src/main/assetsSource
@@ -47,9 +49,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
-
-      - name: Wait for artifact indexing
-        run: sleep 5
 
       - id: deployment
         uses: actions/deploy-pages@v4

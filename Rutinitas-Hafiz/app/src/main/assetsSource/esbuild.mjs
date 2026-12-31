@@ -9,15 +9,43 @@ const __dirname = path.dirname(__filename);
 
 const args = process.argv.slice(2);
 const outFlagIdx = args.indexOf('--out');
-const outPath = outFlagIdx >= 0 && args[outFlagIdx + 1]
-  ? path.resolve(process.cwd(), args[outFlagIdx + 1])
-  : path.resolve(__dirname, '..', 'assets', 'Rutinitas.html');
-const outDir = path.dirname(outPath);
-
+const enableCore = args.includes('--core');
 const enableMinify = args.includes('--minify');
 const enableSourceMap = args.includes('--sourcemap');
 
 const srcDir = path.join(__dirname, 'src');
+
+if (enableCore) {
+  const coreEntryPath = path.join(srcDir, 'core-entry.js');
+  if (!fs.existsSync(coreEntryPath)) {
+    throw new Error(`Missing ${coreEntryPath}`);
+  }
+  const coreOutPath = outFlagIdx >= 0 && args[outFlagIdx + 1]
+    ? path.resolve(process.cwd(), args[outFlagIdx + 1])
+    : path.resolve(__dirname, '..', 'assets', 'core.js');
+  const coreResult = await esbuild.build({
+    entryPoints: [coreEntryPath],
+    bundle: true,
+    format: 'iife',
+    platform: 'neutral',
+    target: 'es2020',
+    write: false,
+    minify: enableMinify,
+    sourcemap: enableSourceMap ? 'inline' : false,
+    banner: { js: "'use strict';" },
+    define: { __DEV__: enableMinify ? 'false' : 'true' }
+  });
+  const coreCode = coreResult.outputFiles[0].text.trimEnd() + '\n';
+  fs.mkdirSync(path.dirname(coreOutPath), { recursive: true });
+  fs.writeFileSync(coreOutPath, coreCode, 'utf8');
+  console.log(`Built core bundle ${path.relative(__dirname, coreOutPath) || coreOutPath} (${Buffer.byteLength(coreCode, 'utf8')} bytes)`);
+  process.exit(0);
+}
+
+const outPath = outFlagIdx >= 0 && args[outFlagIdx + 1]
+  ? path.resolve(process.cwd(), args[outFlagIdx + 1])
+  : path.resolve(__dirname, '..', 'assets', 'Rutinitas.html');
+const outDir = path.dirname(outPath);
 const indexHtmlPath = path.join(srcDir, 'index.html');
 if (!fs.existsSync(indexHtmlPath)) {
   throw new Error(`Missing ${indexHtmlPath}`);
