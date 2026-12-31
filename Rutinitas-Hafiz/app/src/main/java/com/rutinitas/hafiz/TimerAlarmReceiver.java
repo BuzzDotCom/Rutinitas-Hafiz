@@ -766,6 +766,44 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         return wavFile;
     }
 
+    public static void playCustomChimeAsync(Context context, PendingResult pendingResult, boolean withVibration) {
+        if (context == null) {
+            if (pendingResult != null) {
+                try {
+                    pendingResult.finish();
+                } catch (Exception ignored) {
+                }
+            }
+            return;
+        }
+        Context appContext = context.getApplicationContext();
+        if (withVibration) {
+            try {
+                long[] pattern = new long[]{0L, 180L, 100L, 180L, 120L, 320L};
+                if (Build.VERSION.SDK_INT >= 31) {
+                    android.os.VibratorManager vm = (android.os.VibratorManager) appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                    if (vm != null) {
+                        android.os.Vibrator vib = vm.getDefaultVibrator();
+                        if (vib != null && vib.hasVibrator()) {
+                            vib.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
+                        }
+                    }
+                } else {
+                    android.os.Vibrator vib = (android.os.Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
+                    if (vib != null && vib.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            vib.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
+                        } else {
+                            vib.vibrate(pattern, -1);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        playChimeAsync(appContext, pendingResult);
+    }
+
     private static void playChimeAsync(Context appContext, PendingResult pendingResult) {
         PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
         final PowerManager.WakeLock wakeLock = pm != null

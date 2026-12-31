@@ -56,7 +56,8 @@ object ComposeHost {
             systemDarkProvider = {
                 (activity.resources.configuration.uiMode and 48) == 32
             },
-            hasAndroidBridge = true
+            hasAndroidBridge = true,
+            appContext = activity.applicationContext
         )
 
         val systemHost = object : SystemHostCallbacks {
@@ -74,6 +75,13 @@ object ComposeHost {
                 activity.surfacePrefs.edit().putBoolean("lockscreen_enabled", enabled).apply()
                 activity.applyLockScreenSetting(enabled, enabled)
                 controller.surfaceState = readSurfaceSnapshot(activity)
+                controller.showToast(
+                    if (controller.isEn) {
+                        if (enabled) "LOCK SCREEN ENABLED" else "LOCK SCREEN DISABLED"
+                    } else {
+                        if (enabled) "LAYAR KUNCI AKTIF" else "LAYAR KUNCI NONAKTIF"
+                    }
+                )
             }
 
             override fun onOpenOverlaySettings() {
@@ -86,6 +94,13 @@ object ComposeHost {
                     activity.requestNotificationPermissionIfNeeded()
                 }
                 controller.surfaceState = readSurfaceSnapshot(activity)
+                controller.showToast(
+                    if (controller.isEn) {
+                        if (enabled) "NOTIFICATION ENABLED" else "NOTIFICATION DISABLED"
+                    } else {
+                        if (enabled) "NOTIFIKASI AKTIF" else "NOTIFIKASI NONAKTIF"
+                    }
+                )
             }
 
             override fun onOpenNotificationSettings() {
@@ -98,6 +113,13 @@ object ComposeHost {
                     activity.openHomeLauncherSettings()
                 }
                 controller.surfaceState = readSurfaceSnapshot(activity)
+                controller.showToast(
+                    if (controller.isEn) {
+                        if (enabled) "LAUNCHER MODE ON" else "LAUNCHER MODE OFF"
+                    } else {
+                        if (enabled) "MODE LAUNCHER AKTIF" else "MODE LAUNCHER NONAKTIF"
+                    }
+                )
             }
 
             override fun onOpenHomeSettings() {
@@ -113,7 +135,14 @@ object ComposeHost {
             }
 
             override fun onTestAlarmSound() {
-                activity.testTimerAlarmSoundFromNativeUi()
+                val warn = activity.testTimerAlarmSoundFromNativeUi()
+                controller.surfaceState = readSurfaceSnapshot(activity)
+                val msg = if (warn.isNotBlank()) {
+                    "${if (controller.isEn) "ALARM PLAYED" else "ALARM DIBUNYIKAN"} · ${warn.uppercase()}"
+                } else {
+                    if (controller.isEn) "ALARM PLAYED" else "ALARM DIBUNYIKAN"
+                }
+                controller.showToast(msg)
             }
 
             override fun onOpenUrl(url: String) {
@@ -148,6 +177,8 @@ object ComposeHost {
                                 putExtra(QuranReaderActivity.EXTRA_TARGET_JSON, payload)
                             }
                             activity.startActivityForResult(intent, MainActivity.REQ_QURAN_READER)
+                            @Suppress("DEPRECATION")
+                            activity.overridePendingTransition(0, 0)
                         }
                     }
                 )
@@ -202,7 +233,7 @@ object ComposeHost {
         if (tabName.isNullOrBlank()) return
         val tab = runCatching { NavTab.valueOf(tabName) }.getOrNull() ?: return
         if (tab != NavTab.QURAN) {
-            controller.selectTab(tab) {}
+            controller.selectTab(tab, instant = true) {}
         }
     }
 
@@ -246,8 +277,8 @@ private fun RutinitasNativeApp(
         }
     }
 
-    // Auto-dismiss transient toast messages
-    LaunchedEffect(controller.showToastText) {
+    // Auto-dismiss transient toast messages (re-triggers timer even on identical repeated message)
+    LaunchedEffect(controller.toastSeq, controller.showToastText) {
         if (controller.showToastText != null) {
             delay(2600L)
             controller.showToastText = null
@@ -273,30 +304,37 @@ private fun RutinitasNativeApp(
             AnimatedContent(
                 targetState = controller.activeTab,
                 transitionSpec = {
-                    val forward = targetState.ordinal >= initialState.ordinal
-                    val dir = if (forward) 1 else -1
-                    val enter = slideInHorizontally(
-                        animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
-                        initialOffsetX = { dir * slideDistancePx }
-                    ) + fadeIn(
-                        animationSpec = tween(durationMillis = 210, delayMillis = 30, easing = SharedAxisEase)
-                    ) + scaleIn(
-                        animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
-                        initialScale = 0.98f
-                    )
-                    val exit = slideOutHorizontally(
-                        animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
-                        targetOffsetX = { -dir * slideDistancePx }
-                    ) + fadeOut(
-                        animationSpec = tween(durationMillis = 100, easing = SharedAxisEase)
-                    ) + scaleOut(
-                        animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
-                        targetScale = 0.98f
-                    )
-                    ContentTransform(
-                        targetContentEnter = enter,
-                        initialContentExit = exit
-                    )
+                    if (controller.consumeInstantTabSwitch()) {
+                        ContentTransform(
+                            targetContentEnter = fadeIn(animationSpec = tween(durationMillis = 120, easing = SharedAxisEase)),
+                            initialContentExit = fadeOut(animationSpec = tween(durationMillis = 80, easing = SharedAxisEase))
+                        )
+                    } else {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val dir = if (forward) 1 else -1
+                        val enter = slideInHorizontally(
+                            animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
+                            initialOffsetX = { dir * slideDistancePx }
+                        ) + fadeIn(
+                            animationSpec = tween(durationMillis = 210, delayMillis = 30, easing = SharedAxisEase)
+                        ) + scaleIn(
+                            animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
+                            initialScale = 0.98f
+                        )
+                        val exit = slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
+                            targetOffsetX = { -dir * slideDistancePx }
+                        ) + fadeOut(
+                            animationSpec = tween(durationMillis = 100, easing = SharedAxisEase)
+                        ) + scaleOut(
+                            animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
+                            targetScale = 0.98f
+                        )
+                        ContentTransform(
+                            targetContentEnter = enter,
+                            initialContentExit = exit
+                        )
+                    }
                 },
                 label = "tab_shared_axis_x"
             ) { tab ->

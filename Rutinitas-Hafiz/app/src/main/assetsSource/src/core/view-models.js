@@ -1381,6 +1381,14 @@ export function selectHomeViewModel(state, rawUi, now) {
     timerStartedAtMs,
     timerDurSecs,
     continuousProgress,
+    navMeta: {
+      previewStepNav: previewStepNavMeta
+        ? { totalSteps: previewStepNavMeta.totalSteps, curStepIdx: previewStepNavMeta.curStepIdx }
+        : null,
+      customHifzNav: customHifzNavMeta
+        ? { totalParts: customHifzNavMeta.parts.length, curPartIdx: customHifzNavMeta.curPartIdx }
+        : null
+    },
     footer: {
       mode: footerMode,
       previewNav,

@@ -1339,24 +1339,10 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    public final void testTimerAlarmSoundFromNativeUi() {
-        try {
-            Uri uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM);
-            if (uri == null) {
-                uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
-            }
-            android.media.Ringtone ringtone = android.media.RingtoneManager.getRingtone(this, uri);
-            if (ringtone != null) {
-                ringtone.play();
-                new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                    try {
-                        if (ringtone.isPlaying()) ringtone.stop();
-                    } catch (Exception ignored) {
-                    }
-                }, 1800L);
-            }
-        } catch (Exception ignored) {
-        }
+    public final String testTimerAlarmSoundFromNativeUi() {
+        refreshAudioFeedbackState();
+        TimerAlarmReceiver.playCustomChimeAsync(this, null, true);
+        return this.cachedAlarmAudioWarning != null ? this.cachedAlarmAudioWarning : "";
     }
 
     public final void openExactAlarmSettingsFromNativeUi() {
@@ -1438,6 +1424,11 @@ public final class MainActivity extends ComponentActivity {
             if (nextTab != null && this.nativeUiController != null) {
                 ComposeHost.selectTabByName(this.nativeUiController, nextTab);
             }
+            overridePendingTransition(0, 0);
+            return;
+        }
+        if (i == REQ_QURAN_READER) {
+            overridePendingTransition(0, 0);
             return;
         }
         if (i == 4106 && i2 == -1 && intent != null && intent.getData() != null) {
@@ -1543,9 +1534,9 @@ public final class MainActivity extends ComponentActivity {
         buf[offset + 1] = (byte) ((value >> 8) & 0xFF);
     }
 
-    private int resolvePreferredTapSampleRate() {
+    static int resolvePreferredTapSampleRate(Context ctx) {
         try {
-            AudioManager am = getCachedAudioManager();
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
             if (am != null) {
                 String raw = am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
                 if (raw != null && !raw.trim().isEmpty()) {
@@ -1560,14 +1551,18 @@ public final class MainActivity extends ComponentActivity {
         return 48000;
     }
 
-    private static AudioAttributes buildTapAudioAttributes() {
+    private int resolvePreferredTapSampleRate() {
+        return resolvePreferredTapSampleRate(this);
+    }
+
+    static AudioAttributes buildTapAudioAttributes() {
         return new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
     }
 
-    private static short[] synthesizeTapClickPcm(int sampleRate, double pitchScale) {
+    static short[] synthesizeTapClickPcm(int sampleRate, double pitchScale) {
         final int leadSamples = Math.max(0, (sampleRate * TAP_LEAD_IN_MS) / 1000);
         final int coreSamples = Math.max(1, (sampleRate * TAP_CORE_DURATION_MS) / 1000);
         final int tailSamples = Math.max(0, (sampleRate * TAP_TAIL_PAD_MS) / 1000);
@@ -1604,8 +1599,8 @@ public final class MainActivity extends ComponentActivity {
         this.cachedTapPcmSampleRate = sampleRate;
     }
 
-    private File writeWavFileAtomic(String fileName, short[] pcm, int sampleRate) throws Exception {
-        File cacheDir = getCacheDir();
+    static File writeWavFileAtomic(Context ctx, String fileName, short[] pcm, int sampleRate) throws Exception {
+        File cacheDir = ctx.getCacheDir();
         String[] legacyFiles = {
                 "rutinitas_tap_click_v1.wav",
                 "rutinitas_tap_click_v2.wav",
@@ -2068,9 +2063,9 @@ public final class MainActivity extends ComponentActivity {
                     secondaryPcm = this.cachedTapPcmSecondary;
                 }
                 short[] primerPcm = synthesizeSilentPrimerPcm(targetSampleRate);
-                File primaryWav = writeWavFileAtomic("rutinitas_tap_primary_v4_" + targetSampleRate + ".wav", primaryPcm, targetSampleRate);
-                File secondaryWav = writeWavFileAtomic("rutinitas_tap_secondary_v4_" + targetSampleRate + ".wav", secondaryPcm, targetSampleRate);
-                File primerWav = writeWavFileAtomic("rutinitas_tap_primer_v4_" + targetSampleRate + ".wav", primerPcm, targetSampleRate);
+                File primaryWav = writeWavFileAtomic(this, "rutinitas_tap_primary_v4_" + targetSampleRate + ".wav", primaryPcm, targetSampleRate);
+                File secondaryWav = writeWavFileAtomic(this, "rutinitas_tap_secondary_v4_" + targetSampleRate + ".wav", secondaryPcm, targetSampleRate);
+                File primerWav = writeWavFileAtomic(this, "rutinitas_tap_primer_v4_" + targetSampleRate + ".wav", primerPcm, targetSampleRate);
                 if (primaryWav != null && secondaryWav != null) {
                     synchronized (this.tapSoundLock) {
                         if (this.tapSoundPool == createdPool && !isFinishing() && !isDestroyed()) {
@@ -2501,6 +2496,7 @@ public final class MainActivity extends ComponentActivity {
         FrameLayout frameLayout = new FrameLayout(this);
         this.rootContainer = frameLayout;
         if (USE_NATIVE_UI) {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
             kotlin.Pair<View, CoreUiController> created = ComposeHost.createRootView(this, getCoreEngineClient());
             this.nativeUiController = created.getSecond();
             frameLayout.addView(created.getFirst(), new FrameLayout.LayoutParams(-1, -1));

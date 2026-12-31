@@ -6,9 +6,13 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.SoundEffectConstants;
@@ -25,6 +29,9 @@ import androidx.activity.ComponentActivity;
 import com.rutinitas.hafiz.ui.compose.ComposeHost;
 import com.rutinitas.hafiz.web.RutinitasAssetLoader;
 import com.rutinitas.hafiz.web.RutinitasWebViewClient;
+import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 /**
@@ -54,6 +61,63 @@ public final class QuranReaderActivity extends ComponentActivity {
     private int statusBarTopPx = 0;
     private int navBarBottomPx = 0;
     private View nativeBottomNav;
+    private SoundPool tapSoundPool;
+    private int tapSoundIdPrimary = 0;
+    private int tapSoundIdSecondary = 0;
+    private boolean tapSoundLoadedPrimary = false;
+    private boolean tapSoundLoadedSecondary = false;
+    private long lastTapSoundMs = 0L;
+    private long lastTapHapticMs = 0L;
+    private boolean hifzDockOpen = false;
+    private boolean readerRevealed = false;
+    private final Object tapSoundLock = new Object();
+    private ExecutorService tapAudioExecutor;
+
+    private void initReaderTapSoundPool() {
+        final ExecutorService exec = Executors.newSingleThreadExecutor(r -> new Thread(r, "rutinitas-reader-tap"));
+        this.tapAudioExecutor = exec;
+        final SoundPool pool = new SoundPool.Builder()
+                .setMaxStreams(3)
+                .setAudioAttributes(MainActivity.buildTapAudioAttributes())
+                .build();
+        pool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
+            if (status == 0) {
+                synchronized (this.tapSoundLock) {
+                    if (this.tapSoundPool == soundPool) {
+                        if (sampleId == this.tapSoundIdPrimary) this.tapSoundLoadedPrimary = true;
+                        else if (sampleId == this.tapSoundIdSecondary) this.tapSoundLoadedSecondary = true;
+                    }
+                }
+            }
+        });
+        synchronized (this.tapSoundLock) {
+            this.tapSoundPool = pool;
+        }
+        exec.execute(() -> {
+            try {
+                int sampleRate = MainActivity.resolvePreferredTapSampleRate(this);
+                File pWav = MainActivity.writeWavFileAtomic(
+                        this,
+                        "rutinitas_tap_primary_v4_" + sampleRate + ".wav",
+                        MainActivity.synthesizeTapClickPcm(sampleRate, 0.98),
+                        sampleRate
+                );
+                File sWav = MainActivity.writeWavFileAtomic(
+                        this,
+                        "rutinitas_tap_secondary_v4_" + sampleRate + ".wav",
+                        MainActivity.synthesizeTapClickPcm(sampleRate, 1.05),
+                        sampleRate
+                );
+                synchronized (this.tapSoundLock) {
+                    if (this.tapSoundPool == pool && !isFinishing() && !isDestroyed()) {
+                        this.tapSoundIdPrimary = pool.load(pWav.getAbsolutePath(), 1);
+                        this.tapSoundIdSecondary = pool.load(sWav.getAbsolutePath(), 1);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
 
     private void applyReaderLockScreenFlags() {
         boolean lockEnabled = getSharedPreferences("routine_surfaces", MODE_PRIVATE)
@@ -70,25 +134,63 @@ public final class QuranReaderActivity extends ComponentActivity {
         }
     }
 
-    private void triggerReaderTapFeedback(boolean isPrimary) {
-        String mode = this.tapFeedbackMode;
+    private void triggerReaderTapFeedback(String overrideMode, boolean isPrimary) {
+        String mode = (overrideMode != null && !overrideMode.trim().isEmpty()) ? overrideMode : this.tapFeedbackMode;
         if (mode == null || "off".equals(mode)) {
             return;
         }
         boolean wantHaptic = "haptic".equals(mode) || "both".equals(mode);
         boolean wantSound = "sound".equals(mode) || "both".equals(mode);
-        if (wantHaptic && this.nativeBottomNav != null) {
-            int code = isPrimary
-                    ? HapticFeedbackConstants.KEYBOARD_TAP
-                    : (Build.VERSION.SDK_INT >= 21 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.KEYBOARD_TAP);
-            this.nativeBottomNav.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-        }
-        if (wantSound) {
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            if (am != null) {
-                am.playSoundEffect(SoundEffectConstants.CLICK);
+        long nowMs = SystemClock.elapsedRealtime();
+
+        if (wantHaptic) {
+            boolean allowHaptic;
+            synchronized (this.tapSoundLock) {
+                allowHaptic = (nowMs - this.lastTapHapticMs) >= 24L;
+                if (allowHaptic) this.lastTapHapticMs = nowMs;
+            }
+            if (allowHaptic) {
+                int code = isPrimary
+                        ? HapticFeedbackConstants.KEYBOARD_TAP
+                        : (Build.VERSION.SDK_INT >= 21 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.KEYBOARD_TAP);
+                runOnUiThread(() -> {
+                    View target = this.webView != null ? this.webView : this.nativeBottomNav;
+                    if (target != null) {
+                        target.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    }
+                });
             }
         }
+        if (wantSound) {
+            boolean played = false;
+            synchronized (this.tapSoundLock) {
+                if ((nowMs - this.lastTapSoundMs) >= 16L) {
+                    SoundPool pool = this.tapSoundPool;
+                    int sampleId = isPrimary ? this.tapSoundIdPrimary : this.tapSoundIdSecondary;
+                    boolean loaded = isPrimary ? this.tapSoundLoadedPrimary : this.tapSoundLoadedSecondary;
+                    if (pool != null && loaded && sampleId != 0) {
+                        float vol = isPrimary ? 0.72f : 0.58f;
+                        int stream = pool.play(sampleId, vol, vol, 1, 0, 1.0f);
+                        if (stream != 0) {
+                            this.lastTapSoundMs = nowMs;
+                            played = true;
+                        }
+                    }
+                } else {
+                    played = true;
+                }
+            }
+            if (!played) {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) {
+                    am.playSoundEffect(SoundEffectConstants.CLICK);
+                }
+            }
+        }
+    }
+
+    private void triggerReaderTapFeedback(boolean isPrimary) {
+        triggerReaderTapFeedback(this.tapFeedbackMode, isPrimary);
     }
 
     private void applyReaderInsetsCss() {
@@ -99,21 +201,23 @@ public final class QuranReaderActivity extends ComponentActivity {
         if (density <= 0f) density = 1f;
         int navCssPx = Math.max(72, (int) Math.ceil(this.bottomNavHeightPx / density));
         int topCssPx = (int) Math.ceil(this.statusBarTopPx / density);
-        int dockBottomCss = navCssPx + 8;
-        int shellPadBottomNoDock = navCssPx + 10;
-        int shellPadBottomWithDock = navCssPx + 70;
+        int navBarBottomCssPx = (int) Math.ceil(this.navBarBottomPx / density);
+        int dockBottomCss = navBarBottomCssPx + 10;
+        int shellPadBottom = navCssPx + 10;
         String css = "#languageOnboardingOverlay{display:none!important;visibility:hidden!important;pointer-events:none!important;}"
                 + "#appBottomNav,.bottom-nav-dock{display:none!important;visibility:hidden!important;pointer-events:none!important;}"
                 + ".quran-reader{top:" + topCssPx + "px!important;}"
-                + ".quran-hifz-dock{bottom:" + dockBottomCss + "px!important;}"
-                + ".quran-reader-shell{padding-bottom:" + shellPadBottomNoDock + "px!important;}"
-                + "html.native-hifz-dock-open .quran-reader-shell{padding-bottom:" + shellPadBottomWithDock + "px!important;}";
+                + ".quran-hifz-dock{bottom:" + dockBottomCss + "px!important;z-index:80!important;}"
+                + ".quran-reader-shell{padding-bottom:" + shellPadBottom + "px!important;}";
         String js = "(function(){"
                 + "var st=document.getElementById('nativeReaderShellStyle');"
                 + "if(!st){st=document.createElement('style');st.id='nativeReaderShellStyle';document.head.appendChild(st);}"
                 + "st.textContent=" + JSONObject.quote(css) + ";"
                 + "var syncDock=function(){var d=document.getElementById('quranHifzDock');"
-                + "document.documentElement.classList.toggle('native-hifz-dock-open',!!(d&&!d.classList.contains('hidden')));};"
+                + "var isOpen=!!(d&&!d.classList.contains('hidden'));"
+                + "document.documentElement.classList.toggle('native-hifz-dock-open',isOpen);"
+                + "if(window.RutinitasQuranHost&&typeof window.RutinitasQuranHost.setHifzDockOpen==='function'){"
+                + "window.RutinitasQuranHost.setHifzDockOpen(isOpen);}};"
                 + "syncDock();"
                 + "if(!window.__nativeDockObserverBound){var dock=document.getElementById('quranHifzDock');"
                 + "if(dock&&window.MutationObserver){window.__nativeDockObserverBound=true;"
@@ -122,11 +226,24 @@ public final class QuranReaderActivity extends ComponentActivity {
         this.webView.evaluateJavascript(js, null);
     }
 
+    private void revealReaderContent() {
+        if (this.readerRevealed || this.webView == null) {
+            return;
+        }
+        this.readerRevealed = true;
+        this.webView.animate().alpha(1f).setDuration(140L).start();
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+        }
         super.onCreate(savedInstanceState);
         applyReaderLockScreenFlags();
+        initReaderTapSoundPool();
         String extra = getIntent() != null ? getIntent().getStringExtra(EXTRA_TARGET_JSON) : null;
         if (extra != null && !extra.trim().isEmpty()) {
             this.initialTargetJson = extra;
@@ -174,7 +291,9 @@ public final class QuranReaderActivity extends ComponentActivity {
         this.webView.getSettings().setSupportZoom(false);
         this.webView.getSettings().setBuiltInZoomControls(false);
         this.webView.getSettings().setTextZoom(100);
+        this.webView.setAlpha(0f);
         this.webView.addJavascriptInterface(new ReaderHostBridge(), "RutinitasQuranHost");
+        this.webView.addJavascriptInterface(new ReaderAndroidShim(), "RutinitasAndroid");
         this.webView.setWebChromeClient(new WebChromeClient());
         this.webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -258,6 +377,7 @@ public final class QuranReaderActivity extends ComponentActivity {
         });
         setContentView(root);
         this.webView.loadUrl("https://appassets.androidplatform.net/assets/Rutinitas.html?quranOnly=1");
+        new Handler(Looper.getMainLooper()).postDelayed(this::revealReaderContent, 500L);
     }
 
     private void injectInitialPrefsAndOpenQuran(WebView view) {
@@ -291,7 +411,7 @@ public final class QuranReaderActivity extends ComponentActivity {
                 + "var btn=document.querySelector('[data-nav-view=\"quran\"]');"
                 + "var ob=document.getElementById('languageOnboardingOverlay');"
                 + "if(ob){ob.classList.add('hidden');ob.setAttribute('aria-hidden','true');}"
-                + "if(btn){btn.click();setTimeout(function(){window.__QURAN_READER_READY__=true;},150);}"
+                + "if(btn){btn.click();setTimeout(function(){window.__QURAN_READER_READY__=true;if(window.RutinitasQuranHost&&window.RutinitasQuranHost.onReaderReady){window.RutinitasQuranHost.onReaderReady();}},120);}"
                 + "else if(tries<25){setTimeout(function(){tryOpen(tries+1);},80);}"
                 + "};"
                 + "tryOpen(0);"
@@ -348,17 +468,46 @@ public final class QuranReaderActivity extends ComponentActivity {
     }
 
     @Override
+    public void finish() {
+        super.finish();
+        if (Build.VERSION.SDK_INT < 34) {
+            overridePendingTransition(0, 0);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         if (this.webView != null) {
             try {
                 this.webView.removeJavascriptInterface("RutinitasQuranHost");
+                this.webView.removeJavascriptInterface("RutinitasAndroid");
                 this.webView.stopLoading();
                 this.webView.destroy();
             } catch (Exception ignored) {
             }
             this.webView = null;
         }
+        synchronized (this.tapSoundLock) {
+            if (this.tapSoundPool != null) {
+                try {
+                    this.tapSoundPool.release();
+                } catch (Exception ignored) {
+                }
+                this.tapSoundPool = null;
+            }
+        }
+        if (this.tapAudioExecutor != null) {
+            this.tapAudioExecutor.shutdownNow();
+            this.tapAudioExecutor = null;
+        }
         super.onDestroy();
+    }
+
+    public final class ReaderAndroidShim {
+        @JavascriptInterface
+        public void triggerTapFeedback(String mode, boolean isPrimary) {
+            triggerReaderTapFeedback(mode, isPrimary);
+        }
     }
 
     public final class ReaderHostBridge {
@@ -371,6 +520,22 @@ public final class QuranReaderActivity extends ComponentActivity {
                     .edit()
                     .putString(KEY_PREFS_JSON, json)
                     .apply();
+        }
+
+        @JavascriptInterface
+        public void setHifzDockOpen(boolean open) {
+            runOnUiThread(() -> {
+                if (hifzDockOpen == open || nativeBottomNav == null) {
+                    return;
+                }
+                hifzDockOpen = open;
+                nativeBottomNav.setVisibility(open ? View.GONE : View.VISIBLE);
+            });
+        }
+
+        @JavascriptInterface
+        public void onReaderReady() {
+            runOnUiThread(QuranReaderActivity.this::revealReaderContent);
         }
 
         @JavascriptInterface

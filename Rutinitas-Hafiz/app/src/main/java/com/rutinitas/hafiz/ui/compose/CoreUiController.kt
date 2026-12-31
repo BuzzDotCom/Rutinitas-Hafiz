@@ -1,5 +1,6 @@
 package com.rutinitas.hafiz.ui.compose
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -7,11 +8,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rutinitas.hafiz.TimerAlarmReceiver
 import com.rutinitas.hafiz.core.CoreEngineClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
+
+internal fun JSONObject.optStringOrEmpty(key: String): String =
+    if (isNull(key)) "" else optString(key, "")
 
 data class NativeSurfaceSnapshot(
     val lockScreen: Boolean = false,
@@ -29,7 +34,8 @@ class CoreUiController(
     private val onSurfaceRead: () -> NativeSurfaceSnapshot,
     private val onThemeApply: (Boolean) -> Unit,
     private val systemDarkProvider: () -> Boolean,
-    private val hasAndroidBridge: Boolean = true
+    private val hasAndroidBridge: Boolean = true,
+    private val appContext: Context? = null
 ) {
     var activeTab by mutableStateOf(NavTab.HOME)
     var showWorshipModal by mutableStateOf(false)
@@ -39,6 +45,12 @@ class CoreUiController(
     var showAddActivityModal by mutableStateOf(false)
     var editingRoutineId by mutableStateOf<String?>(null)
     var showToastText by mutableStateOf<String?>(null)
+    var toastSeq by mutableIntStateOf(0)
+
+    private var instantTabSwitchPending = false
+    private val firedAlarmKeys = mutableSetOf<String>()
+    private var cachedStateObj: JSONObject? = null
+    private var cachedStateRaw: String? = null
 
     var homeVm by mutableStateOf<JSONObject?>(null)
     var scheduleVm by mutableStateOf<JSONObject?>(null)
@@ -151,6 +163,7 @@ class CoreUiController(
      */
     fun onNativeSecondTick(nowMs: Long) {
         liveNowMs = nowMs
+        evaluateForegroundAlarms(nowMs)
         val vm = homeVm ?: return
         val nextTransitionMs = vm.optLong("nextTransitionMs", 0L)
         val minuteBucket = nowMs / 60_000L
@@ -177,6 +190,119 @@ class CoreUiController(
                 refreshHome()
                 if (activeTab == NavTab.SCHEDULE) refreshSchedule()
                 if (activeTab == NavTab.WORSHIP || showWorshipModal) refreshIbadahToday()
+            }
+        }
+    }
+
+    private fun getCachedStateObj(): JSONObject? {
+        val raw = rawStateJson ?: return null
+        if (raw === cachedStateRaw && cachedStateObj != null) return cachedStateObj
+        return try {
+            val obj = JSONObject(raw)
+            cachedStateRaw = raw
+            cachedStateObj = obj
+            obj
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun evaluateForegroundAlarms(nowMs: Long) {
+        val stateObj = getCachedStateObj() ?: return
+        if (!stateObj.optBoolean("timerAlarmEnabled", true)) return
+        val timers = stateObj.optJSONObject("blockTimers") ?: return
+        if (timers.length() == 0) return
+
+        var dueAny = false
+        val scanIt = timers.keys()
+        while (scanIt.hasNext()) {
+            val k = scanIt.next()
+            if (k == "primary_hifz_window") continue
+            val rec = timers.optJSONObject(k) ?: continue
+            if (rec.optBoolean("alarmFired", false)) continue
+            val started = rec.optLong("startedAtMs", 0L)
+            val dur = rec.optLong("durSecs", 0L)
+            if (started > 0L && dur > 0L && !firedAlarmKeys.contains("${k}_$started") && (nowMs - started) / 1000L >= dur) {
+                dueAny = true
+                break
+            }
+        }
+        if (!dueAny) return
+
+        val ctx = appContext
+        if (ctx != null) {
+            val rawFired = TimerAlarmReceiver.consumeFiredTimerAlarms(ctx)
+            if (!rawFired.isNullOrBlank() && rawFired != "[]") {
+                try {
+                    val arr = JSONArray(rawFired)
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i, "").trim()
+                        if (id.isNotEmpty()) firedAlarmKeys.add(id)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        val toMark = mutableListOf<String>()
+        val it = timers.keys()
+        while (it.hasNext()) {
+            val tKey = it.next()
+            if (tKey == "primary_hifz_window") continue
+            val rec = timers.optJSONObject(tKey) ?: continue
+            if (rec.optBoolean("alarmFired", false)) continue
+            val started = rec.optLong("startedAtMs", 0L)
+            val dur = rec.optLong("durSecs", 0L)
+            if (started <= 0L || dur <= 0L) continue
+            val instanceId = "${tKey}_$started"
+            if (firedAlarmKeys.contains(instanceId)) {
+                if ((nowMs - started) / 1000L >= dur) toMark.add(tKey)
+                continue
+            }
+            if ((nowMs - started) / 1000L >= dur) {
+                firedAlarmKeys.add(instanceId)
+                toMark.add(tKey)
+                if (ctx != null) {
+                    TimerAlarmReceiver.playCustomChimeAsync(ctx, null, true)
+                    TimerAlarmReceiver.cancelTimerAlarm(ctx, tKey)
+                }
+            }
+        }
+        if (toMark.isNotEmpty()) {
+            val action = JSONObject().put("type", "MARK_ALARMS_FIRED").put("keys", JSONArray(toMark))
+            core.dispatch(action.toString()) { res ->
+                if (res.changed) {
+                    rawStateJson = res.stateJson
+                    refreshHome()
+                }
+            }
+        }
+    }
+
+    private fun clearAlarmDedupeBeforeAction(action: JSONObject) {
+        val type = action.optString("type", "")
+        val timers = getCachedStateObj()?.optJSONObject("blockTimers") ?: return
+        when (type) {
+            "RESET_TODAY" -> firedAlarmKeys.clear()
+            "RESET_TIMER" -> {
+                val it = timers.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
+                    if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+                }
+            }
+            "STEP_BACK" -> {
+                val step = getCachedStateObj()?.optInt("primarySubStep", 0) ?: 0
+                val k = "primary_hifz_step_$step"
+                val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
+                if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+            }
+            "UPDATE_ADVANCED_SETTINGS" -> {
+                listOf("primary_hifz", "primary_hifz_step_0", "primary_hifz_step_1", "primary_hifz_step_2").forEach { k ->
+                    val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
+                    if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+                }
             }
         }
     }
@@ -285,7 +411,13 @@ class CoreUiController(
         }
     }
 
-    fun dispatch(action: JSONObject, toastMessage: String? = null, after: (() -> Unit)? = null) {
+    fun dispatch(
+        action: JSONObject,
+        toastMessage: String? = null,
+        onUnchanged: (() -> Unit)? = null,
+        after: (() -> Unit)? = null
+    ) {
+        clearAlarmDedupeBeforeAction(action)
         core.dispatch(action.toString()) { res ->
             if (res.changed) {
                 rawStateJson = res.stateJson
@@ -298,8 +430,10 @@ class CoreUiController(
                     refreshIbadahToday()
                     refreshIbadahStats()
                 }
-                if (panels.contains("system")) refreshSystem(forceHelp = false)
-                if (toastMessage != null) showToastText = toastMessage
+                if (panels.contains("system") || panels.contains("prayer")) refreshSystem(forceHelp = false)
+                if (toastMessage != null) showToast(toastMessage)
+            } else {
+                onUnchanged?.invoke()
             }
             after?.invoke()
         }
@@ -336,7 +470,13 @@ class CoreUiController(
         NavTab.QURAN -> true
     }
 
-    fun selectTab(tab: NavTab, onOpenQuran: () -> Unit) {
+    fun consumeInstantTabSwitch(): Boolean {
+        val flag = instantTabSwitchPending
+        instantTabSwitchPending = false
+        return flag
+    }
+
+    fun selectTab(tab: NavTab, instant: Boolean = false, onOpenQuran: () -> Unit) {
         if (tab == NavTab.QURAN) {
             onOpenQuran()
             return
@@ -346,9 +486,12 @@ class CoreUiController(
         tabSelectionEpoch += 1
         val epoch = tabSelectionEpoch
         val wasTabChanged = activeTab != tab
+        if (instant && wasTabChanged) {
+            instantTabSwitchPending = true
+        }
         activeTab = tab
 
-        if (!hasCachedVmForTab(tab) || !wasTabChanged) {
+        if (!hasCachedVmForTab(tab) || !wasTabChanged || instant) {
             refreshTabTargets(tab)
             return
         }
@@ -422,45 +565,105 @@ class CoreUiController(
         return false
     }
 
-    fun stepPreviewSubStep(delta: Int) {
-        val total = homeVm?.optJSONObject("stepperBars")?.optInt("totalSteps", 3) ?: 3
-        val safeTotal = if (total > 0) total else 3
-        val nextStep = ((previewSubStep + delta) % safeTotal + safeTotal) % safeTotal
-        previewSubStep = nextStep
-        activeSpanIndex = if (delta < 0) 99 else 0
-        pendingNavToLastSpan = delta < 0
-        refreshHome()
-    }
-
-    fun stepActiveSpan(delta: Int) {
-        val stepperCard = homeVm?.optJSONObject("stepperCard")
-        val rxCard = homeVm?.optJSONObject("prescriptionCard")
+    fun handleNavSpanStep(delta: Int) {
+        val vm = homeVm ?: return
+        val navMeta = vm.optJSONObject("navMeta")
+        val previewNav = navMeta?.optJSONObject("previewStepNav")
+        val customNav = navMeta?.optJSONObject("customHifzNav")
+        val stepperCard = vm.optJSONObject("stepperCard")
+        val rxCard = vm.optJSONObject("prescriptionCard")
         val isStepperVis = stepperCard != null && stepperCard.optBoolean("visible", false)
         val card = if (isStepperVis) stepperCard else rxCard
         val spansArr = card?.optJSONArray("spans")
         val spanTotal = (spansArr?.length() ?: 0).coerceAtLeast(1)
-        val curIdx = card?.optInt("activeSpanIdx", activeSpanIndex) ?: activeSpanIndex
+        val curSpanIdx = card?.optInt("activeSpanIdx", activeSpanIndex) ?: activeSpanIndex
 
-        val nextIdx = curIdx + delta
-        if (nextIdx in 0 until spanTotal) {
-            if (isStepperVis) {
-                activeSpanIndex = nextIdx
-            } else {
-                activeSpanIndex = nextIdx
-                customHifzPartIndex = nextIdx
+        if (previewNav != null) {
+            val totalSteps = previewNav.optInt("totalSteps", 1).coerceAtLeast(1)
+            val curStepIdx = previewNav.optInt("curStepIdx", previewSubStep)
+            if (delta > 0) {
+                if (curSpanIdx < spanTotal - 1) {
+                    activeSpanIndex = curSpanIdx + 1
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                } else if (curStepIdx < totalSteps - 1) {
+                    previewSubStep = curStepIdx + 1
+                    activeSpanIndex = 0
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                }
+            } else if (delta < 0) {
+                if (curSpanIdx > 0) {
+                    activeSpanIndex = curSpanIdx - 1
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                } else if (curStepIdx > 0) {
+                    previewSubStep = curStepIdx - 1
+                    pendingNavToLastSpan = true
+                    refreshHome()
+                }
             }
+            return
+        }
+
+        if (customNav != null) {
+            val totalParts = customNav.optInt("totalParts", 1).coerceAtLeast(1)
+            val curPartIdx = customNav.optInt("curPartIdx", customHifzPartIndex)
+            if (delta > 0) {
+                if (curSpanIdx < spanTotal - 1) {
+                    activeSpanIndex = curSpanIdx + 1
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                } else if (curPartIdx < totalParts - 1) {
+                    customHifzPartIndex = curPartIdx + 1
+                    activeSpanIndex = 0
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                }
+            } else if (delta < 0) {
+                if (curSpanIdx > 0) {
+                    activeSpanIndex = curSpanIdx - 1
+                    pendingNavToLastSpan = false
+                    refreshHome()
+                } else if (curPartIdx > 0) {
+                    customHifzPartIndex = curPartIdx - 1
+                    pendingNavToLastSpan = true
+                    refreshHome()
+                }
+            }
+            return
+        }
+
+        val nextIdx = (curSpanIdx + delta).coerceIn(0, spanTotal - 1)
+        if (nextIdx != curSpanIdx) {
+            activeSpanIndex = nextIdx
             pendingNavToLastSpan = false
             refreshHome()
-        } else if (isStepperVis) {
-            val isPreview = stepperCard?.optBoolean("isPreviewTap", false) == true
-            if (isPreview) {
-                stepPreviewSubStep(if (delta > 0) 1 else -1)
-            }
         }
+    }
+
+    fun stepPreviewSubStep(delta: Int) {
+        val previewNav = homeVm?.optJSONObject("navMeta")?.optJSONObject("previewStepNav")
+        if (previewNav != null) {
+            val total = previewNav.optInt("totalSteps", 1).coerceAtLeast(1)
+            val cur = previewNav.optInt("curStepIdx", previewSubStep)
+            val nextStep = ((cur + delta) % total + total) % total
+            previewSubStep = nextStep
+            activeSpanIndex = if (delta < 0) 99 else 0
+            pendingNavToLastSpan = delta < 0
+            refreshHome()
+            return
+        }
+        handleNavSpanStep(delta)
+    }
+
+    fun stepActiveSpan(delta: Int) {
+        handleNavSpanStep(delta)
     }
 
     fun showToast(message: String?) {
         if (!message.isNullOrBlank()) {
+            toastSeq += 1
             showToastText = message
         }
     }
