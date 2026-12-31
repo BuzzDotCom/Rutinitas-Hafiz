@@ -343,8 +343,8 @@ private fun RutinitasNativeApp(
                         controller = controller,
                         onOpenDrawer = onOpenDrawer,
                         onOpenQuranStart = onOpenQuran,
-                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran) },
-                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran) }
+                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran = onOpenQuran) },
+                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran = onOpenQuran) }
                     )
                     NavTab.SCHEDULE -> ScheduleScreen(controller = controller)
                     NavTab.HIFZ -> HifzScreen(controller = controller)
@@ -354,8 +354,8 @@ private fun RutinitasNativeApp(
                         controller = controller,
                         onOpenDrawer = onOpenDrawer,
                         onOpenQuranStart = onOpenQuran,
-                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran) },
-                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran) }
+                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran = onOpenQuran) },
+                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran = onOpenQuran) }
                     )
                 }
             }
@@ -363,7 +363,7 @@ private fun RutinitasNativeApp(
             FloatingBottomNav(
                 activeTab = controller.activeTab,
                 isEn = controller.isEn,
-                onSelect = { tab -> controller.selectTab(tab, onOpenQuran) },
+                onSelect = { tab -> controller.selectTab(tab, onOpenQuran = onOpenQuran) },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
 

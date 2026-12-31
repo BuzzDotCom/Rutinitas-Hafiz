@@ -314,7 +314,17 @@ fun SystemScreen(
                                     text = vm?.optString("timerAlarmLabel", "ALARM: AKTIF") ?: "ALARM",
                                     checked = vm?.optBoolean("timerAlarmEnabled", true) == true,
                                     compact = true,
-                                    onClick = { controller.dispatchType("TOGGLE_TIMER_ALARM") },
+                                    onClick = {
+                                        val nextOn = !(vm?.optBoolean("timerAlarmEnabled", true) == true)
+                                        controller.dispatchType(
+                                            "TOGGLE_TIMER_ALARM",
+                                            toastMessage = if (isEn) {
+                                                if (nextOn) "ALARM ENABLED" else "ALARM DISABLED"
+                                            } else {
+                                                if (nextOn) "ALARM AKTIF" else "ALARM NONAKTIF"
+                                            }
+                                        )
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                                 TactileLabelButton(
@@ -398,11 +408,17 @@ fun SystemScreen(
                                         }
                                     }
                                 AnimatedVisibility(visible = advancedExpanded) {
-                                    fun patchAdv(key: String, value: Any) {
+                                    fun patchAdv(key: String, value: Any, toast: String? = null) {
                                         controller.dispatch(
                                             JSONObject()
                                                 .put("type", "UPDATE_ADVANCED_SETTINGS")
-                                                .put("patch", JSONObject().put(key, value))
+                                                .put("patch", JSONObject().put(key, value)),
+                                            toastMessage = toast ?: (if (isEn) "ADVANCED SETTINGS SAVED" else "PENGATURAN LANJUTAN DISIMPAN"),
+                                            onUnchanged = {
+                                                controller.showToast(
+                                                    if (isEn) "STEP DURATION EXCEEDS WINDOW" else "DURASI LANGKAH MELEBIHI RENTANG"
+                                                )
+                                            }
                                         )
                                     }
                                     val autoSub = advanced.optBoolean("autoSubstepDurations", true)
@@ -483,7 +499,12 @@ fun SystemScreen(
                                         )
                                         TactileLabelButton(
                                             text = if (isEn) "Restore Defaults" else "Kembalikan ke Bawaan",
-                                            onClick = { controller.dispatchType("RESET_ADVANCED_SETTINGS") },
+                                            onClick = {
+                                                controller.dispatchType(
+                                                    "RESET_ADVANCED_SETTINGS",
+                                                    toastMessage = if (isEn) "ADVANCED DEFAULTS RESTORED" else "PENGATURAN LANJUTAN DIRESET"
+                                                )
+                                            },
                                             isPrimary = false,
                                             fontSize = 11.sp,
                                             minHeight = 36.dp,
@@ -556,7 +577,10 @@ fun SystemScreen(
                         TactileLabelButton(
                             text = if (isEn) "RESET" else "RESET",
                             onClick = {
-                                controller.dispatchType("RESET_TODAY")
+                                controller.dispatchType(
+                                    "RESET_TODAY",
+                                    toastMessage = if (isEn) "TODAY'S PROGRESS & TIMERS RESET" else "PROGRES & TIMER HARI INI DIRESET"
+                                )
                                 confirmReset = false
                             },
                             isPrimary = true,
@@ -584,7 +608,10 @@ private fun DisplayControlsFields(controller: CoreUiController) {
             selectedLabel = if (controller.lang == "en") "English" else "Bahasa Indonesia",
             options = listOf("id" to "Bahasa Indonesia", "en" to "English"),
             onSelect = { code ->
-                controller.dispatch(JSONObject().put("type", "SET_LANGUAGE").put("language", code))
+                controller.dispatch(
+                    JSONObject().put("type", "SET_LANGUAGE").put("language", code),
+                    toastMessage = if (code == "en") "LANGUAGE: ENGLISH" else "BAHASA: INDONESIA"
+                )
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -597,7 +624,10 @@ private fun DisplayControlsFields(controller: CoreUiController) {
                 "12h" to (if (isEn) "12 Hour (7:15 PM)" else "12 Jam (7:15 PM)")
             ),
             onSelect = { tf ->
-                controller.dispatch(JSONObject().put("type", "SET_TIME_FORMAT").put("timeFormat", tf))
+                controller.dispatch(
+                    JSONObject().put("type", "SET_TIME_FORMAT").put("timeFormat", tf),
+                    toastMessage = if (isEn) "TIME FORMAT: ${tf.uppercase()}" else "FORMAT WAKTU: ${tf.uppercase()}"
+                )
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -612,7 +642,11 @@ private fun DisplayControlsFields(controller: CoreUiController) {
             selectedLabel = themeOpts.firstOrNull { it.first == controller.themePreference }?.second ?: themeOpts[0].second,
             options = themeOpts,
             onSelect = { pref ->
-                controller.dispatch(JSONObject().put("type", "SET_THEME").put("themePreference", pref))
+                val lbl = themeOpts.firstOrNull { it.first == pref }?.second ?: pref
+                controller.dispatch(
+                    JSONObject().put("type", "SET_THEME").put("themePreference", pref),
+                    toastMessage = "${if (isEn) "THEME" else "TEMA"}: ${lbl.uppercase()}"
+                )
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -628,7 +662,11 @@ private fun DisplayControlsFields(controller: CoreUiController) {
             selectedLabel = tapOpts.firstOrNull { it.first == controller.tapFeedbackMode }?.second ?: tapOpts[1].second,
             options = tapOpts,
             onSelect = { mode ->
-                controller.dispatch(JSONObject().put("type", "SET_TAP_FEEDBACK").put("tapFeedbackMode", mode))
+                val lbl = tapOpts.firstOrNull { it.first == mode }?.second ?: mode
+                controller.dispatch(
+                    JSONObject().put("type", "SET_TAP_FEEDBACK").put("tapFeedbackMode", mode),
+                    toastMessage = "${if (isEn) "TAP FEEDBACK" else "RESPONS KETUKAN"}: ${lbl.uppercase()}"
+                )
             },
             modifier = Modifier.fillMaxWidth()
         )

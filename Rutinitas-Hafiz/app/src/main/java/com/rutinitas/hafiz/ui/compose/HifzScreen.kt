@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,12 @@ fun HifzScreen(
     val manzil = vm?.optJSONObject("manzil")
     val activeListTab = controller.activeHifzListTab
 
+    LaunchedEffect(hifzEnabled) {
+        if (!hifzEnabled) {
+            manzilExpanded = false
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -94,14 +101,24 @@ fun HifzScreen(
                     TactileToggleButton(
                         text = vm?.optString("modeToggleLabel", if (hifzEnabled) "MODE HAFALAN" else "MODE BACAAN") ?: "MODE",
                         checked = hifzEnabled,
-                        onClick = { controller.dispatchType("TOGGLE_HIFZ_MODE") },
+                        onClick = {
+                            val nextOn = !hifzEnabled
+                            controller.dispatchType(
+                                "TOGGLE_HIFZ_MODE",
+                                toastMessage = if (isEn) {
+                                    if (nextOn) "HIFZ MODE ENABLED" else "READING MODE ENABLED"
+                                } else {
+                                    if (nextOn) "MODE HAFALAN AKTIF" else "MODE BACAAN AKTIF"
+                                }
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
 
-            // 1. Daftar Hafalan (Sabqi & Manzil) + Siklus Manzil INSIDE corpus when Manzil tab active!
-            if (corpus != null) {
+            // 1. Daftar Hafalan (Sabqi & Manzil) + Siklus Manzil — hidden in Reading Mode (!hifzEnabled)
+            if (corpus != null && hifzEnabled) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         SectionKicker(text = if (isEn) "MEMORIZATION LIST" else "DAFTAR HAFALAN")
@@ -138,6 +155,7 @@ fun HifzScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(palette.bgSubtle)
                                 .border(BorderStroke(1.dp, palette.borderHairline), RoundedCornerShape(12.dp))
+                                .consumeUnconsumedVerticalScroll()
                                 .verticalScroll(rememberScrollState())
                                 .padding(9.dp)
                         ) {
@@ -301,9 +319,17 @@ fun HifzScreen(
                                     TactileLabelButton(
                                         text = "−",
                                         onClick = {
-                                            controller.dispatch(
-                                                JSONObject().put("type", "SET_MANZIL_CURSOR").put("mode", "shift").put("delta", -1)
-                                            )
+                                            if (cycleMax <= 1) {
+                                                controller.showToast(
+                                                    if (isEn) "1-DAY MANZIL CYCLE" else "SIKLUS MANZIL 1 HARI"
+                                                )
+                                            } else {
+                                                val nextDay = if (cycleDay <= 1) cycleMax else cycleDay - 1
+                                                controller.dispatch(
+                                                    JSONObject().put("type", "SET_MANZIL_CURSOR").put("mode", "shift").put("delta", -1),
+                                                    toastMessage = if (isEn) "MANZIL DAY $nextDay/$cycleMax" else "MANZIL HARI $nextDay/$cycleMax"
+                                                )
+                                            }
                                         },
                                         isPrimary = false,
                                         backgroundColor = palette.bgSubtle,
@@ -328,7 +354,12 @@ fun HifzScreen(
                                                             JSONObject()
                                                                 .put("type", "SET_MANZIL_CURSOR")
                                                                 .put("mode", "direct_day")
-                                                                .put("day", n)
+                                                                .put("day", n),
+                                                            toastMessage = if (isEn) "MANZIL DAY $n SET" else "MANZIL HARI $n DIATUR"
+                                                        )
+                                                    } else {
+                                                        controller.showToast(
+                                                            if (isEn) "Enter day 1–$cycleMax" else "Masukkan hari 1–$cycleMax"
                                                         )
                                                     }
                                                 }
@@ -348,9 +379,17 @@ fun HifzScreen(
                                     TactileLabelButton(
                                         text = "+",
                                         onClick = {
-                                            controller.dispatch(
-                                                JSONObject().put("type", "SET_MANZIL_CURSOR").put("mode", "shift").put("delta", 1)
-                                            )
+                                            if (cycleMax <= 1) {
+                                                controller.showToast(
+                                                    if (isEn) "1-DAY MANZIL CYCLE" else "SIKLUS MANZIL 1 HARI"
+                                                )
+                                            } else {
+                                                val nextDay = if (cycleDay >= cycleMax) 1 else cycleDay + 1
+                                                controller.dispatch(
+                                                    JSONObject().put("type", "SET_MANZIL_CURSOR").put("mode", "shift").put("delta", 1),
+                                                    toastMessage = if (isEn) "MANZIL DAY $nextDay/$cycleMax" else "MANZIL HARI $nextDay/$cycleMax"
+                                                )
+                                            }
                                         },
                                         isPrimary = false,
                                         backgroundColor = palette.bgSubtle,
@@ -433,12 +472,22 @@ fun HifzScreen(
                                 val startPage = controls.optInt("startPage", 1)
                                 val endPage = controls.optInt("endPage", 604)
 
-                                fun dispatchSabaq(patch: JSONObject, rebuild: Boolean = true) {
+                                fun dispatchSabaq(
+                                    patch: JSONObject,
+                                    rebuild: Boolean = true,
+                                    toast: String? = null
+                                ) {
+                                    val msg = toast ?: if (hifzEnabled) {
+                                        if (isEn) "SABAQ UPDATED" else "SABAQ DIPERBARUI"
+                                    } else {
+                                        if (isEn) "READING UPDATED" else "BACAAN DIPERBARUI"
+                                    }
                                     controller.dispatch(
                                         JSONObject()
                                             .put("type", "UPDATE_SABAQ")
                                             .put("patch", patch)
-                                            .put("rebuildSabqi", rebuild)
+                                            .put("rebuildSabqi", rebuild),
+                                        toastMessage = msg
                                     )
                                 }
 
@@ -493,6 +542,10 @@ fun HifzScreen(
                                                 min = 1,
                                                 max = 604,
                                                 onCommit = { v ->
+                                                    val clampedEnd = endPage.coerceAtLeast(v)
+                                                    val msg = if (v > endPage) {
+                                                        if (isEn) "PAGE RANGE ADJUSTED ($v–$clampedEnd)" else "RENTANG DISESUAIKAN ($v–$clampedEnd)"
+                                                    } else null
                                                     dispatchSabaq(
                                                         JSONObject().put(
                                                             "targetRange",
@@ -500,8 +553,14 @@ fun HifzScreen(
                                                                 .put("kind", "page")
                                                                 .put("targetJuz", 0)
                                                                 .put("startPage", v)
-                                                                .put("endPage", endPage.coerceAtLeast(v))
-                                                        )
+                                                                .put("endPage", clampedEnd)
+                                                        ),
+                                                        toast = msg
+                                                    )
+                                                },
+                                                onInvalid = {
+                                                    controller.showToast(
+                                                        if (isEn) "Page must be 1–604" else "Halaman harus 1–604"
                                                     )
                                                 },
                                                 modifier = Modifier.weight(1f)
@@ -512,15 +571,25 @@ fun HifzScreen(
                                                 min = 1,
                                                 max = 604,
                                                 onCommit = { v ->
+                                                    val clampedStart = startPage.coerceAtMost(v)
+                                                    val msg = if (v < startPage) {
+                                                        if (isEn) "PAGE RANGE ADJUSTED ($clampedStart–$v)" else "RENTANG DISESUAIKAN ($clampedStart–$v)"
+                                                    } else null
                                                     dispatchSabaq(
                                                         JSONObject().put(
                                                             "targetRange",
                                                             JSONObject()
                                                                 .put("kind", "page")
                                                                 .put("targetJuz", 0)
-                                                                .put("startPage", startPage.coerceAtMost(v))
+                                                                .put("startPage", clampedStart)
                                                                 .put("endPage", v)
-                                                        )
+                                                        ),
+                                                        toast = msg
+                                                    )
+                                                },
+                                                onInvalid = {
+                                                    controller.showToast(
+                                                        if (isEn) "Page must be 1–604" else "Halaman harus 1–604"
                                                     )
                                                 },
                                                 modifier = Modifier.weight(1f)
@@ -538,7 +607,17 @@ fun HifzScreen(
                                                     JSONObject().put(
                                                         "jumpFrontier",
                                                         JSONObject().put("currentPage", v).put("subSlot", subSlot)
-                                                    )
+                                                    ),
+                                                    toast = if (hifzEnabled) {
+                                                        if (isEn) "SABAQ PAGE $v SET" else "HALAMAN SABAQ $v DIATUR"
+                                                    } else {
+                                                        if (isEn) "READING PAGE $v SET" else "HALAMAN BACAAN $v DIATUR"
+                                                    }
+                                                )
+                                            },
+                                            onInvalid = {
+                                                controller.showToast(
+                                                    if (isEn) "Page must be $startPage–$endPage" else "Halaman harus $startPage–$endPage"
                                                 )
                                             }
                                         )
@@ -673,6 +752,11 @@ fun HifzScreen(
                                             max = startMax,
                                             onCommit = { v ->
                                                 dispatchSabaq(JSONObject().put("jumpFrontier", JSONObject().put("surahNum", curSurah).put("startAyah", v)))
+                                            },
+                                            onInvalid = {
+                                                controller.showToast(
+                                                    if (isEn) "Ayah must be 1–$startMax" else "Ayat harus 1–$startMax"
+                                                )
                                             }
                                         )
                                         NumericRowInput(
@@ -687,6 +771,11 @@ fun HifzScreen(
                                                         JSONObject().put("kind", "ayah").put("startSurah", curSurah).put("startAyah", startAyah).put("endSurah", endSurah).put("endAyah", v)
                                                     )
                                                 )
+                                            },
+                                            onInvalid = {
+                                                controller.showToast(
+                                                    if (isEn) "Ayah must be 1–$endMax" else "Ayat harus 1–$endMax"
+                                                )
                                             }
                                         )
                                         NumericRowInput(
@@ -694,37 +783,63 @@ fun HifzScreen(
                                             value = apd,
                                             min = 1,
                                             max = 150,
-                                            onCommit = { v -> dispatchSabaq(JSONObject().put("ayahsPerDay", v)) }
+                                            onCommit = { v -> dispatchSabaq(JSONObject().put("ayahsPerDay", v)) },
+                                            onInvalid = {
+                                                controller.showToast(
+                                                    if (isEn) "Ayahs/day must be 1–150" else "Ayat/hari harus 1–150"
+                                                )
+                                            }
                                         )
                                     }
 
-                                    // Exact 3D TactileToggleButtons for Freeze & Sunday Sabaq!
-                                    val frozen = controls.optBoolean("sabaqFrozen", false)
-                                    TactileToggleButton(
-                                        text = controls.optString("sabaqFreezeLabel", ""),
-                                        checked = hifzEnabled && !frozen,
-                                        enabled = hifzEnabled && !controls.optBoolean("sabaqFreezeLocked", false),
-                                        onClick = { controller.dispatchType("TOGGLE_FREEZE") },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    val freezeHint = controls.optString("sabaqFreezeHint", "")
-                                    if (freezeHint.isNotBlank()) {
-                                        Text(
-                                            text = freezeHint,
-                                            color = palette.textMuted,
-                                            fontFamily = fonts.sans,
-                                            fontSize = 11.sp
+                                    // Freeze & Sunday Sabaq — Hifz mode only (matches settings-drawer.js)
+                                    if (hifzEnabled) {
+                                        val frozen = controls.optBoolean("sabaqFrozen", false)
+                                        TactileToggleButton(
+                                            text = controls.optString("sabaqFreezeLabel", ""),
+                                            checked = !frozen,
+                                            enabled = !controls.optBoolean("sabaqFreezeLocked", false),
+                                            onClick = {
+                                                controller.dispatchType(
+                                                    "TOGGLE_FREEZE",
+                                                    toastMessage = if (isEn) {
+                                                        if (!frozen) "SABAQ PAUSED" else "SABAQ RESUMED"
+                                                    } else {
+                                                        if (!frozen) "SABAQ DIHENTIKAN" else "SABAQ DILANJUTKAN"
+                                                    }
+                                                )
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        val freezeHint = controls.optString("sabaqFreezeHint", "")
+                                        if (freezeHint.isNotBlank()) {
+                                            Text(
+                                                text = freezeHint,
+                                                color = palette.textMuted,
+                                                fontFamily = fonts.sans,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+
+                                        val sundayOn = controls.optBoolean("sundayNewSabaq", false)
+                                        TactileToggleButton(
+                                            text = controls.optString("sundayLabel", ""),
+                                            checked = sundayOn,
+                                            enabled = true,
+                                            onClick = {
+                                                dispatchSabaq(
+                                                    JSONObject().put("sundayNewSabaq", !sundayOn),
+                                                    rebuild = false,
+                                                    toast = if (isEn) {
+                                                        if (!sundayOn) "SUNDAY SABAQ ON" else "SUNDAY SABAQ OFF"
+                                                    } else {
+                                                        if (!sundayOn) "SABAQ BARU AHAD AKTIF" else "SABAQ BARU AHAD NONAKTIF"
+                                                    }
+                                                )
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
-
-                                    val sundayOn = controls.optBoolean("sundayNewSabaq", false)
-                                    TactileToggleButton(
-                                        text = controls.optString("sundayLabel", ""),
-                                        checked = !hifzEnabled || sundayOn,
-                                        enabled = hifzEnabled,
-                                        onClick = { dispatchSabaq(JSONObject().put("sundayNewSabaq", !sundayOn), rebuild = false) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
                                 }
                             }
                         }
@@ -732,8 +847,8 @@ fun HifzScreen(
                 }
             }
 
-            // 3. Hafalan Lama (Manzil) — Collapsible Accordion (exact UPDATE_PRIOR_JUZ & UPDATE_MANZIL_SETTINGS wiring!)
-            if (vm != null && manzil != null) {
+            // 3. Hafalan Lama (Manzil) — Hifz mode only (matches settings-drawer.js)
+            if (vm != null && manzil != null && hifzEnabled) {
                 item {
                     SurfaceCard(cornerRadius = 14.dp, contentPadding = PaddingValues(0.dp)) {
                         Column {
@@ -843,11 +958,22 @@ fun HifzScreen(
                                             text = if (isEn) "MAGHRIB MANZIL SESSION" else "SESI MANZIL MAGHRIB",
                                             subtitle = manzil.optString("hvSlotHint", ""),
                                             checked = hvMagOn,
-                                            enabled = hvPace != 2,
+                                            enabled = true,
                                             onClick = {
-                                                controller.dispatch(
-                                                    JSONObject().put("type", "UPDATE_MANZIL_SETTINGS").put("op", "toggle_hv_maghrib")
-                                                )
+                                                if (hvPace == 2 && hvMagOn) {
+                                                    controller.showToast(
+                                                        if (isEn) "2 JUZ/DAY REQUIRES MAGHRIB MANZIL" else "2 JUZ/HARI MEWAJIBKAN MANZIL MAGHRIB"
+                                                    )
+                                                } else {
+                                                    controller.dispatch(
+                                                        JSONObject().put("type", "UPDATE_MANZIL_SETTINGS").put("op", "toggle_hv_maghrib"),
+                                                        toastMessage = if (isEn) {
+                                                            if (!hvMagOn) "MAGHRIB MANZIL ON" else "MAGHRIB MANZIL OFF"
+                                                        } else {
+                                                            if (!hvMagOn) "MANZIL MAGHRIB AKTIF" else "MANZIL MAGHRIB NONAKTIF"
+                                                        }
+                                                    )
+                                                }
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -859,7 +985,8 @@ fun HifzScreen(
                                                         controller.dispatch(
                                                             JSONObject().put("type", "UPDATE_MANZIL_SETTINGS")
                                                                 .put("op", "set_hv_pace")
-                                                                .put("pace", p)
+                                                                .put("pace", p),
+                                                            toastMessage = if (isEn) "MANZIL PACE: $p JUZ/DAY" else "TARGET MANZIL: $p JUZ/HARI"
                                                         )
                                                     },
                                                     isPrimary = hvPace == p,
@@ -878,7 +1005,12 @@ fun HifzScreen(
                                             checked = lvMagOn,
                                             onClick = {
                                                 controller.dispatch(
-                                                    JSONObject().put("type", "UPDATE_MANZIL_SETTINGS").put("op", "toggle_lv_maghrib")
+                                                    JSONObject().put("type", "UPDATE_MANZIL_SETTINGS").put("op", "toggle_lv_maghrib"),
+                                                    toastMessage = if (isEn) {
+                                                        if (!lvMagOn) "MAGHRIB MANZIL ON" else "MAGHRIB MANZIL OFF"
+                                                    } else {
+                                                        if (!lvMagOn) "MANZIL MAGHRIB AKTIF" else "MANZIL MAGHRIB NONAKTIF"
+                                                    }
                                                 )
                                             },
                                             modifier = Modifier.fillMaxWidth()
@@ -891,7 +1023,8 @@ fun HifzScreen(
                                                         controller.dispatch(
                                                             JSONObject().put("type", "UPDATE_MANZIL_SETTINGS")
                                                                 .put("op", "set_lv_pace")
-                                                                .put("pace", p)
+                                                                .put("pace", p),
+                                                            toastMessage = if (isEn) "MANZIL PACE: $p PAGES/DAY" else "TARGET MANZIL: $p HALAMAN/HARI"
                                                         )
                                                     },
                                                     enabled = p == 10 || lvMagOn,
@@ -931,7 +1064,8 @@ fun HifzScreen(
                 controller.dispatch(
                     JSONObject()
                         .put("type", "UPDATE_PRIOR_JUZ")
-                        .put("priorJuzList", JSONArray(selected.sorted()))
+                        .put("priorJuzList", JSONArray(selected.sorted())),
+                    toastMessage = if (isEn) "PREVIOUSLY MEMORIZED JUZ SAVED" else "JUZ HAFALAN LAMA TERSIMPAN"
                 )
                 showPriorJuzDialog = false
             }
@@ -990,7 +1124,12 @@ fun HifzScreen(
                                     JSONObject()
                                         .put("type", "UPDATE_SABAQ")
                                         .put("patch", JSONObject().put("targetRange", tr))
-                                        .put("rebuildSabqi", true)
+                                        .put("rebuildSabqi", true),
+                                    toastMessage = if (targetSwitch == 0) {
+                                        if (isEn) "FULL MUSHAF TARGET SELECTED" else "TARGET SELURUH MUSHAF DIPILIH"
+                                    } else {
+                                        if (isEn) "JUZ $targetSwitch TARGET SELECTED" else "TARGET JUZ $targetSwitch DIPILIH"
+                                    }
                                 )
                                 pendingJuzSwitch = null
                             },
@@ -1012,6 +1151,7 @@ internal fun NumericRowInput(
     min: Int,
     max: Int,
     enabled: Boolean = true,
+    onInvalid: (() -> Unit)? = null,
     onCommit: (Int) -> Unit
 ) {
     val palette = Rutinitas.colors
@@ -1034,7 +1174,7 @@ internal fun NumericRowInput(
                 val cleaned = raw.filter { it.isDigit() }.take(4)
                 text = cleaned
                 cleaned.toIntOrNull()?.let { n ->
-                    if (n in min..max) onCommit(n)
+                    if (n in min..max) onCommit(n) else onInvalid?.invoke()
                 }
             },
             enabled = enabled,
@@ -1052,6 +1192,7 @@ private fun NumericCompactField(
     value: Int,
     min: Int,
     max: Int,
+    onInvalid: (() -> Unit)? = null,
     onCommit: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1075,7 +1216,7 @@ private fun NumericCompactField(
                 val cleaned = raw.filter { it.isDigit() }.take(3)
                 text = cleaned
                 cleaned.toIntOrNull()?.let { n ->
-                    if (n in min..max) onCommit(n)
+                    if (n in min..max) onCommit(n) else onInvalid?.invoke()
                 }
             },
             mono = true,

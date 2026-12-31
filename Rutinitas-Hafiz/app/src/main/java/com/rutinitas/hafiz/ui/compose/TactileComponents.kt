@@ -43,7 +43,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,34 +53,49 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -519,8 +536,33 @@ fun TactileToggleButton(
 }
 
 /**
- * Exact replica of .cselect-trigger + .cselect-popover from modals-nav.css!
- * Uses a clean custom rounded modal popover with accentSoft active row + checkmark.
+ * CSS `overscroll-behavior: contain` equivalent for vertical scrollable containers inside a parent LazyColumn.
+ * Consumes leftover vertical scroll and fling deltas so hitting top/bottom (or scrolling inside the box)
+ * never propagates upward to scroll the main screen.
+ */
+@Composable
+fun Modifier.consumeUnconsumedVerticalScroll(): Modifier {
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity
+            ): Velocity = Velocity(0f, available.y)
+        }
+    }
+    return this.nestedScroll(connection)
+}
+
+/**
+ * Exact replica of .cselect-trigger + .cselect-popover from custom-select.js & modals-nav.css!
+ * Anchored Popup (no dimmed scrim) positioned 6.dp below/above trigger, width-matched (min 180.dp),
+ * max height 256.dp, auto-scrolled to selected option, respecting bottom navbar reserve.
  */
 @Composable
 fun TactileDropdownPicker(
@@ -529,15 +571,43 @@ fun TactileDropdownPicker(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    title: String? = null
+    title: String? = null,
+    insideModal: Boolean = false
 ) {
     val palette = Rutinitas.colors
     val fonts = Rutinitas.fonts
     val tapFeedback = LocalTapFeedback.current
+    val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
+    var triggerWidthPx by remember { mutableIntStateOf(0) }
+
+    val sideGapPx = with(density) { 12.dp.roundToPx() }
+    val minMenuWidthPx = with(density) { 180.dp.roundToPx() }
+    val verticalGapPx = with(density) { 6.dp.roundToPx() }
+    val maxMenuHeightPx = with(density) { 256.dp.roundToPx() }
+    val topMarginPx = with(density) { 16.dp.roundToPx() }
+    val bottomReservePx = with(density) { (if (insideModal) 16.dp else 88.dp).roundToPx() }
+
+    val ringColor = palette.accentSoft
+    val triggerBoxModifier = modifier
+        .onGloballyPositioned { coords ->
+            triggerWidthPx = coords.size.width
+        }
+        .drawBehind {
+            if (expanded && enabled) {
+                val expand = 3.dp.toPx()
+                val cr = 14.dp.toPx()
+                drawRoundRect(
+                    color = ringColor,
+                    topLeft = Offset(-expand, -expand),
+                    size = Size(size.width + expand * 2f, size.height + expand * 2f),
+                    cornerRadius = CornerRadius(cr, cr)
+                )
+            }
+        }
 
     TactileButton(
-        onClick = { expanded = true },
+        onClick = { expanded = !expanded },
         enabled = enabled,
         isPrimary = false,
         backgroundColor = palette.bgSurface,
@@ -547,7 +617,7 @@ fun TactileDropdownPicker(
         cornerRadius = 11.dp,
         minHeight = 42.dp,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-        modifier = modifier
+        modifier = triggerBoxModifier
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -573,88 +643,122 @@ fun TactileDropdownPicker(
         }
     }
 
-    if (expanded) {
-        Dialog(
-            onDismissRequest = { expanded = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+    if (expanded && options.isNotEmpty()) {
+        val selectedIndex = remember(options, selectedLabel) {
+            options.indexOfFirst { it.second == selectedLabel }.coerceAtLeast(0)
+        }
+        val estimatedMenuHeightPx = remember(options.size, density) {
+            with(density) { (options.size * 44 + 14).dp.roundToPx().coerceAtMost(maxMenuHeightPx) }
+        }
+        val positionProvider = remember(
+            sideGapPx,
+            verticalGapPx,
+            topMarginPx,
+            bottomReservePx,
+            estimatedMenuHeightPx
         ) {
-            ModalTransitionContainer(
-                scrimColor = palette.scrim,
-                contentAlignment = Alignment.Center,
-                onScrimClick = { expanded = false }
-            ) {
-                val popShape = RoundedCornerShape(14.dp)
-                Column(
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .widthIn(max = 360.dp)
-                        .fillMaxWidth()
-                        .selectiveShadow(elevation = 14.dp, shape = popShape, palette = palette)
-                        .clip(popShape)
-                        .background(palette.bgSurface, popShape)
-                        .border(BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline), popShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
-                        .padding(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    if (!title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            color = palette.textMuted,
-                            fontFamily = fonts.mono,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize
+                ): IntOffset {
+                    val availW = (windowSize.width - sideGapPx * 2).coerceAtLeast(1)
+                    val popW = popupContentSize.width.coerceAtMost(availW)
+                    val x = anchorBounds.left.coerceIn(
+                        sideGapPx,
+                        (windowSize.width - popW - sideGapPx).coerceAtLeast(sideGapPx)
+                    )
+                    val spaceBelow = (windowSize.height - anchorBounds.bottom - bottomReservePx).coerceAtLeast(0)
+                    val spaceAbove = (anchorBounds.top - topMarginPx).coerceAtLeast(0)
+                    val targetH = popupContentSize.height.coerceAtLeast(estimatedMenuHeightPx)
+                    val openAbove = spaceBelow < targetH && spaceAbove > spaceBelow
+                    val y = if (openAbove) {
+                        (anchorBounds.top - popupContentSize.height - verticalGapPx).coerceAtLeast(sideGapPx)
+                    } else {
+                        (anchorBounds.bottom + verticalGapPx).coerceAtMost(
+                            (windowSize.height - popupContentSize.height - sideGapPx).coerceAtLeast(sideGapPx)
                         )
                     }
-                    Column(
+                    return IntOffset(x, y)
+                }
+            }
+        }
+
+        val scrollState = rememberScrollState()
+        val itemScrollEstimatePx = with(density) { 43.dp.roundToPx() }
+        LaunchedEffect(expanded, selectedIndex) {
+            if (expanded && selectedIndex > 1) {
+                scrollState.scrollTo(((selectedIndex - 1) * itemScrollEstimatePx).coerceAtLeast(0))
+            }
+        }
+
+        val menuWidthDp = with(density) {
+            triggerWidthPx.coerceAtLeast(minMenuWidthPx).toDp()
+        }
+
+        Popup(
+            popupPositionProvider = positionProvider,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(
+                focusable = true,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = true
+            )
+        ) {
+            val popShape = RoundedCornerShape(12.dp)
+            Column(
+                modifier = Modifier
+                    .widthIn(min = menuWidthDp, max = 360.dp)
+                    .heightIn(max = 256.dp)
+                    .selectiveShadow(elevation = 10.dp, shape = popShape, palette = palette)
+                    .background(palette.bgSurface, popShape)
+                    .border(
+                        BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline),
+                        popShape
+                    )
+                    .consumeUnconsumedVerticalScroll()
+                    .verticalScroll(scrollState)
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.5.dp)
+            ) {
+                options.forEach { (key, label) ->
+                    val isSel = label == selectedLabel
+                    val optShape = RoundedCornerShape(7.dp)
+                    TactileSurfaceTap(
+                        onClick = {
+                            tapFeedback(isSel)
+                            expanded = false
+                            onSelect(key)
+                        },
+                        isPrimary = isSel,
+                        pressedScale = 0.98f,
+                        pressedShiftY = 1.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .heightIn(min = 40.dp)
+                            .clip(optShape)
+                            .background(if (isSel) palette.accentSoft else Color.Transparent, optShape)
+                            .padding(horizontal = 11.dp, vertical = 8.dp)
                     ) {
-                        options.forEach { (key, label) ->
-                            val isSel = label == selectedLabel
-                            val optShape = RoundedCornerShape(8.dp)
-                            TactileSurfaceTap(
-                                onClick = {
-                                    tapFeedback(isSel)
-                                    expanded = false
-                                    onSelect(key)
-                                },
-                                isPrimary = isSel,
-                                pressedScale = 0.975f,
-                                pressedShiftY = 1.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 42.dp)
-                                    .clip(optShape)
-                                    .background(if (isSel) palette.accentSoft else Color.Transparent, optShape)
-                                    .padding(horizontal = 11.dp, vertical = 9.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (isSel) palette.accentText else palette.textSecondary,
-                                        fontFamily = fonts.sans,
-                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (isSel) {
-                                        Spacer(Modifier.width(8.dp))
-                                        NavIcon(kind = "check", tint = palette.accentText, modifier = Modifier.size(15.dp))
-                                    }
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSel) palette.accentText else palette.textSecondary,
+                                fontFamily = fonts.sans,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSel) {
+                                Spacer(Modifier.width(8.dp))
+                                NavIcon(kind = "check", tint = palette.accentText, modifier = Modifier.size(15.dp))
                             }
                         }
                     }
@@ -666,7 +770,8 @@ fun TactileDropdownPicker(
 
 /**
  * Exact replica of .text-input / .num-input / .prayer-time-input from tokens.css & settings.css!
- * Crisp rounded 8dp bordered input with subtle accent focus ring — NO bulky M3 floating label.
+ * Crisp rounded 8dp bordered input with zero-jump focus ring & aligned baseline/cursor metrics.
+ * Avoids wrapping BasicTextField in .clip() so Android's cursor teardrop handle stays anchored below text.
  */
 @Composable
 fun RutinitasTextInput(
@@ -692,55 +797,67 @@ fun RutinitasTextInput(
         else -> palette.borderMid
     }
     val textColor = if (!enabled) palette.disabledText else palette.textPrimary
+    val ringColor = palette.accentSoft
+    val fontFamily = if (mono) fonts.mono else fonts.sans
+    val fontWeight = if (mono) FontWeight.SemiBold else FontWeight.Normal
+    val resolvedStyle = TextStyle(
+        color = textColor,
+        fontFamily = fontFamily,
+        fontWeight = fontWeight,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        textAlign = textAlign,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.None
+        )
+    )
 
-    Box(
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = singleLine,
+        textStyle = resolvedStyle,
+        cursorBrush = SolidColor(palette.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = modifier
             .heightIn(min = minHeight)
-            .then(
+            .onFocusChanged { focused = it.isFocused }
+            .drawBehind {
                 if (focused && enabled) {
-                    Modifier.border(BorderStroke(3.dp, palette.accentSoft), RoundedCornerShape(10.dp))
-                        .padding(2.dp)
-                } else {
-                    Modifier
+                    val spread = 3.dp.toPx()
+                    val cr = 11.dp.toPx()
+                    drawRoundRect(
+                        color = ringColor,
+                        topLeft = Offset(-spread, -spread),
+                        size = Size(size.width + spread * 2f, size.height + spread * 2f),
+                        cornerRadius = CornerRadius(cr, cr)
+                    )
                 }
-            )
-            .clip(shape)
+            }
             .background(bg, shape)
             .border(BorderStroke(1.dp, borderColor), shape)
             .padding(horizontal = if (textAlign == TextAlign.Center) 8.dp else 11.dp, vertical = 8.dp),
-        contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
-    ) {
-        if (value.isEmpty() && placeholder.isNotEmpty()) {
-            Text(
-                text = placeholder,
-                color = palette.textMuted,
-                fontFamily = if (mono) fonts.mono else fonts.sans,
-                fontSize = 13.sp,
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
+            ) {
+                if (value.isEmpty() && placeholder.isNotEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = resolvedStyle.copy(color = palette.textMuted, fontWeight = FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                innerTextField()
+            }
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = singleLine,
-            textStyle = TextStyle(
-                color = textColor,
-                fontFamily = if (mono) fonts.mono else fonts.sans,
-                fontWeight = if (mono) FontWeight.SemiBold else FontWeight.Normal,
-                fontSize = 13.sp,
-                textAlign = textAlign
-            ),
-            cursorBrush = SolidColor(palette.accent),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused }
-        )
-    }
+    )
 }
 
 @Composable

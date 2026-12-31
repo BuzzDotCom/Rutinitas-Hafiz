@@ -149,7 +149,12 @@ fun WorshipScreen(
                         title = if (isEn) "Prayer Time Source" else "Sumber Waktu Shalat",
                         onSelect = { nextSrc ->
                             controller.dispatch(
-                                JSONObject().put("type", "UPDATE_PRAYER").put("prayerSource", nextSrc)
+                                JSONObject().put("type", "UPDATE_PRAYER").put("prayerSource", nextSrc),
+                                toastMessage = if (isEn) {
+                                    if (nextSrc == "gps") "PRAYER SOURCE: GPS" else "PRAYER SOURCE: MANUAL"
+                                } else {
+                                    if (nextSrc == "gps") "SUMBER WAKTU: GPS" else "SUMBER WAKTU: MANUAL"
+                                }
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -250,7 +255,8 @@ fun WorshipScreen(
                                     title = if (isEn) "Calculation Method" else "Metode Hisab Waktu Shalat",
                                     onSelect = { method ->
                                         controller.dispatch(
-                                            JSONObject().put("type", "UPDATE_PRAYER").put("gpsMethod", method)
+                                            JSONObject().put("type", "UPDATE_PRAYER").put("gpsMethod", method),
+                                            toastMessage = if (isEn) "CALCULATION METHOD UPDATED" else "METODE HISAB DIPERBARUI"
                                         )
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -289,11 +295,13 @@ fun WorshipScreen(
                                             onValueChange = { raw ->
                                                 timeInput = raw.take(5)
                                                 if (Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(timeInput)) {
+                                                    val pLabel = if (isEn) labels.second else labels.first
                                                     controller.dispatch(
                                                         JSONObject()
                                                             .put("type", "UPDATE_PRAYER")
                                                             .put("manualTimeKey", pk)
-                                                            .put("manualTimeVal", timeInput)
+                                                            .put("manualTimeVal", timeInput),
+                                                        toastMessage = if (isEn) "$pLabel TIME UPDATED" else "WAKTU $pLabel DIPERBARUI"
                                                     )
                                                 }
                                             },
@@ -326,10 +334,12 @@ fun WorshipScreen(
                             options = offsetOptions,
                             title = if (isEn) "Start Delay After Fajr" else "Jeda Mulai Setelah Subuh",
                             onSelect = { offStr ->
+                                val off = offStr.toIntOrNull() ?: 15
                                 controller.dispatch(
                                     JSONObject()
                                         .put("type", "UPDATE_PRAYER")
-                                        .put("subuhOffsetMins", offStr.toIntOrNull() ?: 15)
+                                        .put("subuhOffsetMins", off),
+                                    toastMessage = if (isEn) "FAJR DELAY: +$off MIN" else "JEDA SUBUH: +$off MENIT"
                                 )
                             },
                             modifier = Modifier.width(136.dp)
@@ -362,8 +372,14 @@ fun WorshipScreen(
                             subtitle = sub.ifBlank { null },
                             checked = on,
                             onClick = {
+                                val label = if (isEn) labels.second else labels.first
                                 controller.dispatch(
-                                    JSONObject().put("type", "TOGGLE_IBADAH_PRESET").put("presetId", key)
+                                    JSONObject().put("type", "TOGGLE_IBADAH_PRESET").put("presetId", key),
+                                    toastMessage = if (isEn) {
+                                        if (!on) "$label ON" else "$label OFF"
+                                    } else {
+                                        if (!on) "$label AKTIF" else "$label NONAKTIF"
+                                    }
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()

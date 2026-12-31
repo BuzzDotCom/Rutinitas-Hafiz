@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -258,8 +259,14 @@ fun ScheduleScreen(
                     card = card,
                     isEn = isEn,
                     onToggle = { id ->
+                        val wasEnabled = card.optBoolean("enabled", true)
                         controller.dispatch(
-                            JSONObject().put("type", "TOGGLE_ROUTINE").put("id", id)
+                            JSONObject().put("type", "TOGGLE_ROUTINE").put("id", id),
+                            toastMessage = if (isEn) {
+                                if (!wasEnabled) "ACTIVITY ENABLED" else "ACTIVITY DISABLED"
+                            } else {
+                                if (!wasEnabled) "AKTIVITAS DIAKTIFKAN" else "AKTIVITAS DINONAKTIFKAN"
+                            }
                         )
                     },
                     onEdit = { id ->
@@ -347,8 +354,10 @@ fun ScheduleScreen(
                                         options = profOpts,
                                         title = if (isEn) "Activity Schedule Profile" else "Profil Jadwal Aktivitas",
                                         onSelect = { pid ->
+                                            val pName = profOpts.firstOrNull { it.first == pid }?.second ?: pid
                                             controller.dispatch(
-                                                JSONObject().put("type", "SWITCH_PROFILE").put("profileId", pid)
+                                                JSONObject().put("type", "SWITCH_PROFILE").put("profileId", pid),
+                                                toastMessage = "${if (isEn) "PROFILE" else "PROFIL"}: ${pName.uppercase()}"
                                             )
                                         },
                                         modifier = Modifier.width(160.dp)
@@ -422,7 +431,8 @@ fun ScheduleScreen(
                             text = if (isEn) "YES, DELETE" else "YA, HAPUS",
                             onClick = {
                                 controller.dispatch(
-                                    JSONObject().put("type", "DELETE_ROUTINE").put("id", delId)
+                                    JSONObject().put("type", "DELETE_ROUTINE").put("id", delId),
+                                    toastMessage = if (isEn) "ACTIVITY DELETED" else "AKTIVITAS DIHAPUS"
                                 )
                                 confirmDeleteId = null
                             },
@@ -739,7 +749,7 @@ private fun ScheduleActivityCard(
     val canEditHifz = card.optBoolean("canEditHifz", false)
     val canToggle = card.optBoolean("canToggleCustom", false)
     val durationText = card.optString("durationText", "")
-    val statusTag = card.optString("statusTag", "")
+    val statusTag = card.optStringOrEmpty("statusTag")
 
     val cardBg = when {
         isSkipped || isMuted -> palette.disabledBg
@@ -874,12 +884,12 @@ private fun ScheduleActivityCard(
 
             // 2. Descriptive Pills (.routine-cat-pills / .rcat-pill)
             if (classification != null) {
-                val scheduleType = classification.optString("scheduleType", "")
+                val scheduleType = classification.optStringOrEmpty("scheduleType")
                 val scheduleTypeKey = classification.optString("scheduleTypeKey", "fixed")
-                val conflictPolicyLabel = classification.optString("conflictPolicyLabel", "")
+                val conflictPolicyLabel = classification.optStringOrEmpty("conflictPolicyLabel")
                 val policyKey = classification.optString("policyKey", "shift")
-                val flexibilityLabel = classification.optString("flexibilityLabel", "")
-                val timerModeLabel = classification.optString("timerModeLabel", "")
+                val flexibilityLabel = classification.optStringOrEmpty("flexibilityLabel")
+                val timerModeLabel = classification.optStringOrEmpty("timerModeLabel")
                 val isCommute = classification.optBoolean("isCommute", false)
 
                 FlowRow(
@@ -1202,8 +1212,8 @@ private fun IbadahPrayerScheduleCard(
     val isToday = card.optBoolean("isToday", false)
     val isElapsed = card.optBoolean("isElapsed", true)
     val isCurrent = card.optBoolean("isCurrent", false)
-    val statusTag = card.optString("statusTag", "")
-    val badgeText = card.optString("badgeText", "")
+    val statusTag = card.optStringOrEmpty("statusTag")
+    val badgeText = card.optStringOrEmpty("badgeText")
     val opts = card.optJSONArray("qualityOptions")
 
     val bg = if (isToday && !isElapsed) palette.bgSubtle else palette.bgSurface
@@ -1341,7 +1351,7 @@ private fun IbadahSunnahScheduleCard(
     val sunnahId = card.optString("sunnahId", "")
     val isToday = card.optBoolean("isToday", false)
     val isFasting = card.optBoolean("isFasting", false)
-    val badgeText = card.optString("badgeText", "")
+    val badgeText = card.optStringOrEmpty("badgeText")
 
     SurfaceCard(
         backgroundColor = palette.bgSurface,
@@ -1439,7 +1449,7 @@ private fun IbadahSunnahScheduleCard(
                     }
                 } else {
                     val checked = card.optBoolean("checked", false)
-                    val label = card.optString("toggleLabel", "")
+                    val label = card.optStringOrEmpty("toggleLabel")
                     TactileLabelButton(
                         text = if (checked) "✓ $label" else label,
                         onClick = { onToggleSunnah(sunnahId) },
@@ -1587,7 +1597,8 @@ private fun AddEditRoutineDialog(
         ModalTransitionContainer(
             scrimColor = palette.scrim,
             contentAlignment = Alignment.Center,
-            onScrimClick = onDismiss
+            onScrimClick = onDismiss,
+            modifier = Modifier.imePadding()
         ) {
             SurfaceCard(
                 modifier = Modifier
@@ -1669,6 +1680,7 @@ private fun AddEditRoutineDialog(
                                 selectedLabel = anchorOptions.firstOrNull { it.first == anchorType }?.second ?: anchorOptions[0].second,
                                 options = anchorOptions,
                                 title = if (isEn) "Time Anchor" else "Jenis Waktu",
+                                insideModal = true,
                                 onSelect = { anchorType = it },
                                 modifier = Modifier.width(196.dp)
                             )
@@ -1701,6 +1713,7 @@ private fun AddEditRoutineDialog(
                                         selectedLabel = prayerOptions.firstOrNull { it.first == prayerKey }?.second ?: prayerOptions[1].second,
                                         options = prayerOptions,
                                         title = if (isEn) "Prayer Anchor" else "Jangkar Shalat",
+                                        insideModal = true,
                                         onSelect = { prayerKey = it },
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1720,6 +1733,7 @@ private fun AddEditRoutineDialog(
                                     selectedLabel = parentBlockOptions.firstOrNull { it.first == afterBlockId }?.second ?: parentBlockOptions[0].second,
                                     options = parentBlockOptions,
                                     title = if (isEn) "After Activity" else "Setelah Aktivitas",
+                                    insideModal = true,
                                     onSelect = { afterBlockId = it },
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1807,6 +1821,7 @@ private fun AddEditRoutineDialog(
                                 options = conflictOptions,
                                 title = if (isEn) "Conflict Policy" else "Kebijakan Bentrok",
                                 enabled = !isCommute,
+                                insideModal = true,
                                 onSelect = { conflictPolicy = it },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1860,7 +1875,16 @@ private fun AddEditRoutineDialog(
                                     controller.showToast(if (isEn) "Activity title is required." else "Judul aktivitas wajib diisi.")
                                     return@TactileLabelButton
                                 }
-                                val win = (windowMins.toIntOrNull() ?: 60).coerceIn(5, 480)
+                                val winRaw = windowMins.toIntOrNull()
+                                if (winRaw == null || winRaw !in 5..480) {
+                                    controller.showToast(if (isEn) "Window must be 5–480 minutes." else "Rentang harus 5–480 menit.")
+                                    return@TactileLabelButton
+                                }
+                                if (anchorType == "fixed" && !Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(startTime)) {
+                                    controller.showToast(if (isEn) "Use 24h time format (HH:MM)." else "Gunakan format waktu 24 jam (HH:MM).")
+                                    return@TactileLabelButton
+                                }
+                                val win = winRaw
                                 val tim = (timerMins.toIntOrNull() ?: win).coerceIn(1, win)
                                 val anchorObj = when (anchorType) {
                                     "prayer" -> JSONObject()

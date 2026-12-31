@@ -83,6 +83,7 @@ class CoreUiController(
 
     private var lastHelpLang: String = ""
     private var lastMinuteBucket: Long = -1L
+    private var lastExpiredRefreshKey: String = ""
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingTabRefreshRunnable: Runnable? = null
     private var tabSelectionEpoch: Int = 0
@@ -169,9 +170,16 @@ class CoreUiController(
         val minuteBucket = nowMs / 60_000L
         val crossedTransition = nextTransitionMs in 1L..nowMs
         val crossedMinute = lastMinuteBucket >= 0L && minuteBucket != lastMinuteBucket
+        val timerEndsAtMs = if (vm.isNull("timerEndsAtMs")) 0L else vm.optLong("timerEndsAtMs", 0L)
+        val timerStartedAtMs = if (vm.isNull("timerStartedAtMs")) 0L else vm.optLong("timerStartedAtMs", 0L)
+        val expiredKey = if (timerEndsAtMs in 1L..nowMs) "${timerStartedAtMs}_$timerEndsAtMs" else ""
+        val crossedTimerExpiry = expiredKey.isNotEmpty() && expiredKey != lastExpiredRefreshKey
+        if (crossedTimerExpiry) {
+            lastExpiredRefreshKey = expiredKey
+        }
         lastMinuteBucket = minuteBucket
 
-        if (crossedTransition || crossedMinute) {
+        if (crossedTransition || crossedMinute || crossedTimerExpiry) {
             val prevDate = vm.optString("dateStr", "")
             val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
             val localDate = String.format(
@@ -757,55 +765,81 @@ class CoreUiController(
         val vm = homeVm ?: return LiveTimerState("00:00", "", false, false)
         val timer = vm.optJSONObject("timer") ?: return LiveTimerState("00:00", "", false, false)
         val timerEndsAtMs = if (vm.isNull("timerEndsAtMs")) 0L else vm.optLong("timerEndsAtMs", 0L)
+        val timerStartedAtMs = if (vm.isNull("timerStartedAtMs")) 0L else vm.optLong("timerStartedAtMs", 0L)
+        val timerDurSecs = vm.optLong("timerDurSecs", 0L)
         val windowEndsAtMs = if (vm.isNull("windowEndsAtMs")) 0L else vm.optLong("windowEndsAtMs", 0L)
         val isPrimaryHifzActive = timer.optBoolean("isPrimaryHifzActive", false)
+        val isReadyFlex = vm.optBoolean("isReadyFlex", false)
+        val isRunningFlex = vm.optBoolean("isRunningFlex", false)
         val baseLabel = timer.optString("label", "")
         val baseLabelVis = timer.optBoolean("labelVisible", false)
 
-        // Exact parity with view-models.js lines 993-1030:
-        // When Primary Hifz step timer is running, display the 90-min WINDOW remaining (windowEndsAtMs),
-        // and switch label to overrun (+MM:SS) when the individual step timer expires!
-        if (isPrimaryHifzActive && timerEndsAtMs > 0L) {
-            val stepDiffMs = timerEndsAtMs - nowMs
-            val milestoneEndSecs = timer.optLong("milestoneEndSecs", 0L)
-            val isAudit = timer.optBoolean("isSundayAuditStep", false)
-            val stepIdx = timer.optInt("milestoneStepIdx", 0)
+        // Exact parity with home-renderer.js lines 1506-1561:
+        if (isPrimaryHifzActive) {
             val winMins = timer.optInt("windowMins", 90)
-            return if (stepDiffMs <= 0L) {
-                val overSecs = (-stepDiffMs) / 1000L
-                val plusStr = "+${formatHMS(overSecs)}"
-                val lbl = when {
-                    stepIdx == 0 -> if (isEn) "MANZIL TIME UP · $plusStr" else "BATAS MANZIL HABIS · $plusStr"
-                    stepIdx == 1 -> if (isEn) "SABQI TIME UP · $plusStr" else "BATAS SABQI HABIS · $plusStr"
-                    isAudit -> if (isEn) "AUDIT TIME UP · $plusStr" else "BATAS AUDIT HABIS · $plusStr"
-                    else -> if (isEn) "SABAQ TIME UP · $plusStr" else "BATAS SABAQ HABIS · $plusStr"
-                }
-                LiveTimerState(formatHMS(milestoneEndSecs), lbl, true, true)
-            } else {
-                val winRemSecs = if (windowEndsAtMs > 0L) {
-                    ((windowEndsAtMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+            if (isReadyFlex) {
+                val isWindowRunning = timer.optBoolean("isWindowRunning", false)
+                val startRemSecs = timer.optLong("milestoneStartRemSecs", 0L)
+                val lbl = if (isWindowRunning) {
+                    if (isEn) "$winMins-MIN WINDOW LEFT" else "SISA RENTANG $winMins MENIT"
                 } else {
-                    milestoneEndSecs + ((stepDiffMs + 999L) / 1000L)
+                    if (isEn) "$winMins-MIN WINDOW" else "RENTANG $winMins MENIT"
                 }
-                val lbl = if (isEn) "$winMins-MIN WINDOW LEFT" else "SISA RENTANG $winMins MENIT"
-                LiveTimerState(formatHMS(winRemSecs), lbl, true, false)
+                return LiveTimerState(formatHMS(startRemSecs), lbl, true, false)
             }
+            if (isRunningFlex || timerEndsAtMs > 0L) {
+                val stepDiffMs = if (timerEndsAtMs > 0L) timerEndsAtMs - nowMs else -1L
+                val milestoneEndSecs = timer.optLong("milestoneEndSecs", 0L)
+                val isAudit = timer.optBoolean("isSundayAuditStep", false)
+                val stepIdx = timer.optInt("milestoneStepIdx", 0)
+                return if (stepDiffMs > 0L) {
+                    val targetSecs = (stepDiffMs + 999L) / 1000L
+                    val lbl = if (isEn) "$winMins-MIN WINDOW LEFT" else "SISA RENTANG $winMins MENIT"
+                    LiveTimerState(formatHMS(milestoneEndSecs + targetSecs), lbl, true, false)
+                } else {
+                    val curOverrun = if (timerStartedAtMs > 0L) {
+                        (((nowMs - timerStartedAtMs) / 1000L) - timerDurSecs).coerceAtLeast(0L)
+                    } else if (timerEndsAtMs > 0L) {
+                        ((-stepDiffMs) / 1000L).coerceAtLeast(0L)
+                    } else {
+                        timer.optLong("overrunSecs", 0L).coerceAtLeast(0L)
+                    }
+                    val plusStr = "+${formatHMS(curOverrun)}"
+                    val lbl = when {
+                        stepIdx == 0 -> if (isEn) "MANZIL TIME UP · $plusStr" else "BATAS MANZIL HABIS · $plusStr"
+                        stepIdx == 1 -> if (isEn) "SABQI TIME UP · $plusStr" else "BATAS SABQI HABIS · $plusStr"
+                        isAudit -> if (isEn) "AUDIT TIME UP · $plusStr" else "BATAS AUDIT HABIS · $plusStr"
+                        else -> if (isEn) "SABAQ TIME UP · $plusStr" else "BATAS SABAQ HABIS · $plusStr"
+                    }
+                    LiveTimerState(formatHMS(milestoneEndSecs), lbl, true, true)
+                }
+            }
+            return LiveTimerState(
+                timer.optString("displayText", "00:00"),
+                baseLabel,
+                baseLabelVis,
+                timer.optBoolean("isExpired", false)
+            )
         }
 
-        if (isPrimaryHifzActive && windowEndsAtMs > 0L) {
-            val diffMs = (windowEndsAtMs - nowMs).coerceAtLeast(0L)
-            return LiveTimerState(formatHMS((diffMs + 999L) / 1000L), baseLabel, baseLabelVis, diffMs <= 0L)
+        if (isReadyFlex) {
+            return LiveTimerState(
+                timer.optString("displayText", "00:00"),
+                baseLabel,
+                baseLabelVis,
+                false
+            )
         }
 
         if (timerEndsAtMs > 0L) {
             val diffMs = timerEndsAtMs - nowMs
-            val isRunningFlex = vm.optBoolean("isRunningFlex", false)
+            val isExpired = isRunningFlex && diffMs <= 0L
+            val lblVis = if (isRunningFlex) false else baseLabelVis
+            val lblTxt = if (isRunningFlex) "" else baseLabel
             return if (diffMs > 0L) {
-                LiveTimerState(formatHMS((diffMs + 999L) / 1000L), baseLabel, baseLabelVis, false)
-            } else if (isRunningFlex) {
-                LiveTimerState("00:00", baseLabel, baseLabelVis, true)
+                LiveTimerState(formatHMS((diffMs + 999L) / 1000L), lblTxt, lblVis, false)
             } else {
-                LiveTimerState("00:00", baseLabel, baseLabelVis, true)
+                LiveTimerState("00:00", lblTxt, lblVis, isExpired || !isRunningFlex)
             }
         }
         if (windowEndsAtMs > 0L) {
@@ -831,21 +865,47 @@ class CoreUiController(
 
     fun computeLiveContinuousProgress(nowMs: Long): Float {
         val vm = homeVm ?: return 0f
+        if (vm.optBoolean("isReadyFlex", false)) return 1f
+        val cont = vm.optJSONObject("continuousProgress")
+        val barMode = cont?.optString("mode", "")?.takeIf { it.isNotBlank() }
+            ?: vm.optJSONObject("stepperBars")?.optString("mode", "timer")
+            ?: "timer"
+        val contTotalSecs = cont?.optLong("totalSecs", 0L) ?: 0L
         val timerEndsAtMs = if (vm.isNull("timerEndsAtMs")) 0L else vm.optLong("timerEndsAtMs", 0L)
-        val timerStartedAtMs = if (vm.isNull("timerStartedAtMs")) 0L else vm.optLong("timerStartedAtMs", 0L)
-        val timerDurSecs = vm.optLong("timerDurSecs", 0L)
-        if (timerEndsAtMs > 0L && timerStartedAtMs > 0L && timerDurSecs > 0L) {
-            val elapsed = (nowMs - timerStartedAtMs).toFloat()
-            val total = (timerDurSecs * 1000L).toFloat()
-            return (elapsed / total).coerceIn(0f, 1f)
-        }
         val windowEndsAtMs = if (vm.isNull("windowEndsAtMs")) 0L else vm.optLong("windowEndsAtMs", 0L)
+        val timerDurSecs = vm.optLong("timerDurSecs", 0L)
         val stepTotalSecs = vm.optLong("stepTotalSecs", 0L)
-        if (windowEndsAtMs > 0L && stepTotalSecs > 0L) {
-            val remMs = (windowEndsAtMs - nowMs).coerceAtLeast(0L)
-            val totalMs = stepTotalSecs * 1000L
-            return (1f - (remMs.toFloat() / totalMs.toFloat())).coerceIn(0f, 1f)
+        val timerObj = vm.optJSONObject("timer")
+
+        // Exact parity with home-renderer.js lines 1493-1504:
+        return if (barMode == "wait") {
+            val totalSecs = when {
+                contTotalSecs > 0L -> contTotalSecs
+                stepTotalSecs > 0L -> stepTotalSecs
+                else -> 0L
+            }
+            if (totalSecs <= 1L) {
+                1f
+            } else {
+                val targetSecs = when {
+                    windowEndsAtMs > 0L -> ((windowEndsAtMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+                    timerEndsAtMs > 0L -> ((timerEndsAtMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+                    else -> timerObj?.optLong("targetSecs", 0L) ?: 0L
+                }
+                (1f - (targetSecs.toFloat() / totalSecs.toFloat())).coerceIn(0f, 1f)
+            }
+        } else {
+            val totalSecs = when {
+                contTotalSecs > 0L -> contTotalSecs
+                timerDurSecs > 0L -> timerDurSecs
+                stepTotalSecs > 0L -> stepTotalSecs
+                else -> 1L
+            }.coerceAtLeast(1L)
+            val targetSecs = when {
+                timerEndsAtMs > 0L -> ((timerEndsAtMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+                else -> timerObj?.optLong("targetSecs", 0L) ?: 0L
+            }
+            (targetSecs.toFloat() / totalSecs.toFloat()).coerceIn(0f, 1f)
         }
-        return vm.optDouble("continuousProgress", 0.0).toFloat().coerceIn(0f, 1f)
     }
 }
