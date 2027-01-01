@@ -259,13 +259,37 @@ fun FloatingBottomNav(
                 if (backdropBrush != null) {
                     Modifier
                         .background(backdropBrush)
-                        .padding(top = 24.dp, bottom = 10.dp, start = 16.dp, end = 16.dp)
+                        .padding(top = 24.dp)
                 } else {
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    Modifier
                 }
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Swallow all unconsumed touches across the dock zone (pill + 16.dp side & 10.dp bottom margins).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val anyPressed = event.changes.any { it.pressed }
+                            event.changes.forEach { it.consume() }
+                            if (!anyPressed) break
+                        }
+                    }
+                }
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (backdropBrush != null) 0.dp else 10.dp,
+                    bottom = 10.dp
+                ),
+            contentAlignment = Alignment.Center
+        ) {
         // Plain Box instead of BoxWithConstraints (avoids wasted subcomposition!)
         Box(
             modifier = Modifier
@@ -298,6 +322,12 @@ fun FloatingBottomNav(
                     awaitEachGesture {
                         val rimDown = awaitFirstDown(requireUnconsumed = false)
                         rimDown.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val anyPressed = event.changes.any { it.pressed }
+                            event.changes.forEach { it.consume() }
+                            if (!anyPressed) break
+                        }
                     }
                 }
                 .padding(innerPad)
@@ -448,6 +478,7 @@ fun FloatingBottomNav(
                                     val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                                     lastPos = change.position
                                     if (!change.pressed) {
+                                        change.consume()
                                         released = true
                                         break
                                     }
@@ -608,6 +639,7 @@ fun FloatingBottomNav(
                     }
                 }
             }
+        }
         }
     }
 }
