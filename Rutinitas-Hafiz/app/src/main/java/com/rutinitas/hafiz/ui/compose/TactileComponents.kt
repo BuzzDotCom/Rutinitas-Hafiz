@@ -3,6 +3,7 @@ package com.rutinitas.hafiz.ui.compose
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +36,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,12 +64,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -572,24 +579,30 @@ fun TactileDropdownPicker(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     title: String? = null,
-    insideModal: Boolean = false
+    insideModal: Boolean = false,
+    selectedKey: String? = null,
+    searchable: Boolean = options.size >= 15
 ) {
     val palette = Rutinitas.colors
     val fonts = Rutinitas.fonts
     val tapFeedback = LocalTapFeedback.current
     val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
+    var openedAbove by remember { mutableStateOf(false) }
     var triggerWidthPx by remember { mutableIntStateOf(0) }
+    var searchQuery by remember(expanded) { mutableStateOf("") }
 
     val sideGapPx = with(density) { 12.dp.roundToPx() }
-    val minMenuWidthPx = with(density) { 180.dp.roundToPx() }
+    val minMenuWidthPx = with(density) { 188.dp.roundToPx() }
     val verticalGapPx = with(density) { 6.dp.roundToPx() }
-    val maxMenuHeightPx = with(density) { 256.dp.roundToPx() }
+    val maxMenuHeightDp = if (searchable) 304.dp else 264.dp
+    val maxMenuHeightPx = with(density) { maxMenuHeightDp.roundToPx() }
     val topMarginPx = with(density) { 16.dp.roundToPx() }
     val bottomReservePx = with(density) { (if (insideModal) 16.dp else 88.dp).roundToPx() }
 
     val ringColor = palette.accentSoft
-    val triggerBoxModifier = modifier
+    val triggerBoxModifier = Modifier
+        .fillMaxWidth()
         .onGloballyPositioned { coords ->
             triggerWidthPx = coords.size.width
         }
@@ -606,160 +619,325 @@ fun TactileDropdownPicker(
             }
         }
 
-    TactileButton(
-        onClick = { expanded = !expanded },
-        enabled = enabled,
-        isPrimary = false,
-        backgroundColor = palette.bgSurface,
-        borderColor = if (expanded) palette.accent else palette.borderMid,
-        lipColor = palette.neutralShadow3d,
-        lipHeight = 2.dp,
-        cornerRadius = 11.dp,
-        minHeight = 42.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-        modifier = triggerBoxModifier
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    Box(modifier = modifier) {
+        TactileButton(
+            onClick = { expanded = !expanded },
+            enabled = enabled,
+            isPrimary = false,
+            backgroundColor = palette.bgSurface,
+            borderColor = if (expanded) palette.accent else palette.borderMid,
+            lipColor = palette.neutralShadow3d,
+            lipHeight = 2.dp,
+            cornerRadius = 11.dp,
+            minHeight = 42.dp,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+            modifier = triggerBoxModifier
         ) {
-            Text(
-                text = selectedLabel,
-                color = if (enabled) palette.textPrimary else palette.disabledText,
-                fontFamily = fonts.sans,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            NavIcon(
-                kind = if (expanded) "chevron_up" else "chevron_down",
-                tint = if (expanded) palette.accentText else palette.textMuted,
-                modifier = Modifier.size(16.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = selectedLabel,
+                    color = if (enabled) palette.textPrimary else palette.disabledText,
+                    fontFamily = fonts.sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                NavIcon(
+                    kind = if (expanded) "chevron_up" else "chevron_down",
+                    tint = if (expanded) palette.accentText else palette.textMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
-    }
 
-    if (expanded && options.isNotEmpty()) {
-        val selectedIndex = remember(options, selectedLabel) {
-            options.indexOfFirst { it.second == selectedLabel }.coerceAtLeast(0)
-        }
-        val estimatedMenuHeightPx = remember(options.size, density) {
-            with(density) { (options.size * 44 + 14).dp.roundToPx().coerceAtMost(maxMenuHeightPx) }
-        }
-        val positionProvider = remember(
-            sideGapPx,
-            verticalGapPx,
-            topMarginPx,
-            bottomReservePx,
-            estimatedMenuHeightPx
-        ) {
-            object : PopupPositionProvider {
-                override fun calculatePosition(
-                    anchorBounds: IntRect,
-                    windowSize: IntSize,
-                    layoutDirection: LayoutDirection,
-                    popupContentSize: IntSize
-                ): IntOffset {
-                    val availW = (windowSize.width - sideGapPx * 2).coerceAtLeast(1)
-                    val popW = popupContentSize.width.coerceAtMost(availW)
-                    val x = anchorBounds.left.coerceIn(
-                        sideGapPx,
-                        (windowSize.width - popW - sideGapPx).coerceAtLeast(sideGapPx)
-                    )
-                    val spaceBelow = (windowSize.height - anchorBounds.bottom - bottomReservePx).coerceAtLeast(0)
-                    val spaceAbove = (anchorBounds.top - topMarginPx).coerceAtLeast(0)
-                    val targetH = popupContentSize.height.coerceAtLeast(estimatedMenuHeightPx)
-                    val openAbove = spaceBelow < targetH && spaceAbove > spaceBelow
-                    val y = if (openAbove) {
-                        (anchorBounds.top - popupContentSize.height - verticalGapPx).coerceAtLeast(sideGapPx)
-                    } else {
-                        (anchorBounds.bottom + verticalGapPx).coerceAtMost(
-                            (windowSize.height - popupContentSize.height - sideGapPx).coerceAtLeast(sideGapPx)
-                        )
+        if (expanded && options.isNotEmpty()) {
+            val filteredOptions = remember(options, searchQuery, searchable) {
+                val q = if (searchable) searchQuery.trim().lowercase() else ""
+                if (q.isEmpty()) {
+                    options
+                } else {
+                    options.filter { (key, label) ->
+                        label.lowercase().contains(q) || key.lowercase().contains(q)
                     }
-                    return IntOffset(x, y)
                 }
             }
-        }
-
-        val scrollState = rememberScrollState()
-        val itemScrollEstimatePx = with(density) { 43.dp.roundToPx() }
-        LaunchedEffect(expanded, selectedIndex) {
-            if (expanded && selectedIndex > 1) {
-                scrollState.scrollTo(((selectedIndex - 1) * itemScrollEstimatePx).coerceAtLeast(0))
+            val initialSelectedIndex = remember(options, selectedKey, selectedLabel) {
+                options.indexOfFirst { (key, label) ->
+                    if (selectedKey != null) key == selectedKey else label == selectedLabel
+                }.coerceAtLeast(0)
             }
-        }
-
-        val menuWidthDp = with(density) {
-            triggerWidthPx.coerceAtLeast(minMenuWidthPx).toDp()
-        }
-
-        Popup(
-            popupPositionProvider = positionProvider,
-            onDismissRequest = { expanded = false },
-            properties = PopupProperties(
-                focusable = true,
-                dismissOnBackPress = true,
-                dismissOnClickOutside = true
-            )
-        ) {
-            val popShape = RoundedCornerShape(12.dp)
-            Column(
-                modifier = Modifier
-                    .widthIn(min = menuWidthDp, max = 360.dp)
-                    .heightIn(max = 256.dp)
-                    .selectiveShadow(elevation = 10.dp, shape = popShape, palette = palette)
-                    .background(palette.bgSurface, popShape)
-                    .border(
-                        BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline),
-                        popShape
-                    )
-                    .consumeUnconsumedVerticalScroll()
-                    .verticalScroll(scrollState)
-                    .padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(3.5.dp)
+            val extraChromeDp = (if (!title.isNullOrBlank()) 34 else 0) + (if (searchable) 48 else 0)
+            val estimatedMenuHeightPx = remember(options.size, extraChromeDp, density) {
+                with(density) { (options.size * 44 + 14 + extraChromeDp).dp.roundToPx().coerceAtMost(maxMenuHeightPx) }
+            }
+            val positionProvider = remember(
+                sideGapPx,
+                verticalGapPx,
+                topMarginPx,
+                bottomReservePx,
+                estimatedMenuHeightPx
             ) {
-                options.forEach { (key, label) ->
-                    val isSel = label == selectedLabel
-                    val optShape = RoundedCornerShape(7.dp)
-                    TactileSurfaceTap(
-                        onClick = {
-                            tapFeedback(isSel)
-                            expanded = false
-                            onSelect(key)
-                        },
-                        isPrimary = isSel,
-                        pressedScale = 0.98f,
-                        pressedShiftY = 1.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 40.dp)
-                            .clip(optShape)
-                            .background(if (isSel) palette.accentSoft else Color.Transparent, optShape)
-                            .padding(horizontal = 11.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize
+                    ): IntOffset {
+                        val availW = (windowSize.width - sideGapPx * 2).coerceAtLeast(1)
+                        val popW = popupContentSize.width.coerceAtMost(availW)
+                        val x = anchorBounds.left.coerceIn(
+                            sideGapPx,
+                            (windowSize.width - popW - sideGapPx).coerceAtLeast(sideGapPx)
+                        )
+                        val spaceBelow = (windowSize.height - anchorBounds.bottom - bottomReservePx).coerceAtLeast(0)
+                        val spaceAbove = (anchorBounds.top - topMarginPx).coerceAtLeast(0)
+                        val targetH = popupContentSize.height.coerceAtLeast(estimatedMenuHeightPx)
+                        val openAbove = spaceBelow < targetH && spaceAbove > spaceBelow
+                        openedAbove = openAbove
+                        val y = if (openAbove) {
+                            (anchorBounds.top - popupContentSize.height - verticalGapPx).coerceAtLeast(sideGapPx)
+                        } else {
+                            (anchorBounds.bottom + verticalGapPx).coerceAtMost(
+                                (windowSize.height - popupContentSize.height - sideGapPx).coerceAtLeast(sideGapPx)
+                            )
+                        }
+                        return IntOffset(x, y)
+                    }
+                }
+            }
+
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = (initialSelectedIndex - 1).coerceAtLeast(0)
+            )
+            val showTopFade by remember { derivedStateOf { listState.canScrollBackward } }
+            val showBottomFade by remember { derivedStateOf { listState.canScrollForward } }
+
+            val popProgress = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                popProgress.animateTo(1f, tween(durationMillis = 150, easing = SharedAxisEase))
+            }
+
+            val menuWidthDp = with(density) {
+                triggerWidthPx.coerceAtLeast(minMenuWidthPx).toDp()
+            }
+
+            Popup(
+                popupPositionProvider = positionProvider,
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(
+                    focusable = true,
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = true
+                )
+            ) {
+                val popShape = RoundedCornerShape(12.dp)
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = menuWidthDp, max = 360.dp)
+                        .heightIn(max = maxMenuHeightDp)
+                        .graphicsLayer {
+                            val p = popProgress.value
+                            val s = 0.94f + 0.06f * p
+                            scaleX = s
+                            scaleY = s
+                            alpha = p
+                            transformOrigin = TransformOrigin(0.5f, if (openedAbove) 1f else 0f)
+                        }
+                        .selectiveShadow(elevation = 10.dp, shape = popShape, palette = palette)
+                        .clip(popShape)
+                        .background(palette.bgSurface, popShape)
+                        .border(
+                            BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline),
+                            popShape
+                        )
+                ) {
+                    if (!title.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(palette.bgSubtle.copy(alpha = 0.55f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = label,
-                                color = if (isSel) palette.accentText else palette.textSecondary,
-                                fontFamily = fonts.sans,
-                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp,
-                                modifier = Modifier.weight(1f)
+                                text = title.uppercase(),
+                                color = palette.textMuted,
+                                fontFamily = fonts.mono,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.6.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (isSel) {
-                                Spacer(Modifier.width(8.dp))
-                                NavIcon(kind = "check", tint = palette.accentText, modifier = Modifier.size(15.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(palette.borderHairline)
+                        )
+                    }
+
+                    if (searchable) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp)
+                        ) {
+                            RutinitasTextInput(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = "Search / Cari...",
+                                minHeight = 36.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                    ) {
+                        if (filteredOptions.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp, horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "—",
+                                    color = palette.textMuted,
+                                    fontFamily = fonts.mono,
+                                    fontSize = 13.sp
+                                )
                             }
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .consumeUnconsumedVerticalScroll(),
+                                contentPadding = PaddingValues(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                itemsIndexed(
+                                    items = filteredOptions,
+                                    key = { idx, item -> "${idx}_${item.first}" }
+                                ) { _, (key, label) ->
+                                    val isSel = if (selectedKey != null) {
+                                        key == selectedKey
+                                    } else {
+                                        label == selectedLabel
+                                    }
+                                    val optShape = RoundedCornerShape(8.dp)
+                                    val (optPressed, optPressMod) = rememberTactilePressState()
+                                    val optScale by animateFloatAsState(
+                                        targetValue = if (optPressed) 0.98f else 1f,
+                                        animationSpec = tween(
+                                            if (optPressed) 65 else 160,
+                                            easing = if (optPressed) TactilePressEase else TactileReleaseEase
+                                        ),
+                                        label = "opt_scale"
+                                    )
+                                    // Option A: muted recessed chips for inactive items; bordered accentSoft for active!
+                                    val optBg = when {
+                                        isSel && optPressed -> palette.accentBorder
+                                        isSel -> palette.accentSoft
+                                        optPressed -> palette.bgPress
+                                        else -> palette.bgSubtle.copy(alpha = if (palette.isDark) 0.65f else 0.78f)
+                                    }
+                                    val optBorder = when {
+                                        isSel -> palette.accentBorder
+                                        optPressed -> palette.borderMid
+                                        else -> palette.borderHairline.copy(alpha = 0.75f)
+                                    }
+                                    val optTextColor = when {
+                                        isSel -> palette.accentText
+                                        optPressed -> palette.textPrimary
+                                        else -> palette.textMuted
+                                    }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 40.dp)
+                                            .graphicsLayer {
+                                                scaleX = optScale
+                                                scaleY = optScale
+                                            }
+                                            .clip(optShape)
+                                            .background(optBg, optShape)
+                                            .border(BorderStroke(1.dp, optBorder), optShape)
+                                            .then(optPressMod)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {
+                                                    tapFeedback(isSel)
+                                                    expanded = false
+                                                    onSelect(key)
+                                                }
+                                            )
+                                            .padding(horizontal = 11.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = optTextColor,
+                                            fontFamily = fonts.sans,
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontSize = 12.5.sp,
+                                            lineHeight = 17.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (isSel) {
+                                            Spacer(Modifier.width(8.dp))
+                                            NavIcon(
+                                                kind = "check",
+                                                tint = palette.accentText,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showTopFade) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(16.dp)
+                                    .align(Alignment.TopCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(palette.bgSurface, Color.Transparent)
+                                        )
+                                    )
+                            )
+                        }
+                        if (showBottomFade) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(16.dp)
+                                    .align(Alignment.BottomCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Transparent, palette.bgSurface)
+                                        )
+                                    )
+                            )
                         }
                     }
                 }
@@ -767,7 +945,6 @@ fun TactileDropdownPicker(
         }
     }
 }
-
 /**
  * Exact replica of .text-input / .num-input / .prayer-time-input from tokens.css & settings.css!
  * Crisp rounded 8dp bordered input with zero-jump focus ring & aligned baseline/cursor metrics.

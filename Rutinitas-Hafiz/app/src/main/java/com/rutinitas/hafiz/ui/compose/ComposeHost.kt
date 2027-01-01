@@ -6,15 +6,32 @@ import android.view.View
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,7 +39,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -38,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rutinitas.hafiz.MainActivity
-import com.rutinitas.hafiz.QuranReaderActivity
 import com.rutinitas.hafiz.core.CoreEngineClient
 import kotlinx.coroutines.delay
 
@@ -156,6 +175,25 @@ object ComposeHost {
             }
         }
 
+        controller.quranWebViewHolder = QuranWebViewHolder(
+            activity = activity,
+            onHifzDockChanged = { isOpen ->
+                controller.quranHifzDockOpen = isOpen
+            },
+            onRendererGone = {
+                controller.quranWebViewCreated = false
+                controller.quranHifzDockOpen = false
+                if (controller.activeTab == NavTab.QURAN) {
+                    controller.selectTab(controller.lastNativeTab)
+                }
+            },
+            onCloseRequested = {
+                if (controller.activeTab == NavTab.QURAN) {
+                    controller.selectTab(controller.lastNativeTab)
+                }
+            }
+        )
+
         val composeView = ComposeView(activity).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
@@ -172,14 +210,7 @@ object ComposeHost {
                         activity.detectGpsLocationForNativeUi()
                     },
                     onOpenQuran = {
-                        controller.openQuranWithCurrentTarget { payload ->
-                            val intent = Intent(activity, QuranReaderActivity::class.java).apply {
-                                putExtra(QuranReaderActivity.EXTRA_TARGET_JSON, payload)
-                            }
-                            activity.startActivityForResult(intent, MainActivity.REQ_QURAN_READER)
-                            @Suppress("DEPRECATION")
-                            activity.overridePendingTransition(0, 0)
-                        }
+                        controller.selectTab(NavTab.QURAN)
                     }
                 )
             }
@@ -187,55 +218,7 @@ object ComposeHost {
         return Pair(composeView, controller)
     }
 
-    /**
-     * Native bottom navbar mounted inside QuranReaderActivity so icons NEVER morph native -> web
-     * and tapping any tab routes cleanly back to that exact tab in MainActivity!
-     */
-    @JvmStatic
-    fun createReaderBottomNavView(
-        activity: androidx.activity.ComponentActivity,
-        themePreference: String,
-        isEn: Boolean,
-        onTapFeedback: (Boolean) -> Unit = {},
-        onTabSelected: (String) -> Unit
-    ): View {
-        return ComposeView(activity).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                RutinitasTheme(
-                    themePreference = themePreference,
-                    isRtl = false,
-                    onTapFeedback = onTapFeedback
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
-                        FloatingBottomNav(
-                            activeTab = NavTab.QURAN,
-                            isEn = isEn,
-                            showFadeBackdrop = false,
-                            onSelect = { tab ->
-                                if (tab != NavTab.QURAN) {
-                                    onTabSelected(tab.name)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    @JvmStatic
-    fun selectTabByName(controller: CoreUiController, tabName: String?) {
-        if (tabName.isNullOrBlank()) return
-        val tab = runCatching { NavTab.valueOf(tabName) }.getOrNull() ?: return
-        if (tab != NavTab.QURAN) {
-            controller.selectTab(tab, instant = true) {}
-        }
-    }
+    
 
     @JvmStatic
     fun readSurfaceSnapshot(activity: MainActivity): NativeSurfaceSnapshot {
@@ -292,80 +275,151 @@ private fun RutinitasNativeApp(
     ) {
         val palette = Rutinitas.colors
         val fonts = Rutinitas.fonts
-        val slideDistancePx = with(LocalDensity.current) { 24.dp.roundToPx() }
+        val enterSlidePx = with(LocalDensity.current) { 52.dp.roundToPx() }
+        val exitSlidePx = with(LocalDensity.current) { 26.dp.roundToPx() }
+        val isQuranActive = controller.activeTab == NavTab.QURAN
+        val displayNativeTab = if (isQuranActive) controller.lastNativeTab else controller.activeTab
+
+        // Outer native layer smoothly slides/scales away when entering/leaving the sibling lazy Qur'an WebView
+        val nativeSlide = remember { Animatable(0f) }
+        val nativeScale = remember { Animatable(1f) }
+        val nativeAlpha = remember { Animatable(1f) }
+        var hasSeenQuranTransition by remember { mutableStateOf(false) }
+
+        LaunchedEffect(isQuranActive) {
+            if (!hasSeenQuranTransition && !isQuranActive) {
+                hasSeenQuranTransition = true
+                return@LaunchedEffect
+            }
+            hasSeenQuranTransition = true
+            if (isQuranActive) {
+                launch { nativeSlide.animateTo(-exitSlidePx.toFloat(), tween(durationMillis = 150, easing = SharedAxisEase)) }
+                launch { nativeScale.animateTo(0.96f, tween(durationMillis = 150, easing = SharedAxisEase)) }
+                launch { nativeAlpha.animateTo(0f, tween(durationMillis = 110, easing = SharedAxisEase)) }
+            } else {
+                launch {
+                    nativeSlide.snapTo(-enterSlidePx.toFloat())
+                    nativeSlide.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 380f))
+                }
+                launch {
+                    nativeScale.snapTo(0.94f)
+                    nativeScale.animateTo(1f, tween(durationMillis = 280, easing = SharedAxisEase))
+                }
+                launch {
+                    nativeAlpha.animateTo(1f, tween(durationMillis = 240, delayMillis = 35, easing = SharedAxisEase))
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(palette.bgPure)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
         ) {
-            // Short Shared Axis X transition: asymmetric fade + 24.dp slide + subtle scale on GPU layers.
-            AnimatedContent(
-                targetState = controller.activeTab,
-                transitionSpec = {
-                    if (controller.consumeInstantTabSwitch()) {
-                        ContentTransform(
-                            targetContentEnter = fadeIn(animationSpec = tween(durationMillis = 120, easing = SharedAxisEase)),
-                            initialContentExit = fadeOut(animationSpec = tween(durationMillis = 80, easing = SharedAxisEase))
-                        )
-                    } else {
-                        val forward = targetState.ordinal >= initialState.ordinal
-                        val dir = if (forward) 1 else -1
-                        val enter = slideInHorizontally(
-                            animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
-                            initialOffsetX = { dir * slideDistancePx }
-                        ) + fadeIn(
-                            animationSpec = tween(durationMillis = 210, delayMillis = 30, easing = SharedAxisEase)
-                        ) + scaleIn(
-                            animationSpec = tween(durationMillis = 240, easing = SharedAxisEase),
-                            initialScale = 0.98f
-                        )
-                        val exit = slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
-                            targetOffsetX = { -dir * slideDistancePx }
-                        ) + fadeOut(
-                            animationSpec = tween(durationMillis = 100, easing = SharedAxisEase)
-                        ) + scaleOut(
-                            animationSpec = tween(durationMillis = 120, easing = SharedAxisEase),
-                            targetScale = 0.98f
-                        )
-                        ContentTransform(
-                            targetContentEnter = enter,
-                            initialContentExit = exit
-                        )
+            // Layer 1: Native Compose screens (keeps ime padding so inputs + nav bar adjust cleanly)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.ime)
+                    .zIndex(if (isQuranActive) 0f else 1f)
+                    .graphicsLayer {
+                        translationX = nativeSlide.value
+                        scaleX = nativeScale.value
+                        scaleY = nativeScale.value
+                        alpha = nativeAlpha.value
                     }
-                },
-                label = "tab_shared_axis_x"
-            ) { tab ->
-                when (tab) {
-                    NavTab.HOME -> HomeScreen(
-                        controller = controller,
-                        onOpenDrawer = onOpenDrawer,
-                        onOpenQuranStart = onOpenQuran,
-                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran = onOpenQuran) },
-                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran = onOpenQuran) }
-                    )
-                    NavTab.SCHEDULE -> ScheduleScreen(controller = controller)
-                    NavTab.HIFZ -> HifzScreen(controller = controller)
-                    NavTab.WORSHIP -> WorshipScreen(controller = controller, onDetectGps = onDetectGps)
-                    NavTab.SYSTEM -> SystemScreen(controller = controller, host = systemHost)
-                    NavTab.QURAN -> HomeScreen(
-                        controller = controller,
-                        onOpenDrawer = onOpenDrawer,
-                        onOpenQuranStart = onOpenQuran,
-                        onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE, onOpenQuran = onOpenQuran) },
-                        onOpenBackup = { controller.selectTab(NavTab.SYSTEM, onOpenQuran = onOpenQuran) }
-                    )
+            ) {
+                AnimatedContent(
+                    targetState = displayNativeTab,
+                    transitionSpec = {
+                        if (controller.consumeInstantTabSwitch()) {
+                            ContentTransform(
+                                targetContentEnter = EnterTransition.None,
+                                initialContentExit = ExitTransition.None,
+                                sizeTransform = SizeTransform(clip = false)
+                            )
+                        } else {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val dir = if (forward) 1 else -1
+                            val enter = slideInHorizontally(
+                                animationSpec = spring<IntOffset>(dampingRatio = 0.80f, stiffness = 380f),
+                                initialOffsetX = { dir * enterSlidePx }
+                            ) + fadeIn(
+                                animationSpec = tween(durationMillis = 240, delayMillis = 35, easing = SharedAxisEase)
+                            ) + scaleIn(
+                                animationSpec = tween(durationMillis = 280, easing = SharedAxisEase),
+                                initialScale = 0.94f
+                            )
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 150, easing = SharedAxisEase),
+                                targetOffsetX = { -dir * exitSlidePx }
+                            ) + fadeOut(
+                                animationSpec = tween(durationMillis = 110, easing = SharedAxisEase)
+                            ) + scaleOut(
+                                animationSpec = tween(durationMillis = 150, easing = SharedAxisEase),
+                                targetScale = 0.96f
+                            )
+                            ContentTransform(
+                                targetContentEnter = enter,
+                                initialContentExit = exit,
+                                sizeTransform = SizeTransform(clip = false)
+                            )
+                        }
+                    },
+                    label = "tab_shared_axis_x"
+                ) { tab ->
+                    when (tab) {
+                        NavTab.HOME -> HomeScreen(
+                            controller = controller,
+                            onOpenDrawer = onOpenDrawer,
+                            onOpenQuranStart = onOpenQuran,
+                            onOpenSchedule = { controller.selectTab(NavTab.SCHEDULE) },
+                            onOpenBackup = { controller.selectTab(NavTab.SYSTEM) }
+                        )
+                        NavTab.SCHEDULE -> ScheduleScreen(controller = controller)
+                        NavTab.HIFZ -> HifzScreen(controller = controller)
+                        NavTab.WORSHIP -> WorshipScreen(controller = controller, onDetectGps = onDetectGps)
+                        NavTab.SYSTEM -> SystemScreen(controller = controller, host = systemHost)
+                        NavTab.QURAN -> Unit
+                    }
                 }
             }
 
-            FloatingBottomNav(
-                activeTab = controller.activeTab,
-                isEn = controller.isEn,
-                onSelect = { tab -> controller.selectTab(tab, onOpenQuran = onOpenQuran) },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            // Layer 2: Lazy sibling Qur'an WebView (0 MB RAM before first open, warm after, auto-evicted onTrimMemory)
+            val quranHolder = controller.quranWebViewHolder
+            if (controller.quranWebViewCreated && quranHolder != null) {
+                QuranWebViewLayer(
+                    holder = quranHolder,
+                    isActive = isQuranActive,
+                    enterSlidePx = enterSlidePx.toFloat(),
+                    exitSlidePx = exitSlidePx.toFloat(),
+                    modifier = Modifier.zIndex(if (isQuranActive) 1f else 0f)
+                )
+            }
+
+            // Layer 3: ONE single shared FloatingBottomNav across all 6 tabs (slides down smoothly when Hifz mask dock opens)
+            val showBottomNav = !(isQuranActive && controller.quranHifzDockOpen)
+            AnimatedVisibility(
+                visible = showBottomNav,
+                enter = slideInVertically(tween(durationMillis = 190, easing = SharedAxisEase)) { it / 2 } + fadeIn(tween(160)),
+                exit = slideOutVertically(tween(durationMillis = 150, easing = SharedAxisEase)) { it / 2 } + fadeOut(tween(120)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.ime)
+                    .zIndex(2f)
+            ) {
+                FloatingBottomNav(
+                    activeTab = controller.activeTab,
+                    isEn = controller.isEn,
+                    onSelect = { tab -> controller.selectTab(tab) },
+                    modifier = Modifier.onSizeChanged { sz ->
+                        if (sz.height > 0) {
+                            controller.updateQuranBottomNavHeight(sz.height)
+                        }
+                    }
+                )
+            }
 
             // In-app toast box matching settings.css .toast-box
             val toastMsg = controller.showToastText
@@ -374,6 +428,8 @@ private fun RutinitasNativeApp(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.ime)
+                        .zIndex(3f)
                         .padding(bottom = 90.dp, start = 20.dp, end = 20.dp)
                         .selectiveShadow(elevation = 6.dp, shape = toastShape, palette = palette)
                         .clip(toastShape)

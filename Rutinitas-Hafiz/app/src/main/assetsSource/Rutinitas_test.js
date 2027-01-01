@@ -1172,9 +1172,9 @@ test('02. Integritas ID DOM Rutinitas, sf-grid Mulai/Selesai, custom select, tem
     'quranHifzToggleBtn', 'quranHifzDock', 'quranHifzStyleBtn', 'quranHifzNextAyahBtn', 'quranHifzRevealWordBtn', 'quranHifzPrevAyahBtn', 'quranHifzModeBtn',
     'quranPrevPageBtn', 'quranSwipePeek', 'quranSearchOverlay', 'quranSearchModal', 'quranSearchHeading', 'quranSearchCloseBtn',
     'quranTargetPicker', 'quranPagePicker', 'quranSurahPicker',
-    'quranPageJumpForm', 'quranPageJumpInput', 'quranPageJumpBtn',
+    'quranPageJumpInput', 'quranPageJumpBtn',
     'quranJumpForm', 'quranJumpInput', 'quranJumpBtn',
-    'quranSearchFeedback', 'quranCloseBtn', 'quranSourceAttribution',
+    'quranSearchFeedback', 'quranSourceAttribution',
     'timerNotifPermissionHint', 'openTimerNotifPermissionBtn',
     'exactAlarmPermissionHint', 'openExactAlarmSettingsBtn',
     'alarmVolumeZeroHint',
@@ -5789,8 +5789,6 @@ test('48. [REGRESI UI READER] Header Fullscreen, Search Modal (Loncat Kepada Tar
   assert.ok(sysIdx >= 0 && storageIdx > sysIdx && qulIdx > storageIdx && qulIdx < sysEndIdx);
   assert.strictEqual(htmlSource.indexOf('Sumber: QUL · KFGQPC V2', htmlSource.indexOf('id="quranReader"')), -1);
   assert.ok(htmlSource.includes('id="quranTargetPicker"'));
-  assert.ok(htmlSource.includes('id="quranPageJumpInput"'));
-  assert.ok(htmlSource.includes('id="quranPageJumpBtn"'));
   assert.ok(htmlSource.includes('id="quranSwipePeek"'));
   assert.strictEqual(htmlSource.includes('Lompat ke ayat atau halaman'), false);
   assert.ok(htmlSource.indexOf('id="quranPageJumpInput"') < htmlSource.indexOf('id="quranJumpInput"'));

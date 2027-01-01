@@ -10,12 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,18 +33,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -62,8 +65,10 @@ enum class NavTab(val iconKind: String, val labelId: String, val labelEn: String
     QURAN("quran", "Qur'an", "Qur'an")
 }
 
-private val LeadingEdgeSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 620f)
-private val TrailingEdgeSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 280f)
+private val LeadingEdgeSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 680f)
+private val TrailingEdgeSpring = spring<Float>(dampingRatio = 0.74f, stiffness = 260f)
+private val HoldGlideSpring = spring<Float>(dampingRatio = 0.76f, stiffness = 520f)
+private val ReselectBounceSpring = spring<Float>(dampingRatio = 0.58f, stiffness = 500f)
 private val PressSquishTween = tween<Float>(durationMillis = 70, easing = TactilePressEase)
 private val PressReleaseSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
 
@@ -78,28 +83,44 @@ fun FloatingBottomNav(
     val palette = Rutinitas.colors
     val tapFeedback = LocalTapFeedback.current
     val hostView = LocalView.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val tabs = remember { NavTab.entries }
     val activeIdx = tabs.indexOf(activeTab).coerceAtLeast(0)
+    val maxSlot = (tabs.size - 1).coerceAtLeast(1)
+
+    val latestActiveIdx by rememberUpdatedState(activeIdx)
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestTapFeedback by rememberUpdatedState(tapFeedback)
 
     val dockShape = RoundedCornerShape(999.dp)
     val innerPad = 6.dp
     val dockHeight = 58.dp
+    val dragThresholdPx = with(density) { 4.dp.toPx() }
+    val verticalCancelPx = with(density) { 56.dp.toPx() }
 
     // Dual-spring "liquid stretch" edges in normalized slot units [0 .. tabs.size - 1].
     val startEdge = remember { Animatable(activeIdx.toFloat()) }
     val endEdge = remember { Animatable(activeIdx.toFloat()) }
+    val reselectAnim = remember { Animatable(0f) }
+
     var prevTargetIdx by remember { mutableIntStateOf(activeIdx) }
     var hasInitializedCapsule by remember { mutableStateOf(false) }
-    var isDragging by remember { mutableStateOf(false) }
+    var isScrubbing by remember { mutableStateOf(false) }
     var dragPreviewIdx by remember { mutableIntStateOf(activeIdx) }
+    var pressedSlot by remember { mutableIntStateOf(-1) }
+    var reselectPulse by remember { mutableIntStateOf(0) }
 
-    val visualActiveIdx = if (isDragging) dragPreviewIdx else activeIdx
+    val visualActiveIdx = if (isScrubbing) dragPreviewIdx else activeIdx
 
-    LaunchedEffect(activeIdx, isDragging) {
-        if (isDragging) return@LaunchedEffect
+    LaunchedEffect(reselectPulse) {
+        if (reselectPulse == 0) return@LaunchedEffect
+        reselectAnim.animateTo(1f, tween(durationMillis = 65, easing = TactilePressEase))
+        reselectAnim.animateTo(0f, ReselectBounceSpring)
+    }
+
+    LaunchedEffect(activeIdx, isScrubbing) {
+        if (isScrubbing) return@LaunchedEffect
         val target = activeIdx.toFloat()
         if (!hasInitializedCapsule) {
             hasInitializedCapsule = true
@@ -112,8 +133,8 @@ fun FloatingBottomNav(
         }
         val currentCenter = (startEdge.value + endEdge.value) * 0.5f
         val needsSettle = abs(startEdge.value - target) > 0.001f ||
-            abs(endEdge.value - target) > 0.001f ||
-            activeIdx != prevTargetIdx
+                abs(endEdge.value - target) > 0.001f ||
+                activeIdx != prevTargetIdx
         if (!needsSettle) return@LaunchedEffect
         val movingRight = if (activeIdx != prevTargetIdx && abs(currentCenter - prevTargetIdx) < 0.05f) {
             activeIdx > prevTargetIdx
@@ -154,7 +175,8 @@ fun FloatingBottomNav(
             ),
         contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(
+        // Plain Box instead of BoxWithConstraints (avoids wasted subcomposition!)
+        Box(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
@@ -171,11 +193,15 @@ fun FloatingBottomNav(
                     BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline),
                     dockShape
                 )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val rimDown = awaitFirstDown(requireUnconsumed = false)
+                        rimDown.consume()
+                    }
+                }
                 .padding(innerPad)
         ) {
-            val maxSlot = (tabs.size - 1).coerceAtLeast(1)
-
-            // Liquid dual-edge capsule positioned purely in the layout phase (zero recomposition per frame!)
+            // Liquid dual-edge capsule positioned purely in layout + graphicsLayer (zero recomposition per frame)
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -183,8 +209,10 @@ fun FloatingBottomNav(
                         val slotW = constraints.maxWidth.toFloat() / tabs.size
                         val rawStart = startEdge.value
                         val rawEnd = endEdge.value
-                        val leftSlot = minOf(rawStart, rawEnd).coerceIn(0f, maxSlot.toFloat())
-                        val rightSlot = maxOf(rawStart, rawEnd).coerceIn(leftSlot, maxSlot.toFloat())
+                        val rawLeft = minOf(rawStart, rawEnd)
+                        val rawRight = maxOf(rawStart, rawEnd)
+                        val leftSlot = rawLeft.coerceIn(0f, maxSlot.toFloat())
+                        val rightSlot = rawRight.coerceIn(leftSlot, maxSlot.toFloat())
                         val leftPx = (leftSlot * slotW).roundToInt()
                         val rightPx = ((rightSlot + 1f) * slotW).roundToInt()
                         val capsuleW = (rightPx - leftPx).coerceAtLeast(slotW.roundToInt())
@@ -194,6 +222,29 @@ fun FloatingBottomNav(
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             placeable.place(leftPx, 0)
                         }
+                    }
+                    .graphicsLayer {
+                        val rawLeft = minOf(startEdge.value, endEdge.value)
+                        val rawRight = maxOf(startEdge.value, endEdge.value)
+                        val leftOverflow = (-rawLeft).coerceIn(0f, 0.35f)
+                        val rightOverflow = (rawRight - maxSlot.toFloat()).coerceIn(0f, 0.35f)
+                        val pulse = reselectAnim.value
+
+                        // Rubbery cushion compression against outer dock walls instead of hard-stopping overshoot
+                        val wallSquishX = 1f - (leftOverflow + rightOverflow) * 0.16f
+                        val wallBulgeY = 1f + (leftOverflow + rightOverflow) * 0.12f
+                        val pulseScaleX = 1f + 0.09f * pulse
+                        val pulseScaleY = 1f - 0.09f * pulse
+
+                        transformOrigin = when {
+                            leftOverflow > 0f -> TransformOrigin(0f, 0.5f)
+                            rightOverflow > 0f -> TransformOrigin(1f, 0.5f)
+                            visualActiveIdx == 0 && abs(pulse) > 0.001f -> TransformOrigin(0f, 0.5f)
+                            visualActiveIdx == maxSlot && abs(pulse) > 0.001f -> TransformOrigin(1f, 0.5f)
+                            else -> TransformOrigin.Center
+                        }
+                        scaleX = wallSquishX * pulseScaleX
+                        scaleY = wallBulgeY * pulseScaleY
                     }
                     .selectiveShadow(
                         elevation = 4.dp,
@@ -205,94 +256,164 @@ fun FloatingBottomNav(
                     .background(palette.accent, dockShape)
             )
 
-            // Nav items row + optional horizontal drag-scrub with TextHandleMove haptics
+            // Unified press / hold / drag-scrub tracker (zero touchSlop dead-zone & zero click/drag conflict)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
                     .pointerInput(tabs.size) {
-                        var lastScrubSlot = -1
-                        var currentPosX = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                isDragging = true
-                                currentPosX = offset.x.coerceIn(0f, w)
-                                val slotF = (currentPosX / (w / tabs.size) - 0.5f)
-                                    .coerceIn(0f, maxSlot.toFloat())
-                                val slot = slotF.roundToInt().coerceIn(0, maxSlot)
-                                lastScrubSlot = slot
-                                dragPreviewIdx = slot
-                                scope.launch {
-                                    startEdge.snapTo(slotF)
-                                    endEdge.snapTo(slotF)
-                                }
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                                lastScrubSlot = -1
-                            },
-                            onDragEnd = {
-                                val targetIdx = dragPreviewIdx.coerceIn(0, maxSlot)
-                                val tab = tabs[targetIdx]
-                                lastScrubSlot = -1
-                                latestTapFeedback(tab == NavTab.QURAN || targetIdx == activeIdx)
-                                latestOnSelect(tab)
-                                // Single directional spring settle runs via LaunchedEffect(activeIdx, isDragging)
-                                // once isDragging resets to false (avoids double-animation & QURAN slot stranding).
-                                isDragging = false
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                currentPosX = (currentPosX + dragAmount).coerceIn(0f, w)
-                                val slotF = (currentPosX / (w / tabs.size) - 0.5f)
-                                    .coerceIn(0f, maxSlot.toFloat())
-                                val slot = slotF.roundToInt().coerceIn(0, maxSlot)
-                                val movingRight = slotF >= (startEdge.value + endEdge.value) * 0.5f
-                                scope.launch {
-                                    val lead = (slotF + if (movingRight) 0.16f else -0.16f).coerceIn(0f, maxSlot.toFloat())
-                                    if (movingRight) {
-                                        startEdge.snapTo(slotF)
-                                        endEdge.snapTo(lead)
-                                    } else {
-                                        startEdge.snapTo(lead)
-                                        endEdge.snapTo(slotF)
+                        fun slotFloatForX(x: Float): Float {
+                            val safeW = size.width.toFloat().coerceAtLeast(1f)
+                            return (x.coerceIn(0f, safeW) / (safeW / tabs.size) - 0.5f)
+                                .coerceIn(0f, maxSlot.toFloat())
+                        }
+
+                        fun fireBoundaryTick() {
+                            val hapticCode = if (Build.VERSION.SDK_INT >= 27) {
+                                HapticFeedbackConstants.TEXT_HANDLE_MOVE
+                            } else {
+                                HapticFeedbackConstants.CLOCK_TICK
+                            }
+                            hostView.performHapticFeedback(
+                                hapticCode,
+                                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                            )
+                        }
+
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            val pointerId = down.id
+                            val downAtMs = System.currentTimeMillis()
+                            val downSlotF = slotFloatForX(down.position.x)
+                            val downSlot = downSlotF.roundToInt().coerceIn(0, maxSlot)
+
+                            pressedSlot = downSlot
+                            dragPreviewIdx = downSlot
+                            var lastScrubSlot = downSlot
+                            var localScrubbing = false
+                            var movedIntoDrag = false
+                            var lastPos: Offset = down.position
+                            var released = false
+                            var glideJob: Job? = null
+
+                            // Short hold grabs the pill immediately to the finger's slot (screen stays unchanged!)
+                            val holdJob = scope.launch {
+                                delay(60L)
+                                if (!localScrubbing) {
+                                    localScrubbing = true
+                                    isScrubbing = true
+                                    dragPreviewIdx = downSlot
+                                    lastScrubSlot = downSlot
+                                    if (downSlot != latestActiveIdx) {
+                                        fireBoundaryTick()
+                                        glideJob?.cancel()
+                                        val target = downSlot.toFloat()
+                                        val center = (startEdge.value + endEdge.value) * 0.5f
+                                        val movingRight = target >= center
+                                        val startSpec = if (movingRight) TrailingEdgeSpring else HoldGlideSpring
+                                        val endSpec = if (movingRight) HoldGlideSpring else TrailingEdgeSpring
+                                        glideJob = scope.launch {
+                                            launch { startEdge.animateTo(target, startSpec) }
+                                            launch { endEdge.animateTo(target, endSpec) }
+                                        }
                                     }
-                                }
-                                if (slot != lastScrubSlot) {
-                                    lastScrubSlot = slot
-                                    dragPreviewIdx = slot
-                                    val hapticCode = if (Build.VERSION.SDK_INT >= 27) {
-                                        HapticFeedbackConstants.TEXT_HANDLE_MOVE
-                                    } else {
-                                        HapticFeedbackConstants.CLOCK_TICK
-                                    }
-                                    hostView.performHapticFeedback(
-                                        hapticCode,
-                                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
-                                    )
                                 }
                             }
-                        )
+
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                    lastPos = change.position
+                                    if (!change.pressed) {
+                                        released = true
+                                        break
+                                    }
+
+                                    val dx = abs(lastPos.x - down.position.x)
+                                    val outVertically = lastPos.y < -verticalCancelPx || lastPos.y > size.height + verticalCancelPx
+
+                                    if (!movedIntoDrag && dx > dragThresholdPx && !outVertically) {
+                                        movedIntoDrag = true
+                                        holdJob.cancel()
+                                        if (!localScrubbing) {
+                                            localScrubbing = true
+                                            isScrubbing = true
+                                        }
+                                    }
+
+                                    if (localScrubbing && !outVertically) {
+                                        change.consume()
+                                        val slotF = slotFloatForX(lastPos.x)
+                                        val slot = slotF.roundToInt().coerceIn(0, maxSlot)
+                                        pressedSlot = slot
+                                        if (movedIntoDrag) {
+                                            glideJob?.cancel()
+                                            val movingRight = slotF >= (startEdge.value + endEdge.value) * 0.5f
+                                            val lead = (slotF + if (movingRight) 0.16f else -0.16f)
+                                                .coerceIn(0f, maxSlot.toFloat())
+                                            glideJob = scope.launch {
+                                                if (movingRight) {
+                                                    startEdge.snapTo(slotF)
+                                                    endEdge.snapTo(lead)
+                                                } else {
+                                                    startEdge.snapTo(lead)
+                                                    endEdge.snapTo(slotF)
+                                                }
+                                            }
+                                        }
+                                        if (slot != lastScrubSlot) {
+                                            lastScrubSlot = slot
+                                            dragPreviewIdx = slot
+                                            fireBoundaryTick()
+                                        }
+                                    } else if (outVertically) {
+                                        pressedSlot = -1
+                                    }
+                                }
+                            } finally {
+                                holdJob.cancel()
+                                glideJob?.cancel()
+                            }
+
+                            val elapsed = System.currentTimeMillis() - downAtMs
+                            val holdLeft = (70L - elapsed).coerceAtLeast(0L)
+                            if (holdLeft > 0L) {
+                                scope.launch {
+                                    delay(holdLeft)
+                                    pressedSlot = -1
+                                }
+                            } else {
+                                pressedSlot = -1
+                            }
+
+                            val outVerticallyOnEnd = lastPos.y < -verticalCancelPx || lastPos.y > size.height + verticalCancelPx
+                            if (released && !outVerticallyOnEnd) {
+                                val targetIdx = if (localScrubbing) {
+                                    slotFloatForX(lastPos.x).roundToInt().coerceIn(0, maxSlot)
+                                } else {
+                                    downSlot
+                                }
+                                val targetTab = tabs[targetIdx]
+                                val currentIdx = latestActiveIdx
+                                if (targetIdx == currentIdx) {
+                                    latestTapFeedback(true)
+                                    reselectPulse += 1
+                                } else {
+                                    latestTapFeedback(targetTab == NavTab.QURAN)
+                                    latestOnSelect(targetTab)
+                                }
+                            }
+                            isScrubbing = false
+                        }
                     }
             ) {
                 tabs.forEachIndexed { idx, tab ->
                     val isSelected = idx == visualActiveIdx
-                    val interaction = remember { MutableInteractionSource() }
-                    val pressedBySource by interaction.collectIsPressedAsState()
-                    var fastTapHold by remember { mutableStateOf(false) }
-                    LaunchedEffect(pressedBySource) {
-                        if (pressedBySource) {
-                            fastTapHold = true
-                        } else if (fastTapHold) {
-                            delay(70L)
-                            fastTapHold = false
-                        }
-                    }
-                    val isPressed = pressedBySource || fastTapHold
+                    val isPressed = idx == pressedSlot
 
-                    // Active icon settle pop: 0.93f -> 1.04f -> 1.0f (skip initial mount so icon doesn't bounce on open)
+                    // Active icon settle pop on tab switch: 0.93f -> 1.04f -> 1.0f
                     val settlePop = remember { Animatable(1f) }
                     var hasInitializedPop by remember { mutableStateOf(false) }
                     LaunchedEffect(isSelected) {
@@ -307,6 +428,15 @@ fun FloatingBottomNav(
                         } else {
                             settlePop.animateTo(1.0f, tween(durationMillis = 140))
                         }
+                    }
+
+                    // Active icon reselect bounce: 0.90f -> 1.12f -> 1.0f
+                    val reselectIconPop = remember { Animatable(1f) }
+                    LaunchedEffect(reselectPulse) {
+                        if (reselectPulse == 0 || idx != latestActiveIdx) return@LaunchedEffect
+                        reselectIconPop.snapTo(0.90f)
+                        reselectIconPop.animateTo(1.12f, tween(durationMillis = 95, easing = SharedAxisEase))
+                        reselectIconPop.animateTo(1.0f, spring(dampingRatio = 0.62f, stiffness = 480f))
                     }
 
                     val pressScale by animateFloatAsState(
@@ -327,18 +457,20 @@ fun FloatingBottomNav(
                             .fillMaxHeight()
                             .clip(dockShape)
                             .semantics {
+                                role = Role.Tab
                                 contentDescription = desc
                                 selected = isSelected
-                            }
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    tapFeedback(isSelected || tab == NavTab.QURAN)
-                                    onSelect(tab)
+                                onClick {
+                                    if (idx == latestActiveIdx) {
+                                        latestTapFeedback(true)
+                                        reselectPulse += 1
+                                    } else {
+                                        latestTapFeedback(tab == NavTab.QURAN)
+                                        latestOnSelect(tab)
+                                    }
+                                    true
                                 }
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         NavIcon(
@@ -347,7 +479,7 @@ fun FloatingBottomNav(
                             modifier = Modifier
                                 .size(21.dp)
                                 .graphicsLayer {
-                                    val combined = pressScale * settlePop.value
+                                    val combined = pressScale * settlePop.value * reselectIconPop.value
                                     scaleX = combined
                                     scaleY = combined
                                 }

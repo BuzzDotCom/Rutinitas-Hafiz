@@ -13,7 +13,10 @@ export let activeCustomTrigger = null;
 
 export function closeCustomSelectPopover() {
   const pop = document.getElementById('customSelectPopover');
-  if (pop) pop.classList.add('hidden');
+  if (pop) {
+    pop.classList.add('hidden');
+    pop.classList.remove('is-open-above', 'is-open-below');
+  }
   if (activeCustomTrigger) {
     activeCustomTrigger.classList.remove('is-open');
     activeCustomTrigger.setAttribute('aria-expanded', 'false');
@@ -111,17 +114,17 @@ export function openCustomSelectPopover(sel, trigger) {
   trigger.classList.add('is-open');
   trigger.setAttribute('aria-expanded', 'true');
 
+  const isEn = typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'en';
+  const titleText = String(sel.getAttribute('aria-label') || '').trim();
   const opts = sel.options ? Array.from(sel.options) : [];
   const curVal = String(sel.value);
   let selectedItemEl = null;
-  // [PERF-CSELECT-FRAGMENT] Batch option buttons in 1 DocumentFragment with 1 delegated click handler.
-  const frag = document.createDocumentFragment();
-  const visibleOpts = [];
 
+  const listFrag = document.createDocumentFragment();
+  const visibleEntries = [];
   for (let idx = 0; idx < opts.length; idx += 1) {
     const opt = opts[idx];
     if ((opt.dataset && opt.dataset.placeholder === '1') || opt.getAttribute('data-placeholder') === '1') continue;
-    visibleOpts.push(opt);
 
     const item = document.createElement('button');
     item.type = 'button';
@@ -144,7 +147,87 @@ export function openCustomSelectPopover(sel, trigger) {
       selectedItemEl = item;
     }
 
-    frag.appendChild(item);
+    visibleEntries.push({
+      el: item,
+      opt,
+      searchLower: `${opt.textContent || ''} ${opt.value || ''}`.toLowerCase()
+    });
+    listFrag.appendChild(item);
+  }
+
+  const searchable = visibleEntries.length >= 15;
+  const maxMenuCap = searchable ? 304 : 264;
+  const popFrag = document.createDocumentFragment();
+
+  if (titleText) {
+    const head = document.createElement('div');
+    head.className = 'cselect-pop-head';
+    head.textContent = titleText;
+    popFrag.appendChild(head);
+  }
+
+  let searchInput = null;
+  if (searchable) {
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'cselect-pop-search';
+    searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    searchInput.className = 'text-input cselect-search-input';
+    searchInput.autocomplete = 'off';
+    searchInput.autocapitalize = 'none';
+    searchInput.spellcheck = false;
+    searchInput.enterKeyHint = 'go';
+    searchInput.placeholder = isEn ? 'Search...' : 'Cari...';
+    searchInput.setAttribute('aria-label', isEn ? 'Filter options' : 'Cari pilihan');
+    searchWrap.appendChild(searchInput);
+    popFrag.appendChild(searchWrap);
+  }
+
+  const listWrap = document.createElement('div');
+  listWrap.className = 'cselect-pop-list-wrap';
+  const topFade = document.createElement('div');
+  topFade.className = 'cselect-fade is-top hidden';
+  const listEl = document.createElement('div');
+  listEl.className = 'cselect-pop-list';
+  listEl.appendChild(listFrag);
+  const emptyEl = document.createElement('div');
+  emptyEl.className = 'cselect-empty hidden';
+  emptyEl.textContent = '—';
+  listEl.appendChild(emptyEl);
+  const bottomFade = document.createElement('div');
+  bottomFade.className = 'cselect-fade is-bottom hidden';
+
+  listWrap.appendChild(topFade);
+  listWrap.appendChild(listEl);
+  listWrap.appendChild(bottomFade);
+  popFrag.appendChild(listWrap);
+
+  const syncFades = () => {
+    topFade.classList.toggle('hidden', listEl.scrollTop <= 2);
+    bottomFade.classList.toggle('hidden', listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 2);
+  };
+  listEl.addEventListener('scroll', syncFades, { passive: true });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      const q = String(searchInput.value || '').trim().toLowerCase();
+      let shown = 0;
+      for (let i = 0; i < visibleEntries.length; i += 1) {
+        const match = !q || visibleEntries[i].searchLower.includes(q);
+        visibleEntries[i].el.classList.toggle('hidden', !match);
+        if (match) shown += 1;
+      }
+      emptyEl.classList.toggle('hidden', shown > 0);
+      listEl.scrollTop = 0;
+      syncFades();
+    });
+    searchInput.addEventListener('keydown', (ev) => {
+      if (ev && (ev.key === 'Enter' || ev.keyCode === 13)) {
+        ev.preventDefault();
+        const firstMatch = listEl.querySelector('.cselect-option:not(.hidden)');
+        if (firstMatch && typeof firstMatch.click === 'function') firstMatch.click();
+      }
+    });
   }
 
   if (rect) {
@@ -152,63 +235,62 @@ export function openCustomSelectPopover(sel, trigger) {
     const vw = window.innerWidth || 420;
     const sideGap = 12;
     const availableWidth = Math.max(0, vw - sideGap * 2);
-    const menuW = Math.min(availableWidth, Math.max(rect.width, Math.min(180, availableWidth)));
+    const menuW = Math.min(availableWidth, Math.max(rect.width, Math.min(188, availableWidth)));
     const clampedLeft = Math.max(sideGap, Math.min(rect.left, vw - menuW - sideGap));
     pop.style.width = `${menuW}px`;
     pop.style.left = `${clampedLeft}px`;
     pop.style.maxHeight = '';
 
     if (typeof pop.replaceChildren === 'function') {
-      pop.replaceChildren(frag);
+      pop.replaceChildren(popFrag);
     } else {
       pop.innerHTML = '';
-      pop.appendChild(frag);
+      pop.appendChild(popFrag);
     }
-    // [FIX-CSELECT-SCROLL-RESET] Kembalikan scrollTop ke awal saat membuka popover agar daftar pendek tidak mewarisi posisi gulir daftar sebelumnya.
-    pop.scrollTop = 0;
-    pop.classList.remove('hidden');
+    listEl.scrollTop = 0;
+    pop.classList.remove('hidden', 'is-open-above', 'is-open-below');
 
-    // [FIX-LONG-AFTER-DROPDOWN] Di dalam modal (.confirm-overlay seperti #unifiedBlockEditorOverlay),
-    // overlay berada di atas navbar bawah sehingga hanya menyisakan margin 16px, bukan 88px.
-    // Pembagi lebar karakter 8px + tinggi hasil render nyata (pop.scrollHeight) mencegah popover salah memposisikan diri.
     const bottomReserve = inModalOverlay ? 16 : 88;
     const spaceBelow = Math.max(0, vh - rect.bottom - bottomReserve);
     const spaceAbove = Math.max(0, rect.top - 16);
+    const chromeH = (titleText ? 32 : 0) + (searchable ? 46 : 0);
     const charsPerLine = Math.max(12, Math.floor((menuW - 58) / 8));
-    let estimatedContentHeight = 12;
-    for (let i = 0; i < visibleOpts.length; i += 1) {
-      const lineCount = Math.max(1, Math.ceil(String(visibleOpts[i].textContent || '').length / charsPerLine));
+    let estimatedContentHeight = 14 + chromeH;
+    for (let i = 0; i < visibleEntries.length; i += 1) {
+      const lineCount = Math.max(1, Math.ceil(String(visibleEntries[i].opt.textContent || '').length / charsPerLine));
       estimatedContentHeight += Math.max(40, lineCount * 19 + 18) + 4;
-      if (estimatedContentHeight >= 256) break;
+      if (estimatedContentHeight >= maxMenuCap) break;
     }
-    const renderedContentHeight = Number(pop.scrollHeight) || 0;
-    const estHeight = Math.min(256, Math.max(renderedContentHeight, estimatedContentHeight));
+    const estHeight = Math.min(maxMenuCap, Math.max(Number(pop.scrollHeight) || 0, estimatedContentHeight));
 
     if (spaceBelow < estHeight && spaceAbove > spaceBelow) {
-      const maxH = Math.max(80, Math.min(256, spaceAbove));
+      const maxH = Math.max(searchable ? 124 : 84, Math.min(maxMenuCap, spaceAbove));
       pop.style.maxHeight = `${maxH}px`;
       pop.style.top = 'auto';
       pop.style.bottom = `${Math.max(12, vh - rect.top + 6)}px`;
+      pop.classList.add('is-open-above');
     } else {
-      const maxH = Math.max(80, Math.min(256, spaceBelow));
+      const maxH = Math.max(searchable ? 124 : 84, Math.min(maxMenuCap, spaceBelow));
       pop.style.maxHeight = `${maxH}px`;
       pop.style.bottom = 'auto';
       pop.style.top = `${rect.bottom + 6}px`;
+      pop.classList.add('is-open-below');
     }
   } else {
     if (typeof pop.replaceChildren === 'function') {
-      pop.replaceChildren(frag);
+      pop.replaceChildren(popFrag);
     } else {
       pop.innerHTML = '';
-      pop.appendChild(frag);
+      pop.appendChild(popFrag);
     }
-    pop.scrollTop = 0;
+    listEl.scrollTop = 0;
     pop.classList.remove('hidden');
   }
 
-  if (selectedItemEl && typeof selectedItemEl.scrollIntoView === 'function') {
-    selectedItemEl.scrollIntoView({ block: 'nearest' });
+  if (selectedItemEl) {
+    listEl.scrollTop = Math.max(0, selectedItemEl.offsetTop - Math.round((listEl.clientHeight - selectedItemEl.offsetHeight) / 2));
   }
+  syncFades();
 }
 
 function lockAndForwardNativeSelect(sel, trigger) {
@@ -381,7 +463,11 @@ export function enhanceAllCustomSelects() {
         if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
       }, { passive: true });
     }
+    let lastCselectWinW = window.innerWidth || 0;
     window.addEventListener('resize', () => {
+      const nextW = window.innerWidth || 0;
+      if (nextW === lastCselectWinW) return;
+      lastCselectWinW = nextW;
       if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
       const pjPop = dom.priorJuzPopover;
       if (pjPop && !pjPop.classList.contains('hidden') && priorJuzPopoverCloser) priorJuzPopoverCloser();

@@ -2320,11 +2320,13 @@ if (quranReaderDom.surahPicker) {
   if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
   if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
   if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
-  quranReaderDom.close.addEventListener('click', () => {
-    closeQuranReader({ skipNavSync: true });
-    syncBottomNavVisual();
-    flushHomeRenderIfDirty(new Date());
-  });
+  if (quranReaderDom.close) {
+    quranReaderDom.close.addEventListener('click', () => {
+      closeQuranReader({ skipNavSync: true });
+      syncBottomNavVisual();
+      flushHomeRenderIfDirty(new Date());
+    });
+  }
   quranReaderDom.root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
@@ -2341,11 +2343,22 @@ if (quranReaderDom.surahPicker) {
       flushHomeRenderIfDirty(new Date());
     }
   });
+  let lastQuranResizeW = typeof window !== 'undefined' ? window.innerWidth : 0;
+  let quranResizeTimer = 0;
   window.addEventListener('resize', () => {
-    invalidateQuranFitCache();
-    if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
-      fitQuranMushafLines();
-    }
+    const searchOpen = quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden');
+    if (searchOpen) return;
+    const nextW = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const widthChanged = nextW !== lastQuranResizeW;
+    lastQuranResizeW = nextW;
+    if (quranResizeTimer) clearTimeout(quranResizeTimer);
+    quranResizeTimer = setTimeout(() => {
+      quranResizeTimer = 0;
+      if (widthChanged) invalidateQuranFitCache();
+      if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+        fitQuranMushafLines();
+      }
+    }, 120);
   });
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {

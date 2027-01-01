@@ -38,6 +38,11 @@ class CoreUiController(
     private val appContext: Context? = null
 ) {
     var activeTab by mutableStateOf(NavTab.HOME)
+    var lastNativeTab by mutableStateOf(NavTab.HOME)
+    var quranWebViewCreated by mutableStateOf(false)
+    var quranHifzDockOpen by mutableStateOf(false)
+    var quranWebViewHolder: QuranWebViewHolder? = null
+    private var quranBottomNavHeightPx: Int = 0
     var showWorshipModal by mutableStateOf(false)
     var worshipModalInitialTab by mutableStateOf("today")
     var showHelpModal by mutableStateOf(false)
@@ -401,6 +406,8 @@ class CoreUiController(
                 }
                 onThemeApply(dark)
                 val l = obj.optString("lang", "id")
+                val tm = obj.optString("tapFeedbackMode", "haptic")
+                quranWebViewHolder?.syncThemeAndLang(pref, l, tm)
                 if (forceHelp || l != lastHelpLang || helpBooks == null) {
                     refreshHelpBooks(l)
                 }
@@ -484,9 +491,58 @@ class CoreUiController(
         return flag
     }
 
-    fun selectTab(tab: NavTab, instant: Boolean = false, onOpenQuran: () -> Unit) {
+    fun updateQuranBottomNavHeight(heightPx: Int) {
+        if (heightPx > 0) {
+            quranBottomNavHeightPx = heightPx
+            quranWebViewHolder?.updateBottomNavHeightPx(heightPx)
+        }
+    }
+
+    fun evictQuranWebView() {
+        quranWebViewHolder?.persistPrefs()
+        quranWebViewHolder?.destroy()
+        quranWebViewCreated = false
+        quranHifzDockOpen = false
+    }
+
+    fun destroyQuranWebView() {
+        quranWebViewHolder?.destroy()
+        quranWebViewHolder = null
+        quranWebViewCreated = false
+        quranHifzDockOpen = false
+    }
+
+    fun handleQuranBack() {
+        val holder = quranWebViewHolder
+        if (holder == null || !quranWebViewCreated) {
+            selectTab(lastNativeTab)
+            return
+        }
+        holder.handleBack {
+            selectTab(lastNativeTab)
+        }
+    }
+
+    fun selectTab(tab: NavTab, instant: Boolean = false, onOpenQuran: () -> Unit = {}) {
         if (tab == NavTab.QURAN) {
-            onOpenQuran()
+            if (quranWebViewHolder == null) {
+                onOpenQuran()
+                return
+            }
+            if (activeTab == NavTab.QURAN) return
+            pendingTabRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
+            pendingTabRefreshRunnable = null
+            tabSelectionEpoch += 1
+            lastNativeTab = activeTab
+            quranHifzDockOpen = false
+            quranWebViewCreated = true
+            activeTab = NavTab.QURAN
+            openQuranWithCurrentTarget { payload ->
+                quranWebViewHolder?.updateTargetPayload(payload)
+                if (quranBottomNavHeightPx > 0) {
+                    quranWebViewHolder?.updateBottomNavHeightPx(quranBottomNavHeightPx)
+                }
+            }
             return
         }
         pendingTabRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -494,9 +550,16 @@ class CoreUiController(
         tabSelectionEpoch += 1
         val epoch = tabSelectionEpoch
         val wasTabChanged = activeTab != tab
-        if (instant && wasTabChanged) {
+        val comingFromQuran = activeTab == NavTab.QURAN
+        if (comingFromQuran) {
+            quranHifzDockOpen = false
+            if (lastNativeTab != tab) {
+                instantTabSwitchPending = true
+            }
+        } else if (instant && wasTabChanged) {
             instantTabSwitchPending = true
         }
+        lastNativeTab = tab
         activeTab = tab
 
         if (!hasCachedVmForTab(tab) || !wasTabChanged || instant) {
@@ -515,7 +578,7 @@ class CoreUiController(
             }
         }
         pendingTabRefreshRunnable = runnable
-        mainHandler.postDelayed(runnable, 270L)
+        mainHandler.postDelayed(runnable, 340L)
     }
 
     fun openWorshipModal(initialTab: String = "today") {
@@ -571,6 +634,18 @@ class CoreUiController(
             return true
         }
         return false
+    }
+    
+    fun handleHomeIntent() {
+        if (onboardingRequired) return
+        showAddActivityModal = false
+        editingRoutineId = null
+        showHelpModal = false
+        showWorshipModal = false
+        quranHifzDockOpen = false
+        if (activeTab != NavTab.HOME) {
+            selectTab(NavTab.HOME)
+        }
     }
 
     fun handleNavSpanStep(delta: Int) {

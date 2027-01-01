@@ -155,10 +155,7 @@ public final class AppDrawerOverlay extends FrameLayout {
         int pad = dp(16);
         this.card.setPadding(pad, pad, pad, pad);
 
-        LayoutParams cardLp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
-        int marginH = dp(16);
-        int marginV = dp(28);
-        cardLp.setMargins(marginH, marginV, marginH, marginV);
+        LayoutParams cardLp = buildCompactCardLayoutParams();
         addView(this.card, cardLp);
 
         // Header row
@@ -452,8 +449,18 @@ public final class AppDrawerOverlay extends FrameLayout {
         return getVisibility() == View.VISIBLE;
     }
 
+    private LayoutParams buildCompactCardLayoutParams() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int maxW = Math.min(dm.widthPixels - dp(32), dp(420));
+        int maxH = Math.min(dp(580), Math.round(dm.heightPixels * 0.72f));
+        LayoutParams lp = new LayoutParams(maxW, maxH);
+        lp.gravity = Gravity.CENTER;
+        return lp;
+    }
+
     public void show() {
         hideEntryMenu();
+        this.card.setLayoutParams(buildCompactCardLayoutParams());
         applyLanguage(MainActivity.isEnglish(this.host));
         applyTheme(this.host.isDarkTheme);
         this.searchInput.setText("");

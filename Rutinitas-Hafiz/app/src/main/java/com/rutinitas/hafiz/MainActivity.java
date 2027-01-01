@@ -88,7 +88,7 @@ public final class MainActivity extends ComponentActivity {
     private static final String PREF_LAUNCHER_MODE_ENABLED = "launcher_mode_enabled";
     private static final String PREF_LAUNCHER_FAVORITE_PKGS = "launcher_favorite_pkgs";
     public static final boolean USE_NATIVE_UI = true;
-    public static final int REQ_QURAN_READER = 4107;
+    
     private static final int REQ_GPS_PERMISSION = 4108;
     public static volatile boolean isAppInForeground = false;
     public WebView webView;
@@ -1171,6 +1171,10 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (USE_NATIVE_UI && this.nativeUiController != null) {
+            if (this.nativeUiController.getActiveTab() == com.rutinitas.hafiz.ui.compose.NavTab.QURAN) {
+                this.nativeUiController.handleQuranBack();
+                return;
+            }
             if (this.nativeUiController.handleBack()) {
                 return;
             }
@@ -1419,18 +1423,7 @@ public final class MainActivity extends ComponentActivity {
             }
             return;
         }
-        if (i == REQ_QURAN_READER && i2 == RESULT_OK && intent != null) {
-            String nextTab = intent.getStringExtra(QuranReaderActivity.EXTRA_NEXT_TAB);
-            if (nextTab != null && this.nativeUiController != null) {
-                ComposeHost.selectTabByName(this.nativeUiController, nextTab);
-            }
-            overridePendingTransition(0, 0);
-            return;
-        }
-        if (i == REQ_QURAN_READER) {
-            overridePendingTransition(0, 0);
-            return;
-        }
+        
         if (i == 4106 && i2 == -1 && intent != null && intent.getData() != null) {
             final Uri srcUri = intent.getData();
             runBg(() -> {
@@ -1500,9 +1493,27 @@ public final class MainActivity extends ComponentActivity {
         this.hasAppliedNativeTheme = true;
         this.isDarkTheme = isDark;
         int color = isDark ? COLOR_BG_DARK : COLOR_BG_LIGHT;
+        androidx.activity.SystemBarStyle barStyle = isDark
+                ? androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                : androidx.activity.SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                );
+        androidx.activity.EdgeToEdge.enable(this, barStyle, barStyle);
         getWindow().setBackgroundDrawable(new ColorDrawable(color));
-        getWindow().setStatusBarColor(color);
-        getWindow().setNavigationBarColor(color);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().clearFlags(
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+        );
+        if (Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(color);
+            getWindow().setNavigationBarColor(color);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         if (this.rootContainer != null) {
             this.rootContainer.setBackgroundColor(color);
         }
@@ -1513,13 +1524,12 @@ public final class MainActivity extends ComponentActivity {
             this.nativeAppDrawer.applyTheme(isDark);
         }
         View decorView = getWindow().getDecorView();
-        int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (Build.VERSION.SDK_INT >= 26) {
-            lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        androidx.core.view.WindowInsetsControllerCompat insetsCtrl =
+                androidx.core.view.WindowCompat.getInsetsController(getWindow(), decorView);
+        if (insetsCtrl != null) {
+            insetsCtrl.setAppearanceLightStatusBars(!isDark);
+            insetsCtrl.setAppearanceLightNavigationBars(!isDark);
         }
-        int systemUiVisibility = decorView.getSystemUiVisibility();
-        int flags = isDark ? (systemUiVisibility & ~lightFlags) : (systemUiVisibility | lightFlags);
-        decorView.setSystemUiVisibility(flags);
     }
 
     private static void writeLeInt(byte[] buf, int offset, int value) {
@@ -2702,6 +2712,9 @@ public final class MainActivity extends ComponentActivity {
             this.webView.destroy();
         }
         this.bgExecutor.shutdownNow();
+        if (this.nativeUiController != null) {
+            this.nativeUiController.destroyQuranWebView();
+        }
         if (this.coreEngineClient != null) {
             this.coreEngineClient.close();
             this.coreEngineClient = null;
@@ -2788,6 +2801,9 @@ public final class MainActivity extends ComponentActivity {
         if (this.coreEngineClient != null) {
             this.coreEngineClient.flushBackupAsync();
         }
+        if (this.nativeUiController != null && this.nativeUiController.getQuranWebViewHolder() != null) {
+            this.nativeUiController.getQuranWebViewHolder().onHostPause();
+        }
         SoundPool pool;
         synchronized (this.tapSoundLock) {
             pool = this.tapSoundPool;
@@ -2820,11 +2836,14 @@ public final class MainActivity extends ComponentActivity {
         if (intent != null) {
             handlePinShortcutIntent(intent);
             if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+                if (this.nativeAppDrawer != null && this.nativeAppDrawer.isShowing()) {
+                    this.nativeAppDrawer.hide();
+                }
                 if (this.webView != null) {
                     this.webView.evaluateJavascript("if(window.__onAndroidHomeIntent)window.__onAndroidHomeIntent();", null);
                 }
                 if (this.nativeUiController != null) {
-                    this.nativeUiController.handleBack();
+                    this.nativeUiController.handleHomeIntent();
                 }
             }
         }
@@ -2874,8 +2893,25 @@ public final class MainActivity extends ComponentActivity {
                 }
                 if (this.nativeUiController != null) {
                     this.nativeUiController.onResume();
+                    if (this.nativeUiController.getQuranWebViewHolder() != null) {
+                        boolean qActive = this.nativeUiController.getActiveTab() == com.rutinitas.hafiz.ui.compose.NavTab.QURAN;
+                        this.nativeUiController.getQuranWebViewHolder().onHostResume(qActive);
+                    }
                 }
             });
         });
+    }
+
+    @Override // android.app.Activity, android.content.ComponentCallbacks2
+    public final void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_BACKGROUND
+                || level == TRIM_MEMORY_RUNNING_LOW
+                || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            if (this.nativeUiController != null
+                    && this.nativeUiController.getActiveTab() != com.rutinitas.hafiz.ui.compose.NavTab.QURAN) {
+                this.nativeUiController.evictQuranWebView();
+            }
+        }
     }
 }
