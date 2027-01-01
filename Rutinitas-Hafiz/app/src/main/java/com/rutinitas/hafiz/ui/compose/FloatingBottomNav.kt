@@ -33,9 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,11 +69,12 @@ enum class NavTab(val iconKind: String, val labelId: String, val labelEn: String
 }
 
 private val LeadingEdgeSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 680f)
-private val TrailingEdgeSpring = spring<Float>(dampingRatio = 0.74f, stiffness = 260f)
+private val TrailingEdgeSpring = spring<Float>(dampingRatio = 0.76f, stiffness = 330f)
 private val HoldGlideSpring = spring<Float>(dampingRatio = 0.76f, stiffness = 520f)
 private val ReselectBounceSpring = spring<Float>(dampingRatio = 0.58f, stiffness = 500f)
 private val PressSquishTween = tween<Float>(durationMillis = 70, easing = TactilePressEase)
 private val PressReleaseSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
+private val NavDockPillShape = RoundedCornerShape(999.dp)
 
 @Composable
 fun FloatingBottomNav(
@@ -78,6 +82,7 @@ fun FloatingBottomNav(
     isEn: Boolean,
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
+    navBarStyle: String = "enamel",
     showFadeBackdrop: Boolean = true
 ) {
     val palette = Rutinitas.colors
@@ -93,11 +98,97 @@ fun FloatingBottomNav(
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestTapFeedback by rememberUpdatedState(tapFeedback)
 
-    val dockShape = RoundedCornerShape(999.dp)
-    val innerPad = 6.dp
-    val dockHeight = 58.dp
+    val dockShape = NavDockPillShape
+    val innerPad = 4.dp
+    val dockHeight = 56.dp
     val dragThresholdPx = with(density) { 4.dp.toPx() }
     val verticalCancelPx = with(density) { 56.dp.toPx() }
+    val maxEdgeTravelPx = with(density) { 2.8.dp.toPx() }
+    val maxDockRecoilPx = with(density) { 2.4.dp.toPx() }
+    val capsuleLipPx = with(density) {
+        if (navBarStyle == "classic" || navBarStyle == "enamel") 1.5.dp.toPx() else 0f
+    }
+
+    val dockBrush = remember(palette, navBarStyle) {
+        when (navBarStyle) {
+            "glass" -> Brush.verticalGradient(
+                listOf(
+                    palette.bgSurface.copy(alpha = if (palette.isDark) 0.78f else 0.80f),
+                    palette.bgSurface.copy(alpha = if (palette.isDark) 0.88f else 0.91f)
+                )
+            )
+            "enamel" -> Brush.verticalGradient(
+                listOf(
+                    palette.bgSurface.copy(alpha = if (palette.isDark) 0.94f else 0.96f),
+                    palette.bgSurface
+                )
+            )
+            "tonal" -> SolidColor(palette.bgSurface.copy(alpha = 0.96f))
+            else -> SolidColor(palette.bgSurface)
+        }
+    }
+    val dockBorderBrush = remember(palette, navBarStyle) {
+        when (navBarStyle) {
+            "glass" -> Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.92f),
+                    palette.borderMid.copy(alpha = if (palette.isDark) 0.45f else 0.65f)
+                )
+            )
+            "enamel" -> Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.85f),
+                    if (palette.isDark) palette.borderMid else palette.borderHairline
+                )
+            )
+            else -> SolidColor(if (palette.isDark) palette.borderMid else palette.borderHairline)
+        }
+    }
+    val capsuleBrush = remember(palette, navBarStyle) {
+        when (navBarStyle) {
+            "glass" -> Brush.verticalGradient(
+                listOf(
+                    palette.accent.copy(alpha = 0.84f),
+                    palette.accent.copy(alpha = 0.95f)
+                )
+            )
+            "enamel" -> Brush.verticalGradient(
+                if (palette.isDark) {
+                    listOf(Color(0xFF6ECEA4), palette.accent)
+                } else {
+                    listOf(Color(0xFF1A8266), palette.accent)
+                }
+            )
+            "tonal" -> SolidColor(palette.accentSoft)
+            else -> SolidColor(palette.accent)
+        }
+    }
+    val capsuleBorderBrush = remember(palette, navBarStyle) {
+        when (navBarStyle) {
+            "glass" -> Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.52f),
+                    Color.White.copy(alpha = 0.08f)
+                )
+            )
+            "enamel" -> Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.14f),
+                    Color.Transparent
+                )
+            )
+            "tonal" -> SolidColor(palette.accentBorder)
+            else -> null
+        }
+    }
+    val capsuleLipColor = remember(palette, navBarStyle) {
+        when (navBarStyle) {
+            "enamel" -> palette.accentShadow3d.copy(alpha = if (palette.isDark) 0.38f else 0.45f)
+            "classic" -> palette.accentShadow3d.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        }
+    }
+    val selectedIconColor = if (navBarStyle == "tonal") palette.accentText else palette.accentInk
 
     // Dual-spring "liquid stretch" edges in normalized slot units [0 .. tabs.size - 1].
     val startEdge = remember { Animatable(activeIdx.toFloat()) }
@@ -181,6 +272,19 @@ fun FloatingBottomNav(
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .height(dockHeight)
+                .graphicsLayer {
+                    val rawLeft = minOf(startEdge.value, endEdge.value)
+                    val rawRight = maxOf(startEdge.value, endEdge.value)
+                    val rawLeftOver = (-rawLeft).coerceAtLeast(0f)
+                    val rawRightOver = (rawRight - maxSlot.toFloat()).coerceAtLeast(0f)
+                    val leftRecoil = if (rawLeftOver > 0f) {
+                        maxDockRecoilPx * (rawLeftOver / (rawLeftOver + 0.08f))
+                    } else 0f
+                    val rightRecoil = if (rawRightOver > 0f) {
+                        maxDockRecoilPx * (rawRightOver / (rawRightOver + 0.08f))
+                    } else 0f
+                    translationX = rightRecoil - leftRecoil
+                }
                 .selectiveShadow(
                     elevation = 10.dp,
                     shape = dockShape,
@@ -188,11 +292,8 @@ fun FloatingBottomNav(
                     isAccentCapsule = false
                 )
                 .clip(dockShape)
-                .background(palette.bgSurface, dockShape)
-                .border(
-                    BorderStroke(1.dp, if (palette.isDark) palette.borderMid else palette.borderHairline),
-                    dockShape
-                )
+                .background(dockBrush, dockShape)
+                .border(BorderStroke(1.dp, dockBorderBrush), dockShape)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val rimDown = awaitFirstDown(requireUnconsumed = false)
@@ -201,7 +302,7 @@ fun FloatingBottomNav(
                 }
                 .padding(innerPad)
         ) {
-            // Liquid dual-edge capsule positioned purely in layout + graphicsLayer (zero recomposition per frame)
+            // Liquid dual-edge capsule positioned purely in layout + graphicsLayer (zero per-frame shadow re-raster)
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -213,8 +314,17 @@ fun FloatingBottomNav(
                         val rawRight = maxOf(rawStart, rawEnd)
                         val leftSlot = rawLeft.coerceIn(0f, maxSlot.toFloat())
                         val rightSlot = rawRight.coerceIn(leftSlot, maxSlot.toFloat())
-                        val leftPx = (leftSlot * slotW).roundToInt()
-                        val rightPx = ((rightSlot + 1f) * slotW).roundToInt()
+                        // Smooth elastic travel into the 4.dp inner cushion (paired with whole-dock recoil).
+                        val rawLeftOver = (-rawLeft).coerceAtLeast(0f)
+                        val rawRightOver = (rawRight - maxSlot.toFloat()).coerceAtLeast(0f)
+                        val leftTravelPx = if (rawLeftOver > 0f) {
+                            maxEdgeTravelPx * (rawLeftOver / (rawLeftOver + 0.06f))
+                        } else 0f
+                        val rightTravelPx = if (rawRightOver > 0f) {
+                            maxEdgeTravelPx * (rawRightOver / (rawRightOver + 0.06f))
+                        } else 0f
+                        val leftPx = (leftSlot * slotW - leftTravelPx).roundToInt()
+                        val rightPx = ((rightSlot + 1f) * slotW + rightTravelPx).roundToInt()
                         val capsuleW = (rightPx - leftPx).coerceAtLeast(slotW.roundToInt())
                         val placeable = measurable.measure(
                             Constraints.fixed(width = capsuleW, height = constraints.maxHeight)
@@ -230,9 +340,8 @@ fun FloatingBottomNav(
                         val rightOverflow = (rawRight - maxSlot.toFloat()).coerceIn(0f, 0.35f)
                         val pulse = reselectAnim.value
 
-                        // Rubbery cushion compression against outer dock walls instead of hard-stopping overshoot
-                        val wallSquishX = 1f - (leftOverflow + rightOverflow) * 0.16f
-                        val wallBulgeY = 1f + (leftOverflow + rightOverflow) * 0.12f
+                        val wallSquishX = 1f - (leftOverflow + rightOverflow) * 0.05f
+                        val wallBulgeY = 1f + (leftOverflow + rightOverflow) * 0.03f
                         val pulseScaleX = 1f + 0.09f * pulse
                         val pulseScaleY = 1f - 0.09f * pulse
 
@@ -246,14 +355,26 @@ fun FloatingBottomNav(
                         scaleX = wallSquishX * pulseScaleX
                         scaleY = wallBulgeY * pulseScaleY
                     }
-                    .selectiveShadow(
-                        elevation = 4.dp,
-                        shape = dockShape,
-                        palette = palette,
-                        isAccentCapsule = true
+                    .then(
+                        if (capsuleLipPx > 0f) {
+                            Modifier.drawBehind {
+                                val r = size.height * 0.5f
+                                drawRoundRect(
+                                    color = capsuleLipColor,
+                                    topLeft = Offset(0f, capsuleLipPx),
+                                    size = size,
+                                    cornerRadius = CornerRadius(r, r)
+                                )
+                            }
+                        } else Modifier
                     )
                     .clip(dockShape)
-                    .background(palette.accent, dockShape)
+                    .background(capsuleBrush, dockShape)
+                    .then(
+                        if (capsuleBorderBrush != null) {
+                            Modifier.border(BorderStroke(1.dp, capsuleBorderBrush), dockShape)
+                        } else Modifier
+                    )
             )
 
             // Unified press / hold / drag-scrub tracker (zero touchSlop dead-zone & zero click/drag conflict)
@@ -352,7 +473,7 @@ fun FloatingBottomNav(
                                             glideJob?.cancel()
                                             val movingRight = slotF >= (startEdge.value + endEdge.value) * 0.5f
                                             val lead = (slotF + if (movingRight) 0.16f else -0.16f)
-                                                .coerceIn(0f, maxSlot.toFloat())
+                                                .coerceIn(-0.08f, maxSlot.toFloat() + 0.08f)
                                             glideJob = scope.launch {
                                                 if (movingRight) {
                                                     startEdge.snapTo(slotF)
@@ -445,7 +566,7 @@ fun FloatingBottomNav(
                         label = "nav_press_squish"
                     )
                     val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) palette.accentInk else palette.textMuted,
+                        targetValue = if (isSelected) selectedIconColor else palette.textMuted,
                         animationSpec = tween(durationMillis = 180, easing = SharedAxisEase),
                         label = "nav_icon_tint"
                     )

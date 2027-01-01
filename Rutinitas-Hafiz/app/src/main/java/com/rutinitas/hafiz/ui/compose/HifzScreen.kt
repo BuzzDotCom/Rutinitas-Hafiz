@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -148,49 +149,65 @@ fun HifzScreen(
                         }
 
                         // Exact .hv-table-box + .hv-row card rendering using REAL view-models.js keys!
+                        val list = if (activeListTab == "manzil") corpus.optJSONArray("manzilList") else corpus.optJSONArray("sabqiList")
+                        val listRows = remember(list) {
+                            val out = mutableListOf<JSONObject>()
+                            if (list != null) {
+                                for (i in 0 until list.length()) {
+                                    list.optJSONObject(i)?.let { out.add(it) }
+                                }
+                            }
+                            out
+                        }
+                        val listBoxShape = RoundedCornerShape(12.dp)
+                        val innerSpanShape = RoundedCornerShape(8.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 230.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(listBoxShape)
                                 .background(palette.bgSubtle)
-                                .border(BorderStroke(1.dp, palette.borderHairline), RoundedCornerShape(12.dp))
+                                .border(BorderStroke(1.dp, palette.borderHairline), listBoxShape)
                                 .consumeUnconsumedVerticalScroll()
-                                .verticalScroll(rememberScrollState())
-                                .padding(9.dp)
                         ) {
-                            val list = if (activeListTab == "manzil") corpus.optJSONArray("manzilList") else corpus.optJSONArray("sabqiList")
-                            if (list == null || list.length() == 0) {
+                            if (listRows.isEmpty()) {
                                 Text(
                                     text = corpus.optString("emptyText", ""),
                                     color = palette.textMuted,
                                     fontFamily = fonts.sans,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
-                                    modifier = Modifier.padding(4.dp)
+                                    modifier = Modifier.padding(13.dp)
                                 )
                             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (i in 0 until list.length()) {
-                                        val row = list.optJSONObject(i) ?: continue
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 230.dp),
+                                    contentPadding = PaddingValues(9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    itemsIndexed(
+                                        items = listRows,
+                                        key = { idx, row -> "${activeListTab}_${idx}_${row.optString("headerLeft", "")}" }
+                                    ) { _, row ->
                                         val isToday = row.optBoolean("isToday", false) || row.optBoolean("isLatest", false)
                                         val headerLeft = row.optString("headerLeft", "")
                                         val headerRight = row.optString("headerRight", "")
                                         val sabqiText = row.optString("text", "")
                                         val spansArr = row.optJSONArray("spans")
 
-                                        val rowShape = RoundedCornerShape(12.dp)
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(rowShape)
-                                                .background(if (isToday) palette.accentSoft else palette.bgSurface, rowShape)
+                                                .clip(listBoxShape)
+                                                .background(if (isToday) palette.accentSoft else palette.bgSurface, listBoxShape)
                                                 .border(
                                                     BorderStroke(
                                                         if (isToday) 1.5.dp else 1.dp,
                                                         if (isToday) palette.accent else palette.borderMid
                                                     ),
-                                                    rowShape
+                                                    listBoxShape
                                                 )
                                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                                         ) {
@@ -234,11 +251,11 @@ fun HifzScreen(
                                                         Column(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .clip(RoundedCornerShape(8.dp))
+                                                                .clip(innerSpanShape)
                                                                 .background(palette.bgPure)
                                                                 .border(
                                                                     BorderStroke(1.dp, if (isToday) palette.accentBorder else palette.borderHairline),
-                                                                    RoundedCornerShape(8.dp)
+                                                                    innerSpanShape
                                                                 )
                                                                 .padding(horizontal = 9.dp, vertical = 6.dp)
                                                         ) {
@@ -265,11 +282,11 @@ fun HifzScreen(
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clip(innerSpanShape)
                                                         .background(palette.bgPure)
                                                         .border(
                                                             BorderStroke(1.dp, if (isToday) palette.accentBorder else palette.borderHairline),
-                                                            RoundedCornerShape(8.dp)
+                                                            innerSpanShape
                                                         )
                                                         .padding(horizontal = 9.dp, vertical = 6.dp)
                                                 ) {

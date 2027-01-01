@@ -65,8 +65,12 @@ class QuranWebViewHolder(
     private var revealed = false
     private var blockTouches = false
     private var bottomNavHeightPx = 0
+    private var lastAppliedInsetsHeightPx = -1
 
-    private var currentTargetJson = "{}"
+    private var currentTargetJson = ""
+    private var hasRealTarget = false
+    private var pendingOpenRequest = false
+    private var pendingJumpOverrideJson: String? = null
     private var currentThemePref = "system"
     private var currentLang = "id"
     private var currentTapMode = "haptic"
@@ -133,6 +137,7 @@ class QuranWebViewHolder(
                     super.onPageFinished(view, url)
                     if (!MainActivity.isAppAssetUri(Uri.parse(url))) return
                     pageLoaded = true
+                    lastAppliedInsetsHeightPx = -1
                     injectInitialAndOpen(view)
                 }
 
@@ -160,8 +165,11 @@ class QuranWebViewHolder(
         else -> (activity.resources.configuration.uiMode and 48) == 32
     }
 
-    fun updateTargetPayload(payloadJson: String) {
+    fun openWithPayload(payloadJson: String, jumpOverrideJson: String? = null) {
         currentTargetJson = payloadJson
+        hasRealTarget = payloadJson.isNotBlank() && payloadJson != "{}"
+        pendingJumpOverrideJson = jumpOverrideJson
+        pendingOpenRequest = true
         try {
             val obj = JSONObject(payloadJson)
             currentThemePref = obj.optString("themePreference", currentThemePref)
@@ -174,6 +182,7 @@ class QuranWebViewHolder(
         wv.setBackgroundColor(bgColor)
         if (pageLoaded) {
             syncDynamicState(wv)
+            dispatchNativeOpen(wv)
         }
     }
 
@@ -192,7 +201,9 @@ class QuranWebViewHolder(
     fun updateBottomNavHeightPx(heightPx: Int) {
         if (heightPx <= 0 || heightPx == bottomNavHeightPx) return
         bottomNavHeightPx = heightPx
-        applyInsetsCss()
+        if (pageLoaded) {
+            applyInsetsCss()
+        }
     }
 
     fun onEnter() {
@@ -201,19 +212,32 @@ class QuranWebViewHolder(
             wv.visibility = View.VISIBLE
             wv.onResume()
             if (pageLoaded) {
-                applyInsetsCss()
-                syncDynamicState(wv)
+                if (lastAppliedInsetsHeightPx != bottomNavHeightPx) {
+                    applyInsetsCss()
+                }
+                if (pendingOpenRequest && hasRealTarget) {
+                    syncDynamicState(wv)
+                    dispatchNativeOpen(wv)
+                }
             }
         }
     }
 
     fun onLeaveStart() {
         blockTouches = true
+        pendingOpenRequest = false
+        pendingJumpOverrideJson = null
         persistPrefs()
     }
 
     fun onLeaveComplete() {
         webView?.let { wv ->
+            if (pageLoaded) {
+                wv.evaluateJavascript(
+                    "if(window.__nativeCloseQuranReader){window.__nativeCloseQuranReader();}",
+                    null
+                )
+            }
             wv.onPause()
             wv.visibility = View.GONE
         }
@@ -270,6 +294,7 @@ class QuranWebViewHolder(
 
     private fun applyInsetsCss() {
         val wv = webView ?: return
+        lastAppliedInsetsHeightPx = bottomNavHeightPx
         val density = activity.resources.displayMetrics.density.coerceAtLeast(1f)
         // Subtract the 24.dp transparent fade header above FloatingBottomNav so the reader stays full height
         val pillClearanceDp = maxOf(68, ceil(bottomNavHeightPx / density).toInt() - 24)
@@ -333,23 +358,46 @@ class QuranWebViewHolder(
                 "localStorage.setItem(${JSONObject.quote(APP_STATE_STORAGE_KEY)},JSON.stringify(stObj));" +
                 "var saved=${JSONObject.quote(savedQuranPrefs)};" +
                 "if(saved){localStorage.setItem(${JSONObject.quote(QURAN_PREFS_STORAGE_KEY)},saved);}" +
-                "var tgt=${JSONObject.quote(currentTargetJson)};" +
-                "window.__NATIVE_QURAN_TARGET__=tgt?JSON.parse(tgt):null;" +
-                "if(window.__NATIVE_QURAN_TARGET__&&window.__NATIVE_QURAN_TARGET__.themePreference){" +
-                "var tp=window.__NATIVE_QURAN_TARGET__.themePreference;" +
-                "if(tp==='dark'||tp==='light'){document.documentElement.setAttribute('data-theme',tp);}" +
-                "}" +
-                "}catch(e){}" +
-                "var tryOpen=function(tries){" +
-                "var btn=document.querySelector('[data-nav-view=\"quran\"]');" +
                 "var ob=document.getElementById('languageOnboardingOverlay');" +
                 "if(ob){ob.classList.add('hidden');ob.setAttribute('aria-hidden','true');}" +
-                "if(btn){btn.click();setTimeout(function(){window.__QURAN_READER_READY__=true;if(window.RutinitasQuranHost&&window.RutinitasQuranHost.onReaderReady){window.RutinitasQuranHost.onReaderReady();}},90);}" +
-                "else if(tries<25){setTimeout(function(){tryOpen(tries+1);},80);}" +
-                "};" +
-                "tryOpen(0);" +
+                "}catch(e){}" +
                 "})();"
-        wv.evaluateJavascript(js) { applyInsetsCss() }
+        wv.evaluateJavascript(js) {
+            applyInsetsCss()
+            if (hasRealTarget && pendingOpenRequest) {
+                syncDynamicState(wv)
+                dispatchNativeOpen(wv)
+            }
+        }
+    }
+
+    private fun dispatchNativeOpen(wv: WebView) {
+        if (!hasRealTarget) return
+        val targetJson = currentTargetJson
+        val jumpJson = pendingJumpOverrideJson ?: ""
+        pendingOpenRequest = false
+        pendingJumpOverrideJson = null
+        val js = "(function(){" +
+                "var targetRaw=${JSONObject.quote(targetJson)};" +
+                "var jumpRaw=${JSONObject.quote(jumpJson)};" +
+                "var runOpen=function(tries){" +
+                "if(typeof window.__nativeOpenQuranReader==='function'){" +
+                "try{" +
+                "var tgt=targetRaw?JSON.parse(targetRaw):null;" +
+                "var jmp=jumpRaw?JSON.parse(jumpRaw):null;" +
+                "var opts={};" +
+                "if(jmp&&jmp.page){opts.jumpOverride=jmp;}" +
+                "if(tgt&&tgt.homeSpanMeta){opts.homeSpanMeta=tgt.homeSpanMeta;}" +
+                "Promise.resolve(window.__nativeOpenQuranReader(tgt,opts)).finally(function(){" +
+                "window.__QURAN_READER_READY__=true;" +
+                "if(window.RutinitasQuranHost&&window.RutinitasQuranHost.onReaderReady){window.RutinitasQuranHost.onReaderReady();}" +
+                "});" +
+                "}catch(e){}" +
+                "}else if(tries<25){setTimeout(function(){runOpen(tries+1);},80);}" +
+                "};" +
+                "runOpen(0);" +
+                "})();"
+        wv.evaluateJavascript(js, null)
     }
 
     private fun syncDynamicState(wv: WebView) {
@@ -360,15 +408,10 @@ class QuranWebViewHolder(
                 "var tm=${JSONObject.quote(currentTapMode)};" +
                 "if(tp==='dark'||tp==='light'){document.documentElement.setAttribute('data-theme',tp);}" +
                 "else if(window.matchMedia){document.documentElement.setAttribute('data-theme',window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}" +
-                "var tgt=${JSONObject.quote(currentTargetJson)};" +
-                "window.__NATIVE_QURAN_TARGET__=tgt?JSON.parse(tgt):null;" +
                 "var curSt=(window.__ROUTINE_ENGINE__&&window.__ROUTINE_ENGINE__.getState)?window.__ROUTINE_ENGINE__.getState():null;" +
                 "if(curSt&&curSt.themePreference!==tp){window.__ROUTINE_ENGINE__.dispatch({type:'SET_THEME',themePreference:tp});}" +
                 "if(curSt&&curSt.language!==lg){window.__ROUTINE_ENGINE__.dispatch({type:'SET_LANGUAGE',language:lg});}" +
                 "if(curSt&&curSt.tapFeedbackMode!==tm){window.__ROUTINE_ENGINE__.dispatch({type:'SET_TAP_FEEDBACK',tapFeedbackMode:tm});}" +
-                "var qr=document.getElementById('quranReader');" +
-                "var btn=document.querySelector('[data-nav-view=\"quran\"]');" +
-                "if(qr&&qr.classList.contains('hidden')&&btn){btn.click();}" +
                 "}catch(e){}" +
                 "})();"
         wv.evaluateJavascript(js, null)
@@ -380,6 +423,9 @@ class QuranWebViewHolder(
         pageLoaded = false
         revealed = false
         blockTouches = false
+        lastAppliedInsetsHeightPx = -1
+        pendingOpenRequest = false
+        pendingJumpOverrideJson = null
         try {
             (wv.parent as? ViewGroup)?.removeView(wv)
             wv.removeJavascriptInterface("RutinitasQuranHost")

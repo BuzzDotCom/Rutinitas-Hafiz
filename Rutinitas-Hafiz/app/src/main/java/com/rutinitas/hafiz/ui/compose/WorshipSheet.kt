@@ -294,7 +294,7 @@ fun WorshipScreen(
                                             value = timeInput,
                                             onValueChange = { raw ->
                                                 timeInput = raw.take(5)
-                                                if (Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(timeInput)) {
+                                                if (TIME_24H_REGEX.matches(timeInput)) {
                                                     val pLabel = if (isEn) labels.second else labels.first
                                                     controller.dispatch(
                                                         JSONObject()

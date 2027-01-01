@@ -15,7 +15,7 @@ export {
 
 let lastAppliedDomLang = null;
 
-export function applyStaticDomTranslations(lang, force = false) {
+export function applyStaticDomTranslations(lang, force = false, scopeEl = null) {
   const safeLang = normalizeLang(lang);
   if (typeof document === 'undefined' || !document.documentElement) return false;
 
@@ -29,7 +29,25 @@ export function applyStaticDomTranslations(lang, force = false) {
 
   document.title = t(safeLang, 'app.title');
 
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
+  const roots = Array.isArray(scopeEl)
+    ? scopeEl.filter(Boolean)
+    : [scopeEl || document];
+
+  const forEachAttrMatch = (attr, cb) => {
+    const sel = `[${attr}]`;
+    for (let i = 0; i < roots.length; i += 1) {
+      const root = roots[i];
+      if (!root) continue;
+      if (root !== document && typeof root.getAttribute === 'function' && root.getAttribute(attr) !== null) {
+        cb(root);
+      }
+      if (typeof root.querySelectorAll === 'function') {
+        root.querySelectorAll(sel).forEach(cb);
+      }
+    }
+  };
+
+  forEachAttrMatch('data-i18n', (el) => {
     const key = el.getAttribute('data-i18n');
     if (!key) return;
     const val = t(safeLang, key);
@@ -38,7 +56,7 @@ export function applyStaticDomTranslations(lang, force = false) {
     }
   });
 
-  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+  forEachAttrMatch('data-i18n-placeholder', (el) => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (!key) return;
     const val = t(safeLang, key);
@@ -48,7 +66,7 @@ export function applyStaticDomTranslations(lang, force = false) {
     }
   });
 
-  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+  forEachAttrMatch('data-i18n-aria', (el) => {
     const key = el.getAttribute('data-i18n-aria');
     if (!key) return;
     const val = t(safeLang, key);

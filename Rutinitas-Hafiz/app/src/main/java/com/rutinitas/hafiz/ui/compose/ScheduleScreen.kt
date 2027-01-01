@@ -1,11 +1,16 @@
 package com.rutinitas.hafiz.ui.compose
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,8 +55,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -60,14 +70,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 private val DAY_FULL_ID = listOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
 private val DAY_FULL_EN = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val DAY_SHORT_ID = listOf("MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB")
 private val DAY_SHORT_EN = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+internal val TIME_24H_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+private val DASHED_BORDER_PATH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
 
 @Composable
 fun ScheduleScreen(
@@ -80,8 +94,10 @@ fun ScheduleScreen(
     val vm = controller.scheduleVm
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val tapFeedback = LocalTapFeedback.current
     var confirmDeleteId by remember { mutableStateOf<String?>(null) }
+    var highlightedBlockId by remember { mutableStateOf<String?>(null) }
+    var highlightSeq by remember { mutableIntStateOf(0) }
+    var pendingScrollBlockId by remember { mutableStateOf<String?>(null) }
 
     val cards = remember(vm) {
         val out = mutableListOf<JSONObject>()
@@ -93,11 +109,63 @@ fun ScheduleScreen(
         }
         out
     }
+    val cardKeys = remember(cards) {
+        val seen = HashMap<String, Int>(cards.size)
+        cards.map { item ->
+            val base = "${item.optString("kind", "b")}_${item.optString("blockId", "b")}"
+            val count = (seen[base] ?: 0) + 1
+            seen[base] = count
+            if (count == 1) base else "${base}__$count"
+        }
+    }
 
     val profile = vm?.optJSONObject("profile")
     val conflicts = vm?.optJSONObject("conflicts")
     val filters = vm?.optJSONArray("filters")
-    val loadParts = vm?.optJSONArray("loadBreakdownParts")
+    val headerItemCount =
+        2 +
+        (if (vm != null) 1 else 0) +
+        (if (filters != null) 1 else 0) +
+        (if (conflicts != null && conflicts.optBoolean("visible", false)) 1 else 0)
+
+    LaunchedEffect(highlightSeq) {
+        if (highlightSeq == 0) return@LaunchedEffect
+        delay(2000L)
+        highlightedBlockId = null
+    }
+
+    LaunchedEffect(controller.selectedScheduleDay) {
+        highlightedBlockId = null
+        pendingScrollBlockId = null
+    }
+
+    LaunchedEffect(cards, pendingScrollBlockId) {
+        val targetId = pendingScrollBlockId ?: return@LaunchedEffect
+        val matchIdx = cards.indexOfFirst { it.optString("blockId", "") == targetId }
+        if (matchIdx >= 0) {
+            pendingScrollBlockId = null
+            highlightedBlockId = targetId
+            highlightSeq += 1
+            listState.animateScrollToItem(headerItemCount + matchIdx)
+        }
+    }
+
+    val onSelectTimelineBlock: (String) -> Unit = { blockId ->
+        if (blockId.isNotBlank()) {
+            val matchIdx = cards.indexOfFirst { it.optString("blockId", "") == blockId }
+            if (matchIdx >= 0) {
+                highlightedBlockId = blockId
+                highlightSeq += 1
+                scope.launch {
+                    listState.animateScrollToItem(headerItemCount + matchIdx)
+                }
+            } else if (controller.selectedScheduleFilter != "all") {
+                pendingScrollBlockId = blockId
+                controller.selectedScheduleFilter = "all"
+                controller.refreshSchedule()
+            }
+        }
+    }
 
     val dayOptions = remember(isEn) {
         (if (isEn) DAY_FULL_EN else DAY_FULL_ID).mapIndexed { i, name -> i.toString() to name }
@@ -166,15 +234,8 @@ fun ScheduleScreen(
                 item {
                     Timeline24hCard(
                         vm = vm,
-                        onTapHourFraction = { pct ->
-                            tapFeedback(false)
-                            val targetIdx = (pct * cards.size).toInt().coerceIn(0, (cards.size - 1).coerceAtLeast(0))
-                            if (cards.isNotEmpty()) {
-                                scope.launch {
-                                    listState.animateScrollToItem((targetIdx + 4).coerceAtLeast(0))
-                                }
-                            }
-                        }
+                        highlightedBlockId = highlightedBlockId,
+                        onSelectBlock = onSelectTimelineBlock
                     )
                 }
             }
@@ -253,60 +314,64 @@ fun ScheduleScreen(
             // Activity cards matching .timeline-row & .routine-cat-pills & .routine-time-grid (.rt-pill)
             itemsIndexed(
                 cards,
-                key = { idx, item -> "${item.optString("kind", "b")}_${item.optString("blockId", "b")}_$idx" }
+                key = { idx, _ -> cardKeys[idx] }
             ) { _, card ->
-                ScheduleActivityCard(
-                    card = card,
-                    isEn = isEn,
-                    onToggle = { id ->
-                        val wasEnabled = card.optBoolean("enabled", true)
-                        controller.dispatch(
-                            JSONObject().put("type", "TOGGLE_ROUTINE").put("id", id),
-                            toastMessage = if (isEn) {
-                                if (!wasEnabled) "ACTIVITY ENABLED" else "ACTIVITY DISABLED"
-                            } else {
-                                if (!wasEnabled) "AKTIVITAS DIAKTIFKAN" else "AKTIVITAS DINONAKTIFKAN"
+                val cardBlockId = card.optString("blockId", "")
+                val isHighlighted = highlightedBlockId != null && cardBlockId == highlightedBlockId
+                ScheduleCardHighlightWrap(isHighlighted = isHighlighted) {
+                    ScheduleActivityCard(
+                        card = card,
+                        isEn = isEn,
+                        onToggle = { id ->
+                            val wasEnabled = card.optBoolean("enabled", true)
+                            controller.dispatch(
+                                JSONObject().put("type", "TOGGLE_ROUTINE").put("id", id),
+                                toastMessage = if (isEn) {
+                                    if (!wasEnabled) "ACTIVITY ENABLED" else "ACTIVITY DISABLED"
+                                } else {
+                                    if (!wasEnabled) "AKTIVITAS DIAKTIFKAN" else "AKTIVITAS DINONAKTIFKAN"
+                                }
+                            )
+                        },
+                        onEdit = { id ->
+                            controller.editingRoutineId = id
+                            controller.showAddActivityModal = true
+                        },
+                        onDelete = { id -> confirmDeleteId = id },
+                        onOpenHifz = { controller.selectTab(NavTab.HIFZ) {} },
+                        onSetPrayerQuality = { prayerKey, quality ->
+                            if (todayStr.isNotBlank()) {
+                                controller.dispatch(
+                                    JSONObject()
+                                        .put("type", "SET_PRAYER_QUALITY")
+                                        .put("dateStr", todayStr)
+                                        .put("prayerKey", prayerKey)
+                                        .put("quality", quality)
+                                )
                             }
-                        )
-                    },
-                    onEdit = { id ->
-                        controller.editingRoutineId = id
-                        controller.showAddActivityModal = true
-                    },
-                    onDelete = { id -> confirmDeleteId = id },
-                    onOpenHifz = { controller.selectTab(NavTab.HIFZ) {} },
-                    onSetPrayerQuality = { prayerKey, quality ->
-                        if (todayStr.isNotBlank()) {
-                            controller.dispatch(
-                                JSONObject()
-                                    .put("type", "SET_PRAYER_QUALITY")
-                                    .put("dateStr", todayStr)
-                                    .put("prayerKey", prayerKey)
-                                    .put("quality", quality)
-                            )
+                        },
+                        onStepRawatib = { delta ->
+                            if (todayStr.isNotBlank()) {
+                                controller.dispatch(
+                                    JSONObject()
+                                        .put("type", "STEP_RAWATIB_LOG")
+                                        .put("dateStr", todayStr)
+                                        .put("delta", delta)
+                                )
+                            }
+                        },
+                        onToggleSunnah = { sunnahId ->
+                            if (todayStr.isNotBlank()) {
+                                controller.dispatch(
+                                    JSONObject()
+                                        .put("type", "TOGGLE_SUNNAH_LOG")
+                                        .put("dateStr", todayStr)
+                                        .put("sunnahId", sunnahId)
+                                )
+                            }
                         }
-                    },
-                    onStepRawatib = { delta ->
-                        if (todayStr.isNotBlank()) {
-                            controller.dispatch(
-                                JSONObject()
-                                    .put("type", "STEP_RAWATIB_LOG")
-                                    .put("dateStr", todayStr)
-                                    .put("delta", delta)
-                            )
-                        }
-                    },
-                    onToggleSunnah = { sunnahId ->
-                        if (todayStr.isNotBlank()) {
-                            controller.dispatch(
-                                JSONObject()
-                                    .put("type", "TOGGLE_SUNNAH_LOG")
-                                    .put("dateStr", todayStr)
-                                    .put("sunnahId", sunnahId)
-                            )
-                        }
-                    }
-                )
+                    )
+                }
             }
 
             // Profil Jadwal Aktivitas BELOW the list as a Custom Select Dropdown (matches index.html lines 301-317!)
@@ -452,23 +517,181 @@ fun ScheduleScreen(
 /**
  * Exact replica of .day-block-viz & .day-block-track from settings.css lines 587–838!
  */
+private data class ParsedSleepZone(
+    val leftPct: Float,
+    val widthPct: Float,
+    val isMorning: Boolean
+)
+
+private data class ParsedTimelineSeg(
+    val id: String,
+    val leftPct: Float,
+    val widthPct: Float,
+    val dimmed: Boolean,
+    val isGate: Boolean = false,
+    val isMutedDisabled: Boolean = false,
+    val isDeferred: Boolean = false,
+    val isCustom: Boolean = false,
+    val done: Boolean = false
+)
+
+private data class ParsedTimelineData(
+    val hasThreeLanes: Boolean,
+    val dayLabel: String,
+    val loadBadge: String,
+    val sleepZones: List<ParsedSleepZone>,
+    val fastingBand: ParsedTimelineSeg?,
+    val topLane: List<ParsedTimelineSeg>,
+    val midLane: List<ParsedTimelineSeg>,
+    val rawatibPips: List<ParsedTimelineSeg>,
+    val bottomLane: List<ParsedTimelineSeg>,
+    val nowPinPct: Float,
+    val axisLabels: List<String>,
+    val loadBreakdownText: String
+)
+
+private fun parseTimelineData(vm: JSONObject): ParsedTimelineData {
+    val hasThreeLanes = vm.optBoolean("hasThreeLanes", false)
+    val sleepZones = buildList {
+        val arr = vm.optJSONArray("sleepZones")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val sz = arr.optJSONObject(i) ?: continue
+                add(
+                    ParsedSleepZone(
+                        leftPct = (sz.optDouble("leftPct", 0.0) / 100.0).toFloat(),
+                        widthPct = (sz.optDouble("widthPct", 0.0) / 100.0).toFloat(),
+                        isMorning = sz.optString("edge") == "morning"
+                    )
+                )
+            }
+        }
+    }
+    val fastingObj = vm.optJSONObject("fastingBand")
+    val fastingBand = fastingObj?.let {
+        ParsedTimelineSeg(
+            id = it.optString("id", "ibadah_puasa_senin_kamis"),
+            leftPct = it.optDouble("leftPct", 0.0).toFloat(),
+            widthPct = it.optDouble("widthPct", 0.0).toFloat(),
+            dimmed = it.optBoolean("dimmed", false)
+        )
+    }
+    val topLane = buildList {
+        val arr = vm.optJSONArray("topLane")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val b = arr.optJSONObject(i) ?: continue
+                add(
+                    ParsedTimelineSeg(
+                        id = b.optString("id", ""),
+                        leftPct = b.optDouble("leftPct", 0.0).toFloat(),
+                        widthPct = b.optDouble("widthPct", 0.0).toFloat(),
+                        dimmed = b.optBoolean("dimmed", false),
+                        isGate = b.optBoolean("isGate", false),
+                        isMutedDisabled = b.optBoolean("isMutedDisabled", false),
+                        isDeferred = b.optBoolean("isDeferred", false),
+                        isCustom = b.optString("layer") == "custom"
+                    )
+                )
+            }
+        }
+    }
+    val midLane = buildList {
+        if (hasThreeLanes) {
+            val arr = vm.optJSONArray("midLane")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val b = arr.optJSONObject(i) ?: continue
+                    add(
+                        ParsedTimelineSeg(
+                            id = b.optString("id", ""),
+                            leftPct = b.optDouble("leftPct", 0.0).toFloat(),
+                            widthPct = b.optDouble("widthPct", 0.0).toFloat(),
+                            dimmed = b.optBoolean("dimmed", false),
+                            done = b.optBoolean("done", false)
+                        )
+                    )
+                }
+            }
+        }
+    }
+    val rawatibPips = buildList {
+        if (hasThreeLanes) {
+            val arr = vm.optJSONArray("rawatibPips")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val p = arr.optJSONObject(i) ?: continue
+                    add(
+                        ParsedTimelineSeg(
+                            id = "ibadah_rawatib",
+                            leftPct = p.optDouble("leftPct", 0.0).toFloat(),
+                            widthPct = p.optDouble("widthPct", 0.0).toFloat(),
+                            dimmed = p.optBoolean("dimmed", false),
+                            done = p.optBoolean("done", false)
+                        )
+                    )
+                }
+            }
+        }
+    }
+    val bottomLane = buildList {
+        val arr = vm.optJSONArray("bottomLane")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val b = arr.optJSONObject(i) ?: continue
+                add(
+                    ParsedTimelineSeg(
+                        id = b.optString("id", ""),
+                        leftPct = b.optDouble("leftPct", 0.0).toFloat(),
+                        widthPct = b.optDouble("widthPct", 0.0).toFloat(),
+                        dimmed = b.optBoolean("dimmed", false),
+                        isMutedDisabled = b.optBoolean("isMutedDisabled", false),
+                        isDeferred = b.optBoolean("isDeferred", false)
+                    )
+                )
+            }
+        }
+    }
+    val axisLabels = buildList {
+        val arr = vm.optJSONArray("axisLabels")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                add(arr.optString(i))
+            }
+        }
+    }
+    val loadParts = vm.optJSONArray("loadBreakdownParts")
+    val loadBreakdownText = if (loadParts != null && loadParts.length() > 0) {
+        (0 until loadParts.length()).joinToString(" · ") { loadParts.optString(it) }
+    } else {
+        ""
+    }
+    return ParsedTimelineData(
+        hasThreeLanes = hasThreeLanes,
+        dayLabel = vm.optString("dayLabel", "ACTIVITIES"),
+        loadBadge = vm.optString("loadBadge", ""),
+        sleepZones = sleepZones,
+        fastingBand = fastingBand,
+        topLane = topLane,
+        midLane = midLane,
+        rawatibPips = rawatibPips,
+        bottomLane = bottomLane,
+        nowPinPct = if (vm.isNull("nowPinLeftPct")) -1f else vm.optDouble("nowPinLeftPct", -1.0).toFloat(),
+        axisLabels = axisLabels,
+        loadBreakdownText = loadBreakdownText
+    )
+}
+
 @Composable
 private fun Timeline24hCard(
     vm: JSONObject,
-    onTapHourFraction: (Float) -> Unit
+    highlightedBlockId: String?,
+    onSelectBlock: (String) -> Unit
 ) {
     val palette = Rutinitas.colors
     val fonts = Rutinitas.fonts
-    val hasThreeLanes = vm.optBoolean("hasThreeLanes", false)
-    val sleepZones = vm.optJSONArray("sleepZones")
-    val topLane = vm.optJSONArray("topLane")
-    val midLane = vm.optJSONArray("midLane")
-    val bottomLane = vm.optJSONArray("bottomLane")
-    val rawatibPips = vm.optJSONArray("rawatibPips")
-    val fastingBand = vm.optJSONObject("fastingBand")
-    val nowPinPct = if (vm.isNull("nowPinLeftPct")) -1f else vm.optDouble("nowPinLeftPct", -1.0).toFloat()
-    val axisLabels = vm.optJSONArray("axisLabels")
-    val loadParts = vm.optJSONArray("loadBreakdownParts")
+    val data = remember(vm) { parseTimelineData(vm) }
+    val hasThreeLanes = data.hasThreeLanes
     val canvasHeight = if (hasThreeLanes) 72.dp else 48.dp
     val trackShape = RoundedCornerShape(2.dp)
 
@@ -480,7 +703,7 @@ private fun Timeline24hCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = vm.optString("dayLabel", "ACTIVITIES"),
+                    text = data.dayLabel,
                     color = palette.textSecondary,
                     fontFamily = fonts.mono,
                     fontWeight = FontWeight.Medium,
@@ -489,8 +712,7 @@ private fun Timeline24hCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val badge = vm.optString("loadBadge", "")
-                if (badge.isNotBlank()) {
+                if (data.loadBadge.isNotBlank()) {
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
@@ -500,7 +722,7 @@ private fun Timeline24hCard(
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = badge,
+                            text = data.loadBadge,
                             color = palette.accentText,
                             fontFamily = fonts.sans,
                             fontWeight = FontWeight.SemiBold,
@@ -510,179 +732,184 @@ private fun Timeline24hCard(
                 }
             }
 
-            // Track: exact border-radius 2dp, 1dp borderHairline, bgSubtle!
-            Canvas(
+            // Track: base grid Canvas + tactile interactive segment overlays + now-pin Canvas on top
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(canvasHeight)
                     .clip(trackShape)
                     .background(palette.bgSubtle, trackShape)
                     .border(BorderStroke(1.dp, palette.borderHairline), trackShape)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            if (size.width > 0) {
-                                onTapHourFraction((offset.x / size.width).coerceIn(0f, 1f))
-                            }
-                        }
-                    }
             ) {
-                val w = size.width
-                val h = size.height
-                val dash = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f)
-
-                // Sleep zones (bgHover + 1dp borderMid edge line)
-                if (sleepZones != null) {
-                    for (i in 0 until sleepZones.length()) {
-                        val sz = sleepZones.optJSONObject(i) ?: continue
-                        val lp = (sz.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                        val wp = (sz.optDouble("widthPct", 0.0) / 100.0).toFloat() * w
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    for (sz in data.sleepZones) {
+                        val lp = sz.leftPct * w
+                        val wp = sz.widthPct * w
                         drawRect(palette.bgHover, Offset(lp, 0f), Size(wp, h))
-                        val edgeX = if (sz.optString("edge") == "morning") lp + wp else lp
+                        val edgeX = if (sz.isMorning) lp + wp else lp
                         drawLine(palette.borderMid, Offset(edgeX, 0f), Offset(edgeX, h), strokeWidth = 1.dp.toPx())
                     }
+                    listOf(0.25f, 0.50f, 0.75f).forEach { frac ->
+                        drawLine(palette.borderHairline, Offset(w * frac, 0f), Offset(w * frac, h), strokeWidth = 1.dp.toPx())
+                    }
+                    if (hasThreeLanes) {
+                        drawLine(palette.borderHairline, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1.dp.toPx())
+                        drawLine(palette.borderHairline, Offset(0f, (h * 2f) / 3f), Offset(w, (h * 2f) / 3f), strokeWidth = 1.dp.toPx())
+                    } else {
+                        drawLine(palette.borderHairline, Offset(0f, h / 2f), Offset(w, h / 2f), strokeWidth = 1.dp.toPx())
+                    }
                 }
-
-                // 6h vertical hairlines + lane horizontal hairlines
-                listOf(0.25f, 0.50f, 0.75f).forEach { frac ->
-                    drawLine(palette.borderHairline, Offset(w * frac, 0f), Offset(w * frac, h), strokeWidth = 1.dp.toPx())
-                }
-                if (hasThreeLanes) {
-                    drawLine(palette.borderHairline, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1.dp.toPx())
-                    drawLine(palette.borderHairline, Offset(0f, (h * 2f) / 3f), Offset(w, (h * 2f) / 3f), strokeWidth = 1.dp.toPx())
-                } else {
-                    drawLine(palette.borderHairline, Offset(0f, h / 2f), Offset(w, h / 2f), strokeWidth = 1.dp.toPx())
-                }
-
-                val strokePx = 1.dp.toPx()
-                val segRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
 
                 // Fasting band (middle lane spanning)
+                val fastingBand = data.fastingBand
                 if (fastingBand != null) {
-                    val lp = (fastingBand.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                    val wp = (fastingBand.optDouble("widthPct", 0.0) / 100.0).toFloat() * w
-                    val bandY = if (hasThreeLanes) h / 3f + 3.dp.toPx() else 3.dp.toPx()
-                    val bandH = if (hasThreeLanes) 18.dp.toPx() else 19.dp.toPx()
-                    val bandFill = if (palette.isDark) Color(0x33429D76) else Color(0x2943A07C)
-                    drawRect(bandFill, Offset(lp, bandY), Size(wp, bandH))
-                    drawRect(
-                        palette.ibadahOnTimeBorder,
-                        Offset(lp, bandY),
-                        Size(wp, bandH),
-                        style = Stroke(width = strokePx, pathEffect = dash)
+                    val alpha = if (fastingBand.dimmed) 0.24f else 1f
+                    TimelineSegmentBox(
+                        leftPct = fastingBand.leftPct,
+                        widthPct = fastingBand.widthPct,
+                        laneHitTop = if (hasThreeLanes) 24.dp else 0.dp,
+                        laneHitHeight = 24.dp,
+                        visualHeight = if (hasThreeLanes) 18.dp else 19.dp,
+                        minVisualWidth = 4.dp,
+                        minHitWidth = 16.dp,
+                        fillColor = (if (palette.isDark) Color(0x33429D76) else Color(0x2943A07C)).copy(alpha = alpha),
+                        borderColor = palette.ibadahOnTimeBorder.copy(alpha = alpha),
+                        cornerRadius = 0.dp,
+                        dashed = true,
+                        isHighlighted = highlightedBlockId == fastingBand.id,
+                        highlightBorderColor = palette.accent,
+                        onClick = { onSelectBlock(fastingBand.id) }
                     )
                 }
 
                 // Top lane: hifz / gate / custom-hifz / deferred / disabled
-                if (topLane != null) {
-                    val y = 3.dp.toPx()
-                    val laneH = if (hasThreeLanes) 18.dp.toPx() else 19.dp.toPx()
-                    for (i in 0 until topLane.length()) {
-                        val b = topLane.optJSONObject(i) ?: continue
-                        val lp = (b.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                        val wp = ((b.optDouble("widthPct", 0.0) / 100.0).toFloat() * w).coerceAtLeast(4.dp.toPx())
-                        val alpha = if (b.optBoolean("dimmed", false)) 0.24f else 1f
-                        val isGate = b.optBoolean("isGate", false)
-                        val isMuted = b.optBoolean("isMutedDisabled", false)
-                        val isDef = b.optBoolean("isDeferred", false)
-                        val isCustom = b.optString("layer") == "custom"
-                        val fill = when {
-                            isGate -> palette.textPrimary
-                            isMuted -> palette.disabledBg
-                            isDef -> palette.accentSoft
-                            isCustom -> palette.accentSoft
-                            else -> palette.accent
-                        }.copy(alpha = alpha)
-                        val borderCol = when {
-                            isGate -> palette.accent
-                            isMuted -> palette.disabledBorder
-                            isDef -> palette.accent
-                            isCustom -> palette.accent
-                            else -> palette.textPrimary
-                        }.copy(alpha = alpha)
-                        drawRoundRect(fill, Offset(lp, y), Size(wp, laneH), segRadius)
-                        drawRoundRect(
-                            borderCol,
-                            Offset(lp, y),
-                            Size(wp, laneH),
-                            segRadius,
-                            style = Stroke(width = strokePx, pathEffect = if (isMuted || isDef) dash else null)
-                        )
-                    }
+                for (b in data.topLane) {
+                    val segId = b.id
+                    val alpha = if (b.dimmed) 0.24f else 1f
+                    val fill = when {
+                        b.isGate -> palette.textPrimary
+                        b.isMutedDisabled -> palette.disabledBg
+                        b.isDeferred -> palette.accentSoft
+                        b.isCustom -> palette.accentSoft
+                        else -> palette.accent
+                    }.copy(alpha = alpha)
+                    val borderCol = when {
+                        b.isGate -> palette.accent
+                        b.isMutedDisabled -> palette.disabledBorder
+                        b.isDeferred -> palette.accent
+                        b.isCustom -> palette.accent
+                        else -> palette.textPrimary
+                    }.copy(alpha = alpha)
+                    TimelineSegmentBox(
+                        leftPct = b.leftPct,
+                        widthPct = b.widthPct,
+                        laneHitTop = 0.dp,
+                        laneHitHeight = 24.dp,
+                        visualHeight = if (hasThreeLanes) 18.dp else 19.dp,
+                        minVisualWidth = 4.dp,
+                        minHitWidth = 16.dp,
+                        fillColor = fill,
+                        borderColor = borderCol,
+                        cornerRadius = 2.dp,
+                        dashed = b.isMutedDisabled || b.isDeferred,
+                        isHighlighted = segId.isNotBlank() && highlightedBlockId == segId,
+                        highlightBorderColor = if (b.isGate || (!b.isMutedDisabled && !b.isDeferred && !b.isCustom)) palette.textPrimary else palette.accent,
+                        onClick = { onSelectBlock(segId) }
+                    )
                 }
 
                 // Mid lane: ibadah blocks (0dp radius, 1dp textPrimary border)
-                if (hasThreeLanes && midLane != null) {
-                    val y = 27.dp.toPx()
-                    val laneH = 18.dp.toPx()
-                    for (i in 0 until midLane.length()) {
-                        val b = midLane.optJSONObject(i) ?: continue
-                        val lp = (b.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                        val wp = ((b.optDouble("widthPct", 0.0) / 100.0).toFloat() * w).coerceAtLeast(4.dp.toPx())
-                        val alpha = if (b.optBoolean("dimmed", false)) 0.24f else 1f
-                        val done = b.optBoolean("done", false)
-                        drawRect((if (done) palette.accent else palette.borderStrong).copy(alpha = alpha), Offset(lp, y), Size(wp, laneH))
-                        drawRect(palette.textPrimary.copy(alpha = alpha), Offset(lp, y), Size(wp, laneH), style = Stroke(width = strokePx))
+                if (hasThreeLanes) {
+                    for (b in data.midLane) {
+                        val segId = b.id
+                        val alpha = if (b.dimmed) 0.24f else 1f
+                        TimelineSegmentBox(
+                            leftPct = b.leftPct,
+                            widthPct = b.widthPct,
+                            laneHitTop = 24.dp,
+                            laneHitHeight = 24.dp,
+                            visualHeight = 18.dp,
+                            minVisualWidth = 4.dp,
+                            minHitWidth = 14.dp,
+                            fillColor = (if (b.done) palette.accent else palette.borderStrong).copy(alpha = alpha),
+                            borderColor = palette.textPrimary.copy(alpha = alpha),
+                            cornerRadius = 0.dp,
+                            dashed = false,
+                            isHighlighted = segId.isNotBlank() && highlightedBlockId == segId,
+                            highlightBorderColor = palette.textPrimary,
+                            onClick = { onSelectBlock(segId) }
+                        )
                     }
-                }
 
-                // Rawatib 8 pips (0dp radius squares matching .is-rawatib-pip)
-                if (rawatibPips != null && hasThreeLanes) {
-                    val y = 27.dp.toPx()
-                    val laneH = 18.dp.toPx()
-                    for (i in 0 until rawatibPips.length()) {
-                        val p = rawatibPips.optJSONObject(i) ?: continue
-                        val lp = (p.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                        val wp = ((p.optDouble("widthPct", 0.0) / 100.0).toFloat() * w).coerceAtLeast(2.5.dp.toPx())
-                        val alpha = if (p.optBoolean("dimmed", false)) 0.24f else 1f
-                        val done = p.optBoolean("done", false)
-                        drawRect((if (done) palette.accent else palette.borderStrong).copy(alpha = alpha), Offset(lp, y), Size(wp, laneH))
-                        drawRect(palette.textPrimary.copy(alpha = alpha), Offset(lp, y), Size(wp, laneH), style = Stroke(width = strokePx))
+                    // Rawatib 8 pips (0dp radius squares matching .is-rawatib-pip)
+                    for (p in data.rawatibPips) {
+                        val alpha = if (p.dimmed) 0.24f else 1f
+                        TimelineSegmentBox(
+                            leftPct = p.leftPct,
+                            widthPct = p.widthPct,
+                            laneHitTop = 24.dp,
+                            laneHitHeight = 24.dp,
+                            visualHeight = 18.dp,
+                            minVisualWidth = 2.5.dp,
+                            minHitWidth = 12.dp,
+                            fillColor = (if (p.done) palette.accent else palette.borderStrong).copy(alpha = alpha),
+                            borderColor = palette.textPrimary.copy(alpha = alpha),
+                            cornerRadius = 0.dp,
+                            dashed = false,
+                            isHighlighted = highlightedBlockId == "ibadah_rawatib",
+                            highlightBorderColor = palette.textPrimary,
+                            onClick = { onSelectBlock("ibadah_rawatib") }
+                        )
                     }
                 }
 
                 // Bottom lane: custom routines (bgSurface fill, 1dp accent border, 2dp radius)
-                if (bottomLane != null) {
-                    val y = if (hasThreeLanes) 51.dp.toPx() else 25.dp.toPx()
-                    val laneH = if (hasThreeLanes) 18.dp.toPx() else 20.dp.toPx()
-                    for (i in 0 until bottomLane.length()) {
-                        val b = bottomLane.optJSONObject(i) ?: continue
-                        val lp = (b.optDouble("leftPct", 0.0) / 100.0).toFloat() * w
-                        val wp = ((b.optDouble("widthPct", 0.0) / 100.0).toFloat() * w).coerceAtLeast(4.dp.toPx())
-                        val alpha = if (b.optBoolean("dimmed", false)) 0.24f else 1f
-                        val isMuted = b.optBoolean("isMutedDisabled", false)
-                        val isDef = b.optBoolean("isDeferred", false)
-                        val fill = when {
-                            isMuted -> palette.disabledBg
-                            isDef -> palette.accentSoft
-                            else -> palette.bgSurface
-                        }.copy(alpha = alpha)
-                        val borderCol = (if (isMuted) palette.disabledBorder else palette.accent).copy(alpha = alpha)
-                        drawRoundRect(fill, Offset(lp, y), Size(wp, laneH), segRadius)
-                        drawRoundRect(
-                            borderCol,
-                            Offset(lp, y),
-                            Size(wp, laneH),
-                            segRadius,
-                            style = Stroke(width = strokePx, pathEffect = if (isMuted || isDef) dash else null)
-                        )
-                    }
+                for (b in data.bottomLane) {
+                    val segId = b.id
+                    val alpha = if (b.dimmed) 0.24f else 1f
+                    val fill = when {
+                        b.isMutedDisabled -> palette.disabledBg
+                        b.isDeferred -> palette.accentSoft
+                        else -> palette.bgSurface
+                    }.copy(alpha = alpha)
+                    val borderCol = (if (b.isMutedDisabled) palette.disabledBorder else palette.accent).copy(alpha = alpha)
+                    TimelineSegmentBox(
+                        leftPct = b.leftPct,
+                        widthPct = b.widthPct,
+                        laneHitTop = if (hasThreeLanes) 48.dp else 24.dp,
+                        laneHitHeight = 24.dp,
+                        visualHeight = if (hasThreeLanes) 18.dp else 20.dp,
+                        minVisualWidth = 4.dp,
+                        minHitWidth = 16.dp,
+                        fillColor = fill,
+                        borderColor = borderCol,
+                        cornerRadius = 2.dp,
+                        dashed = b.isMutedDisabled || b.isDeferred,
+                        isHighlighted = segId.isNotBlank() && highlightedBlockId == segId,
+                        highlightBorderColor = palette.accent,
+                        onClick = { onSelectBlock(segId) }
+                    )
                 }
 
                 // Now pin: 2dp textPrimary vertical line (exact .day-block-now-pin)
-                if (nowPinPct >= 0f) {
-                    val nx = (nowPinPct / 100f) * w
-                    drawLine(palette.textPrimary, Offset(nx, 0f), Offset(nx, h), strokeWidth = 2.dp.toPx())
+                if (data.nowPinPct >= 0f) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val nx = (data.nowPinPct / 100f) * size.width
+                        drawLine(palette.textPrimary, Offset(nx, 0f), Offset(nx, size.height), strokeWidth = 2.dp.toPx())
+                    }
                 }
             }
 
-            if (axisLabels != null && axisLabels.length() > 0) {
+            if (data.axisLabels.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    for (i in 0 until axisLabels.length()) {
+                    for (lbl in data.axisLabels) {
                         Text(
-                            text = axisLabels.optString(i),
+                            text = lbl,
                             color = palette.textMuted,
                             fontFamily = fonts.mono,
                             fontSize = 9.sp
@@ -691,14 +918,169 @@ private fun Timeline24hCard(
                 }
             }
 
-            if (loadParts != null && loadParts.length() > 0) {
+            if (data.loadBreakdownText.isNotEmpty()) {
                 Text(
-                    text = (0 until loadParts.length()).joinToString(" · ") { loadParts.optString(it) },
+                    text = data.loadBreakdownText,
                     color = palette.textMuted,
                     fontFamily = fonts.mono,
                     fontSize = 10.sp
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TimelineSegmentBox(
+    leftPct: Float,
+    widthPct: Float,
+    laneHitTop: Dp,
+    laneHitHeight: Dp,
+    visualHeight: Dp,
+    minVisualWidth: Dp,
+    minHitWidth: Dp,
+    fillColor: Color,
+    borderColor: Color,
+    cornerRadius: Dp,
+    dashed: Boolean,
+    isHighlighted: Boolean,
+    highlightBorderColor: Color,
+    onClick: () -> Unit
+) {
+    val tapFeedback = LocalTapFeedback.current
+    val (pressed, pressMod) = rememberTactilePressState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else if (isHighlighted) 1.05f else 1f,
+        animationSpec = tween(if (pressed) 65 else 170, easing = if (pressed) TactilePressEase else TactileReleaseEase),
+        label = "tl_seg_scale"
+    )
+    val shiftY by animateDpAsState(
+        targetValue = if (pressed) 1.dp else 0.dp,
+        animationSpec = tween(if (pressed) 65 else 170, easing = if (pressed) TactilePressEase else TactileReleaseEase),
+        label = "tl_seg_y"
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+    val effBorderColor = if (isHighlighted || pressed) highlightBorderColor else borderColor
+    val effBorderWidth = if (isHighlighted || pressed) 1.75.dp else 1.dp
+
+    val visualWidthPxCache = remember { IntArray(1) }
+
+    Box(
+        modifier = Modifier
+            .zIndex(if (pressed) 3f else if (isHighlighted) 2f else 0f)
+            .layout { measurable, constraints ->
+                val trackW = constraints.maxWidth.coerceAtLeast(1)
+                val minVisPx = minVisualWidth.roundToPx()
+                val minHitPx = minHitWidth.roundToPx()
+                val rawLeftPx = (leftPct / 100f) * trackW
+                val rawW = (widthPct / 100f) * trackW
+                val visW = rawW.roundToInt().coerceAtLeast(minVisPx).coerceAtMost(trackW)
+                visualWidthPxCache[0] = visW
+                val hitW = visW.coerceAtLeast(minHitPx).coerceAtMost(trackW)
+                val centerX = rawLeftPx + (visW * 0.5f)
+                val hitLeftPx = (centerX - (hitW * 0.5f)).roundToInt().coerceIn(0, (trackW - hitW).coerceAtLeast(0))
+                val topPx = laneHitTop.roundToPx()
+                val hitHPx = laneHitHeight.roundToPx()
+                val placeable = measurable.measure(Constraints.fixed(hitW, hitHPx))
+                layout(trackW, constraints.maxHeight) {
+                    placeable.place(hitLeftPx, topPx)
+                }
+            }
+            .then(pressMod)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    tapFeedback(false)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val visW = (if (visualWidthPxCache[0] > 0) visualWidthPxCache[0] else constraints.maxWidth)
+                        .coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
+                    val visH = visualHeight.roundToPx().coerceIn(1, constraints.maxHeight.coerceAtLeast(1))
+                    val placeable = measurable.measure(Constraints.fixed(visW, visH))
+                    layout(visW, visH) {
+                        placeable.place(0, 0)
+                    }
+                }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = shiftY.toPx()
+                }
+                .clip(shape)
+                .background(fillColor, shape)
+                .then(
+                    if (dashed && !isHighlighted && !pressed) {
+                        Modifier.dashedBorder(width = effBorderWidth, color = effBorderColor, cornerRadius = cornerRadius)
+                    } else {
+                        Modifier.border(BorderStroke(effBorderWidth, effBorderColor), shape)
+                    }
+                )
+        )
+    }
+}
+
+@Composable
+private fun ScheduleCardHighlightWrap(
+    isHighlighted: Boolean,
+    cornerRadius: Dp = 16.dp,
+    content: @Composable () -> Unit
+) {
+    val palette = Rutinitas.colors
+    val pulseScale = remember { Animatable(1f) }
+    LaunchedEffect(isHighlighted) {
+        if (isHighlighted) {
+            pulseScale.snapTo(0.985f)
+            pulseScale.animateTo(1.015f, tween(durationMillis = 120, easing = TactilePressEase))
+            pulseScale.animateTo(1f, tween(durationMillis = 220, easing = TactileReleaseEase))
+        } else {
+            pulseScale.animateTo(1f, tween(durationMillis = 140))
+        }
+    }
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isHighlighted) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (isHighlighted) 160 else 420,
+            easing = TactileReleaseEase
+        ),
+        label = "sched_card_hl_alpha"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pulseScale.value
+                scaleY = pulseScale.value
+            }
+    ) {
+        content()
+        if (glowAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        val rPx = cornerRadius.toPx()
+                        val strokePx = 2.dp.toPx()
+                        val half = strokePx * 0.5f
+                        drawRoundRect(
+                            color = palette.accent.copy(alpha = 0.09f * glowAlpha),
+                            cornerRadius = CornerRadius(rPx, rPx)
+                        )
+                        drawRoundRect(
+                            color = palette.accent.copy(alpha = 0.92f * glowAlpha),
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(rPx, rPx),
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+            )
         }
     }
 }
@@ -1486,7 +1868,7 @@ private fun Modifier.dashedBorder(
         cornerRadius = CornerRadius(clampedRadius, clampedRadius),
         style = Stroke(
             width = strokePx,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+            pathEffect = DASHED_BORDER_PATH_EFFECT
         )
     )
 }
@@ -1880,7 +2262,7 @@ private fun AddEditRoutineDialog(
                                     controller.showToast(if (isEn) "Window must be 5–480 minutes." else "Rentang harus 5–480 menit.")
                                     return@TactileLabelButton
                                 }
-                                if (anchorType == "fixed" && !Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(startTime)) {
+                                if (anchorType == "fixed" && !TIME_24H_REGEX.matches(startTime)) {
                                     controller.showToast(if (isEn) "Use 24h time format (HH:MM)." else "Gunakan format waktu 24 jam (HH:MM).")
                                     return@TactileLabelButton
                                 }
@@ -1897,7 +2279,7 @@ private fun AddEditRoutineDialog(
                                         .put("offsetMins", (blockOffset.toIntOrNull() ?: 15).coerceIn(0, 240))
                                     else -> JSONObject()
                                         .put("type", "fixed")
-                                        .put("time", if (Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(startTime)) startTime else "09:00")
+                                        .put("time", if (TIME_24H_REGEX.matches(startTime)) startTime else "09:00")
                                 }
                                 val routine = JSONObject().apply {
                                     if (editingId != null) put("id", editingId)

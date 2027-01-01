@@ -190,7 +190,7 @@ public final class CoreEngineClient {
             this.qjsContext = ctx;
             this.initialized = true;
             this.currentStateJson = loadInitialStateLocked();
-            syncNativeSurfacesLocked(this.currentStateJson, System.currentTimeMillis());
+            syncNativeSurfacesLocked(this.currentStateJson, parseStateObjectSafe(this.currentStateJson), System.currentTimeMillis());
         } catch (RuntimeException e) {
             try {
                 ctx.destroy();
@@ -228,7 +228,7 @@ public final class CoreEngineClient {
         }
         String defExpr = "globalThis.RutinitasCore.createDefaultState(" + nowMs + "," + tzMins + ")";
         String defJson = evalStringLocked(defExpr);
-        persistLocalStateAtomicLocked(defJson);
+        persistLocalStateAtomicLocked(defJson, parseStateObjectSafe(defJson));
         return defJson;
     }
 
@@ -272,7 +272,18 @@ public final class CoreEngineClient {
         }
     }
 
-    private void persistLocalStateAtomicLocked(String stateJson) {
+    private static JSONObject parseStateObjectSafe(String stateJson) {
+        if (stateJson == null || stateJson.isEmpty()) {
+            return null;
+        }
+        try {
+            return new JSONObject(stateJson);
+        } catch (JSONException ignored) {
+            return null;
+        }
+    }
+
+    private void persistLocalStateAtomicLocked(String stateJson, JSONObject parsedState) {
         if (stateJson == null || stateJson.isEmpty()) {
             return;
         }
@@ -310,11 +321,9 @@ public final class CoreEngineClient {
             }
             long updatedAt = 0L;
             int schemaVersion = NativeBackupManager.SUPPORTED_SCHEMA_VERSION;
-            try {
-                JSONObject obj = new JSONObject(stateJson);
-                updatedAt = obj.optLong("updatedAt", 0L);
-                schemaVersion = obj.optInt("schemaVersion", NativeBackupManager.SUPPORTED_SCHEMA_VERSION);
-            } catch (JSONException ignored) {
+            if (parsedState != null) {
+                updatedAt = parsedState.optLong("updatedAt", 0L);
+                schemaVersion = parsedState.optInt("schemaVersion", NativeBackupManager.SUPPORTED_SCHEMA_VERSION);
             }
             this.metaPrefs.edit()
                     .putInt(KEY_SCHEMA_VERSION, schemaVersion)
@@ -357,12 +366,11 @@ public final class CoreEngineClient {
      * Syncs native timer alarms via {@link TimerAlarmReceiver} and ongoing notification /
      * surface preferences via {@link SurfaceSyncListener}. Must only run on {@code jsExecutor}.
      */
-    private void syncNativeSurfacesLocked(String stateJson, long nowMs) {
-        if (stateJson == null || stateJson.isEmpty()) {
+    private void syncNativeSurfacesLocked(String stateJson, JSONObject state, long nowMs) {
+        if (stateJson == null || stateJson.isEmpty() || state == null) {
             return;
         }
         try {
-            JSONObject state = new JSONObject(stateJson);
             String lang = "en".equals(state.optString("language", "id")) ? "en" : "id";
             boolean alarmEnabled = state.optBoolean("timerAlarmEnabled", true);
 
@@ -477,9 +485,10 @@ public final class CoreEngineClient {
                 boolean rolledOver = res.optBoolean("rolledOver", false);
                 if (rolledOver) {
                     this.currentStateJson = nextJson;
-                    persistLocalStateAtomicLocked(nextJson);
+                    JSONObject parsedState = parseStateObjectSafe(nextJson);
+                    persistLocalStateAtomicLocked(nextJson, parsedState);
                     scheduleDebouncedBackupLocked(nextJson);
-                    syncNativeSurfacesLocked(nextJson, nowMs);
+                    syncNativeSurfacesLocked(nextJson, parsedState, nowMs);
                 }
                 final RolloverResult out = new RolloverResult(nextJson, rolledOver);
                 if (callback != null) {
@@ -518,9 +527,10 @@ public final class CoreEngineClient {
                         this.backupManager.archiveBeforeReset();
                     }
                     this.currentStateJson = nextJson;
-                    persistLocalStateAtomicLocked(nextJson);
+                    JSONObject parsedState = parseStateObjectSafe(nextJson);
+                    persistLocalStateAtomicLocked(nextJson, parsedState);
                     scheduleDebouncedBackupLocked(nextJson);
-                    syncNativeSurfacesLocked(nextJson, nowMs);
+                    syncNativeSurfacesLocked(nextJson, parsedState, nowMs);
                 }
                 final DispatchResult out = new DispatchResult(nextJson, changed, panels);
                 if (callback != null) {
@@ -747,9 +757,10 @@ public final class CoreEngineClient {
                                 + JSONObject.quote(appState.toString()) + "," + nowMs + "," + tzMins + ")";
                         String hydrated = evalStringLocked(hydrateExpr);
                         this.currentStateJson = hydrated;
-                        persistLocalStateAtomicLocked(hydrated);
+                        JSONObject parsedState = parseStateObjectSafe(hydrated);
+                        persistLocalStateAtomicLocked(hydrated, parsedState);
                         flushBackupLocked(hydrated, nowMs);
-                        syncNativeSurfacesLocked(hydrated, nowMs);
+                        syncNativeSurfacesLocked(hydrated, parsedState, nowMs);
                     }
                 }
             } catch (Exception e) {
@@ -843,7 +854,7 @@ public final class CoreEngineClient {
         try {
             this.jsExecutor.execute(() -> {
                 if (this.initialized && this.currentStateJson != null) {
-                    persistLocalStateAtomicLocked(this.currentStateJson);
+                    persistLocalStateAtomicLocked(this.currentStateJson, parseStateObjectSafe(this.currentStateJson));
                     flushBackupLocked(this.currentStateJson, System.currentTimeMillis());
                 }
                 if (this.qjsContext != null) {

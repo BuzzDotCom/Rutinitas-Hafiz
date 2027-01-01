@@ -1711,18 +1711,33 @@ export function renderQuranPage(page, focusRef = null) {
   scheduleAdjacentPrewarm(pg);
 }
 
-export function getCurrentHomeSpanFingerprint() {
-  const sp = uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.activeSpan;
+function hasValidNativeQuranTarget() {
+  const tgt = typeof window !== 'undefined' ? window.__NATIVE_QURAN_TARGET__ : null;
+  return Boolean(
+    tgt
+    && typeof tgt === 'object'
+    && !Array.isArray(tgt)
+    && (
+      Array.isArray(tgt.ranges)
+      || Array.isArray(tgt.lineRanges)
+      || Array.isArray(tgt.ayahCumRanges)
+      || Number(tgt.targetPage) >= 1
+    )
+  );
+}
+
+export function getCurrentHomeSpanFingerprint(meta = uiState.lastRenderedSpanMeta) {
+  const sp = meta && meta.activeSpan;
   if (!sp || !sp.startPage) return '';
   const r = sp.startRef ? `${sp.startRef.surah || 0}:${sp.startRef.ayah || 0}` : '';
-  return `${uiState.lastRenderedSpanMeta.partKey || ''}|${uiState.lastRenderedSpanMeta.spanIndex || 0}|${sp.startPage}|${r}|${sp.startText || ''}|${sp.finishText || ''}`;
+  return `${meta.partKey || ''}|${meta.spanIndex || 0}|${sp.startPage}|${r}|${sp.startText || ''}|${sp.finishText || ''}`;
 }
 
 export async function openQuranReader(opts = {}) {
   if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) closeSettingsDrawer({ skipNavSync: true });
   closeQuranSearchOverlay();
   resetQuranSwipeState();
-  quranActiveHighlight = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && typeof window.__NATIVE_QURAN_TARGET__ === 'object')
+  quranActiveHighlight = hasValidNativeQuranTarget()
     ? window.__NATIVE_QURAN_TARGET__
     : getActiveQuranHifzTarget(new Date(), store.getState());
   const prevTargetKey = quranPrefs.lastTargetKey || '';
@@ -1739,21 +1754,24 @@ export async function openQuranReader(opts = {}) {
   // [FIX-NAVBAR-SPAN-SYNC] Periksa apakah span aktif di Beranda masih segar (belum ada mutasi state tanpa render)
   // dan apakah pengguna baru saja berpindah ke span lain (mis. lewat '>', '<', atau 'SABQI').
   // Jika ya, membuka Qur'an lewat navbar bawah otomatis membuka halaman awal span yang sedang dipilih tsb.
-  const homeSpan = (uiState.lastRenderedSpanMeta && uiState.lastRenderedSpanMeta.activeSpan && uiState.lastRenderedSpanMeta.activeSpan.startPage)
-    ? uiState.lastRenderedSpanMeta.activeSpan
+  const activeHomeSpanMeta = (opts && opts.homeSpanMeta && typeof opts.homeSpanMeta === 'object')
+    ? opts.homeSpanMeta
+    : uiState.lastRenderedSpanMeta;
+  const homeSpan = (activeHomeSpanMeta && activeHomeSpanMeta.activeSpan && activeHomeSpanMeta.activeSpan.startPage)
+    ? activeHomeSpanMeta.activeSpan
     : null;
-  const homeSpanFp = getCurrentHomeSpanFingerprint();
+  const homeSpanFp = getCurrentHomeSpanFingerprint(activeHomeSpanMeta);
   const isHomeSpanFresh = Boolean(
-    uiState.lastRenderedSpanMeta
-    && uiState.lastRenderedSpanMeta.renderedAtMutationEpoch === uiState.stateMutationEpoch
-    && uiState.lastRenderedSpanMeta.renderedBlockId === (quranActiveHighlight.blockId || '')
-    && uiState.lastRenderedSpanMeta.renderedStatus === (quranActiveHighlight.status || '')
+    activeHomeSpanMeta
+    && (activeHomeSpanMeta.isFresh === true || activeHomeSpanMeta.renderedAtMutationEpoch === uiState.stateMutationEpoch)
+    && activeHomeSpanMeta.renderedBlockId === (quranActiveHighlight.blockId || '')
+    && activeHomeSpanMeta.renderedStatus === (quranActiveHighlight.status || '')
   );
   const hasExplicitHomeSpanMove = Boolean(
     isHomeSpanFresh
     && homeSpan
     && homeSpanFp !== quranLastOpenedHomeSpanKey
-    && (uiState.lastRenderedSpanMeta.spanIndex > 0 || Boolean(quranLastOpenedHomeSpanKey))
+    && (activeHomeSpanMeta.spanIndex > 0 || Boolean(quranLastOpenedHomeSpanKey))
   );
 
   // [FIX-TARGET-ONLY-RESUME] Hanya tampilkan halaman target terakhir yang dilihat saat dibuka dari bilah bawah
@@ -1855,9 +1873,9 @@ export async function openQuranReader(opts = {}) {
     }
     await ensureQuranAssetsLoaded(lang);
     setQuranLoadProgressVisible(false);
-    quranActiveHighlight = (typeof window !== 'undefined' && window.__NATIVE_QURAN_TARGET__ && typeof window.__NATIVE_QURAN_TARGET__ === 'object')
-    ? window.__NATIVE_QURAN_TARGET__
-    : getActiveQuranHifzTarget(new Date(), store.getState());
+    quranActiveHighlight = hasValidNativeQuranTarget()
+      ? window.__NATIVE_QURAN_TARGET__
+      : getActiveQuranHifzTarget(new Date(), store.getState());
     const loadedTargetKey = getQuranTargetFingerprint(quranActiveHighlight);
     const loadedDest = resolveOpenDestination(quranActiveHighlight, Boolean(prevTargetKey && prevTargetKey === loadedTargetKey));
     if (isHomeSpanFresh) quranLastOpenedHomeSpanKey = homeSpanFp;
@@ -2391,11 +2409,29 @@ export function closeQuranReader(opts = {}) {
   quranReaderDom.root.setAttribute('aria-hidden', 'true');
   syncQuranHifzUI();
   if (typeof closePriorJuzPopover === 'function') closePriorJuzPopover();
-  if (typeof window !== 'undefined' && window.RutinitasQuranHost && typeof window.RutinitasQuranHost.closeReader === 'function') {
+  if (!(opts && opts.skipHostCallback) && typeof window !== 'undefined' && window.RutinitasQuranHost && typeof window.RutinitasQuranHost.closeReader === 'function') {
     window.RutinitasQuranHost.closeReader();
     return;
   }
   if (!(opts && opts.skipNavSync) && typeof syncBottomNavPill === 'function') syncBottomNavPill();
+}
+
+if (typeof window !== 'undefined') {
+  window.__nativeOpenQuranReader = (targetObj, opts = {}) => {
+    if (targetObj && typeof targetObj === 'object' && !Array.isArray(targetObj)) {
+      const { homeSpanMeta, ...highlightPayload } = targetObj;
+      window.__NATIVE_QURAN_TARGET__ = highlightPayload;
+      const mergedOpts = { ...(opts && typeof opts === 'object' ? opts : {}) };
+      if (!mergedOpts.homeSpanMeta && homeSpanMeta && typeof homeSpanMeta === 'object') {
+        mergedOpts.homeSpanMeta = homeSpanMeta;
+      }
+      return openQuranReader(mergedOpts);
+    }
+    return openQuranReader(opts && typeof opts === 'object' ? opts : {});
+  };
+  window.__nativeCloseQuranReader = () => {
+    closeQuranReader({ skipNavSync: true, skipHostCallback: true });
+  };
 }
 
 export function parseQuranPageJump(rawValue) {

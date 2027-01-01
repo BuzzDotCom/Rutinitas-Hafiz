@@ -109,6 +109,7 @@ import kotlinx.coroutines.launch
 val TactileReleaseEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 val TactilePressEase = CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
 val SharedAxisEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val PillShape = RoundedCornerShape(999.dp)
 
 /**
  * Selective emerald-tinted soft shadow for floating surfaces only (nav dock, active capsule, modals, dropdowns).
@@ -525,9 +526,9 @@ fun TactileToggleButton(
             Box(
                 modifier = Modifier
                     .size(width = trackW, height = trackH)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(trackColor, RoundedCornerShape(999.dp))
-                    .border(BorderStroke(1.dp, trackBorder), RoundedCornerShape(999.dp)),
+                    .clip(PillShape)
+                    .background(trackColor, PillShape)
+                    .border(BorderStroke(1.dp, trackBorder), PillShape),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Box(

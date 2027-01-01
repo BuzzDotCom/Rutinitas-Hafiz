@@ -2776,6 +2776,26 @@ export function selectSystemViewModel(state, rawUi, now) {
 }
 
 export function selectQuranTargetHighlight(state, rawUi, now) {
+  const result = computeQuranTargetHighlightCore(state, rawUi, now);
+  if (!result || typeof result !== 'object') return result;
+  const homePlan = computeHomeViewData(state, rawUi, now);
+  const meta = homePlan && homePlan.uiPatch && homePlan.uiPatch.lastRenderedSpanMeta
+    ? homePlan.uiPatch.lastRenderedSpanMeta
+    : null;
+  if (meta) {
+    result.homeSpanMeta = {
+      activeSpan: meta.activeSpan || null,
+      spanIndex: Number.isInteger(meta.spanIndex) ? meta.spanIndex : 0,
+      partKey: meta.partKey || '',
+      renderedBlockId: meta.renderedBlockId || '',
+      renderedStatus: meta.renderedStatus || '',
+      isFresh: true
+    };
+  }
+  return result;
+}
+
+function computeQuranTargetHighlightCore(state, rawUi, now) {
   const ui = normalizeUiCtx(rawUi);
   const lang = normalizeLang(state && state.language);
   const isEn = lang === 'en';

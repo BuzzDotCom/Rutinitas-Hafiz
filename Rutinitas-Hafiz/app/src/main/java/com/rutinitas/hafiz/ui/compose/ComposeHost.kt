@@ -1,8 +1,12 @@
 package com.rutinitas.hafiz.ui.compose
 
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
@@ -76,7 +80,72 @@ object ComposeHost {
                 (activity.resources.configuration.uiMode and 48) == 32
             },
             hasAndroidBridge = true,
-            appContext = activity.applicationContext
+            appContext = activity.applicationContext,
+            onReadBackupExtraStores = {
+                val out = JSONObject()
+                val favArr = try {
+                    JSONArray(activity.favoriteAppsJson ?: "[]")
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                val surfPrefs = activity.surfacePrefs
+                out.put(
+                    "nativePrefs",
+                    JSONObject()
+                        .put("favoriteItems", favArr)
+                        .put("lockScreenSurfaceEnabled", surfPrefs.getBoolean("lockscreen_enabled", false))
+                        .put("notificationSurfaceEnabled", surfPrefs.getBoolean("notification_enabled", true))
+                )
+                val savedQuran = activity
+                    .getSharedPreferences("rutinitas_quran_prefs", Context.MODE_PRIVATE)
+                    .getString("quran_prefs_json", "")
+                if (!savedQuran.isNullOrBlank()) {
+                    try {
+                        out.put("quranPrefs", JSONObject(savedQuran))
+                    } catch (_: Exception) {
+                    }
+                }
+                out.toString()
+            },
+            onRestoreBackupExtraStores = { stores ->
+                val nativePrefs = stores.optJSONObject("nativePrefs")
+                if (nativePrefs != null) {
+                    val favArr = nativePrefs.optJSONArray("favoriteItems")
+                    if (favArr != null) {
+                        activity.setFavoriteAppsJson(favArr.toString())
+                    }
+                    val editor = activity.surfacePrefs.edit()
+                    var lockChanged = false
+                    var nextLock = false
+                    if (nativePrefs.has("lockScreenSurfaceEnabled")) {
+                        nextLock = nativePrefs.optBoolean("lockScreenSurfaceEnabled", false)
+                        editor.putBoolean("lockscreen_enabled", nextLock)
+                        lockChanged = true
+                    }
+                    var notifDisabled = false
+                    if (nativePrefs.has("notificationSurfaceEnabled")) {
+                        val nextNotif = nativePrefs.optBoolean("notificationSurfaceEnabled", true)
+                        editor.putBoolean("notification_enabled", nextNotif)
+                        notifDisabled = !nextNotif
+                    }
+                    editor.apply()
+                    if (lockChanged) {
+                        activity.applyLockScreenSetting(nextLock, false)
+                    }
+                    if (notifDisabled) {
+                        activity.getSystemService(NotificationManager::class.java)?.cancel(2401)
+                        activity.lastNotificationSignature = ""
+                    }
+                }
+                val quranPrefs = stores.optJSONObject("quranPrefs")
+                if (quranPrefs != null) {
+                    activity
+                        .getSharedPreferences("rutinitas_quran_prefs", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("quran_prefs_json", quranPrefs.toString())
+                        .apply()
+                }
+            }
         )
 
         val systemHost = object : SystemHostCallbacks {
@@ -173,6 +242,12 @@ object ComposeHost {
                     )
                 }
             }
+
+            override fun onSelectNavBarStyle(style: String) {
+                val safe = if (style in listOf("classic", "glass", "enamel", "tonal")) style else "enamel"
+                activity.surfacePrefs.edit().putString("nav_bar_style", safe).apply()
+                controller.surfaceState = readSurfaceSnapshot(activity)
+            }
         }
 
         controller.quranWebViewHolder = QuranWebViewHolder(
@@ -209,8 +284,8 @@ object ComposeHost {
                     onDetectGps = {
                         activity.detectGpsLocationForNativeUi()
                     },
-                    onOpenQuran = {
-                        controller.selectTab(NavTab.QURAN)
+                    onOpenQuran = { startPage, startSurah, startAyah ->
+                        controller.openQuranFromStartPill(startPage, startSurah, startAyah)
                     }
                 )
             }
@@ -231,7 +306,8 @@ object ComposeHost {
             canExact = activity.canScheduleExactAlarmsCached(),
             launcherEnabled = activity.isLauncherModeEnabled,
             isDefaultHome = activity.isDefaultHomeApp,
-            audioWarning = activity.cachedAlarmAudioWarning ?: ""
+            audioWarning = activity.cachedAlarmAudioWarning ?: "",
+            navBarStyle = prefs.getString("nav_bar_style", "enamel") ?: "enamel"
         )
     }
 }
@@ -243,7 +319,7 @@ private fun RutinitasNativeApp(
     onTapFeedback: (Boolean) -> Unit,
     onOpenDrawer: () -> Unit,
     onDetectGps: () -> Unit,
-    onOpenQuran: () -> Unit
+    onOpenQuran: (startPage: Int?, startSurah: Int?, startAyah: Int?) -> Unit
 ) {
     // Boot QuickJS engine once
     LaunchedEffect(Unit) {
@@ -412,6 +488,7 @@ private fun RutinitasNativeApp(
                 FloatingBottomNav(
                     activeTab = controller.activeTab,
                     isEn = controller.isEn,
+                    navBarStyle = controller.surfaceState.navBarStyle,
                     onSelect = { tab -> controller.selectTab(tab) },
                     modifier = Modifier.onSizeChanged { sz ->
                         if (sz.height > 0) {

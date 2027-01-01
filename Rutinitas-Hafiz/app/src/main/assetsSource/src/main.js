@@ -1,5 +1,5 @@
 import { getLocalDateString, toMinutes, minutesToHHMM, escapeHtml, formatDisplayTime } from './lib/time.js';
-import { ROUTINE_PROFILE_IDS } from './state/constants.js';
+import { ROUTINE_PROFILE_IDS, STORAGE_KEY } from './state/constants.js';
 import { SURAHS_114, QURAN_30_JUZ, getSurahByNumber, getCumulativeAyahIndex, getSurahAyahFromCumIndex, MUSHAF_PAGE_AYAH_COUNTS, MUSHAF_PAGE_START_CUM, estimatePageForSurahAyah, getAyahsOnPage, getPageEdgeAyah } from './data/mushaf.js';
 import { quranMushafData, parseQuranMushafAsset } from './data/mushaf-loader.js';
 import { toGlobalLineIndex, fromGlobalLineIndex, getRealPageAyahLineBounds, areLinesContiguousOnPage, setMushafLineMapFromPagesForTest } from './data/mushaf-line-map.js';
@@ -62,9 +62,526 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
 import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
+
+const isQuranOnlyMode = (() => {
+  try {
+    if (typeof window === 'undefined' || !window.location || typeof window.location.search !== 'string') return false;
+    return new URLSearchParams(window.location.search).get('quranOnly') === '1';
+  } catch (_) {
+    return false;
+  }
+})();
+
+let lastKeySubmitFeedbackAtMs = 0;
+
+function triggerKeySubmitFeedback() {
+  const nowMs = Date.now();
+  if (nowMs - lastKeySubmitFeedbackAtMs < 150) return;
+  const st = store.getState();
+  const mode = (st && st.tapFeedbackMode) || 'haptic';
+  if (mode === 'off') return;
+  lastKeySubmitFeedbackAtMs = nowMs;
+  triggerTapFeedback(mode, false);
+}
+
+function applyThemeAndClearBootBg() {
+  applyThemePreference();
+  if (typeof document !== 'undefined' && document.documentElement && document.documentElement.style) {
+    document.documentElement.style.backgroundColor = '';
+  }
+}
+
+function applyDevicePerformanceClass() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  const cls = document.documentElement.classList;
+  const isApk = hasAndroidBridge();
+  cls.toggle('is-android-apk', isApk);
+  // [PERF-ANDROID-WEBVIEW-CLASS] Activate android-webview CSS fast paths whenever RutinitasAndroid is present.
+  if (isApk) {
+    cls.add('android-webview');
+  }
+  cls.remove('low-end-device', 'mid-low-device');
+  const metrics = (typeof window !== 'undefined' && window.__ANDROID_DEVICE_METRICS__) || null;
+  if (metrics && typeof metrics === 'object') {
+    const isLowRam = Boolean(metrics.isLowRam);
+    const memClass = Number(metrics.memoryClass) || 0;
+    const lowEnd = isLowRam || (memClass > 0 && memClass <= 128);
+    const midLow = !lowEnd && memClass > 0 && memClass <= 256;
+    if (lowEnd) {
+      cls.add('low-end-device');
+    } else if (midLow) {
+      cls.add('mid-low-device');
+    }
+    return;
+  }
+  const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  if (!isCoarseTouch) {
+    return;
+  }
+  const mem = Number(navigator && navigator.deviceMemory) || 0;
+  const cores = Number(navigator && navigator.hardwareConcurrency) || 0;
+  if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) {
+    cls.add('low-end-device');
+  }
+}
+if (typeof window !== 'undefined') {
+  window.__applyDevicePerformanceClass = applyDevicePerformanceClass;
+}
+
+function bindQuranReaderEvents() {
+  if (quranReaderDom.pagePicker) {
+    quranReaderDom.pagePicker.addEventListener('change', () => {
+      const nextPage = Number(quranReaderDom.pagePicker.value);
+      if (quranMushafData && nextPage >= 1 && nextPage <= 604) {
+        renderQuranPage(nextPage, null);
+        closeQuranSearchOverlay();
+      }
+    });
+  }
+
+  if (quranReaderDom.surahPicker) {
+    quranReaderDom.surahPicker.addEventListener('change', () => {
+      const nextSurah = Number(quranReaderDom.surahPicker.value);
+      if (quranMushafData && nextSurah >= 1 && nextSurah <= 114) {
+        renderQuranPage(getSurahByNumber(nextSurah).page, { surah: nextSurah, ayah: 1 });
+        closeQuranSearchOverlay();
+      }
+    });
+    const goPrevPage = () => { if (quranCurrentPage > 1) animateQuranPageStep(-1); };
+    const goNextPage = () => { if (quranCurrentPage < 604) animateQuranPageStep(1); };
+    if (quranReaderDom.prevPage) quranReaderDom.prevPage.addEventListener('click', goPrevPage);
+    if (quranReaderDom.nextPage) quranReaderDom.nextPage.addEventListener('click', goNextPage);
+    if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.addEventListener('click', openQuranSearchOverlay);
+    if (quranReaderDom.searchClose) quranReaderDom.searchClose.addEventListener('click', closeQuranSearchOverlay);
+    if (quranReaderDom.searchOverlay) {
+      quranReaderDom.searchOverlay.addEventListener('click', (event) => {
+        if (event.target === quranReaderDom.searchOverlay) closeQuranSearchOverlay();
+      });
+    }
+    if (quranReaderDom.targetPicker) {
+      quranReaderDom.targetPicker.addEventListener('change', () => {
+        if (!quranMushafData) return;
+        const rawVal = quranReaderDom.targetPicker.value;
+        if (rawVal === '') return;
+        let picked = null;
+        if (/^\d+$/.test(rawVal)) {
+          const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
+          picked = spans[Number(rawVal)] || null;
+        } else if (rawVal.startsWith('other_')) {
+          const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
+          picked = otherSpans[Number(rawVal.slice(6))] || null;
+        }
+        if (picked) renderQuranPage(picked.page, picked.ref || null);
+        quranReaderDom.targetPicker.value = '';
+        if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+        closeQuranSearchOverlay();
+      });
+    }
+    const isEnterSubmitKey = (event) => Boolean(
+      event && (
+        event.key === 'Enter'
+        || event.key === 'Go'
+        || event.key === 'Search'
+        || event.code === 'Enter'
+        || event.code === 'NumpadEnter'
+        || event.keyCode === 13
+      )
+    );
+    if (quranReaderDom.pageJumpForm) {
+      quranReaderDom.pageJumpForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        triggerKeySubmitFeedback();
+        jumpToQuranPage();
+      });
+    }
+    if (quranReaderDom.pageJump) {
+      quranReaderDom.pageJump.addEventListener('click', (event) => {
+        event.preventDefault();
+        jumpToQuranPage();
+      });
+    }
+    if (quranReaderDom.pageJumpInput) {
+      quranReaderDom.pageJumpInput.addEventListener('keydown', (event) => {
+        if (isEnterSubmitKey(event)) {
+          event.preventDefault();
+          triggerKeySubmitFeedback();
+          jumpToQuranPage();
+        }
+      });
+    }
+    if (quranReaderDom.jumpForm) {
+      quranReaderDom.jumpForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        triggerKeySubmitFeedback();
+        jumpToQuranReference();
+      });
+    }
+    quranReaderDom.jump.addEventListener('click', (event) => {
+      event.preventDefault();
+      jumpToQuranReference();
+    });
+    quranReaderDom.jumpInput.addEventListener('keydown', (event) => {
+      if (isEnterSubmitKey(event)) {
+        event.preventDefault();
+        triggerKeySubmitFeedback();
+        jumpToQuranReference();
+      }
+    });
+    if (quranReaderDom.hifzToggle) quranReaderDom.hifzToggle.addEventListener('click', toggleQuranHifzHiddenMode);
+    if (quranReaderDom.hifzStyle) quranReaderDom.hifzStyle.addEventListener('click', toggleQuranHifzStyle);
+    if (quranReaderDom.hifzMode) quranReaderDom.hifzMode.addEventListener('click', toggleQuranHifzMode);
+    if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
+    if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
+    if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
+    if (quranReaderDom.close) {
+      quranReaderDom.close.addEventListener('click', () => {
+        closeQuranReader({ skipNavSync: true });
+        if (!isQuranOnlyMode) {
+          syncBottomNavVisual();
+          flushHomeRenderIfDirty(new Date());
+        }
+      });
+    }
+    quranReaderDom.root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (!isQuranOnlyMode && dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+        const customSelectPop = document.getElementById('customSelectPopover');
+        if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
+        if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
+        if (isQuranHifzHiddenMode()) {
+          setQuranHifzHiddenMode(false);
+          return;
+        }
+        closeQuranReader({ skipNavSync: true });
+        if (!isQuranOnlyMode) {
+          syncBottomNavVisual();
+          flushHomeRenderIfDirty(new Date());
+        }
+      }
+    });
+    let lastQuranResizeW = typeof window !== 'undefined' ? window.innerWidth : 0;
+    let quranResizeTimer = 0;
+    window.addEventListener('resize', () => {
+      const searchOpen = quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden');
+      if (searchOpen) return;
+      const nextW = typeof window !== 'undefined' ? window.innerWidth : 0;
+      const widthChanged = nextW !== lastQuranResizeW;
+      lastQuranResizeW = nextW;
+      if (quranResizeTimer) clearTimeout(quranResizeTimer);
+      quranResizeTimer = setTimeout(() => {
+        quranResizeTimer = 0;
+        if (widthChanged) invalidateQuranFitCache();
+        if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+          fitQuranMushafLines();
+        }
+      }, 120);
+    });
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        invalidateQuranFitCache();
+        if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
+      }).catch(() => {});
+    }
+    quranReaderDom.scroll.addEventListener('scroll', scheduleQuranScrollSync, { passive: true });
+    bindQuranSwipeEvents();
+  }
+}
+
+const FULL_TACTILE_SELECTOR = [
+  '.btn-primary',
+  '.btn-gate-pass',
+  '.btn-gate-freeze',
+  '.btn-span-nav',
+  '.btn-reset-timer',
+  '.btn-undo',
+  '.sf-pill.is-jumpable',
+  '.substep-card.is-preview-tap',
+  '.freeze-banner.is-schedule-warn',
+  '.sabqi-freeze-inline-btn',
+  '.close-btn',
+  '.opt-btn',
+  '.opt-btn-sm',
+  '.mini-chip-btn',
+  '.stepper-btn',
+  '.btn-reset',
+  '.day-block-seg',
+  '.sched-filter-pill',
+  '.privacy-policy-details summary',
+  '.cselect-trigger',
+  '.cselect-option',
+  '.top-prayer-chip',
+  '.app-launcher-btn',
+  '.app-launcher-item',
+  '.help-circle-btn',
+  '.help-book-tab',
+  '.help-chapter-trigger',
+  '.ibadah-qual-pill',
+  '.ibadah-sunnah-btn',
+  '.ibadah-heatmap-cell',
+  '.ibadah-month-bar-btn',
+  '.ibadah-goto-settings-btn',
+  '.hifz-accordion-trigger',
+  '.prior-juz-check-item',
+  '.quran-header-search-btn',
+  '.quran-reader-small-btn',
+  '.quran-retry-btn',
+  '.quran-hifz-btn',
+  '.quran-source-link',
+  '.nav-pill-btn'
+].join(', ');
+
+const QURAN_TACTILE_SELECTOR = [
+  '#quranSearchOverlay .close-btn',
+  '.cselect-trigger',
+  '.cselect-option',
+  '.quran-header-search-btn',
+  '.quran-reader-small-btn',
+  '.quran-retry-btn',
+  '.quran-hifz-btn'
+].join(', ');
+
+function initAppTactileButtons(tactileSelector = FULL_TACTILE_SELECTOR) {
+  if (typeof document === 'undefined') return;
+  const MIN_PRESS_MS = 105;
+  const pressedSince = new WeakMap();
+  const releaseTimers = new WeakMap();
+
+  const isDisabledTarget = (el) => Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true');
+
+  const clearTimer = (btn) => {
+    const tid = releaseTimers.get(btn);
+    if (tid) {
+      clearTimeout(tid);
+      releaseTimers.delete(btn);
+    }
+  };
+
+  const releaseBtn = (btn, immediate = false) => {
+    if (!btn) return;
+    clearTimer(btn);
+    if (immediate || isDisabledTarget(btn)) {
+      pressedSince.delete(btn);
+      btn.removeAttribute('data-tactile-pressed');
+      return;
+    }
+    const downAt = pressedSince.get(btn) || 0;
+    const remain = MIN_PRESS_MS - (Date.now() - downAt);
+    if (remain > 8) {
+      releaseTimers.set(btn, setTimeout(() => {
+        releaseTimers.delete(btn);
+        pressedSince.delete(btn);
+        btn.removeAttribute('data-tactile-pressed');
+      }, remain));
+    } else {
+      pressedSince.delete(btn);
+      btn.removeAttribute('data-tactile-pressed');
+    }
+  };
+
+  const SCROLLABLE_ANCESTOR_SEL = '.drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll, .app-launcher-list';
+  const isInScrollableContainer = (el) => Boolean(el && typeof el.closest === 'function' && el.closest(SCROLLABLE_ANCESTOR_SEL));
+  let lastFeedbackBtn = null;
+  let lastFeedbackAtMs = 0;
+  const fireTapFeedbackFor = (el) => {
+    const nowMs = Date.now();
+    if (el && el === lastFeedbackBtn && (nowMs - lastFeedbackAtMs) < 45) return;
+    const st = store.getState();
+    const mode = (st && st.tapFeedbackMode) || 'haptic';
+    if (mode === 'off') return;
+    lastFeedbackBtn = el;
+    lastFeedbackAtMs = nowMs;
+    const isPrimary = Boolean(el && el.classList && (el.classList.contains('btn-primary') || el.classList.contains('btn-gate-pass')));
+    triggerTapFeedback(mode, isPrimary);
+  };
+
+  const POINTER_DOWN_CLICK_GUARD_MS = 650;
+  let lastPointerDownFeedbackBtn = null;
+  let lastPointerDownFeedbackAtMs = 0;
+  let activeBtn = null;
+  let activePointerId = null;
+  let startX = 0;
+  let startY = 0;
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(tactileSelector) : null;
+    if (!btn || isDisabledTarget(btn)) return;
+    if (activeBtn && activeBtn !== btn) releaseBtn(activeBtn, true);
+    clearTimer(btn);
+    activeBtn = btn;
+    activePointerId = e.pointerId;
+    startX = e.clientX || 0;
+    startY = e.clientY || 0;
+    pressedSince.set(btn, Date.now());
+    btn.setAttribute('data-tactile-pressed', '1');
+    if (!isInScrollableContainer(btn)) {
+      lastPointerDownFeedbackBtn = btn;
+      lastPointerDownFeedbackAtMs = Date.now();
+      fireTapFeedbackFor(btn);
+    } else {
+      lastPointerDownFeedbackBtn = null;
+      lastPointerDownFeedbackAtMs = 0;
+    }
+  }, { passive: true });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!activeBtn || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    const dx = Math.abs((e.clientX || 0) - startX);
+    const dy = Math.abs((e.clientY || 0) - startY);
+    if (dx > 14 || dy > 14) {
+      const target = activeBtn;
+      activeBtn = null;
+      activePointerId = null;
+      releaseBtn(target, true);
+    }
+  }, { passive: true });
+
+  const onPointerEnd = (e, immediate) => {
+    if (!activeBtn) return;
+    if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    const target = activeBtn;
+    activeBtn = null;
+    activePointerId = null;
+    if (!immediate && !isDisabledTarget(target) && isInScrollableContainer(target)) {
+      fireTapFeedbackFor(target);
+    }
+    releaseBtn(target, immediate);
+  };
+
+  document.addEventListener('pointerup', (e) => onPointerEnd(e, false), { passive: true });
+  document.addEventListener('pointercancel', (e) => onPointerEnd(e, true), { passive: true });
+  document.addEventListener('click', (e) => {
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(tactileSelector) : null;
+    if (!btn || isDisabledTarget(btn)) return;
+    if (!isInScrollableContainer(btn)
+        && btn === lastPointerDownFeedbackBtn
+        && (Date.now() - lastPointerDownFeedbackAtMs) < POINTER_DOWN_CLICK_GUARD_MS) {
+      lastPointerDownFeedbackBtn = null;
+      lastPointerDownFeedbackAtMs = 0;
+      return;
+    }
+    fireTapFeedbackFor(btn);
+  }, { passive: true });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', () => onPointerEnd(null, true), { passive: true });
+  }
+}
+
+function readQuranOnlyInitialState() {
+  const base = createDefaultState();
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : '';
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (parsed.language === 'en' || parsed.language === 'id') {
+          base.language = parsed.language;
+        }
+        if (parsed.themePreference === 'system' || parsed.themePreference === 'light' || parsed.themePreference === 'dark') {
+          base.themePreference = parsed.themePreference;
+        }
+        if (['off', 'haptic', 'sound', 'both'].includes(parsed.tapFeedbackMode)) {
+          base.tapFeedbackMode = parsed.tapFeedbackMode;
+        }
+      }
+    }
+  } catch (_) {}
+  base.languageSelected = true;
+  return base;
+}
+
+function bootQuranOnlyMode() {
+  store.init(readQuranOnlyInitialState());
+
+  const quranI18nScopes = [
+    quranReaderDom.root,
+    quranReaderDom.searchOverlay,
+    quranReaderDom.hifzDock,
+    typeof document !== 'undefined' ? document.getElementById('customSelectPopover') : null
+  ];
+  const applyQuranOnlyLanguage = (state) => {
+    const lang = state && state.language === 'en' ? 'en' : 'id';
+    const changed = applyStaticDomTranslations(lang, false, quranI18nScopes);
+    if (changed) {
+      syncCustomSelectTriggers(quranReaderDom.searchModal || document);
+      syncQuranHifzUI();
+    }
+  };
+
+  store.subscribe((nextState, prevState, action) => {
+    const type = action && action.type;
+    const themeChanged = (nextState && nextState.themePreference) !== (prevState && prevState.themePreference);
+    if (type === 'SET_THEME' || themeChanged) {
+      applyThemeAndClearBootBg();
+    }
+    const langChanged = (nextState && nextState.language) !== (prevState && prevState.language);
+    if (type === 'SET_LANGUAGE' || langChanged) {
+      applyQuranOnlyLanguage(nextState);
+    }
+  });
+
+  if (typeof window !== 'undefined') {
+    window.__onAndroidBack = () => {
+      const customSelectPop = document.getElementById('customSelectPopover');
+      if (customSelectPop && !customSelectPop.classList.contains('hidden')) {
+        closeCustomSelectPopover();
+        return 'closed';
+      }
+      if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) {
+        closeQuranSearchOverlay();
+        return 'closed';
+      }
+      if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+        if (isQuranHifzHiddenMode()) {
+          setQuranHifzHiddenMode(false);
+          return 'closed';
+        }
+        closeQuranReader({ skipNavSync: true });
+        return 'closed';
+      }
+      return 'exit';
+    };
+  }
+
+  applyDevicePerformanceClass();
+  applyThemeAndClearBootBg();
+  applyQuranOnlyLanguage(store.getState());
+
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemThemeChange = () => {
+      if (store.getState().themePreference === 'system') applyThemeAndClearBootBg();
+    };
+    if (typeof systemThemeQuery.addEventListener === 'function') systemThemeQuery.addEventListener('change', onSystemThemeChange);
+    else if (typeof systemThemeQuery.addListener === 'function') systemThemeQuery.addListener(onSystemThemeChange);
+  }
+
+  bindQuranReaderEvents();
+
+  const searchRoot = quranReaderDom.searchModal || quranReaderDom.searchOverlay;
+  ['quranPagePicker', 'quranSurahPicker'].forEach((pickerId) => {
+    const lbl = searchRoot && typeof searchRoot.querySelector === 'function'
+      ? searchRoot.querySelector(`label[for="${pickerId}"]`)
+      : document.querySelector(`label[for="${pickerId}"]`);
+    if (lbl) lbl.addEventListener('click', () => ensureQuranPickersPopulated());
+  });
+  enhanceAllCustomSelects(searchRoot);
+  initAppTactileButtons(QURAN_TACTILE_SELECTOR);
+
+  globalThis.__ROUTINE_ENGINE__ = {
+    getState: () => store.getState(),
+    dispatch: (action) => store.dispatch(action)
+  };
+}
+
+if (isQuranOnlyMode) {
+  bootQuranOnlyMode();
+} else {
+
 
 let cachedInstalledApps = null;
 let cachedAppRowNodes = null;
@@ -276,13 +793,6 @@ function applyTimeFormatPreference(state = store.getState()) {
   if (dom.timeFormatSelect) {
     dom.timeFormatSelect.value = fmt;
     syncCustomSelectTriggers(dom.timeFormatSelect.parentNode || document);
-  }
-}
-
-function applyThemeAndClearBootBg() {
-  applyThemePreference();
-  if (typeof document !== 'undefined' && document.documentElement && document.documentElement.style) {
-    document.documentElement.style.backgroundColor = '';
   }
 }
 
@@ -1276,18 +1786,6 @@ function closeAppLauncher() {
   }
 }
 
-let lastKeySubmitFeedbackAtMs = 0;
-
-function triggerKeySubmitFeedback() {
-  const nowMs = Date.now();
-  if (nowMs - lastKeySubmitFeedbackAtMs < 150) return;
-  const st = store.getState();
-  const mode = (st && st.tapFeedbackMode) || 'haptic';
-  if (mode === 'off') return;
-  lastKeySubmitFeedbackAtMs = nowMs;
-  triggerTapFeedback(mode, false);
-}
-
 function launchAppFromLauncher(target) {
   const item = (target && typeof target === 'object') ? target : null;
   const safePkg = item ? String(item.pkg || '').trim() : String(target || '').trim();
@@ -1949,42 +2447,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-function applyDevicePerformanceClass() {
-  if (typeof document === 'undefined' || !document.documentElement) return;
-  const cls = document.documentElement.classList;
-  const isApk = hasAndroidBridge();
-  cls.toggle('is-android-apk', isApk);
-  // [PERF-ANDROID-WEBVIEW-CLASS] Activate android-webview CSS fast paths whenever RutinitasAndroid is present.
-  if (isApk) {
-    cls.add('android-webview');
-  }
-  cls.remove('low-end-device', 'mid-low-device');
-  const metrics = (typeof window !== 'undefined' && window.__ANDROID_DEVICE_METRICS__) || null;
-  if (metrics && typeof metrics === 'object') {
-    const isLowRam = Boolean(metrics.isLowRam);
-    const memClass = Number(metrics.memoryClass) || 0;
-    const lowEnd = isLowRam || (memClass > 0 && memClass <= 128);
-    const midLow = !lowEnd && memClass > 0 && memClass <= 256;
-    if (lowEnd) {
-      cls.add('low-end-device');
-    } else if (midLow) {
-      cls.add('mid-low-device');
-    }
-    return;
-  }
-  const isCoarseTouch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  if (!isCoarseTouch) {
-    return;
-  }
-  const mem = Number(navigator && navigator.deviceMemory) || 0;
-  const cores = Number(navigator && navigator.hardwareConcurrency) || 0;
-  if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) {
-    cls.add('low-end-device');
-  }
-}
-if (typeof window !== 'undefined') {
-  window.__applyDevicePerformanceClass = applyDevicePerformanceClass;
-}
 applyDevicePerformanceClass();
 
 uiStore.patch({ selectedScheduleDay: new Date().getDay() });
@@ -2216,160 +2678,8 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
   };
 }
 
-if (quranReaderDom.pagePicker) {
-  quranReaderDom.pagePicker.addEventListener('change', () => {
-    const nextPage = Number(quranReaderDom.pagePicker.value);
-    if (quranMushafData && nextPage >= 1 && nextPage <= 604) {
-      renderQuranPage(nextPage, null);
-      closeQuranSearchOverlay();
-    }
-  });
-}
-
-if (quranReaderDom.surahPicker) {
-  quranReaderDom.surahPicker.addEventListener('change', () => {
-    const nextSurah = Number(quranReaderDom.surahPicker.value);
-    if (quranMushafData && nextSurah >= 1 && nextSurah <= 114) {
-      renderQuranPage(getSurahByNumber(nextSurah).page, { surah: nextSurah, ayah: 1 });
-      closeQuranSearchOverlay();
-    }
-  });
-  const goPrevPage = () => { if (quranCurrentPage > 1) animateQuranPageStep(-1); };
-  const goNextPage = () => { if (quranCurrentPage < 604) animateQuranPageStep(1); };
-  if (quranReaderDom.prevPage) quranReaderDom.prevPage.addEventListener('click', goPrevPage);
-  if (quranReaderDom.nextPage) quranReaderDom.nextPage.addEventListener('click', goNextPage);
-  if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.addEventListener('click', openQuranSearchOverlay);
-  if (quranReaderDom.searchClose) quranReaderDom.searchClose.addEventListener('click', closeQuranSearchOverlay);
-  if (quranReaderDom.searchOverlay) {
-    quranReaderDom.searchOverlay.addEventListener('click', (event) => {
-      if (event.target === quranReaderDom.searchOverlay) closeQuranSearchOverlay();
-    });
-  }
-  if (quranReaderDom.targetPicker) {
-    quranReaderDom.targetPicker.addEventListener('change', () => {
-      if (!quranMushafData) return;
-      const rawVal = quranReaderDom.targetPicker.value;
-      if (rawVal === '') return;
-      let picked = null;
-      if (/^\d+$/.test(rawVal)) {
-        const spans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.spans)) ? quranActiveHighlight.spans : [];
-        picked = spans[Number(rawVal)] || null;
-      } else if (rawVal.startsWith('other_')) {
-        const otherSpans = (quranActiveHighlight && Array.isArray(quranActiveHighlight.otherSpans)) ? quranActiveHighlight.otherSpans : [];
-        picked = otherSpans[Number(rawVal.slice(6))] || null;
-      }
-      if (picked) renderQuranPage(picked.page, picked.ref || null);
-      quranReaderDom.targetPicker.value = '';
-      if (typeof syncCustomSelectTriggers === 'function') syncCustomSelectTriggers(quranReaderDom.searchModal || document);
-      closeQuranSearchOverlay();
-    });
-  }
-  const isEnterSubmitKey = (event) => Boolean(
-    event && (
-      event.key === 'Enter'
-      || event.key === 'Go'
-      || event.key === 'Search'
-      || event.code === 'Enter'
-      || event.code === 'NumpadEnter'
-      || event.keyCode === 13
-    )
-  );
-  if (quranReaderDom.pageJumpForm) {
-    quranReaderDom.pageJumpForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      triggerKeySubmitFeedback();
-      jumpToQuranPage();
-    });
-  }
-  if (quranReaderDom.pageJump) {
-    quranReaderDom.pageJump.addEventListener('click', (event) => {
-      event.preventDefault();
-      jumpToQuranPage();
-    });
-  }
-  if (quranReaderDom.pageJumpInput) {
-    quranReaderDom.pageJumpInput.addEventListener('keydown', (event) => {
-      if (isEnterSubmitKey(event)) {
-        event.preventDefault();
-        triggerKeySubmitFeedback();
-        jumpToQuranPage();
-      }
-    });
-  }
-  if (quranReaderDom.jumpForm) {
-    quranReaderDom.jumpForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      triggerKeySubmitFeedback();
-      jumpToQuranReference();
-    });
-  }
-  quranReaderDom.jump.addEventListener('click', (event) => {
-    event.preventDefault();
-    jumpToQuranReference();
-  });
-  quranReaderDom.jumpInput.addEventListener('keydown', (event) => {
-    if (isEnterSubmitKey(event)) {
-      event.preventDefault();
-      triggerKeySubmitFeedback();
-      jumpToQuranReference();
-    }
-  });
+bindQuranReaderEvents();
   if (quranReaderDom.hifzToggle) quranReaderDom.hifzToggle.addEventListener('click', toggleQuranHifzHiddenMode);
-  if (quranReaderDom.hifzStyle) quranReaderDom.hifzStyle.addEventListener('click', toggleQuranHifzStyle);
-  if (quranReaderDom.hifzMode) quranReaderDom.hifzMode.addEventListener('click', toggleQuranHifzMode);
-  if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
-  if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
-  if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
-  if (quranReaderDom.close) {
-    quranReaderDom.close.addEventListener('click', () => {
-      closeQuranReader({ skipNavSync: true });
-      syncBottomNavVisual();
-      flushHomeRenderIfDirty(new Date());
-    });
-  }
-  quranReaderDom.root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
-      if (typeof event.stopPropagation === 'function') event.stopPropagation();
-      const customSelectPop = document.getElementById('customSelectPopover');
-      if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
-      if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
-      if (isQuranHifzHiddenMode()) {
-        setQuranHifzHiddenMode(false);
-        return;
-      }
-      closeQuranReader({ skipNavSync: true });
-      syncBottomNavVisual();
-      flushHomeRenderIfDirty(new Date());
-    }
-  });
-  let lastQuranResizeW = typeof window !== 'undefined' ? window.innerWidth : 0;
-  let quranResizeTimer = 0;
-  window.addEventListener('resize', () => {
-    const searchOpen = quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden');
-    if (searchOpen) return;
-    const nextW = typeof window !== 'undefined' ? window.innerWidth : 0;
-    const widthChanged = nextW !== lastQuranResizeW;
-    lastQuranResizeW = nextW;
-    if (quranResizeTimer) clearTimeout(quranResizeTimer);
-    quranResizeTimer = setTimeout(() => {
-      quranResizeTimer = 0;
-      if (widthChanged) invalidateQuranFitCache();
-      if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
-        fitQuranMushafLines();
-      }
-    }, 120);
-  });
-  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      invalidateQuranFitCache();
-      if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) fitQuranMushafLines();
-    }).catch(() => {});
-  }
-  quranReaderDom.scroll.addEventListener('scroll', scheduleQuranScrollSync, { passive: true });
-  bindQuranSwipeEvents();
-}
-
 (function initPillNavAndSelects() {
   const VIEW_ENTER_CLASSES = [
     'is-view-entering',
@@ -2605,171 +2915,5 @@ if (typeof requestIdleCallback === 'function') {
   setTimeout(prewarmScheduleTab, 450);
 }
 
-(function initAppTactileButtons() {
-  if (typeof document === 'undefined') return;
-  const TACTILE_SELECTOR = [
-    '.btn-primary',
-    '.btn-gate-pass',
-    '.btn-gate-freeze',
-    '.btn-span-nav',
-    '.btn-reset-timer',
-    '.btn-undo',
-    '.sf-pill.is-jumpable',
-    '.substep-card.is-preview-tap',
-    '.freeze-banner.is-schedule-warn',
-    '.sabqi-freeze-inline-btn',
-    '.close-btn',
-    '.opt-btn',
-    '.opt-btn-sm',
-    '.mini-chip-btn',
-    '.stepper-btn',
-    '.btn-reset',
-    '.day-block-seg',
-    '.sched-filter-pill',
-    '.privacy-policy-details summary',
-    '.cselect-trigger',
-    '.cselect-option',
-    '.top-prayer-chip',
-    '.app-launcher-btn',
-    '.app-launcher-item',
-    '.help-circle-btn',
-    '.help-book-tab',
-    '.help-chapter-trigger',
-    '.ibadah-qual-pill',
-    '.ibadah-sunnah-btn',
-    '.ibadah-heatmap-cell',
-    '.ibadah-month-bar-btn',
-    '.ibadah-goto-settings-btn',
-    '.hifz-accordion-trigger',
-    '.prior-juz-check-item',
-    '.quran-header-search-btn',
-    '.quran-reader-small-btn',
-    '.quran-retry-btn',
-    '.quran-hifz-btn',
-    '.quran-source-link',
-    '.nav-pill-btn'
-  ].join(', ');
-  const MIN_PRESS_MS = 105;
-  const pressedSince = new WeakMap();
-  const releaseTimers = new WeakMap();
-
-  const isDisabledTarget = (el) => Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true');
-
-  const clearTimer = (btn) => {
-    const tid = releaseTimers.get(btn);
-    if (tid) {
-      clearTimeout(tid);
-      releaseTimers.delete(btn);
-    }
-  };
-
-  const releaseBtn = (btn, immediate = false) => {
-    if (!btn) return;
-    clearTimer(btn);
-    if (immediate || isDisabledTarget(btn)) {
-      pressedSince.delete(btn);
-      btn.removeAttribute('data-tactile-pressed');
-      return;
-    }
-    const downAt = pressedSince.get(btn) || 0;
-    const remain = MIN_PRESS_MS - (Date.now() - downAt);
-    if (remain > 8) {
-      releaseTimers.set(btn, setTimeout(() => {
-        releaseTimers.delete(btn);
-        pressedSince.delete(btn);
-        btn.removeAttribute('data-tactile-pressed');
-      }, remain));
-    } else {
-      pressedSince.delete(btn);
-      btn.removeAttribute('data-tactile-pressed');
-    }
-  };
-
-  const SCROLLABLE_ANCESTOR_SEL = '.drawer-scroll, .help-manual-scroll, .hv-table-box, .cselect-popover, .unified-editor-modal, .quran-reader-scroll, .app-launcher-list';
-  const isInScrollableContainer = (el) => Boolean(el && typeof el.closest === 'function' && el.closest(SCROLLABLE_ANCESTOR_SEL));
-  let lastFeedbackBtn = null;
-  let lastFeedbackAtMs = 0;
-  const fireTapFeedbackFor = (el) => {
-    const nowMs = Date.now();
-    if (el && el === lastFeedbackBtn && (nowMs - lastFeedbackAtMs) < 45) return;
-    const st = store.getState();
-    const mode = (st && st.tapFeedbackMode) || 'haptic';
-    if (mode === 'off') return;
-    lastFeedbackBtn = el;
-    lastFeedbackAtMs = nowMs;
-    const isPrimary = Boolean(el && el.classList && (el.classList.contains('btn-primary') || el.classList.contains('btn-gate-pass')));
-    triggerTapFeedback(mode, isPrimary);
-  };
-
-  const POINTER_DOWN_CLICK_GUARD_MS = 650;
-  let lastPointerDownFeedbackBtn = null;
-  let lastPointerDownFeedbackAtMs = 0;
-  let activeBtn = null;
-  let activePointerId = null;
-  let startX = 0;
-  let startY = 0;
-
-  document.addEventListener('pointerdown', (e) => {
-    if (e.button && e.button !== 0) return;
-    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(TACTILE_SELECTOR) : null;
-    if (!btn || isDisabledTarget(btn)) return;
-    if (activeBtn && activeBtn !== btn) releaseBtn(activeBtn, true);
-    clearTimer(btn);
-    activeBtn = btn;
-    activePointerId = e.pointerId;
-    startX = e.clientX || 0;
-    startY = e.clientY || 0;
-    pressedSince.set(btn, Date.now());
-    btn.setAttribute('data-tactile-pressed', '1');
-    if (!isInScrollableContainer(btn)) {
-      lastPointerDownFeedbackBtn = btn;
-      lastPointerDownFeedbackAtMs = Date.now();
-      fireTapFeedbackFor(btn);
-    } else {
-      lastPointerDownFeedbackBtn = null;
-      lastPointerDownFeedbackAtMs = 0;
-    }
-  }, { passive: true });
-
-  document.addEventListener('pointermove', (e) => {
-    if (!activeBtn || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-    const dx = Math.abs((e.clientX || 0) - startX);
-    const dy = Math.abs((e.clientY || 0) - startY);
-    if (dx > 14 || dy > 14) {
-      const target = activeBtn;
-      activeBtn = null;
-      activePointerId = null;
-      releaseBtn(target, true);
-    }
-  }, { passive: true });
-
-  const onPointerEnd = (e, immediate) => {
-    if (!activeBtn) return;
-    if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
-    const target = activeBtn;
-    activeBtn = null;
-    activePointerId = null;
-    if (!immediate && !isDisabledTarget(target) && isInScrollableContainer(target)) {
-      fireTapFeedbackFor(target);
-    }
-    releaseBtn(target, immediate);
-  };
-
-  document.addEventListener('pointerup', (e) => onPointerEnd(e, false), { passive: true });
-  document.addEventListener('pointercancel', (e) => onPointerEnd(e, true), { passive: true });
-  document.addEventListener('click', (e) => {
-    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest(TACTILE_SELECTOR) : null;
-    if (!btn || isDisabledTarget(btn)) return;
-    if (!isInScrollableContainer(btn)
-        && btn === lastPointerDownFeedbackBtn
-        && (Date.now() - lastPointerDownFeedbackAtMs) < POINTER_DOWN_CLICK_GUARD_MS) {
-      lastPointerDownFeedbackBtn = null;
-      lastPointerDownFeedbackAtMs = 0;
-      return;
-    }
-    fireTapFeedbackFor(btn);
-  }, { passive: true });
-  if (typeof window !== 'undefined') {
-    window.addEventListener('blur', () => onPointerEnd(null, true), { passive: true });
-  }
-})();
+initAppTactileButtons(FULL_TACTILE_SELECTOR);
+}

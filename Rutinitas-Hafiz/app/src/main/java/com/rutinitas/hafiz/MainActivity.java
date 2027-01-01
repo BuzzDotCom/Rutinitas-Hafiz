@@ -326,8 +326,13 @@ public final class MainActivity extends ComponentActivity {
                     }
                     if (changed && isAppInForeground) {
                         runOnUiThread(() -> {
-                            if (this.webView != null && !isFinishing() && !isDestroyed()) {
-                                this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+                            if (!isFinishing() && !isDestroyed()) {
+                                if (this.nativeUiController != null) {
+                                    this.nativeUiController.refreshSurfaceState();
+                                }
+                                if (this.webView != null) {
+                                    this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+                                }
                             }
                         });
                     }
@@ -2782,8 +2787,13 @@ public final class MainActivity extends ComponentActivity {
                 refreshSurfacePermissionState();
                 primeTapSoundPoolAsync(false);
                 runOnUiThread(() -> {
-                    if (this.webView != null && !isFinishing() && !isDestroyed()) {
-                        this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+                    if (!isFinishing() && !isDestroyed()) {
+                        if (this.nativeUiController != null) {
+                            this.nativeUiController.refreshSurfaceState();
+                        }
+                        if (this.webView != null) {
+                            this.webView.evaluateJavascript("if(window.__onAndroidSurfaceCheck)window.__onAndroidSurfaceCheck();", null);
+                        }
                     }
                 });
             });

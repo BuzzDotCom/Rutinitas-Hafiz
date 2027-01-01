@@ -359,12 +359,15 @@ function bindCustomSelectLabels(sel, trigger, labelsByFor) {
   });
 }
 
-export function enhanceAllCustomSelects() {
+export function enhanceAllCustomSelects(scopeEl = document) {
   if (typeof window === 'undefined' || typeof document.createElement !== 'function') return;
 
+  const root = scopeEl && typeof scopeEl.querySelectorAll === 'function' ? scopeEl : document;
+  const isFullDoc = root === document;
+
   const labelsByFor = new Map();
-  if (typeof document.querySelectorAll === 'function') {
-    document.querySelectorAll('label[for]').forEach((lbl) => {
+  if (typeof root.querySelectorAll === 'function') {
+    root.querySelectorAll('label[for]').forEach((lbl) => {
       const targetFor = lbl && typeof lbl.getAttribute === 'function' ? lbl.getAttribute('for') : '';
       if (!targetFor) return;
       if (!labelsByFor.has(targetFor)) labelsByFor.set(targetFor, []);
@@ -372,7 +375,7 @@ export function enhanceAllCustomSelects() {
     });
   }
 
-  document.querySelectorAll('select.dark-select, select:not([data-native-select])').forEach((sel) => {
+  root.querySelectorAll('select.dark-select, select:not([data-native-select])').forEach((sel) => {
     if (typeof sel.getAttribute === 'function' && sel.getAttribute('data-native-select') !== null) return;
     if (sel.dataset && sel.dataset.cselectReady === '1') {
       if (sel._cselectTrigger) {
@@ -430,7 +433,7 @@ export function enhanceAllCustomSelects() {
     sel.addEventListener('change', () => syncCustomSelectTrigger(sel));
   });
 
-  syncCustomSelectTriggers();
+  syncCustomSelectTriggers(root);
 
   if (!window._cselectGlobalsBound) {
     window._cselectGlobalsBound = true;
@@ -440,17 +443,19 @@ export function enhanceAllCustomSelects() {
         const insideSelect = (pop.contains && pop.contains(ev.target))|| (activeCustomTrigger && activeCustomTrigger.contains && activeCustomTrigger.contains(ev.target));
         if (!insideSelect) closeCustomSelectPopover();
       }
-      const pjPop = dom.priorJuzPopover || document.getElementById('priorJuzPopover');
-      if (pjPop && !pjPop.classList.contains('hidden')) {
-        const insidePj = (pjPop.contains && pjPop.contains(ev.target))|| (dom.priorJuzDropdownBtn && dom.priorJuzDropdownBtn.contains && dom.priorJuzDropdownBtn.contains(ev.target));
-        if (!insidePj && priorJuzPopoverCloser) priorJuzPopoverCloser();
+      if (priorJuzPopoverCloser) {
+        const pjPop = dom.priorJuzPopover || document.getElementById('priorJuzPopover');
+        if (pjPop && !pjPop.classList.contains('hidden')) {
+          const insidePj = (pjPop.contains && pjPop.contains(ev.target))|| (dom.priorJuzDropdownBtn && dom.priorJuzDropdownBtn.contains && dom.priorJuzDropdownBtn.contains(ev.target));
+          if (!insidePj) priorJuzPopoverCloser();
+        }
       }
     });
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && (activeCustomSelect || activeCustomTrigger)) closeCustomSelectPopover();
     });
     // [PERF-SCROLL-EARLY-EXIT] Skip DOM queries during scrolling when popovers are closed.
-    if (dom.drawerScrollBody) {
+    if (isFullDoc && dom.drawerScrollBody) {
       dom.drawerScrollBody.addEventListener('scroll', () => {
         if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
         const pjPop = dom.priorJuzPopover;
@@ -469,8 +474,10 @@ export function enhanceAllCustomSelects() {
       if (nextW === lastCselectWinW) return;
       lastCselectWinW = nextW;
       if (activeCustomSelect || activeCustomTrigger) closeCustomSelectPopover();
-      const pjPop = dom.priorJuzPopover;
-      if (pjPop && !pjPop.classList.contains('hidden') && priorJuzPopoverCloser) priorJuzPopoverCloser();
+      if (priorJuzPopoverCloser) {
+        const pjPop = dom.priorJuzPopover;
+        if (pjPop && !pjPop.classList.contains('hidden')) priorJuzPopoverCloser();
+      }
     });
   }
 }

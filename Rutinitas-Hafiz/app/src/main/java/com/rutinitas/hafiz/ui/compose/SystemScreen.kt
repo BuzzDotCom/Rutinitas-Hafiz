@@ -52,6 +52,7 @@ interface SystemHostCallbacks {
     fun onOpenExactAlarmSettings()
     fun onTestAlarmSound()
     fun onOpenUrl(url: String)
+    fun onSelectNavBarStyle(style: String)
 }
 
 @Composable
@@ -175,6 +176,27 @@ fun SystemScreen(
                     SurfaceCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             DisplayControlsFields(controller = controller)
+                            val navStyleOptions = listOf(
+                                "enamel" to (if (isEn) "Machined Enamel" else "Enamel (Kilap Halus)"),
+                                "glass" to (if (isEn) "Faux Glass" else "Kaca Transparan"),
+                                "classic" to (if (isEn) "Solid Classic" else "Solid Klasik"),
+                                "tonal" to (if (isEn) "Tonal Soft" else "Tonal Lembut")
+                            )
+                            val curNavStyle = surf.navBarStyle
+                            Text(
+                                text = if (isEn) "Navigation Bar Style" else "Gaya Bilah Navigasi",
+                                color = palette.textSecondary,
+                                fontFamily = fonts.sans,
+                                fontSize = 12.sp
+                            )
+                            TactileDropdownPicker(
+                                selectedLabel = navStyleOptions.firstOrNull { it.first == curNavStyle }?.second
+                                    ?: navStyleOptions[0].second,
+                                options = navStyleOptions,
+                                title = if (isEn) "Navigation Bar Style" else "Gaya Bilah Navigasi",
+                                onSelect = host::onSelectNavBarStyle,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.borderHairline))
                             Text(
                                 text = if (isEn) "Device Time" else "Waktu perangkat",
@@ -697,7 +719,7 @@ private fun TimeCompactRow(
             value = text,
             onValueChange = { raw ->
                 text = raw.take(5)
-                if (Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(text)) {
+                if (TIME_24H_REGEX.matches(text)) {
                     onCommit(text)
                 }
             },

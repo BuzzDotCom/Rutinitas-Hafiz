@@ -46,7 +46,7 @@ import org.json.JSONObject
 fun HomeScreen(
     controller: CoreUiController,
     onOpenDrawer: () -> Unit,
-    onOpenQuranStart: () -> Unit,
+    onOpenQuranStart: (startPage: Int?, startSurah: Int?, startAyah: Int?) -> Unit,
     onOpenSchedule: () -> Unit,
     onOpenBackup: () -> Unit,
     modifier: Modifier = Modifier
@@ -55,9 +55,7 @@ fun HomeScreen(
     val fonts = Rutinitas.fonts
     val vm = controller.homeVm
     val isEn = controller.isEn
-    val nowMs = controller.liveNowMs
 
-    val clockText = controller.formatNativeClock(nowMs)
     val prayerChip = vm?.optJSONObject("prayerChip")
     val prevPrayerText = prayerChip?.optString("prevText", "") ?: ""
     val nextPrayerText = prayerChip?.optString("nextText", "") ?: ""
@@ -73,16 +71,10 @@ fun HomeScreen(
     val barMode = stepperBars?.optString("mode", "discrete") ?: "discrete"
     val totalSteps = stepperBars?.optInt("totalSteps", 1)?.coerceAtLeast(1) ?: 1
     val activeStepIdx = stepperBars?.optInt("activeStepIdx", 0) ?: 0
-    val liveProgress = if (barMode == "discrete") 0f else controller.computeLiveContinuousProgress(nowMs)
 
     val timerObj = vm?.optJSONObject("timer")
     val hasResettable = timerObj?.optBoolean("hasResettableTimer", false) == true
     val resetLabel = timerObj?.optString("resetLabel", "RESET") ?: "RESET"
-    val liveTimerState = controller.computeLiveTimerState(nowMs)
-    val liveTimerText = liveTimerState.displayText
-    val liveTimerExpired = liveTimerState.isExpired
-    val timerLabelVisible = liveTimerState.labelVisible
-    val timerLabel = liveTimerState.labelText
 
     val stepperCard = vm?.optJSONObject("stepperCard")
     val rxCard = vm?.optJSONObject("prescriptionCard")
@@ -113,15 +105,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = clockText,
-                        color = palette.textPrimary,
-                        fontFamily = fonts.mono,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    HomeLiveClockText(controller = controller)
                     Spacer(Modifier.width(8.dp))
                     TactileButton(
                         onClick = { controller.openWorshipModal("today") },
@@ -216,33 +200,35 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    TactileButton(
-                        onClick = onOpenDrawer,
-                        isPrimary = false,
-                        backgroundColor = palette.bgSurface,
-                        borderColor = palette.borderMid,
-                        lipColor = palette.neutralShadow3d,
-                        lipHeight = 2.dp,
-                        cornerRadius = 6.dp,
-                        minHeight = 28.dp,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(width = 30.dp, height = 30.dp)
-                    ) {
-                        // 3x3 dot grid matching index.html app-launcher-btn SVG
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val dot = size.width * 0.16f
-                            val step = size.width * 0.28f
-                            val start = size.width * 0.14f
-                            val color = palette.textSecondary
-                            for (r in 0..2) {
-                                for (c in 0..2) {
-                                    drawRoundRect(
-                                        color = color,
-                                        topLeft = Offset(start + c * step, start + r * step),
-                                        size = Size(dot, dot),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f)
-                                    )
+                    if (controller.surfaceState.isDefaultHome) {
+                        Spacer(Modifier.width(8.dp))
+                        TactileButton(
+                            onClick = onOpenDrawer,
+                            isPrimary = false,
+                            backgroundColor = palette.bgSurface,
+                            borderColor = palette.borderMid,
+                            lipColor = palette.neutralShadow3d,
+                            lipHeight = 2.dp,
+                            cornerRadius = 6.dp,
+                            minHeight = 28.dp,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = 30.dp, height = 30.dp)
+                        ) {
+                            // 3x3 dot grid matching index.html app-launcher-btn SVG
+                            Canvas(modifier = Modifier.size(16.dp)) {
+                                val dot = size.width * 0.16f
+                                val step = size.width * 0.28f
+                                val start = size.width * 0.14f
+                                val color = palette.textSecondary
+                                for (r in 0..2) {
+                                    for (c in 0..2) {
+                                        drawRoundRect(
+                                            color = color,
+                                            topLeft = Offset(start + c * step, start + r * step),
+                                            size = Size(dot, dot),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -276,12 +262,9 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(999.dp))
                             .background(palette.borderHairline)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(liveProgress.coerceIn(0f, 1f))
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(palette.accent)
+                        HomeLiveContinuousProgressFill(
+                            controller = controller,
+                            isContinuous = barMode != "discrete"
                         )
                     }
                 }
@@ -328,27 +311,7 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.End
                     ) {
-                        if (timerLabelVisible && timerLabel.isNotBlank()) {
-                            Text(
-                                text = timerLabel.uppercase(),
-                                color = if (liveTimerExpired) palette.accentText else palette.textMuted,
-                                fontFamily = fonts.mono,
-                                fontWeight = if (liveTimerExpired) FontWeight.Bold else FontWeight.SemiBold,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                        }
-                        Text(
-                            text = liveTimerText,
-                            color = if (liveTimerExpired) palette.accentText else palette.textPrimary,
-                            fontFamily = fonts.mono,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 31.sp,
-                            letterSpacing = (-0.5).sp,
-                            maxLines = 1
-                        )
+                        HomeLiveTimerContent(controller = controller)
                     }
                     if (hasResettable) {
                         Spacer(Modifier.width(9.dp))
@@ -419,7 +382,7 @@ fun HomeScreen(
                             onCardTap = if (isPreviewTap) {
                                 { controller.stepPreviewSubStep(1) }
                             } else null,
-                            onStartTap = onOpenQuranStart
+                            onStartTap = { invokeStartPill(stepperCard, onOpenQuranStart) }
                         )
                     }
                     rxCard != null && rxCard.optBoolean("visible", false) -> {
@@ -434,7 +397,7 @@ fun HomeScreen(
                             isPreview = rxCard.optBoolean("isPreviewBox", false),
                             isEn = isEn,
                             onCardTap = null,
-                            onStartTap = onOpenQuranStart
+                            onStartTap = { invokeStartPill(rxCard, onOpenQuranStart) }
                         )
                     }
                 }
@@ -496,6 +459,70 @@ fun HomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun HomeLiveClockText(controller: CoreUiController) {
+    val palette = Rutinitas.colors
+    val fonts = Rutinitas.fonts
+    Text(
+        text = controller.formatNativeClock(controller.liveNowMs),
+        color = palette.textPrimary,
+        fontFamily = fonts.mono,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        maxLines = 1,
+        softWrap = false
+    )
+}
+
+@Composable
+private fun HomeLiveContinuousProgressFill(
+    controller: CoreUiController,
+    isContinuous: Boolean
+) {
+    val palette = Rutinitas.colors
+    val liveProgress = if (isContinuous) {
+        controller.computeLiveContinuousProgress(controller.liveNowMs)
+    } else {
+        0f
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(liveProgress.coerceIn(0f, 1f))
+            .height(4.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(palette.accent)
+    )
+}
+
+@Composable
+private fun HomeLiveTimerContent(controller: CoreUiController) {
+    val palette = Rutinitas.colors
+    val fonts = Rutinitas.fonts
+    val liveTimerState = controller.computeLiveTimerState(controller.liveNowMs)
+    val liveTimerExpired = liveTimerState.isExpired
+    if (liveTimerState.labelVisible && liveTimerState.labelText.isNotBlank()) {
+        Text(
+            text = liveTimerState.labelText.uppercase(),
+            color = if (liveTimerExpired) palette.accentText else palette.textMuted,
+            fontFamily = fonts.mono,
+            fontWeight = if (liveTimerExpired) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+    }
+    Text(
+        text = liveTimerState.displayText,
+        color = if (liveTimerExpired) palette.accentText else palette.textPrimary,
+        fontFamily = fonts.mono,
+        fontWeight = FontWeight.Bold,
+        fontSize = 31.sp,
+        letterSpacing = (-0.5).sp,
+        maxLines = 1
+    )
 }
 
 @Composable
@@ -1050,4 +1077,21 @@ private fun HomeFooterActions(
             }
         }
     }
+}
+
+private fun invokeStartPill(
+    card: JSONObject,
+    onOpenQuranStart: (startPage: Int?, startSurah: Int?, startAyah: Int?) -> Unit
+) {
+    val pg = if (card.isNull("startPage")) null else card.optInt("startPage", 0).takeIf { it in 1..604 }
+    val refObj = card.optJSONObject("startRef")
+    val surah = refObj?.let {
+        it.optInt("surah", 0).takeIf { n -> n in 1..114 }
+            ?: it.optInt("s", 0).takeIf { n -> n in 1..114 }
+    }
+    val ayah = refObj?.let {
+        it.optInt("ayah", 0).takeIf { n -> n >= 1 }
+            ?: it.optInt("a", 0).takeIf { n -> n >= 1 }
+    }
+    onOpenQuranStart(pg, surah, ayah)
 }

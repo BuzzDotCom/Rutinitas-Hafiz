@@ -26,7 +26,8 @@ data class NativeSurfaceSnapshot(
     val canExact: Boolean = true,
     val launcherEnabled: Boolean = false,
     val isDefaultHome: Boolean = false,
-    val audioWarning: String = ""
+    val audioWarning: String = "",
+    val navBarStyle: String = "enamel"
 )
 
 class CoreUiController(
@@ -35,7 +36,9 @@ class CoreUiController(
     private val onThemeApply: (Boolean) -> Unit,
     private val systemDarkProvider: () -> Boolean,
     private val hasAndroidBridge: Boolean = true,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val onReadBackupExtraStores: () -> String = { "{}" },
+    private val onRestoreBackupExtraStores: (JSONObject) -> Unit = {}
 ) {
     var activeTab by mutableStateOf(NavTab.HOME)
     var lastNativeTab by mutableStateOf(NavTab.HOME)
@@ -56,6 +59,10 @@ class CoreUiController(
     private val firedAlarmKeys = mutableSetOf<String>()
     private var cachedStateObj: JSONObject? = null
     private var cachedStateRaw: String? = null
+    private var hasPendingAlarmTimers: Boolean = false
+    private val dirtyTabs = mutableSetOf<NavTab>()
+    private var worshipModalDirty: Boolean = false
+    private val reusableCalendar: Calendar = Calendar.getInstance()
 
     var homeVm by mutableStateOf<JSONObject?>(null)
     var scheduleVm by mutableStateOf<JSONObject?>(null)
@@ -67,7 +74,7 @@ class CoreUiController(
     var rawStateJson by mutableStateOf<String?>(null)
     var surfaceState by mutableStateOf(NativeSurfaceSnapshot())
 
-    var selectedScheduleDay by mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1)
+    var selectedScheduleDay by mutableIntStateOf(reusableCalendar.get(Calendar.DAY_OF_WEEK) - 1)
     var selectedScheduleFilter by mutableStateOf("all")
     var activeHifzListTab by mutableStateOf("sabqi")
     var ibadahStatsRange by mutableStateOf("30d")
@@ -91,7 +98,9 @@ class CoreUiController(
     private var lastExpiredRefreshKey: String = ""
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingTabRefreshRunnable: Runnable? = null
+    private var pendingQuranMountRunnable: Runnable? = null
     private var tabSelectionEpoch: Int = 0
+    private var quranOpenSeq: Int = 0
 
     val lang: String
         get() = homeVm?.optString("lang", "id")?.takeIf { it == "en" } ?: "id"
@@ -132,10 +141,14 @@ class CoreUiController(
         return obj.toString()
     }
 
+    fun refreshSurfaceState() {
+        surfaceState = onSurfaceRead()
+    }
+
     fun boot() {
         surfaceState = onSurfaceRead()
         core.bootRollover { res ->
-            rawStateJson = res.stateJson
+            updateRawStateJson(res.stateJson)
             refreshAll(forceHelp = true)
         }
     }
@@ -144,7 +157,13 @@ class CoreUiController(
         surfaceState = onSurfaceRead()
         liveNowMs = System.currentTimeMillis()
         core.bootRollover { res ->
-            rawStateJson = res.stateJson
+            updateRawStateJson(res.stateJson)
+            if (res.rolledOver) {
+                dirtyTabs.add(NavTab.SCHEDULE)
+                dirtyTabs.add(NavTab.HIFZ)
+                dirtyTabs.add(NavTab.WORSHIP)
+                worshipModalDirty = true
+            }
             refreshHome()
             refreshSystem()
             when (activeTab) {
@@ -153,12 +172,24 @@ class CoreUiController(
                 NavTab.WORSHIP -> {
                     refreshIbadahToday()
                     refreshIbadahStats()
+                    dirtyTabs.remove(NavTab.WORSHIP)
+                }
+                NavTab.QURAN -> {
+                    if (res.rolledOver) {
+                        val seq = ++quranOpenSeq
+                        openQuranWithCurrentTarget(jumpOverride = null) { payload, jumpJson ->
+                            if (seq == quranOpenSeq && activeTab == NavTab.QURAN) {
+                                quranWebViewHolder?.openWithPayload(payload, jumpJson)
+                            }
+                        }
+                    }
                 }
                 else -> {}
             }
             if (showWorshipModal) {
                 refreshIbadahToday()
                 refreshIbadahStats()
+                worshipModalDirty = false
             }
         }
     }
@@ -168,7 +199,9 @@ class CoreUiController(
      * Updates liveNowMs locally WITHOUT touching QuickJS unless a minute/transition/midnight crosses.
      */
     fun onNativeSecondTick(nowMs: Long) {
-        liveNowMs = nowMs
+        if (activeTab != NavTab.QURAN) {
+            liveNowMs = nowMs
+        }
         evaluateForegroundAlarms(nowMs)
         val vm = homeVm ?: return
         val nextTransitionMs = vm.optLong("nextTransitionMs", 0L)
@@ -186,17 +219,17 @@ class CoreUiController(
 
         if (crossedTransition || crossedMinute || crossedTimerExpiry) {
             val prevDate = vm.optString("dateStr", "")
-            val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+            reusableCalendar.timeInMillis = nowMs
             val localDate = String.format(
                 Locale.US,
                 "%04d-%02d-%02d",
-                cal.get(Calendar.YEAR),
-                cal.get(Calendar.MONTH) + 1,
-                cal.get(Calendar.DAY_OF_MONTH)
+                reusableCalendar.get(Calendar.YEAR),
+                reusableCalendar.get(Calendar.MONTH) + 1,
+                reusableCalendar.get(Calendar.DAY_OF_MONTH)
             )
             if (prevDate.isNotEmpty() && localDate != prevDate) {
                 core.bootRollover { res ->
-                    rawStateJson = res.stateJson
+                    updateRawStateJson(res.stateJson)
                     refreshAll(forceHelp = false)
                 }
             } else {
@@ -207,6 +240,44 @@ class CoreUiController(
         }
     }
 
+    private fun updateRawStateJson(next: String?) {
+        rawStateJson = next
+        if (next == null) {
+            cachedStateRaw = null
+            cachedStateObj = null
+            hasPendingAlarmTimers = false
+            return
+        }
+        if (next === cachedStateRaw && cachedStateObj != null) return
+        val obj = try {
+            JSONObject(next)
+        } catch (_: Exception) {
+            null
+        }
+        cachedStateRaw = next
+        cachedStateObj = obj
+        hasPendingAlarmTimers = computeHasPendingAlarmTimers(obj)
+    }
+
+    private fun computeHasPendingAlarmTimers(stateObj: JSONObject?): Boolean {
+        if (stateObj == null || !stateObj.optBoolean("timerAlarmEnabled", true)) return false
+        val timers = stateObj.optJSONObject("blockTimers") ?: return false
+        if (timers.length() == 0) return false
+        val it = timers.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            if (k == "primary_hifz_window") continue
+            val rec = timers.optJSONObject(k) ?: continue
+            if (rec.optBoolean("alarmFired", false)) continue
+            val started = rec.optLong("startedAtMs", 0L)
+            val dur = rec.optLong("durSecs", 0L)
+            if (started > 0L && dur > 0L && !firedAlarmKeys.contains("${k}_$started")) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun getCachedStateObj(): JSONObject? {
         val raw = rawStateJson ?: return null
         if (raw === cachedStateRaw && cachedStateObj != null) return cachedStateObj
@@ -214,6 +285,7 @@ class CoreUiController(
             val obj = JSONObject(raw)
             cachedStateRaw = raw
             cachedStateObj = obj
+            hasPendingAlarmTimers = computeHasPendingAlarmTimers(obj)
             obj
         } catch (_: Exception) {
             null
@@ -221,6 +293,7 @@ class CoreUiController(
     }
 
     private fun evaluateForegroundAlarms(nowMs: Long) {
+        if (!hasPendingAlarmTimers) return
         val stateObj = getCachedStateObj() ?: return
         if (!stateObj.optBoolean("timerAlarmEnabled", true)) return
         val timers = stateObj.optJSONObject("blockTimers") ?: return
@@ -282,10 +355,11 @@ class CoreUiController(
             }
         }
         if (toMark.isNotEmpty()) {
+            hasPendingAlarmTimers = computeHasPendingAlarmTimers(stateObj)
             val action = JSONObject().put("type", "MARK_ALARMS_FIRED").put("keys", JSONArray(toMark))
             core.dispatch(action.toString()) { res ->
                 if (res.changed) {
-                    rawStateJson = res.stateJson
+                    updateRawStateJson(res.stateJson)
                     refreshHome()
                 }
             }
@@ -295,39 +369,48 @@ class CoreUiController(
     private fun clearAlarmDedupeBeforeAction(action: JSONObject) {
         val type = action.optString("type", "")
         val timers = getCachedStateObj()?.optJSONObject("blockTimers") ?: return
+        var clearedAny = false
         when (type) {
-            "RESET_TODAY" -> firedAlarmKeys.clear()
+            "RESET_TODAY" -> {
+                firedAlarmKeys.clear()
+                clearedAny = true
+            }
             "RESET_TIMER" -> {
                 val it = timers.keys()
                 while (it.hasNext()) {
                     val k = it.next()
                     val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
-                    if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+                    if (s > 0L && firedAlarmKeys.remove("${k}_$s")) clearedAny = true
                 }
             }
             "STEP_BACK" -> {
                 val step = getCachedStateObj()?.optInt("primarySubStep", 0) ?: 0
                 val k = "primary_hifz_step_$step"
                 val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
-                if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+                if (s > 0L && firedAlarmKeys.remove("${k}_$s")) clearedAny = true
             }
             "UPDATE_ADVANCED_SETTINGS" -> {
                 listOf("primary_hifz", "primary_hifz_step_0", "primary_hifz_step_1", "primary_hifz_step_2").forEach { k ->
                     val s = timers.optJSONObject(k)?.optLong("startedAtMs", 0L) ?: 0L
-                    if (s > 0L) firedAlarmKeys.remove("${k}_$s")
+                    if (s > 0L && firedAlarmKeys.remove("${k}_$s")) clearedAny = true
                 }
             }
+        }
+        if (clearedAny) {
+            hasPendingAlarmTimers = computeHasPendingAlarmTimers(cachedStateObj)
         }
     }
 
     fun refreshAll(forceHelp: Boolean = false) {
+        dirtyTabs.clear()
+        worshipModalDirty = false
         refreshHome()
         refreshSystem(forceHelp)
         refreshSchedule()
         refreshHifz()
         refreshIbadahToday()
         refreshIbadahStats()
-        core.getStateJson { rawStateJson = it }
+        core.getStateJson { updateRawStateJson(it) }
     }
 
     fun refreshHome() {
@@ -358,6 +441,7 @@ class CoreUiController(
     }
 
     fun refreshSchedule() {
+        dirtyTabs.remove(NavTab.SCHEDULE)
         core.getScheduleViewModel(selectedScheduleDay, selectedScheduleFilter) { raw ->
             try {
                 scheduleVm = JSONObject(raw)
@@ -367,6 +451,7 @@ class CoreUiController(
     }
 
     fun refreshHifz() {
+        dirtyTabs.remove(NavTab.HIFZ)
         core.getHifzViewModel(activeHifzListTab) { raw ->
             try {
                 hifzVm = JSONObject(raw)
@@ -394,6 +479,7 @@ class CoreUiController(
     }
 
     fun refreshSystem(forceHelp: Boolean = false) {
+        dirtyTabs.remove(NavTab.SYSTEM)
         core.getSystemViewModel { raw ->
             try {
                 val obj = JSONObject(raw)
@@ -435,17 +521,49 @@ class CoreUiController(
         clearAlarmDedupeBeforeAction(action)
         core.dispatch(action.toString()) { res ->
             if (res.changed) {
-                rawStateJson = res.stateJson
+                updateRawStateJson(res.stateJson)
                 stateMutationEpoch += 1
                 refreshHome()
                 val panels = res.dirtyPanels.toSet()
-                if (panels.contains("schedule")) refreshSchedule()
-                if (panels.contains("hifz")) refreshHifz()
-                if (panels.contains("prayer") || panels.contains("schedule")) {
-                    refreshIbadahToday()
-                    refreshIbadahStats()
+                val touchesSchedule = panels.contains("schedule")
+                val touchesHifz = panels.contains("hifz")
+                val touchesWorship = panels.contains("prayer") || touchesSchedule
+                val touchesSystem = panels.contains("system") || panels.contains("prayer")
+
+                if (touchesSchedule) {
+                    if (activeTab == NavTab.SCHEDULE) refreshSchedule()
+                    else dirtyTabs.add(NavTab.SCHEDULE)
                 }
-                if (panels.contains("system") || panels.contains("prayer")) refreshSystem(forceHelp = false)
+                if (touchesHifz) {
+                    if (activeTab == NavTab.HIFZ) refreshHifz()
+                    else dirtyTabs.add(NavTab.HIFZ)
+                }
+                if (touchesWorship) {
+                    if (activeTab == NavTab.WORSHIP || showWorshipModal) {
+                        refreshIbadahToday()
+                        refreshIbadahStats()
+                        if (activeTab == NavTab.WORSHIP && !touchesSystem) {
+                            dirtyTabs.remove(NavTab.WORSHIP)
+                        }
+                        if (showWorshipModal && !touchesSystem) {
+                            worshipModalDirty = false
+                        }
+                    } else {
+                        dirtyTabs.add(NavTab.WORSHIP)
+                        worshipModalDirty = true
+                    }
+                }
+                if (touchesSystem) {
+                    if (activeTab == NavTab.SYSTEM || activeTab == NavTab.WORSHIP || showWorshipModal || onboardingRequired) {
+                        refreshSystem(forceHelp = false)
+                        if (activeTab == NavTab.WORSHIP) dirtyTabs.remove(NavTab.WORSHIP)
+                        if (showWorshipModal) worshipModalDirty = false
+                    } else {
+                        dirtyTabs.add(NavTab.SYSTEM)
+                        dirtyTabs.add(NavTab.WORSHIP)
+                        worshipModalDirty = true
+                    }
+                }
                 if (toastMessage != null) showToast(toastMessage)
             } else {
                 onUnchanged?.invoke()
@@ -464,6 +582,8 @@ class CoreUiController(
             NavTab.SCHEDULE -> refreshSchedule()
             NavTab.HIFZ -> refreshHifz()
             NavTab.WORSHIP -> {
+                dirtyTabs.remove(NavTab.WORSHIP)
+                worshipModalDirty = false
                 refreshIbadahToday()
                 refreshIbadahStats()
                 refreshSystem(false)
@@ -498,7 +618,26 @@ class CoreUiController(
         }
     }
 
+    private fun cancelPendingQuranMount() {
+        pendingQuranMountRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingQuranMountRunnable = null
+    }
+
+    private fun mountQuranWebViewForOpen(seq: Int) {
+        cancelPendingQuranMount()
+        if (quranWebViewCreated) return
+        val mountTask = Runnable {
+            pendingQuranMountRunnable = null
+            if (seq == quranOpenSeq && activeTab == NavTab.QURAN) {
+                quranWebViewCreated = true
+            }
+        }
+        pendingQuranMountRunnable = mountTask
+        mainHandler.postDelayed(mountTask, 190L)
+    }
+
     fun evictQuranWebView() {
+        cancelPendingQuranMount()
         quranWebViewHolder?.persistPrefs()
         quranWebViewHolder?.destroy()
         quranWebViewCreated = false
@@ -506,6 +645,7 @@ class CoreUiController(
     }
 
     fun destroyQuranWebView() {
+        cancelPendingQuranMount()
         quranWebViewHolder?.destroy()
         quranWebViewHolder = null
         quranWebViewCreated = false
@@ -535,16 +675,20 @@ class CoreUiController(
             tabSelectionEpoch += 1
             lastNativeTab = activeTab
             quranHifzDockOpen = false
-            quranWebViewCreated = true
             activeTab = NavTab.QURAN
-            openQuranWithCurrentTarget { payload ->
-                quranWebViewHolder?.updateTargetPayload(payload)
-                if (quranBottomNavHeightPx > 0) {
-                    quranWebViewHolder?.updateBottomNavHeightPx(quranBottomNavHeightPx)
+            val seq = ++quranOpenSeq
+            mountQuranWebViewForOpen(seq)
+            openQuranWithCurrentTarget(jumpOverride = null) { payload, jumpJson ->
+                if (seq == quranOpenSeq && activeTab == NavTab.QURAN) {
+                    quranWebViewHolder?.openWithPayload(payload, jumpJson)
+                    if (quranBottomNavHeightPx > 0) {
+                        quranWebViewHolder?.updateBottomNavHeightPx(quranBottomNavHeightPx)
+                    }
                 }
             }
             return
         }
+        cancelPendingQuranMount()
         pendingTabRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingTabRefreshRunnable = null
         tabSelectionEpoch += 1
@@ -552,6 +696,7 @@ class CoreUiController(
         val wasTabChanged = activeTab != tab
         val comingFromQuran = activeTab == NavTab.QURAN
         if (comingFromQuran) {
+            liveNowMs = System.currentTimeMillis()
             quranHifzDockOpen = false
             if (lastNativeTab != tab) {
                 instantTabSwitchPending = true
@@ -562,7 +707,8 @@ class CoreUiController(
         lastNativeTab = tab
         activeTab = tab
 
-        if (!hasCachedVmForTab(tab) || !wasTabChanged || instant) {
+        val isDirty = tab in dirtyTabs
+        if (!hasCachedVmForTab(tab) || !wasTabChanged || instant || isDirty) {
             refreshTabTargets(tab)
             return
         }
@@ -585,8 +731,20 @@ class CoreUiController(
         worshipModalInitialTab = initialTab
         worshipTabMode = initialTab
         showWorshipModal = true
-        refreshIbadahToday()
-        refreshIbadahStats()
+        val needsTodayOrStats =
+            ibadahTodayVm == null || ibadahStatsVm == null || worshipModalDirty || NavTab.WORSHIP in dirtyTabs
+        if (needsTodayOrStats) {
+            refreshIbadahToday()
+            refreshIbadahStats()
+            worshipModalDirty = false
+            if (NavTab.SYSTEM !in dirtyTabs) {
+                dirtyTabs.remove(NavTab.WORSHIP)
+            }
+        }
+        if (systemVm == null || NavTab.SYSTEM in dirtyTabs) {
+            refreshSystem(false)
+            dirtyTabs.remove(NavTab.WORSHIP)
+        }
     }
 
     fun openHelpModal(bookIdx: Int = 0) {
@@ -595,7 +753,47 @@ class CoreUiController(
         if (helpBooks == null) refreshHelpBooks(lang)
     }
 
-    fun openQuranWithCurrentTarget(onLaunch: (String) -> Unit) {
+    fun openQuranFromStartPill(startPage: Int?, startSurah: Int?, startAyah: Int?) {
+        if (quranWebViewHolder == null) return
+        pendingTabRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingTabRefreshRunnable = null
+        tabSelectionEpoch += 1
+        if (activeTab != NavTab.QURAN) {
+            lastNativeTab = activeTab
+        }
+        quranHifzDockOpen = false
+        activeTab = NavTab.QURAN
+
+        val jumpOverride = if (startPage != null && startPage in 1..604) {
+            JSONObject().put("page", startPage).apply {
+                if (startSurah != null && startSurah in 1..114) {
+                    put(
+                        "ref",
+                        JSONObject()
+                            .put("surah", startSurah)
+                            .put("ayah", (startAyah ?: 1).coerceAtLeast(1))
+                    )
+                }
+            }
+        } else null
+
+        val seq = ++quranOpenSeq
+        mountQuranWebViewForOpen(seq)
+        openQuranWithCurrentTarget(jumpOverride = jumpOverride) { payload, jumpJson ->
+            if (seq == quranOpenSeq && activeTab == NavTab.QURAN) {
+                quranWebViewHolder?.openWithPayload(payload, jumpJson)
+                if (quranBottomNavHeightPx > 0) {
+                    quranWebViewHolder?.updateBottomNavHeightPx(quranBottomNavHeightPx)
+                }
+            }
+        }
+    }
+
+    fun openQuranWithCurrentTarget(
+        jumpOverride: JSONObject? = null,
+        onLaunch: (String, String?) -> Unit
+    ) {
+        val jumpJson = jumpOverride?.toString()
         core.getQuranTargetHighlight(buildUiCtxJson()) { targetRaw ->
             val payload = try {
                 val obj = JSONObject(targetRaw)
@@ -611,7 +809,7 @@ class CoreUiController(
                     .put("tapFeedbackMode", tapFeedbackMode)
                     .toString()
             }
-            onLaunch(payload)
+            onLaunch(payload, jumpJson)
         }
     }
 
@@ -768,7 +966,12 @@ class CoreUiController(
     }
 
     fun exportBackup(onReady: (String, String) -> Unit) {
-        core.exportBackup("{}") { jsonPayload ->
+        val extraStores = try {
+            onReadBackupExtraStores()
+        } catch (_: Exception) {
+            "{}"
+        }
+        core.exportBackup(extraStores) { jsonPayload ->
             val dateStr = homeVm?.optString("dateStr", "backup") ?: "backup"
             val name = "rutinitas-hafiz-backup-$dateStr.json"
             onReady(name, jsonPayload)
@@ -789,6 +992,14 @@ class CoreUiController(
                     }
                 )
                 if (ok) {
+                    val stores = res.optJSONObject("stores")
+                    if (stores != null) {
+                        onRestoreBackupExtraStores(stores)
+                        if (stores.has("quranPrefs") && activeTab != NavTab.QURAN) {
+                            evictQuranWebView()
+                        }
+                    }
+                    surfaceState = onSurfaceRead()
                     stateMutationEpoch += 1
                     refreshAll(forceHelp = true)
                 }
@@ -800,10 +1011,10 @@ class CoreUiController(
     }
 
     fun formatNativeClock(nowMs: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
-        val h = cal.get(Calendar.HOUR_OF_DAY)
-        val m = cal.get(Calendar.MINUTE)
-        val s = cal.get(Calendar.SECOND)
+        reusableCalendar.timeInMillis = nowMs
+        val h = reusableCalendar.get(Calendar.HOUR_OF_DAY)
+        val m = reusableCalendar.get(Calendar.MINUTE)
+        val s = reusableCalendar.get(Calendar.SECOND)
         return if (timeFormat == "24h") {
             String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
         } else {
