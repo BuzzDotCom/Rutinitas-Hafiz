@@ -2,7 +2,7 @@ name: Deploy Offline PWA
 
 on:
   push:
-    branches: [dev]
+    branches: [native]
     paths:
       - 'Rutinitas-Hafiz/app/src/main/assetsSource/**'
       - 'Rutinitas-Hafiz/app/src/main/assets/**'
