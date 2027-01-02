@@ -287,12 +287,31 @@ test('Parity 3: Ibadah Presets/Quality/Rawatib, Custom Routines, Display Setting
     routine: {
       id: 'parity_custom_1',
       title: 'Kajian Ba\'da Maghrib',
-      anchor: { type: 'after_prayer', prayer: 'maghrib', offsetMins: 15 },
+      anchor: { type: 'prayer', prayer: 'maghrib', offsetMins: 15 },
       durationMins: 30,
+      windowMins: 30,
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
       enabled: true
     }
   });
+  runAction('save_routine_after_block', {
+    type: 'SAVE_ROUTINE',
+    routine: {
+      id: 'parity_custom_2',
+      title: 'Review Catatan',
+      anchor: { type: 'after_block', blockId: 'parity_custom_1', offsetMins: 5 },
+      durationMins: 15,
+      windowMins: 15,
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  });
+  // Fasting guard: 2026-11-16 is Monday (allowed), 2026-11-17 is Tuesday (ignored)
+  runAction('fasting_mon', { type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: 'puasa_senin_kamis' });
+  runAction('fasting_tue_ignored', { type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-17', sunnahId: 'puasa_senin_kamis' });
+  assert.ok(JSON.parse(coreJson).ibadahLogs['2026-11-16'].n.includes('puasa_senin_kamis'));
+  assert.strictEqual(JSON.parse(coreJson).ibadahLogs['2026-11-17'], undefined);
+
   runAction('set_lang_en', { type: 'SET_LANGUAGE', language: 'en' });
   runAction('set_tf_24', { type: 'SET_TIME_FORMAT', timeFormat: '24h' });
   runAction('set_theme_dark', { type: 'SET_THEME', themePreference: 'dark' });
@@ -300,8 +319,34 @@ test('Parity 3: Ibadah Presets/Quality/Rawatib, Custom Routines, Display Setting
   const webSched = web.engine.getSchedule(new Date(DAY0_1830));
   const coreSched = Core.selectScheduleViewModel(coreJson, 1, 'all', DAY0_1830, localTzMins(DAY0_1830));
   assert.strictEqual(coreSched.hasThreeLanes, true);
-  assert.ok(webSched.timeline.some((b) => b.id === 'parity_custom_1'));
-  assert.ok(coreSched.cards.some((c) => c.id === 'parity_custom_1'));
+  assert.ok(Array.isArray(webSched.blocks), 'webSched.blocks must be an array');
+  const webCustom1 = webSched.blocks.find((b) => b.id === 'parity_custom_1');
+  const webCustom2 = webSched.blocks.find((b) => b.id === 'parity_custom_2');
+  assert.ok(webCustom1, 'parity_custom_1 missing in webSched.blocks');
+  assert.ok(webCustom2, 'parity_custom_2 missing in webSched.blocks');
+  assert.ok(webCustom2.startMins >= webCustom1.endMins + 5, 'after_block cascade must follow parent endMins + offset');
+  assert.ok(coreSched.cards.some((c) => c.blockId === 'parity_custom_1'));
+  assert.ok(coreSched.cards.some((c) => c.blockId === 'parity_custom_2'));
+
+  // Prayer times parity between core and web schedule engine
+  const corePrayer = Core.computePrayerTimes(coreJson, DAY0_1830, localTzMins(DAY0_1830));
+  assert.deepStrictEqual(
+    {
+      subuh: corePrayer.subuh,
+      dzuhur: corePrayer.dzuhur,
+      ashar: corePrayer.ashar,
+      maghrib: corePrayer.maghrib,
+      isya: corePrayer.isya
+    },
+    {
+      subuh: webSched.prayerTimes.subuh,
+      dzuhur: webSched.prayerTimes.dzuhur,
+      ashar: webSched.prayerTimes.ashar,
+      maghrib: webSched.prayerTimes.maghrib,
+      isya: webSched.prayerTimes.isya
+    },
+    'prayerTimes mismatch between Core and Web engine'
+  );
 
   const env = Core.buildFullBackupEnvelope(
     JSON.stringify({ appState: JSON.parse(coreJson) }),
@@ -312,6 +357,129 @@ test('Parity 3: Ibadah Presets/Quality/Rawatib, Custom Routines, Display Setting
   assert.strictEqual(parsed.ok, true);
   assert.strictEqual(parsed.stores.appState.language, 'en');
   assert.strictEqual(parsed.stores.appState.timeFormat, '24h');
+  assert.strictEqual(parsed.stores.appState.themePreference, 'dark');
+});
+
+test('Parity 4: Freeze + stopped_done Gate + Custom Routine Cycle Guard + Timezone Offsets', () => {
+  const web = createWebEngineHarness(DAY0_0510);
+  let coreJson = Core.createDefaultState(DAY0_0510, localTzMins(DAY0_0510));
+
+  const runAction = (label, nowMs, action) => {
+    web.setNowMs(nowMs);
+    const webAction = { ...action, now: new Date(nowMs) };
+    if (action.type === 'START_TIMER') webAction.startedAtMs = nowMs;
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), nowMs, localTzMins(nowMs)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('toggle_hifz', DAY0_0510, { type: 'TOGGLE_HIFZ_MODE' });
+  runAction('set_prior_juz', DAY0_0510, { type: 'UPDATE_PRIOR_JUZ', priorJuzList: [30] });
+  runAction('freeze_on', DAY0_0510, { type: 'TOGGLE_FREEZE' });
+  assert.strictEqual(JSON.parse(coreJson).sabaqManualFrozen, true);
+  assert.strictEqual(JSON.parse(coreJson).sabaqFrozen, true);
+
+  runAction('gate_stopped_done', DAY0_2130, { type: 'GATE_DECISION', decisionType: 'stopped_done' });
+  assert.strictEqual(JSON.parse(coreJson).gateResultToday, 'sabaq_frozen');
+
+  runAction('unfreeze_undo', DAY0_2130 + 1000, { type: 'UNDO' });
+  runAction('freeze_off', DAY0_2130 + 2000, { type: 'TOGGLE_FREEZE' });
+  assert.strictEqual(JSON.parse(coreJson).sabaqManualFrozen, false);
+
+  // Cycle guard: routine A after B and B after A must not infinite-loop in schedule builder
+  runAction('cycle_a', DAY0_1830, {
+    type: 'SAVE_ROUTINE',
+    routine: {
+      id: 'cyc_a',
+      title: 'Cycle A',
+      anchor: { type: 'after_block', blockId: 'cyc_b', offsetMins: 5 },
+      durationMins: 10,
+      windowMins: 10,
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  });
+  runAction('cycle_b', DAY0_1830, {
+    type: 'SAVE_ROUTINE',
+    routine: {
+      id: 'cyc_b',
+      title: 'Cycle B',
+      anchor: { type: 'after_block', blockId: 'cyc_a', offsetMins: 5 },
+      durationMins: 10,
+      windowMins: 10,
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  });
+  const webCycleSched = web.engine.getSchedule(new Date(DAY0_1830));
+  const coreCycleSched = Core.selectScheduleViewModel(coreJson, 1, 'all', DAY0_1830, localTzMins(DAY0_1830));
+  assert.ok(Array.isArray(webCycleSched.blocks));
+  assert.ok(Array.isArray(coreCycleSched.cards));
+
+  // Explicit timezone offset parity in headless core (WIB +420, UTC 0, NYC -300)
+  const boundaryMs = Date.parse('2026-11-16T01:00:00+07:00'); // 2026-11-15T18:00:00Z / 2026-11-15T13:00:00-05:00
+  const sWib = JSON.parse(Core.createDefaultState(boundaryMs, 420));
+  const sUtc = JSON.parse(Core.createDefaultState(boundaryMs, 0));
+  const sNyc = JSON.parse(Core.createDefaultState(boundaryMs, -300));
+  assert.strictEqual(sWib.completedDate, '2026-11-16');
+  assert.strictEqual(sUtc.completedDate, '2026-11-15');
+  assert.strictEqual(sNyc.completedDate, '2026-11-15');
+
+  // quranTargetHighlight shape check
+  const highlight = Core.selectQuranTargetHighlight(coreJson, '{}', DAY0_0510, localTzMins(DAY0_0510));
+  assert.ok(highlight && typeof highlight === 'object', 'selectQuranTargetHighlight must return object');
+});
+
+test('Parity 5: Low-Volume Maghrib Manzil + Sabqi Graduation + Prior Juz Rotation', () => {
+  const web = createWebEngineHarness(DAY0_0510);
+  let coreJson = Core.createDefaultState(DAY0_0510, localTzMins(DAY0_0510));
+
+  const runAction = (label, nowMs, action) => {
+    web.setNowMs(nowMs);
+    const webAction = { ...action, now: new Date(nowMs) };
+    if (action.type === 'START_TIMER') webAction.startedAtMs = nowMs;
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), nowMs, localTzMins(nowMs)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('lv_hifz', DAY0_0510, { type: 'TOGGLE_HIFZ_MODE' });
+  runAction('lv_prior_30', DAY0_0510, { type: 'UPDATE_PRIOR_JUZ', priorJuzList: [30] });
+  runAction('lv_maghrib_on', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_lv_maghrib' });
+  runAction('lv_pace_20', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'set_lv_pace', pace: 20 });
+  assert.strictEqual(JSON.parse(coreJson).lvMaghribEnabled, true);
+  assert.strictEqual(JSON.parse(coreJson).lvPace, 20);
+
+  // Day 0 pass -> Day 1 pass -> Day 2 pass (builds Sabqi pool, exercises LV Maghrib Manzil, advances phaseDay)
+  let t = DAY0_0510;
+  for (let d = 0; d < 3; d += 1) {
+    runAction(`lv_day${d}_start_m`, t, { type: 'START_TIMER' });
+    runAction(`lv_day${d}_pass_m`, t + 60000, { type: 'DAWN_STEP_PASS' });
+    if (JSON.parse(coreJson).primarySubStep === 1) {
+      runAction(`lv_day${d}_start_sq`, t + 90000, { type: 'START_TIMER' });
+      runAction(`lv_day${d}_pass_sq`, t + 120000, { type: 'DAWN_STEP_PASS' });
+    }
+    runAction(`lv_day${d}_start_s`, t + 150000, { type: 'START_TIMER' });
+    runAction(`lv_day${d}_complete_s`, t + 180000, { type: 'COMPLETE_BLOCK' });
+    assert.ok(JSON.parse(coreJson).completedBlocksToday.includes('primary_hifz'), `day ${d} primary_hifz should complete`);
+    // Complete Dzuhur block at ~12:10 WIB (t + 7h)
+    const tDzuhur = t + 7 * 3600 * 1000;
+    runAction(`lv_day${d}_dzuhur_start`, tDzuhur, { type: 'START_TIMER' });
+    runAction(`lv_day${d}_dzuhur_done`, tDzuhur + 60000, { type: 'COMPLETE_BLOCK' });
+    // Complete Low-Volume Maghrib Manzil at ~18:20 WIB (inside 18:15–18:50 window)
+    const tMaghrib = t + (13 * 3600 + 10 * 60) * 1000;
+    runAction(`lv_day${d}_maghrib_start`, tMaghrib, { type: 'START_TIMER' });
+    runAction(`lv_day${d}_maghrib_pass`, tMaghrib + 60000, { type: 'DAWN_STEP_PASS' });
+    assert.strictEqual(JSON.parse(coreJson).manzilMaghribPassedToday, true, `day ${d} manzilMaghribPassedToday`);
+    runAction(`lv_day${d}_gate`, t + 16 * 3600 * 1000, { type: 'GATE_DECISION', decisionType: 'passed' });
+    t += 24 * 3600 * 1000;
+    web.setNowMs(t);
+    web.engine.syncTime(new Date(t));
+    coreJson = Core.bootRollover(coreJson, t, localTzMins(t)).stateJson;
+    assertStateParity(`lv_day${d}_rollover`, coreJson, web.engine.getState());
+  }
+  assert.ok(JSON.parse(coreJson).memorizedUnits.length >= 2, 'Expected memorized units accumulated');
+  assert.ok(JSON.parse(coreJson).phaseDay >= 4, 'Expected phaseDay advanced across 3 passed days');
 });
 
 console.log(`\ncore_web_parity_test: ${passed} passed, 0 failed.`);

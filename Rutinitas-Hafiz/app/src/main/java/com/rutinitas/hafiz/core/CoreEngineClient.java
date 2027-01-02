@@ -43,7 +43,7 @@ import org.json.JSONObject;
  * and destroyed exclusively on the {@code rutinitas-core-js} executor thread.
  * All public async methods marshal results back onto the main looper.
  */
-public final class CoreEngineClient {
+public class CoreEngineClient {
     private static final String TAG = "CoreEngineClient";
     private static final String CORE_ASSET_PATH = "core.js";
     private static final String STATE_FILE_NAME = "rutinitas_core_state_v10.json";

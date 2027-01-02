@@ -84,6 +84,33 @@ for (const m of sysKt.matchAll(/"SET_THEME"[\s\S]{0,80}?"themePreference"\s*,\s*
     assert.ok(['"system"', '"light"', '"dark"'].includes(m[1]), `Invalid SET_THEME=${m[1]}`);
   }
 }
+for (const m of sysKt.matchAll(/"SET_LANGUAGE"[\s\S]{0,80}?"language"\s*,\s*"([^"]+)"/g)) {
+  assert.ok(['id', 'en'].includes(m[1]), `Invalid SET_LANGUAGE.language="${m[1]}"`);
+}
+for (const m of sysKt.matchAll(/"SET_TIME_FORMAT"[\s\S]{0,80}?"timeFormat"\s*,\s*"([^"]+)"/g)) {
+  assert.ok(['12h', '24h'].includes(m[1]), `Invalid SET_TIME_FORMAT.timeFormat="${m[1]}"`);
+}
+for (const m of sysKt.matchAll(/"SET_TAP_FEEDBACK"[\s\S]{0,80}?"tapFeedbackMode"\s*,\s*"([^"]+)"/g)) {
+  assert.ok(['off', 'haptic', 'sound', 'both'].includes(m[1]), `Invalid SET_TAP_FEEDBACK.tapFeedbackMode="${m[1]}"`);
+}
+
+for (const file of ktFiles) {
+  for (const m of file.src.matchAll(/"UPDATE_PRAYER"[\s\S]{0,120}?"prayerSource"\s*,\s*"([^"]+)"/g)) {
+    assert.ok(['gps', 'manual'].includes(m[1]), `Invalid UPDATE_PRAYER.prayerSource="${m[1]}" in ${file.name}`);
+  }
+  for (const m of file.src.matchAll(/"TOGGLE_IBADAH_PRESET"[\s\S]{0,100}?"presetId"\s*,\s*"([^"]+)"/g)) {
+    assert.ok(
+      ['prayer_5', 'rawatib', 'tahajjud', 'dhuha', 'puasa_senin_kamis', 'witir', 'tilawah', 'dzikir_pagi_petang'].includes(m[1]),
+      `Invalid TOGGLE_IBADAH_PRESET.presetId="${m[1]}" in ${file.name}`
+    );
+  }
+  for (const m of file.src.matchAll(/"SET_PRAYER_QUALITY"[\s\S]{0,140}?"prayerKey"\s*,\s*"([^"]+)"/g)) {
+    assert.ok(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'].includes(m[1]), `Invalid SET_PRAYER_QUALITY.prayerKey="${m[1]}" in ${file.name}`);
+  }
+  for (const m of file.src.matchAll(/"SET_PRAYER_QUALITY"[\s\S]{0,180}?"quality"\s*,\s*"([^"]+)"/g)) {
+    assert.ok(['j', 'a', 'l'].includes(m[1]), `Invalid SET_PRAYER_QUALITY.quality="${m[1]}" in ${file.name}`);
+  }
+}
 
 const coreCode = fs.readFileSync(corePath, 'utf8');
 const sandbox = {
