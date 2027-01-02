@@ -982,7 +982,7 @@ private fun HomeFooterActions(
                         text = gateGroup.optString("passLabel", "SABAQ SELESAI"),
                         onClick = {
                             controller.dispatch(
-                                JSONObject().put("type", "GATE_DECISION").put("decisionType", "pass")
+                                JSONObject().put("type", "GATE_DECISION").put("decisionType", "passed")
                             )
                         },
                         isPrimary = true,
@@ -995,7 +995,7 @@ private fun HomeFooterActions(
                             text = gateGroup.optString("failLabel", "ULANGI SABAQ BESOK"),
                             onClick = {
                                 controller.dispatch(
-                                    JSONObject().put("type", "GATE_DECISION").put("decisionType", "fail")
+                                    JSONObject().put("type", "GATE_DECISION").put("decisionType", "sabaq_repeat")
                                 )
                             },
                             isPrimary = false,

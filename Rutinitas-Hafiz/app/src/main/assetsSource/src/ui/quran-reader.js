@@ -1453,9 +1453,6 @@ export function openQuranSearchOverlay() {
 
 export function closeQuranSearchOverlay() {
   if (typeof closeCustomSelectPopover === 'function') closeCustomSelectPopover();
-  if (quranReaderDom.pageJumpInput && document.activeElement === quranReaderDom.pageJumpInput) {
-    quranReaderDom.pageJumpInput.blur();
-  }
   if (quranReaderDom.jumpInput && document.activeElement === quranReaderDom.jumpInput) {
     quranReaderDom.jumpInput.blur();
   }

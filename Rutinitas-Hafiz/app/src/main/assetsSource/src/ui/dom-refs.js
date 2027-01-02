@@ -278,7 +278,6 @@ export const dom = {
 
 export const quranReaderDom = {
   root: document.getElementById('quranReader'),
-  close: document.getElementById('quranCloseBtn'),
   prevPage: document.getElementById('quranPrevPageBtn'),
   nextPage: document.getElementById('quranNextPageBtn'),
   headerSearch: document.getElementById('quranHeaderSearchBtn'),
@@ -298,9 +297,6 @@ export const quranReaderDom = {
   pagePicker: document.getElementById('quranPagePicker'),
   surahPicker: document.getElementById('quranSurahPicker'),
   targetPicker: document.getElementById('quranTargetPicker'),
-  pageJumpForm: document.getElementById('quranPageJumpForm'),
-  pageJumpInput: document.getElementById('quranPageJumpInput'),
-  pageJump: document.getElementById('quranPageJumpBtn'),
   jumpForm: document.getElementById('quranJumpForm'),
   jumpInput: document.getElementById('quranJumpInput'),
   jump: document.getElementById('quranJumpBtn'),

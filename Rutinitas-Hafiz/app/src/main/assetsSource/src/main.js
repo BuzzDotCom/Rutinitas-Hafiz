@@ -62,7 +62,7 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranPage, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
 import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
@@ -190,28 +190,6 @@ function bindQuranReaderEvents() {
         || event.keyCode === 13
       )
     );
-    if (quranReaderDom.pageJumpForm) {
-      quranReaderDom.pageJumpForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        triggerKeySubmitFeedback();
-        jumpToQuranPage();
-      });
-    }
-    if (quranReaderDom.pageJump) {
-      quranReaderDom.pageJump.addEventListener('click', (event) => {
-        event.preventDefault();
-        jumpToQuranPage();
-      });
-    }
-    if (quranReaderDom.pageJumpInput) {
-      quranReaderDom.pageJumpInput.addEventListener('keydown', (event) => {
-        if (isEnterSubmitKey(event)) {
-          event.preventDefault();
-          triggerKeySubmitFeedback();
-          jumpToQuranPage();
-        }
-      });
-    }
     if (quranReaderDom.jumpForm) {
       quranReaderDom.jumpForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -236,15 +214,6 @@ function bindQuranReaderEvents() {
     if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
     if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
     if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
-    if (quranReaderDom.close) {
-      quranReaderDom.close.addEventListener('click', () => {
-        closeQuranReader({ skipNavSync: true });
-        if (!isQuranOnlyMode) {
-          syncBottomNavVisual();
-          flushHomeRenderIfDirty(new Date());
-        }
-      });
-    }
     quranReaderDom.root.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         if (!isQuranOnlyMode && dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
@@ -2679,7 +2648,6 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
 }
 
 bindQuranReaderEvents();
-  if (quranReaderDom.hifzToggle) quranReaderDom.hifzToggle.addEventListener('click', toggleQuranHifzHiddenMode);
 (function initPillNavAndSelects() {
   const VIEW_ENTER_CLASSES = [
     'is-view-entering',

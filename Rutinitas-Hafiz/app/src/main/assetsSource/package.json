@@ -7,7 +7,9 @@
     "build": "node esbuild.mjs --minify",
     "build:dev": "node esbuild.mjs",
     "build:core": "node esbuild.mjs --core --minify",
-    "test": "node esbuild.mjs && node Rutinitas_test.js"
+    "test": "node esbuild.mjs && node Rutinitas_test.js",
+    "test:core": "node esbuild.mjs --core --minify && node core_purity_test.js",
+    "test:parity": "node esbuild.mjs && node esbuild.mjs --core --minify && node native_action_contract_test.js && node core_web_parity_test.js"
   },
   "keywords": [],
   "type": "commonjs",

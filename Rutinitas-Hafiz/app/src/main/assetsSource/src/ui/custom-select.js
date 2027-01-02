@@ -288,7 +288,10 @@ export function openCustomSelectPopover(sel, trigger) {
   }
 
   if (selectedItemEl) {
-    listEl.scrollTop = Math.max(0, selectedItemEl.offsetTop - Math.round((listEl.clientHeight - selectedItemEl.offsetHeight) / 2));
+    const itemTop = Number(selectedItemEl.offsetTop) || 0;
+    const itemH = Number(selectedItemEl.offsetHeight) || 0;
+    const listH = Number(listEl.clientHeight) || 0;
+    listEl.scrollTop = Math.max(0, itemTop - Math.round((listH - itemH) / 2));
   }
   syncFades();
 }
