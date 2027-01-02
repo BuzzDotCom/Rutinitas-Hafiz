@@ -46,6 +46,10 @@ data class RutinitasPalette(
     val accentShadow3d: Color,
     val neutralShadow3d: Color,
     val chipShadow3d: Color,
+    val accentShadowGlow: Color,
+    val neutralShadowGlow: Color,
+    val pressedInsetPrimary: Color,
+    val pressedInsetNeutral: Color,
     val disabledBg: Color,
     val disabledBorder: Color,
     val disabledText: Color,
@@ -92,6 +96,10 @@ val LightRutinitasPalette = RutinitasPalette(
     accentShadow3d = Color(0xFF0B4937),
     neutralShadow3d = Color(0xFFB5C3B7),
     chipShadow3d = Color(0xFF15745A),
+    accentShadowGlow = Color(0x2915745A),    // rgba(21, 116, 90, 0.16)
+    neutralShadowGlow = Color(0x14183022),   // rgba(24, 48, 34, 0.08)
+    pressedInsetPrimary = Color(0x40000000), // rgba(0, 0, 0, 0.25)
+    pressedInsetNeutral = Color(0x1F17231D), // rgba(23, 35, 29, 0.12)
     disabledBg = Color(0xFFE9EEEA),
     disabledBorder = Color(0xFFD3DDD5),
     disabledText = Color(0xFF6B7E72),
@@ -138,6 +146,10 @@ val DarkRutinitasPalette = RutinitasPalette(
     accentShadow3d = Color(0xFF378D66),
     neutralShadow3d = Color(0xFF3A5142),
     chipShadow3d = Color(0xFF3B936B),
+    accentShadowGlow = Color(0x3863C69A),    // rgba(99, 198, 154, 0.22)
+    neutralShadowGlow = Color(0x66000000),   // rgba(0, 0, 0, 0.40)
+    pressedInsetPrimary = Color(0x2E0B2619), // rgba(11, 38, 25, 0.18)
+    pressedInsetNeutral = Color(0x47000000), // rgba(0, 0, 0, 0.28)
     disabledBg = Color(0xFF1D2A22),
     disabledBorder = Color(0xFF2E4236),
     disabledText = Color(0xFF95A899),

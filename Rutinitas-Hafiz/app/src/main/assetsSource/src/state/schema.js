@@ -1276,7 +1276,9 @@ export function buildFullBackupEnvelope({ appState, quranPrefs = null, nativePre
       lastRead: { surah: 1, ayah: 1 },
       lastTargetPage: 0,
       lastTargetRef: null,
-      lastTargetKey: ''
+      lastTargetKey: '',
+      hifzStyle: 'capsule',
+      hifzMode: 'two_words'
     },
     nativePrefs: isPlainObject(nativePrefs) ? {
       favoriteItems: Array.isArray(nativePrefs.favoriteItems) ? nativePrefs.favoriteItems.filter((x) => typeof x === 'string') : [],

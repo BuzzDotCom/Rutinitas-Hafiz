@@ -100,6 +100,7 @@ function applyCachedPageEntry(targetEl, entry) {
   targetEl.classList.toggle('is-hifz-masked', Boolean(quranHifzState.enabled));
   targetEl.classList.toggle('is-hifz-capsule', Boolean(quranHifzState.enabled && quranHifzState.style !== 'blank'));
   targetEl.classList.toggle('is-hifz-blank', Boolean(quranHifzState.enabled && quranHifzState.style === 'blank'));
+  targetEl.classList.toggle('is-hifz-blank-mode', Boolean(quranHifzState.enabled && quranHifzState.mode === 'blank'));
   if (entry.base) targetEl.style.setProperty('--quran-mushaf-base', entry.base);
   if (entry.fit) targetEl.style.setProperty('--quran-mushaf-fit', entry.fit);
   if (typeof targetEl.replaceChildren === 'function') {
@@ -220,6 +221,17 @@ function scheduleAdjacentPrewarm(centerPage) {
   }, 120);
 }
 
+const VALID_HIFZ_STYLES = ['capsule', 'blank'];
+const VALID_HIFZ_MODES = ['two_words', 'marker_only', 'blank'];
+
+function normalizeHifzStyle(val) {
+  return VALID_HIFZ_STYLES.includes(val) ? val : 'capsule';
+}
+
+function normalizeHifzMode(val) {
+  return VALID_HIFZ_MODES.includes(val) ? val : 'two_words';
+}
+
 export const quranHifzState = {
   enabled: false,
   style: 'capsule',
@@ -235,7 +247,7 @@ export function isQuranHifzHiddenMode() {
 }
 
 function getHifzBaseVisibleCount(totalWords, mode = quranHifzState.mode) {
-  if (mode === 'marker_only') return 0;
+  if (mode === 'marker_only' || mode === 'blank') return 0;
   return Math.min(totalWords, 2);
 }
 
@@ -265,10 +277,12 @@ function getQuranHifzHeaderRef() {
 function applyQuranHifzMaskToContainer(containerEl, ayahEntries, useRevealState) {
   if (!containerEl) return;
   const masked = Boolean(quranHifzState.enabled);
-  const isBlank = quranHifzState.style === 'blank';
+  const isBlankStyle = quranHifzState.style === 'blank';
+  const isBlankMode = quranHifzState.mode === 'blank';
   containerEl.classList.toggle('is-hifz-masked', masked);
-  containerEl.classList.toggle('is-hifz-capsule', masked && !isBlank);
-  containerEl.classList.toggle('is-hifz-blank', masked && isBlank);
+  containerEl.classList.toggle('is-hifz-capsule', masked && !isBlankStyle);
+  containerEl.classList.toggle('is-hifz-blank', masked && isBlankStyle);
+  containerEl.classList.toggle('is-hifz-blank-mode', masked && isBlankMode);
 
   if (!Array.isArray(ayahEntries)) return;
   for (let i = 0; i < ayahEntries.length; i += 1) {
@@ -278,6 +292,9 @@ function applyQuranHifzMaskToContainer(containerEl, ayahEntries, useRevealState)
       : entry.words.length;
     for (let w = 0; w < entry.words.length; w += 1) {
       entry.words[w].classList.toggle('is-hifz-hidden', masked && w >= visCount);
+    }
+    if (entry.marker) {
+      entry.marker.classList.toggle('is-hifz-marker-revealed', !masked || !isBlankMode || visCount >= entry.words.length);
     }
   }
 }
@@ -312,13 +329,71 @@ export function syncQuranHifzDock() {
     quranReaderDom.hifzDock.classList.toggle('hidden', !showHifzDock);
     quranReaderDom.hifzDock.setAttribute('aria-hidden', showHifzDock ? 'false' : 'true');
   }
+  if (!showHifzDock) {
+    closeQuranHifzModePopover();
+  }
+}
+
+export function isQuranHifzModePopoverOpen() {
+  return Boolean(quranReaderDom.hifzModePopover && !quranReaderDom.hifzModePopover.classList.contains('hidden'));
+}
+
+function positionQuranHifzModePopover() {
+  const pop = quranReaderDom.hifzModePopover;
+  const btn = quranReaderDom.hifzMode;
+  if (!pop || !btn || typeof btn.getBoundingClientRect !== 'function') return;
+  const rect = btn.getBoundingClientRect();
+  const popW = pop.offsetWidth || 148;
+  const margin = 12;
+  const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 360;
+  const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 720;
+  const left = Math.max(margin, Math.min(vw - popW - margin, rect.right - popW));
+  const bottom = Math.max(margin, (vh - rect.top) + 10);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.bottom = `${Math.round(bottom)}px`;
+}
+
+export function closeQuranHifzModePopover() {
+  const pop = quranReaderDom.hifzModePopover;
+  if (pop) {
+    pop.classList.add('hidden');
+    pop.setAttribute('aria-hidden', 'true');
+  }
+  if (quranReaderDom.hifzMode) {
+    quranReaderDom.hifzMode.setAttribute('aria-expanded', 'false');
+  }
+}
+
+export function openQuranHifzModePopover() {
+  const pop = quranReaderDom.hifzModePopover;
+  if (!pop || !quranHifzState.enabled) return false;
+  syncQuranHifzUI();
+  pop.classList.remove('hidden');
+  pop.setAttribute('aria-hidden', 'false');
+  // Restart pop-in animation cleanly on every open
+  pop.classList.remove('is-open');
+  void pop.offsetWidth;
+  pop.classList.add('is-open');
+  positionQuranHifzModePopover();
+  if (quranReaderDom.hifzMode) {
+    quranReaderDom.hifzMode.setAttribute('aria-expanded', 'true');
+  }
+  return true;
+}
+
+export function toggleQuranHifzModePopover() {
+  if (isQuranHifzModePopoverOpen()) {
+    closeQuranHifzModePopover();
+    return false;
+  }
+  return openQuranHifzModePopover();
 }
 
 export function syncQuranHifzUI() {
   const isEn = normalizeLang(store.getState() && store.getState().language) === 'en';
   const isHiddenMode = Boolean(quranHifzState.enabled);
-  const isBlank = quranHifzState.style === 'blank';
-  const isMarkerOnly = quranHifzState.mode === 'marker_only';
+  const isBlankStyle = quranHifzState.style === 'blank';
+  const curMode = normalizeHifzMode(quranHifzState.mode);
 
   if (quranReaderDom.hifzToggle) {
     quranReaderDom.hifzToggle.setAttribute('aria-pressed', isHiddenMode ? 'true' : 'false');
@@ -336,32 +411,52 @@ export function syncQuranHifzUI() {
   }
 
   if (quranReaderDom.hifzStyle) {
-    quranReaderDom.hifzStyle.setAttribute('aria-pressed', isBlank ? 'true' : 'false');
+    quranReaderDom.hifzStyle.setAttribute('aria-pressed', isBlankStyle ? 'true' : 'false');
     quranReaderDom.hifzStyle.setAttribute(
       'aria-label',
       isEn
-        ? (isBlank ? 'Blank hide style (switch to capsule)' : 'Capsule hide style (switch to blank)')
-        : (isBlank ? 'Gaya sembunyi kosong (ganti ke kapsul)' : 'Gaya sembunyi kapsul (ganti ke kosong)')
+        ? (isBlankStyle ? 'Blank hide style (switch to capsule)' : 'Capsule hide style (switch to blank)')
+        : (isBlankStyle ? 'Gaya sembunyi kosong (ganti ke kapsul)' : 'Gaya sembunyi kapsul (ganti ke kosong)')
     );
+    // Both icon selectors always remain active emerald green
+    quranReaderDom.hifzStyle.classList.add('is-toggle-active');
     const capsuleIcon = quranReaderDom.hifzStyle.querySelector('.is-style-capsule');
     const blankIcon = quranReaderDom.hifzStyle.querySelector('.is-style-blank');
-    if (capsuleIcon) capsuleIcon.classList.toggle('hidden', isBlank);
-    if (blankIcon) blankIcon.classList.toggle('hidden', !isBlank);
+    if (capsuleIcon) capsuleIcon.classList.toggle('hidden', isBlankStyle);
+    if (blankIcon) blankIcon.classList.toggle('hidden', !isBlankStyle);
   }
 
   if (quranReaderDom.hifzMode) {
-    quranReaderDom.hifzMode.setAttribute('aria-pressed', isMarkerOnly ? 'true' : 'false');
-    quranReaderDom.hifzMode.setAttribute(
-      'aria-label',
-      isEn
-        ? (isMarkerOnly ? 'Ayah number only mode (switch to first two words)' : 'First two words mode (switch to ayah number only)')
-        : (isMarkerOnly ? 'Mode tampilkan nomor ayat saja (ganti ke dua kata awal)' : 'Mode tampilkan dua kata awal (ganti ke nomor ayat saja)')
-    );
-    quranReaderDom.hifzMode.classList.toggle('is-toggle-active', isMarkerOnly);
+    const modeAria = isEn
+      ? (curMode === 'blank'
+        ? 'Blank mode without words or ayah marker (choose mode)'
+        : curMode === 'marker_only'
+          ? 'Ayah number only mode (choose mode)'
+          : 'Show first two words mode (choose mode)')
+      : (curMode === 'blank'
+        ? 'Mode kosong tanpa kata dan nomor ayat (pilih mode)'
+        : curMode === 'marker_only'
+          ? 'Mode nomor ayat saja (pilih mode)'
+          : 'Mode tampilkan dua kata awal (pilih mode)');
+    quranReaderDom.hifzMode.setAttribute('aria-label', modeAria);
+    // Both icon selectors always remain active emerald green
+    quranReaderDom.hifzMode.classList.add('is-toggle-active');
     const letterEl = quranReaderDom.hifzMode.querySelector('.quran-hifz-mode-letter');
     const rosetteEl = quranReaderDom.hifzMode.querySelector('.is-mode-rosette');
-    if (letterEl) letterEl.classList.toggle('hidden', isMarkerOnly);
-    if (rosetteEl) rosetteEl.classList.toggle('hidden', !isMarkerOnly);
+    const blankModeEl = quranReaderDom.hifzMode.querySelector('.is-mode-blank');
+    if (letterEl) letterEl.classList.toggle('hidden', curMode !== 'two_words');
+    if (rosetteEl) rosetteEl.classList.toggle('hidden', curMode !== 'marker_only');
+    if (blankModeEl) blankModeEl.classList.toggle('hidden', curMode !== 'blank');
+  }
+
+  if (quranReaderDom.hifzModePopover) {
+    const opts = quranReaderDom.hifzModePopover.querySelectorAll('.quran-hifz-mode-opt');
+    for (let i = 0; i < opts.length; i += 1) {
+      const opt = opts[i];
+      const active = opt.dataset && opt.dataset.hifzMode === curMode;
+      opt.classList.toggle('is-selected', Boolean(active));
+      opt.setAttribute('aria-checked', active ? 'true' : 'false');
+    }
   }
 
   let hasAnyHiddenWord = false;
@@ -413,20 +508,41 @@ export function toggleQuranHifzHiddenMode() {
   return setQuranHifzHiddenMode(!quranHifzState.enabled);
 }
 
+function persistQuranPrefsWithHost() {
+  saveQuranPrefs();
+  try {
+    if (typeof window !== 'undefined' && window.RutinitasQuranHost && typeof window.RutinitasQuranHost.saveQuranPrefs === 'function') {
+      window.RutinitasQuranHost.saveQuranPrefs(JSON.stringify(quranPrefs));
+    }
+  } catch (_) { /* Ignore optional native host errors */ }
+}
+
 export function toggleQuranHifzStyle() {
   quranHifzState.style = quranHifzState.style === 'capsule' ? 'blank' : 'capsule';
+  quranPrefs.hifzStyle = quranHifzState.style;
+  persistQuranPrefsWithHost();
   clearQuranSwipeDomCache();
   applyQuranHifzMask();
   syncQuranHifzUI();
   return quranHifzState.style;
 }
 
-export function toggleQuranHifzMode() {
-  quranHifzState.mode = quranHifzState.mode === 'two_words' ? 'marker_only' : 'two_words';
+export function setQuranHifzMode(mode) {
+  const nextMode = normalizeHifzMode(mode);
+  quranHifzState.mode = nextMode;
+  quranPrefs.hifzMode = nextMode;
+  persistQuranPrefsWithHost();
+  closeQuranHifzModePopover();
   clearQuranSwipeDomCache();
   applyQuranHifzMask();
   syncQuranHifzUI();
   return quranHifzState.mode;
+}
+
+export function toggleQuranHifzMode() {
+  const idx = VALID_HIFZ_MODES.indexOf(normalizeHifzMode(quranHifzState.mode));
+  const nextMode = VALID_HIFZ_MODES[(idx + 1) % VALID_HIFZ_MODES.length];
+  return setQuranHifzMode(nextMode);
 }
 
 export function revealNextQuranHifzWord() {
@@ -607,12 +723,25 @@ export const quranPrefs = (() => {
       lastRead: { surah: Number(lastRead.surah) || 1, ayah: Number(lastRead.ayah) || 1 },
       lastTargetPage: (Number.isInteger(lastTargetPage) && lastTargetPage >= 1 && lastTargetPage <= 604) ? lastTargetPage : 0,
       lastTargetRef,
-      lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : ''
+      lastTargetKey: typeof (saved && saved.lastTargetKey) === 'string' ? saved.lastTargetKey : '',
+      hifzStyle: normalizeHifzStyle(saved && saved.hifzStyle),
+      hifzMode: normalizeHifzMode(saved && saved.hifzMode)
     };
   } catch (_) {
-    return { lastRead: { surah: 1, ayah: 1 }, lastTargetPage: 0, lastTargetRef: null, lastTargetKey: '' };
+    return {
+      lastRead: { surah: 1, ayah: 1 },
+      lastTargetPage: 0,
+      lastTargetRef: null,
+      lastTargetKey: '',
+      hifzStyle: 'capsule',
+      hifzMode: 'two_words'
+    };
   }
 })();
+
+// Hydrate initial Hifz reader preferences once on boot (zero cost during swipe/render).
+quranHifzState.style = normalizeHifzStyle(quranPrefs.hifzStyle);
+quranHifzState.mode = normalizeHifzMode(quranPrefs.hifzMode);
 
 export function saveQuranPrefs() {
   try { localStorage.setItem(QURAN_PREFS_KEY, JSON.stringify(quranPrefs)); } catch (_) { /* Private mode may disable storage. */ }
@@ -635,7 +764,16 @@ export function replaceQuranPrefs(rawPrefs) {
     ? { surah: Number(rawTargetRef.surah), ayah: Number(rawTargetRef.ayah) }
     : null;
   quranPrefs.lastTargetKey = typeof src.lastTargetKey === 'string' ? src.lastTargetKey : '';
+  quranPrefs.hifzStyle = normalizeHifzStyle(src.hifzStyle);
+  quranPrefs.hifzMode = normalizeHifzMode(src.hifzMode);
+  quranHifzState.style = quranPrefs.hifzStyle;
+  quranHifzState.mode = quranPrefs.hifzMode;
   saveQuranPrefs();
+  if (quranReaderDom.ayahList) {
+    clearQuranSwipeDomCache();
+    applyQuranHifzMask();
+    syncQuranHifzUI();
+  }
 }
 
 export function isCumInRanges(cum, ranges) {
@@ -1584,6 +1722,10 @@ function renderMushafLinesInto(containerEl, pg, lines, interactive = true, isPee
           );
         }
         lineEl.appendChild(marker);
+        const markerOwner = ayahEntriesMap.get(`${surahNum}:${ayahNum}`);
+        if (markerOwner) {
+          markerOwner.marker = marker;
+        }
       } else {
         const ayahKey = `${surahNum}:${ayahNum}`;
         let ayahEntry = ayahEntriesMap.get(ayahKey);

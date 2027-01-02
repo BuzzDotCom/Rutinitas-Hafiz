@@ -1143,6 +1143,108 @@
       -webkit-user-select: none;
     }
 
+    .quran-ayah-list.is-hifz-masked.is-hifz-blank-mode .quran-verse-marker:not(.is-hifz-marker-revealed) {
+      color: transparent !important;
+    }
+
+    /* Floating Hifz Mode Selector Popover (above reader & dock z-index, animated like custom select) */
+    .quran-hifz-mode-popover {
+      position: fixed;
+      z-index: 105;
+      min-width: 146px;
+      padding: 0.35rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-mid);
+      box-shadow: 0 12px 32px rgba(24, 48, 34, 0.16), 0 2px 6px rgba(24, 48, 34, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      transform-origin: center bottom;
+      contain: layout style;
+    }
+
+    html[data-theme="dark"] .quran-hifz-mode-popover {
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.36);
+    }
+
+    .quran-hifz-mode-popover.is-open {
+      animation: cselectPopIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .quran-hifz-mode-opt {
+      width: 100%;
+      min-height: 40px;
+      padding: 0.4rem 0.65rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 650;
+      text-align: left;
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 4px rgba(24, 48, 34, 0.05);
+      touch-action: manipulation;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    html[data-theme="dark"] .quran-hifz-mode-opt {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 5px rgba(0, 0, 0, 0.26);
+    }
+
+    .quran-hifz-mode-opt.is-selected {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 6px var(--accent-shadow);
+    }
+
+    html[data-theme="dark"] .quran-hifz-mode-opt.is-selected {
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 7px var(--accent-shadow);
+    }
+
+    .quran-hifz-mode-opt:active,
+    .quran-hifz-mode-opt[data-tactile-pressed="1"] {
+      transition-duration: 0.075s;
+      transform: translateY(1.5px) scale(0.96);
+      background-color: var(--bg-press);
+      box-shadow: 0 0 0 #C9D4CA, inset 0 1.5px 3px rgba(23, 35, 29, 0.12);
+    }
+
+    html[data-theme="dark"] .quran-hifz-mode-opt:active,
+    html[data-theme="dark"] .quran-hifz-mode-opt[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #26372D, inset 0 1.5px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    .quran-hifz-mode-opt.is-selected:active,
+    .quran-hifz-mode-opt.is-selected[data-tactile-pressed="1"] {
+      background-color: var(--accent-border);
+      box-shadow: 0 0 0 #15745A, inset 0 1.5px 3px rgba(11, 38, 25, 0.18);
+    }
+
+    html[data-theme="dark"] .quran-hifz-mode-opt.is-selected:active,
+    html[data-theme="dark"] .quran-hifz-mode-opt.is-selected[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #3B936B, inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
+    }
+
+    .quran-hifz-mode-opt-icon {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .quran-hifz-mode-opt-label {
+      flex: 1 1 auto;
+      white-space: nowrap;
+    }
+
     .quran-ayah-list.is-hifz-masked.is-hifz-capsule .quran-word.is-hifz-hidden {
       border-radius: 0.24em;
       background-color: var(--bg-hover);
@@ -1164,7 +1266,8 @@
       cursor: pointer;
     }
 
-    /* [PERF-WEBVIEW-SHADOWS] Simplify Quran Reader & accordion button shadows under Android WebView. */
+    /* [PERF-WEBVIEW-SHADOWS] Keep card surfaces flat; restore prime resting drop-shadow + instant :active inset
+       on the ~8 static Quran Reader UI buttons (hidden word pills remain flat 1px inset for 60/120fps swipe). */
     html.android-webview .surface-setting-card,
     html.android-webview .hifz-accordion-trigger {
       box-shadow: none;
@@ -1173,35 +1276,39 @@
     html.android-webview .quran-header-search-btn,
     html.android-webview .quran-reader-small-btn:not(:disabled),
     html.android-webview .quran-retry-btn,
-    html.android-webview .quran-hifz-btn.is-arrow:not(:disabled) {
-      box-shadow: 0 1.5px 0 #C9D4CA;
+    html.android-webview .quran-hifz-btn.is-arrow:not(:disabled),
+    html.android-webview #quranSearchOverlay .close-btn,
+    html.android-webview #quranSearchOverlay .cselect-trigger {
+      box-shadow: 0 1.5px 0 #C9D4CA, 0 2px 5px rgba(24, 48, 34, 0.08);
     }
 
     html[data-theme="dark"].android-webview .quran-header-search-btn,
     html[data-theme="dark"].android-webview .quran-reader-small-btn:not(:disabled),
     html[data-theme="dark"].android-webview .quran-retry-btn,
-    html[data-theme="dark"].android-webview .quran-hifz-btn.is-arrow:not(:disabled) {
-      box-shadow: 0 1.5px 0 #26372D;
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-arrow:not(:disabled),
+    html[data-theme="dark"].android-webview #quranSearchOverlay .close-btn,
+    html[data-theme="dark"].android-webview #quranSearchOverlay .cselect-trigger {
+      box-shadow: 0 1.5px 0 #26372D, 0 2px 6px rgba(0, 0, 0, 0.32);
     }
 
     html.android-webview .quran-reader-small-btn.is-selected:not(:disabled),
     html.android-webview .quran-hifz-toggle-btn.is-active,
     html.android-webview .quran-hifz-btn.is-toggle-active {
-      box-shadow: 0 1.5px 0 #15745A;
+      box-shadow: 0 1.5px 0 #15745A, 0 2px 6px var(--accent-shadow);
     }
 
     html[data-theme="dark"].android-webview .quran-reader-small-btn.is-selected:not(:disabled),
     html[data-theme="dark"].android-webview .quran-hifz-toggle-btn.is-active,
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-toggle-active:not(:disabled) {
-      box-shadow: 0 1.5px 0 #3B936B;
+      box-shadow: 0 1.5px 0 #3B936B, 0 2px 7px var(--accent-shadow);
     }
 
     html.android-webview .quran-hifz-btn.is-reveal-word {
-      box-shadow: 0 2px 0 #0B4937;
+      box-shadow: 0 2px 0 #0B4937, 0 3px 9px var(--accent-shadow);
     }
 
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word:not(:disabled) {
-      box-shadow: 0 2px 0 #378D66;
+      box-shadow: 0 2px 0 #378D66, 0 3px 10px var(--accent-shadow);
     }
 
     html.android-webview .quran-header-search-btn:active,
@@ -1210,10 +1317,55 @@
     html.android-webview .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled),
     html.android-webview .quran-retry-btn:active:not(:disabled),
     html.android-webview .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .quran-hifz-btn.is-arrow:not(:disabled):active,
+    html.android-webview .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview #quranSearchOverlay .close-btn:active,
+    html.android-webview #quranSearchOverlay .close-btn[data-tactile-pressed="1"],
+    html.android-webview #quranSearchOverlay .cselect-trigger:active,
+    html.android-webview #quranSearchOverlay .cselect-trigger[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #C9D4CA, inset 0 1.5px 3px rgba(23, 35, 29, 0.14);
+    }
+
+    html[data-theme="dark"].android-webview .quran-header-search-btn:active,
+    html[data-theme="dark"].android-webview .quran-header-search-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .quran-reader-small-btn:active:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-reader-small-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-retry-btn:active:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-retry-btn[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-arrow:not(:disabled):active,
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-arrow[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview #quranSearchOverlay .close-btn:active,
+    html[data-theme="dark"].android-webview #quranSearchOverlay .close-btn[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview #quranSearchOverlay .cselect-trigger:active,
+    html[data-theme="dark"].android-webview #quranSearchOverlay .cselect-trigger[data-tactile-pressed="1"] {
+      box-shadow: 0 0 0 #26372D, inset 0 1.5px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    html.android-webview .quran-reader-small-btn.is-selected:active:not(:disabled),
+    html.android-webview .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .quran-hifz-toggle-btn.is-active:active,
+    html.android-webview .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"],
+    html.android-webview .quran-hifz-btn.is-toggle-active:not(:disabled):active,
+    html.android-webview .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #15745A, inset 0 1.5px 3px rgba(11, 38, 25, 0.18);
+    }
+
+    html[data-theme="dark"].android-webview .quran-reader-small-btn.is-selected:active:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-reader-small-btn.is-selected[data-tactile-pressed="1"]:not(:disabled),
+    html[data-theme="dark"].android-webview .quran-hifz-toggle-btn.is-active:active,
+    html[data-theme="dark"].android-webview .quran-hifz-toggle-btn.is-active[data-tactile-pressed="1"],
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-toggle-active:not(:disabled):active,
+    html[data-theme="dark"].android-webview .quran-hifz-btn.is-toggle-active[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #3B936B, inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
+    }
+
     html.android-webview .quran-hifz-btn.is-reveal-word:not(:disabled):active,
-    html.android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled),
+    html.android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
+      box-shadow: 0 0 0 #0B4937, inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word:not(:disabled):active,
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
-      box-shadow: none;
+      box-shadow: 0 0 0 #378D66, inset 0 2px 4px rgba(11, 38, 25, 0.18);
     }
 

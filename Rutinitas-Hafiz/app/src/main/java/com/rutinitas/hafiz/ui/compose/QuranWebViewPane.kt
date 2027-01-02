@@ -48,7 +48,7 @@ import kotlin.math.ceil
 
 private const val PREFS_QURAN = "rutinitas_quran_prefs"
 private const val KEY_PREFS_JSON = "quran_prefs_json"
-private const val QURAN_PREFS_STORAGE_KEY = "rutin_quran_prefs_v1"
+private const val QURAN_PREFS_STORAGE_KEY = "rutinitas_quran_reader_v1"
 private const val APP_STATE_STORAGE_KEY = "rutin_hifz_state_v10"
 
 class QuranWebViewHolder(

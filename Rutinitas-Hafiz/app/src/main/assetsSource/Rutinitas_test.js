@@ -12983,11 +12983,37 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(countHiddenWords(2, 151), 1);
   assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 23 · Al-Baqarah 2:151');
 
-  // Beralih ke Mode ۝ (marker_only): ayat yang sudah dibuka penuh (2:148, 2:149, 2:150) tetap terbuka; ayat dasar berubah 2 -> 0
+  const hifzModePopover = h.el('quranHifzModePopover');
+  const pickHifzMode = (mode) => {
+    h.click('quranHifzModeBtn');
+    assert.strictEqual(hifzModePopover.classList.contains('hidden'), false);
+    assert.strictEqual(modeBtn.getAttribute('aria-expanded'), 'true');
+    const opt = hifzModePopover.querySelectorAll('.quran-hifz-mode-opt').find((el) => el.dataset.hifzMode === mode);
+    assert.ok(opt, `Missing hifz mode option: ${mode}`);
+    opt.click();
+    assert.strictEqual(hifzModePopover.classList.contains('hidden'), true);
+    assert.strictEqual(modeBtn.getAttribute('aria-expanded'), 'false');
+  };
+
+  // Both icon selectors are ALWAYS active green
+  assert.strictEqual(styleBtn.classList.contains('is-toggle-active'), true);
+  assert.strictEqual(modeBtn.classList.contains('is-toggle-active'), true);
+
+  // Escape closes floating mode popover first before exiting Hidden Mode
   h.click('quranHifzModeBtn');
-  assert.strictEqual(modeBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(hifzModePopover.classList.contains('hidden'), false);
+  h.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(hifzModePopover.classList.contains('hidden'), true);
+  assert.strictEqual(toggleBtn.getAttribute('aria-pressed'), 'true');
+
+  // Beralih ke Mode ۝ (marker_only): ayat yang sudah dibuka penuh (2:148, 2:149, 2:150) tetap terbuka; ayat dasar berubah 2 -> 0
+  pickHifzMode('marker_only');
+  assert.strictEqual(modeBtn.classList.contains('is-toggle-active'), true);
   assert.strictEqual(modeBtn.querySelector('.quran-hifz-mode-letter').classList.contains('hidden'), true);
   assert.strictEqual(modeBtn.querySelector('.is-mode-rosette').classList.contains('hidden'), false);
+  assert.strictEqual(modeBtn.querySelector('.is-mode-blank').classList.contains('hidden'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank-mode'), false);
+  assert.strictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).hifzMode, 'marker_only');
   assert.strictEqual(countHiddenWords(2, 146), 2);
   assert.strictEqual(countHiddenWords(2, 147), 2);
   assert.strictEqual(countHiddenWords(2, 148), 0);
@@ -12996,9 +13022,22 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   assert.strictEqual(countHiddenWords(2, 151), 3);
   assert.strictEqual(markers23.some((m) => m.classList.contains('is-hifz-hidden')), false);
 
+  // Beralih ke Mode Blank: menyembunyikan kata & marker ayat yang belum terbuka penuh, dan tetap menyimpan preferensi
+  pickHifzMode('blank');
+  assert.strictEqual(modeBtn.classList.contains('is-toggle-active'), true);
+  assert.strictEqual(modeBtn.querySelector('.quran-hifz-mode-letter').classList.contains('hidden'), true);
+  assert.strictEqual(modeBtn.querySelector('.is-mode-rosette').classList.contains('hidden'), true);
+  assert.strictEqual(modeBtn.querySelector('.is-mode-blank').classList.contains('hidden'), false);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank-mode'), true);
+  assert.strictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).hifzMode, 'blank');
+  assert.strictEqual(markers23[0].classList.contains('is-hifz-marker-revealed'), false); // 2:146 tersembunyi
+  assert.strictEqual(markers23[2].classList.contains('is-hifz-marker-revealed'), true);  // 2:148 sudah terbuka penuh
+
   // Kembali ke Mode A: 2:148..2:150 tetap terbuka, ayat dasar kembali ke 2 kata awal
-  h.click('quranHifzModeBtn');
-  assert.strictEqual(modeBtn.getAttribute('aria-pressed'), 'false');
+  pickHifzMode('two_words');
+  assert.strictEqual(modeBtn.classList.contains('is-toggle-active'), true);
+  assert.strictEqual(listEl.classList.contains('is-hifz-blank-mode'), false);
+  assert.strictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).hifzMode, 'two_words');
   assert.strictEqual(countHiddenWords(2, 146), 0);
   assert.strictEqual(countHiddenWords(2, 147), 0);
   assert.strictEqual(countHiddenWords(2, 148), 0);
@@ -13030,6 +13069,8 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   h.click('quranHifzRevealWordBtn'); // 2:149 jadi 3/5 (2 tersembunyi), 2:148 tetap terbuka
   h.click('quranHifzStyleBtn');
   assert.strictEqual(styleBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(styleBtn.classList.contains('is-toggle-active'), true);
+  assert.strictEqual(JSON.parse(h.storageMap.get('rutinitas_quran_reader_v1')).hifzStyle, 'blank');
   assert.strictEqual(listEl.classList.contains('is-hifz-capsule'), false);
   assert.strictEqual(listEl.classList.contains('is-hifz-blank'), true);
   assert.strictEqual(countHiddenWords(2, 148), 0);
@@ -13114,7 +13155,7 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   // 6. Halaman dengan surah_name + basmallah (Hal. 2 dan Hal. 604) tidak menyembunyikan judul surah, basmalah, atau marker ayat;
   //    dan pada ayat 1 kata di mode ۝ yang sudah dibuka penuh tetap terlihat setelah bolak-balik ۝ -> A -> ۝.
   h.click('quranHifzStyleBtn'); // kembali ke Kapsul
-  h.click('quranHifzModeBtn'); // ke mode ۝ (marker_only)
+  pickHifzMode('marker_only'); // ke mode ۝ (marker_only)
   h.click('quranHeaderSearchBtn');
   h.pickCustomSelect('quranPagePicker', '2');
   assert.strictEqual(listEl.querySelectorAll('.quran-surah-heading .is-hifz-hidden, .quran-basmala.is-hifz-hidden, .quran-verse-marker.is-hifz-hidden').length, 0);
@@ -13125,10 +13166,10 @@ test('86. [HIFZ-MUSHAF HIDE & REVEAL] Flow B Header/Dock Swap, Escape/Close Rest
   h.click('quranHifzRevealWordBtn'); // buka 2:1 (1 kata) penuh di mode ۝ -> header maju ke 2:2
   assert.strictEqual(countHiddenWords(2, 1), 0);
   assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:2');
-  h.click('quranHifzModeBtn'); // ke A -> semua ayat 1-kata tampil; header berhenti di ayat terakhir (2:5)
+  pickHifzMode('two_words'); // ke A -> semua ayat 1-kata tampil; header berhenti di ayat terakhir (2:5)
   assert.strictEqual(nextAyahBtn.disabled, true);
   assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:5');
-  h.click('quranHifzModeBtn'); // kembali ke ۝ -> 2:1 yang sudah tuntas tetap terlihat, 2:2..2:5 kembali tersembunyi, header = 2:2
+  pickHifzMode('marker_only'); // kembali ke ۝ -> 2:1 yang sudah tuntas tetap terlihat, 2:2..2:5 kembali tersembunyi, header = 2:2
   assert.strictEqual(countHiddenWords(2, 1), 0);
   assert.strictEqual(countHiddenWords(2, 2), 1);
   assert.strictEqual(h.el('quranHeaderPrimary').textContent, 'Hal. 2 · Al-Baqarah 2:2');

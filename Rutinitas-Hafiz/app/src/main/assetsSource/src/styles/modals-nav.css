@@ -503,6 +503,7 @@
     html.android-webview .quran-reader-small-btn,
     html.android-webview .quran-retry-btn,
     html.android-webview .quran-hifz-btn,
+    html.android-webview .quran-hifz-mode-opt,
     html.android-webview .quran-hifz-toggle-btn {
       transition-property: transform, background-color, border-color, color, opacity;
     }

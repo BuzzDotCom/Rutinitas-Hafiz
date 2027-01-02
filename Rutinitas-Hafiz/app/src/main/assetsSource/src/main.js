@@ -62,7 +62,7 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, toggleQuranHifzMode, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, setQuranHifzMode, toggleQuranHifzMode, isQuranHifzModePopoverOpen, toggleQuranHifzModePopover, closeQuranHifzModePopover, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
 import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
@@ -210,7 +210,28 @@ function bindQuranReaderEvents() {
     });
     if (quranReaderDom.hifzToggle) quranReaderDom.hifzToggle.addEventListener('click', toggleQuranHifzHiddenMode);
     if (quranReaderDom.hifzStyle) quranReaderDom.hifzStyle.addEventListener('click', toggleQuranHifzStyle);
-    if (quranReaderDom.hifzMode) quranReaderDom.hifzMode.addEventListener('click', toggleQuranHifzMode);
+    if (quranReaderDom.hifzMode) quranReaderDom.hifzMode.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleQuranHifzModePopover();
+    });
+    if (quranReaderDom.hifzModePopover) {
+      quranReaderDom.hifzModePopover.addEventListener('click', (event) => {
+        const opt = event.target && typeof event.target.closest === 'function'
+          ? event.target.closest('.quran-hifz-mode-opt')
+          : null;
+        if (opt && opt.dataset && opt.dataset.hifzMode) {
+          event.stopPropagation();
+          setQuranHifzMode(opt.dataset.hifzMode);
+        }
+      });
+    }
+    document.addEventListener('pointerdown', (event) => {
+      if (!isQuranHifzModePopoverOpen()) return;
+      const target = event.target;
+      if (quranReaderDom.hifzModePopover && quranReaderDom.hifzModePopover.contains(target)) return;
+      if (quranReaderDom.hifzMode && quranReaderDom.hifzMode.contains(target)) return;
+      closeQuranHifzModePopover();
+    });
     if (quranReaderDom.hifzNextAyah) quranReaderDom.hifzNextAyah.addEventListener('click', revealNextQuranHifzAyah);
     if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
     if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
@@ -218,6 +239,7 @@ function bindQuranReaderEvents() {
       if (event.key === 'Escape') {
         if (!isQuranOnlyMode && dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
         if (typeof event.stopPropagation === 'function') event.stopPropagation();
+        if (isQuranHifzModePopoverOpen()) { closeQuranHifzModePopover(); return; }
         const customSelectPop = document.getElementById('customSelectPopover');
         if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
         if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return; }
@@ -299,6 +321,7 @@ const FULL_TACTILE_SELECTOR = [
   '.quran-reader-small-btn',
   '.quran-retry-btn',
   '.quran-hifz-btn',
+  '.quran-hifz-mode-opt',
   '.quran-source-link',
   '.nav-pill-btn'
 ].join(', ');
@@ -310,7 +333,8 @@ const QURAN_TACTILE_SELECTOR = [
   '.quran-header-search-btn',
   '.quran-reader-small-btn',
   '.quran-retry-btn',
-  '.quran-hifz-btn'
+  '.quran-hifz-btn',
+  '.quran-hifz-mode-opt'
 ].join(', ');
 
 function initAppTactileButtons(tactileSelector = FULL_TACTILE_SELECTOR) {
@@ -495,7 +519,12 @@ function bootQuranOnlyMode() {
 
   if (typeof window !== 'undefined') {
     window.__onAndroidBack = () => {
-      const customSelectPop = document.getElementById('customSelectPopover');
+      if (isQuranHifzModePopoverOpen()) {
+        closeQuranHifzModePopover();
+        return 'closed';
+      }
+      if (isQuranHifzModePopoverOpen()) { closeQuranHifzModePopover(); return 'closed'; }
+  const customSelectPop = document.getElementById('customSelectPopover');
       if (customSelectPop && !customSelectPop.classList.contains('hidden')) {
         closeCustomSelectPopover();
         return 'closed';
@@ -951,6 +980,7 @@ if (dom.confirmJuzSwitchOkBtn) {
 
 // [SINGLE-BACK-HANDLER] Single source of truth for Escape key and Android Back button overlay closing order.
 function handleBackOrEscape({ fromAndroidBack = false } = {}) {
+  if (isQuranHifzModePopoverOpen()) { closeQuranHifzModePopover(); return 'closed'; }
   const customSelectPop = document.getElementById('customSelectPopover');
   if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return 'closed'; }
   if (dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) {

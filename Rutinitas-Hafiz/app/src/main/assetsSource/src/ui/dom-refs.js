@@ -290,6 +290,7 @@ export const quranReaderDom = {
   hifzRevealWord: document.getElementById('quranHifzRevealWordBtn'),
   hifzPrevAyah: document.getElementById('quranHifzPrevAyahBtn'),
   hifzMode: document.getElementById('quranHifzModeBtn'),
+  hifzModePopover: document.getElementById('quranHifzModePopover'),
   searchOverlay: document.getElementById('quranSearchOverlay'),
   searchModal: document.getElementById('quranSearchModal'),
   searchClose: document.getElementById('quranSearchCloseBtn'),

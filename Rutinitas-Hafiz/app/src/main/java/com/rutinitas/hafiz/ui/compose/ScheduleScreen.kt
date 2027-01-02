@@ -1804,10 +1804,11 @@ private fun IbadahSunnahScheduleCard(
                             onClick = { onStepRawatib(-1) },
                             enabled = count > 0,
                             isPrimary = false,
-                            fontSize = 14.sp,
+                            fontSize = 16.sp,
                             minHeight = 34.dp,
                             lipHeight = 2.dp,
                             cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.width(34.dp)
                         )
                         Text(
@@ -1822,10 +1823,11 @@ private fun IbadahSunnahScheduleCard(
                             onClick = { onStepRawatib(1) },
                             enabled = count < maxCount,
                             isPrimary = false,
-                            fontSize = 14.sp,
+                            fontSize = 16.sp,
                             minHeight = 34.dp,
                             lipHeight = 2.dp,
                             cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.width(34.dp)
                         )
                     }

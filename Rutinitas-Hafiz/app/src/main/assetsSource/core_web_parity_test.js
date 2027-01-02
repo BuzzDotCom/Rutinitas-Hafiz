@@ -164,12 +164,16 @@ function localTzMins(ms) {
 }
 
 const CANONICAL_STATE_FIELDS = [
-  'schemaVersion', 'hifzEnabled', 'language', 'timeFormat', 'themePreference',
-  'tapFeedbackMode', 'completedDate', 'phaseDay', 'primarySubStep', 'sabaqMode',
+  'schemaVersion', 'hifzEnabled', 'language', 'languageSelected', 'timeFormat', 'themePreference',
+  'tapFeedbackMode', 'timerAlarmEnabled', 'completedDate', 'phaseDay', 'primarySubStep', 'sabaqMode',
   'sabaqFrozen', 'sabaqManualFrozen', 'manzilFailedToday', 'sabqiFailedToday',
   'manzilDawnPassedToday', 'manzilMaghribPassedToday', 'sabqiDawnPassedToday',
   'gateResultToday', 'completedBlocksToday', 'priorJuzList', 'memorizedUnits',
-  'manzilCursor', 'prayerSource', 'ibadahPresets', 'ibadahLogs', 'activeProfileId'
+  'manzilCursor', 'lvMaghribEnabled', 'lvPace', 'HighVolumeMaghribOn',
+  'prayerSource', 'gpsMethod', 'subuhOffsetMins',
+  'autoSubstepDurations', 'manzilMins', 'sabqiMins', 'sabaqMins',
+  'hifzWindowAuto', 'hifzWindowMins', 'readingDurationMins',
+  'ibadahPresets', 'ibadahLogs', 'activeRoutineProfileId'
 ];
 
 function assertStateParity(label, coreStateJson, webState) {
@@ -480,6 +484,290 @@ test('Parity 5: Low-Volume Maghrib Manzil + Sabqi Graduation + Prior Juz Rotatio
   }
   assert.ok(JSON.parse(coreJson).memorizedUnits.length >= 2, 'Expected memorized units accumulated');
   assert.ok(JSON.parse(coreJson).phaseDay >= 4, 'Expected phaseDay advanced across 3 passed days');
+});
+
+test('Parity 6: DAWN_STEP_REPEAT, STEP_BACK, RESET_TIMER, RESET_TODAY & Multi-Step UNDO', () => {
+  const web = createWebEngineHarness(DAY0_0510);
+  let coreJson = Core.createDefaultState(DAY0_0510, localTzMins(DAY0_0510));
+
+  const runAction = (label, nowMs, action) => {
+    web.setNowMs(nowMs);
+    const webAction = { ...action, now: new Date(nowMs) };
+    if (action.type === 'START_TIMER') webAction.startedAtMs = nowMs;
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), nowMs, localTzMins(nowMs)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('setup_hifz', DAY0_0510, { type: 'TOGGLE_HIFZ_MODE' });
+  runAction('setup_juz30', DAY0_0510, { type: 'UPDATE_PRIOR_JUZ', priorJuzList: [30] });
+  runAction('setup_ibadah', DAY0_0510, { type: 'TOGGLE_IBADAH_PRESET', presetId: 'prayer_5' });
+  runAction('log_subuh', DAY0_1830, { type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'subuh', quality: 'j' });
+
+  // Start Manzil -> repeat -> check manzilFailedToday -> undo -> pass -> step back -> pass
+  runAction('start_m', DAY0_0510, { type: 'START_TIMER' });
+  runAction('reset_m_timer', DAY0_0510 + 10000, { type: 'RESET_TIMER' });
+  assert.strictEqual(Object.keys(JSON.parse(coreJson).blockTimers || {}).length, 0);
+  runAction('start_m2', DAY0_0510 + 15000, { type: 'START_TIMER' });
+  runAction('repeat_m', DAY0_0510 + 60000, { type: 'DAWN_STEP_REPEAT' });
+  assert.strictEqual(JSON.parse(coreJson).manzilFailedToday, true);
+
+  // When manzilFailedToday is true, gate 'passed' must downgrade to 'stopped_done'
+  runAction('gate_downgraded', DAY0_2130, { type: 'GATE_DECISION', decisionType: 'passed' });
+  assert.ok(JSON.parse(coreJson).completedBlocksToday.includes('presleep_gate'));
+  runAction('undo_gate_downgrade', DAY0_2130 + 1000, { type: 'UNDO' });
+  runAction('undo_repeat_m', DAY0_2130 + 2000, { type: 'UNDO' });
+  assert.strictEqual(JSON.parse(coreJson).manzilFailedToday, false);
+
+  runAction('start_m3', DAY0_0510 + 70000, { type: 'START_TIMER' });
+  runAction('pass_m3', DAY0_0510 + 80000, { type: 'DAWN_STEP_PASS' });
+  assert.strictEqual(JSON.parse(coreJson).primarySubStep, 1);
+  runAction('step_back_to_m', DAY0_0510 + 90000, { type: 'STEP_BACK' });
+  assert.strictEqual(JSON.parse(coreJson).primarySubStep, 0);
+  runAction('start_m4', DAY0_0510 + 100000, { type: 'START_TIMER' });
+  runAction('pass_m4', DAY0_0510 + 110000, { type: 'DAWN_STEP_PASS' });
+
+  // Repeat Sabqi & verify RESET_TODAY clears daily flags while keeping ibadahLogs & priorJuzList
+  runAction('start_sq', DAY0_0510 + 120000, { type: 'START_TIMER' });
+  runAction('repeat_sq', DAY0_0510 + 130000, { type: 'DAWN_STEP_REPEAT' });
+  assert.strictEqual(JSON.parse(coreJson).sabqiFailedToday, true);
+  runAction('reset_today', DAY0_0510 + 140000, { type: 'RESET_TODAY' });
+  const afterReset = JSON.parse(coreJson);
+  assert.strictEqual(afterReset.primarySubStep, 0);
+  assert.strictEqual(afterReset.manzilFailedToday, false);
+  assert.strictEqual(afterReset.sabqiFailedToday, false);
+  assert.deepStrictEqual(afterReset.priorJuzList, [30]);
+  assert.strictEqual(afterReset.ibadahLogs['2026-11-16'].p.subuh, 'j');
+});
+
+test('Parity 7: UPDATE_SABAQ (page/ayah/Sunday), SET_MANZIL_CURSOR & HV 2-juz Toggle Lock', () => {
+  const web = createWebEngineHarness(DAY0_0510);
+  let coreJson = Core.createDefaultState(DAY0_0510, localTzMins(DAY0_0510));
+
+  const runAction = (label, nowMs, action) => {
+    web.setNowMs(nowMs);
+    const webAction = { ...action, now: new Date(nowMs) };
+    if (action.type === 'START_TIMER') webAction.startedAtMs = nowMs;
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), nowMs, localTzMins(nowMs)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('hifz_on', DAY0_0510, { type: 'TOGGLE_HIFZ_MODE' });
+  runAction('juz_30', DAY0_0510, { type: 'UPDATE_PRIOR_JUZ', priorJuzList: [30] });
+  for (const mode of ['quarter_page', 'one_page', 'multi_page', 'ayah', 'half_page']) {
+    runAction(`sabaq_mode_${mode}`, DAY0_0510, { type: 'UPDATE_SABAQ', patch: { sabaqMode: mode } });
+    assert.strictEqual(JSON.parse(coreJson).sabaqMode, mode);
+  }
+  runAction('sabaq_ayahs_per_day', DAY0_0510, { type: 'UPDATE_SABAQ', patch: { sabaqMode: 'ayah', ayahsPerDay: 5 } });
+  assert.strictEqual(JSON.parse(coreJson).ayahsPerDay, 5);
+  runAction('sabaq_pages_per_day', DAY0_0510, { type: 'UPDATE_SABAQ', patch: { sabaqMode: 'multi_page', pagesPerDay: 2 } });
+  assert.strictEqual(JSON.parse(coreJson).pagesPerDay, 2);
+  runAction('sabaq_sunday_on', DAY0_0510, { type: 'UPDATE_SABAQ', patch: { sundayNewSabaq: true } });
+  assert.strictEqual(JSON.parse(coreJson).sundayNewSabaq, true);
+
+  // Manzil cursor shift + direct_day
+  runAction('cursor_shift_plus', DAY0_0510, { type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: 1 });
+  runAction('cursor_shift_minus', DAY0_0510, { type: 'SET_MANZIL_CURSOR', mode: 'shift', delta: -1 });
+  runAction('cursor_direct', DAY0_0510, { type: 'SET_MANZIL_CURSOR', mode: 'direct_day', day: 2 });
+
+  // High-volume pace=2 locks toggle_hv_maghrib to ON
+  runAction('hv_8juz', DAY0_0510, { type: 'UPDATE_PRIOR_JUZ', priorJuzList: [1, 2, 3, 4, 5, 6, 7, 8] });
+  runAction('hv_pace_2', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'set_hv_pace', pace: 2 });
+  runAction('hv_toggle_locked', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_hv_maghrib' });
+  assert.strictEqual(JSON.parse(coreJson).HighVolumeMaghribOn, true);
+  runAction('hv_pace_1', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'set_hv_pace', pace: 1 });
+  runAction('hv_toggle_unlocked', DAY0_0510, { type: 'UPDATE_MANZIL_SETTINGS', op: 'toggle_hv_maghrib' });
+  assert.strictEqual(JSON.parse(coreJson).HighVolumeMaghribOn, false);
+});
+
+test('Parity 8: TOGGLE_ROUTINE, DELETE_ROUTINE, SWITCH_PROFILE & UPDATE_PRAYER Methods', () => {
+  const web = createWebEngineHarness(DAY0_1830);
+  let coreJson = Core.createDefaultState(DAY0_1830, localTzMins(DAY0_1830));
+
+  const runAction = (label, action) => {
+    const webAction = { ...action, now: new Date(DAY0_1830) };
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), DAY0_1830, localTzMins(DAY0_1830)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('save_strict', {
+    type: 'SAVE_ROUTINE',
+    routine: {
+      id: 'r_strict',
+      title: 'Strict Meeting',
+      anchor: { type: 'fixed', time: '09:00' },
+      durationMins: 30,
+      windowMins: 30,
+      conflictPolicy: 'strict',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  });
+  runAction('save_skip', {
+    type: 'SAVE_ROUTINE',
+    routine: {
+      id: 'r_skip',
+      title: 'Optional Reading',
+      anchor: { type: 'fixed', time: '09:10' },
+      durationMins: 30,
+      windowMins: 30,
+      conflictPolicy: 'skip_if_busy',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      enabled: true
+    }
+  });
+  runAction('toggle_off_skip', { type: 'TOGGLE_ROUTINE', id: 'r_skip' });
+  runAction('delete_strict', { type: 'DELETE_ROUTINE', id: 'r_strict' });
+
+  // Switch routine profiles
+  runAction('switch_p2', { type: 'SWITCH_PROFILE', profileId: 'profile_2' });
+  assert.strictEqual(JSON.parse(coreJson).activeRoutineProfileId, 'profile_2');
+  runAction('switch_p3', { type: 'SWITCH_PROFILE', profileId: 'profile_3' });
+  assert.strictEqual(JSON.parse(coreJson).activeRoutineProfileId, 'profile_3');
+  runAction('switch_p1', { type: 'SWITCH_PROFILE', profileId: 'profile_1' });
+
+  // Prayer methods, GPS location, subuhOffsetMins clamping [0, 120]
+  for (const method of ['mwl', 'isna', 'makkah', 'egypt', 'kemenag']) {
+    runAction(`prayer_method_${method}`, { type: 'UPDATE_PRAYER', prayerSource: 'gps', gpsMethod: method });
+  }
+  runAction('prayer_offset_clamp_hi', { type: 'UPDATE_PRAYER', subuhOffsetMins: 999 });
+  assert.strictEqual(JSON.parse(coreJson).subuhOffsetMins, 120);
+  runAction('prayer_offset_clamp_lo', { type: 'UPDATE_PRAYER', subuhOffsetMins: -10 });
+  assert.strictEqual(JSON.parse(coreJson).subuhOffsetMins, 0);
+  runAction('prayer_gps_loc', {
+    type: 'UPDATE_PRAYER',
+    prayerSource: 'gps',
+    gpsLocation: { lat: -6.2088, lon: 106.8456, label: 'Jakarta', tzOffsetHours: 7, hasFix: true }
+  });
+  const corePt = Core.computePrayerTimes(coreJson, DAY0_1830, localTzMins(DAY0_1830));
+  const webPt = web.engine.getSchedule(new Date(DAY0_1830)).prayerTimes;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(corePt)), JSON.parse(JSON.stringify(webPt)));
+});
+
+test('Parity 9: Display Settings, Advanced Settings Validation/Reset & MARK_ALARMS_FIRED', () => {
+  const web = createWebEngineHarness(DAY0_0510);
+  let coreJson = Core.createDefaultState(DAY0_0510, localTzMins(DAY0_0510));
+
+  const runAction = (label, nowMs, action) => {
+    web.setNowMs(nowMs);
+    const webAction = { ...action, now: new Date(nowMs) };
+    if (action.type === 'START_TIMER') webAction.startedAtMs = nowMs;
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), nowMs, localTzMins(nowMs)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  runAction('onboard_done', DAY0_0510, { type: 'COMPLETE_ONBOARDING' });
+  assert.strictEqual(JSON.parse(coreJson).languageSelected, true);
+  for (const mode of ['off', 'sound', 'both', 'haptic']) {
+    runAction(`tap_${mode}`, DAY0_0510, { type: 'SET_TAP_FEEDBACK', tapFeedbackMode: mode });
+  }
+  runAction('tap_invalid_fallback', DAY0_0510, { type: 'SET_TAP_FEEDBACK', tapFeedbackMode: 'invalid' });
+  assert.strictEqual(JSON.parse(coreJson).tapFeedbackMode, 'haptic');
+
+  runAction('alarm_off', DAY0_0510, { type: 'TOGGLE_TIMER_ALARM' });
+  assert.strictEqual(JSON.parse(coreJson).timerAlarmEnabled, false);
+  runAction('alarm_on', DAY0_0510, { type: 'TOGGLE_TIMER_ALARM' });
+  assert.strictEqual(JSON.parse(coreJson).timerAlarmEnabled, true);
+
+  // Advanced settings: valid update, invalid sum rejected, timer sync, reset
+  runAction('adv_hifz', DAY0_0510, { type: 'TOGGLE_HIFZ_MODE' });
+  runAction('adv_valid', DAY0_0510, {
+    type: 'UPDATE_ADVANCED_SETTINGS',
+    patch: { hifzWindowAuto: false, hifzWindowMins: 120, autoSubstepDurations: false, manzilMins: 40, sabqiMins: 30, sabaqMins: 50 }
+  });
+  assert.strictEqual(JSON.parse(coreJson).hifzWindowMins, 120);
+  // Invalid: 60 + 60 + 60 = 180 > 120 -> must be rejected (no-op)
+  runAction('adv_invalid_rejected', DAY0_0510, {
+    type: 'UPDATE_ADVANCED_SETTINGS',
+    patch: { manzilMins: 60, sabqiMins: 60, sabaqMins: 60 }
+  });
+  assert.strictEqual(JSON.parse(coreJson).manzilMins, 40);
+  runAction('adv_reset', DAY0_0510, { type: 'RESET_ADVANCED_SETTINGS' });
+  assert.strictEqual(JSON.parse(coreJson).hifzWindowAuto, true);
+
+  // MARK_ALARMS_FIRED on running timer
+  runAction('alarm_start', DAY0_0510, { type: 'START_TIMER' });
+  const timerKeys = Object.keys(JSON.parse(coreJson).blockTimers || {});
+  assert.ok(timerKeys.length > 0, 'Expected active timer key');
+  runAction('alarm_mark', DAY0_0510 + 1000, { type: 'MARK_ALARMS_FIRED', keys: timerKeys });
+  assert.strictEqual(JSON.parse(coreJson).blockTimers[timerKeys[0]].alarmFired, true);
+});
+
+test('Parity 10: Exhaustive Ibadah Matrix, Leap/Year Rollovers, IST Offset & Backup Tamper Guard', () => {
+  const web = createWebEngineHarness(DAY0_1830);
+  let coreJson = Core.createDefaultState(DAY0_1830, localTzMins(DAY0_1830));
+
+  const runAction = (label, action) => {
+    const webAction = { ...action, now: new Date(DAY0_1830) };
+    web.engine.dispatch(webAction);
+    coreJson = Core.dispatch(coreJson, JSON.stringify(action), DAY0_1830, localTzMins(DAY0_1830)).stateJson;
+    assertStateParity(label, coreJson, web.engine.getState());
+  };
+
+  for (const q of ['j', 'a', 'l', 'l']) {
+    runAction(`qual_${q}`, { type: 'SET_PRAYER_QUALITY', dateStr: '2026-11-16', prayerKey: 'dzuhur', quality: q });
+  }
+  // Toggling same quality ('l') clears it
+  assert.strictEqual(JSON.parse(coreJson).ibadahLogs['2026-11-16'], undefined);
+
+  // Rawatib clamping [0, 8]
+  runAction('rawatib_count_99', { type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', count: 99 });
+  assert.strictEqual(JSON.parse(coreJson).ibadahLogs['2026-11-16'].r, 8);
+  runAction('rawatib_delta_neg', { type: 'STEP_RAWATIB_LOG', dateStr: '2026-11-16', delta: -99 });
+  assert.strictEqual(JSON.parse(coreJson).ibadahLogs['2026-11-16'], undefined);
+
+  // Boolean sunnah IDs + fasting weekday guard (Mon 2026-11-16 & Thu 2026-11-19 allowed; Tue/Wed/Fri/Sat/Sun ignored)
+  for (const sid of ['tahajjud', 'dzikir_pagi', 'dhuha', 'dzikir_petang']) {
+    runAction(`sunnah_${sid}`, { type: 'TOGGLE_SUNNAH_LOG', dateStr: '2026-11-16', sunnahId: sid });
+  }
+  for (const [dStr, allowed] of [
+    ['2026-11-16', true],  // Monday
+    ['2026-11-17', false], // Tuesday
+    ['2026-11-18', false], // Wednesday
+    ['2026-11-19', true],  // Thursday
+    ['2026-11-20', false], // Friday
+    ['2026-11-21', false], // Saturday
+    ['2026-11-22', false]  // Sunday
+  ]) {
+    runAction(`fasting_${dStr}`, { type: 'TOGGLE_SUNNAH_LOG', dateStr: dStr, sunnahId: 'puasa_senin_kamis' });
+    const entry = JSON.parse(coreJson).ibadahLogs[dStr];
+    const hasFast = Boolean(entry && Array.isArray(entry.n) && entry.n.includes('puasa_senin_kamis'));
+    assert.strictEqual(hasFast, allowed, `Fasting rule mismatch for ${dStr}`);
+  }
+
+  // Leap-year rollover (2024-02-28 -> 2024-02-29 -> 2024-03-01) & year rollover (2026-12-31 -> 2027-01-01)
+  const leap28 = Date.parse('2024-02-28T12:00:00+07:00');
+  const leap29 = Date.parse('2024-02-29T12:00:00+07:00');
+  const mar01 = Date.parse('2024-03-01T12:00:00+07:00');
+  let leapState = Core.createDefaultState(leap28, 420);
+  leapState = Core.bootRollover(leapState, leap29, 420).stateJson;
+  assert.strictEqual(JSON.parse(leapState).completedDate, '2024-02-29');
+  leapState = Core.bootRollover(leapState, mar01, 420).stateJson;
+  assert.strictEqual(JSON.parse(leapState).completedDate, '2024-03-01');
+
+  const nye = Date.parse('2026-12-31T23:55:00+07:00');
+  const nyd = Date.parse('2027-01-01T00:05:00+07:00');
+  let yearState = Core.createDefaultState(nye, 420);
+  yearState = Core.bootRollover(yearState, nyd, 420).stateJson;
+  assert.strictEqual(JSON.parse(yearState).completedDate, '2027-01-01');
+
+  // Half-hour timezone offset (+330 IST): 2026-11-15T19:00:00Z = 2026-11-16 00:30 IST
+  const istMs = Date.parse('2026-11-15T19:00:00Z');
+  assert.strictEqual(JSON.parse(Core.createDefaultState(istMs, 330)).completedDate, '2026-11-16');
+  assert.strictEqual(JSON.parse(Core.createDefaultState(istMs, 0)).completedDate, '2026-11-15');
+
+  // Backup tamper rejection + hydrateState safety for corrupted/empty input
+  const env = Core.buildFullBackupEnvelope(JSON.stringify({ appState: JSON.parse(coreJson) }), '1.4.0', '2026-11-16T11:30:00.000Z');
+  assert.strictEqual(Core.verifyAndParseFullBackupEnvelope(env.json, 'en').ok, true);
+  assert.strictEqual(Core.verifyAndParseFullBackupEnvelope(env.json.replace('"completedDate":"2026-11-16"', '"completedDate":"2026-11-15"'), 'en').ok, false);
+  assert.strictEqual(Core.verifyAndParseFullBackupEnvelope('not-json', 'id').ok, false);
+
+  const hydratedEmpty = JSON.parse(Core.hydrateState('{bad json', DAY0_1830, 420));
+  assert.strictEqual(hydratedEmpty.schemaVersion, Core.SCHEMA_VERSION);
+  assert.strictEqual(hydratedEmpty.completedDate, '2026-11-16');
 });
 
 console.log(`\ncore_web_parity_test: ${passed} passed, 0 failed.`);

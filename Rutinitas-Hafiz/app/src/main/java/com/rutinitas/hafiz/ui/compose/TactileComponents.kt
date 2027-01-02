@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -260,18 +261,19 @@ fun TactileButton(
     val tapFeedback = LocalTapFeedback.current
     val (pressed, pressMod) = rememberTactilePressState()
 
-    val animDuration = if (pressed) 65 else 180
+    val animDuration = if (pressed) 75 else 220
     val animEasing = if (pressed) TactilePressEase else TactileReleaseEase
-    val shiftY by animateDpAsState(
-        targetValue = if (pressed && enabled) lipHeight else 0.dp,
+    val pressProgressState = animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
         animationSpec = tween(animDuration, easing = animEasing),
-        label = "tactile_y"
+        label = "tactile_press_progress"
     )
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.962f else 1f,
-        animationSpec = tween(animDuration, easing = animEasing),
-        label = "tactile_scale"
-    )
+
+    val depthRatio = (lipHeight.value / 2.5f).coerceIn(0.45f, 1.3f)
+    val glowBaseColor = if (isPrimary) palette.accentShadowGlow else palette.neutralShadowGlow
+    val insetShadowColor = if (isPrimary) palette.pressedInsetPrimary else palette.pressedInsetNeutral
+    val restElevationDp = if (isPrimary) (5.5f * depthRatio).dp else (3.5f * depthRatio).dp
+    val pressedElevationDp = 1.dp
 
     val effBg = when {
         !enabled -> palette.disabledBg
@@ -285,29 +287,113 @@ fun TactileButton(
         modifier = modifier
             .padding(bottom = lipHeight)
             .graphicsLayer {
+                val p = pressProgressState.value
+                val scale = 1f - (0.035f * p) // 1.0 -> 0.965 (matches web home.css)
                 scaleX = scale
                 scaleY = scale
             }
             .drawBehind {
-                if (enabled) {
-                    val lipPx = (lipHeight - shiftY).coerceAtLeast(0.dp).toPx()
-                    if (lipPx > 0.25f) {
-                        val rPx = cornerRadius.toPx()
-                        drawRoundRect(
-                            color = lipColor,
-                            topLeft = Offset(0f, lipPx + shiftY.toPx()),
-                            size = Size(size.width, size.height),
-                            cornerRadius = CornerRadius(rPx, rPx)
-                        )
-                    }
+                if (!enabled) return@drawBehind
+                val p = pressProgressState.value
+                val restFactor = 1f - p
+                val rPx = cornerRadius.toPx()
+                val lipMaxPx = lipHeight.toPx()
+                val shiftPx = lipMaxPx * p
+                val lipPx = (lipMaxPx - shiftPx).coerceAtLeast(0f)
+
+                // 1. Fast GPU ambient drop-shadow halo (zero BlurMaskFilter / software passes).
+                // Blooms beneath the resting button (matching web 0 5px 12px --accent-shadow)
+                // and compresses snugly to a grounded contact shadow when pressed.
+                val haloSpreadOuter = (3.5.dp.toPx() * depthRatio) * (0.28f + 0.72f * restFactor)
+                val haloDropOuter = ((5.0.dp.toPx() * depthRatio) * restFactor) + (1.0.dp.toPx() * p)
+                val outerAlpha = (glowBaseColor.alpha * (0.22f + 0.50f * restFactor)).coerceIn(0f, 1f)
+                if (outerAlpha > 0.01f) {
+                    drawRoundRect(
+                        color = glowBaseColor.copy(alpha = outerAlpha),
+                        topLeft = Offset(-haloSpreadOuter * 0.35f, lipPx + shiftPx + haloDropOuter * 0.55f),
+                        size = Size(size.width + haloSpreadOuter * 0.7f, size.height + haloSpreadOuter * 0.35f),
+                        cornerRadius = CornerRadius(rPx + haloSpreadOuter * 0.35f, rPx + haloSpreadOuter * 0.35f)
+                    )
+                }
+                val haloSpreadInner = (1.6.dp.toPx() * depthRatio) * (0.35f + 0.65f * restFactor)
+                val haloDropInner = ((2.4.dp.toPx() * depthRatio) * restFactor) + (0.6.dp.toPx() * p)
+                val innerAlpha = (glowBaseColor.alpha * (0.35f + 0.65f * restFactor)).coerceIn(0f, 1f)
+                if (innerAlpha > 0.01f) {
+                    drawRoundRect(
+                        color = glowBaseColor.copy(alpha = innerAlpha),
+                        topLeft = Offset(-haloSpreadInner * 0.25f, lipPx + shiftPx + haloDropInner * 0.5f),
+                        size = Size(size.width + haloSpreadInner * 0.5f, size.height + haloSpreadInner * 0.2f),
+                        cornerRadius = CornerRadius(rPx + haloSpreadInner * 0.25f, rPx + haloSpreadInner * 0.25f)
+                    )
+                }
+
+                // 2. Crisp 3D bottom lip (0 3px 0 #0B4937 / #378D66 / #B5C3B7 / #3A5142).
+                if (lipPx > 0.25f) {
+                    drawRoundRect(
+                        color = lipColor,
+                        topLeft = Offset(0f, lipPx + shiftPx),
+                        size = Size(size.width, size.height),
+                        cornerRadius = CornerRadius(rPx, rPx)
+                    )
                 }
             }
             .graphicsLayer {
-                translationY = shiftY.toPx()
+                val p = pressProgressState.value
+                val restFactor = 1f - p
+                translationY = (lipHeight * p).toPx()
+                if (enabled) {
+                    val elev = restElevationDp + (pressedElevationDp - restElevationDp) * p
+                    shadowElevation = elev.toPx()
+                    this.shape = shape
+                    clip = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val spotAlpha = (glowBaseColor.alpha * (0.45f + 0.55f * restFactor)).coerceIn(0f, 1f)
+                        spotShadowColor = glowBaseColor.copy(alpha = spotAlpha)
+                        ambientShadowColor = glowBaseColor.copy(alpha = (spotAlpha * 0.65f).coerceIn(0f, 1f))
+                    }
+                }
             }
             .heightIn(min = minHeight)
             .clip(shape)
             .background(effBg, shape)
+            .drawWithContent {
+                drawContent()
+                if (!enabled) return@drawWithContent
+                val p = pressProgressState.value
+                val restFactor = 1f - p
+                // 3. Prime resting enamel top highlight (fades out cleanly as key depresses).
+                if (restFactor > 0.02f) {
+                    val highlightAlpha = (if (isPrimary) {
+                        if (palette.isDark) 0.22f else 0.16f
+                    } else {
+                        if (palette.isDark) 0.10f else 0.55f
+                    }) * restFactor
+                    val bevelH = 6.dp.toPx().coerceAtMost(size.height * 0.35f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = highlightAlpha), Color.Transparent),
+                            startY = 0f,
+                            endY = bevelH
+                        ),
+                        size = Size(size.width, bevelH)
+                    )
+                }
+                // 4. Pressed inset inner shadow (matches web inset 0 2px 4px rgba(...)).
+                if (p > 0.02f) {
+                    val insetH = 8.dp.toPx().coerceAtMost(size.height * 0.45f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                insetShadowColor.copy(alpha = insetShadowColor.alpha * p),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = insetH
+                        ),
+                        size = Size(size.width, insetH)
+                    )
+                }
+            }
             .then(
                 if (effBorder != Color.Transparent) {
                     Modifier.border(BorderStroke(1.dp, effBorder), shape)
@@ -396,6 +482,7 @@ fun TactileLabelButton(
     backgroundColor: Color? = null,
     borderColor: Color? = null,
     lipColor: Color? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     maxLines: Int = 1
 ) {
     val palette = Rutinitas.colors
@@ -417,7 +504,8 @@ fun TactileLabelButton(
         lipColor = lipColor ?: if (isPrimary) palette.accentShadow3d else palette.neutralShadow3d,
         lipHeight = lipHeight,
         minHeight = minHeight,
-        cornerRadius = cornerRadius
+        cornerRadius = cornerRadius,
+        contentPadding = contentPadding
     ) {
         Text(
             text = text,
