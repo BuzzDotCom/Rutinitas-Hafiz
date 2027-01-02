@@ -140,4 +140,14 @@ for (const asset of ['quran-mushaf.json', 'fonts']) {
   }
 }
 
+// Split & copy extracted QUL JSON datasets lazily into <outDir>/qul/ (skips .zip/.bz2/.db/.md)
+const qulDir = path.resolve(__dirname, '..', '..', '..', '..', 'qul');
+const qulOutDir = path.join(outDir, 'qul');
+if (fs.existsSync(qulDir)) {
+  const { buildQulAssets } = await import('./scripts/build-qul-assets.mjs');
+  buildQulAssets(qulDir, qulOutDir);
+} else {
+  console.warn(`[qul] Skipping QUL assets (not found at ${qulDir})`);
+}
+
 console.log(`Built ${path.relative(__dirname, outPath) || outPath}`);

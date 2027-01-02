@@ -844,6 +844,7 @@
 
               <div class="quran-source-block">
                 <a id="quranSourceAttribution" class="quran-source-link" href="https://qul.tarteel.ai/" data-i18n="sys.quranSource">Sumber Al-Quran: QUL · KFGQPC V2</a>
+                <p class="field-hint quran-credits-detail" data-i18n="sys.quranCreditsDetail">Terjemahan: Kemenag RI &amp; Saheeh International (QuranEnc). Kata-per-kata: QUL (izin khusus). Mutasyabihat ul Quran: QUL (CC BY 4.0).</p>
               </div>
             </div>
 
@@ -1070,6 +1071,7 @@
           <svg class="quran-hifz-book-icon is-book-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2c-2.3-1.8-5.2-2.1-8-1.3v13.4c3-.8 5.7-.5 8 1.3m0-13.4c2.3-1.8 5.2-2.1 8-1.3v13.4c-3-.8-5.7-.5-8 1.3m0-13.4v13.4"/></svg>
           <svg class="quran-hifz-book-icon is-book-closed hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h10.5v14.5H8a2 2 0 0 0-2 2V5Z"/><path d="M6 19.5A2 2 0 0 1 8 17.5h10.5V21H8a2 2 0 0 1-2-1.5Z"/><path d="M10 7.5h5"/></svg>
         </button>
+        <button id="quranAyahCloseBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn hidden" aria-label="Tutup tampilan ayat" data-i18n-aria="quran.ayahCloseAria">✕</button>
         <button data-i18n-aria="quran.prevPageAria" id="quranPrevPageBtn" type="button" class="quran-reader-small-btn quran-header-arrow-btn" aria-label="Halaman sebelumnya">›</button>
       </header>
 
@@ -1081,6 +1083,11 @@
         <div id="quranLoadMessage" class="quran-load-message hidden" role="status"></div>
         <article id="quranAyahList" class="quran-ayah-list" aria-label="Ayat-ayat halaman" data-i18n-aria="quran.pageAyahsAria"></article>
         <div id="quranSwipePeek" class="quran-ayah-list quran-swipe-peek hidden" aria-hidden="true"></div>
+      </div>
+
+      <div id="quranAyahView" class="quran-ayah-view hidden" tabindex="0" aria-label="Inspeksi ayat" data-i18n-aria="quran.ayahViewAria" aria-hidden="true">
+        <div id="quranAyahStatus" class="quran-load-message hidden" role="status"></div>
+        <div id="quranAyahContent" class="quran-ayah-content"></div>
       </div>
     </div>
   </section>

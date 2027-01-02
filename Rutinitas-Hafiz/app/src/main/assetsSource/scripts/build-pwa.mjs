@@ -364,6 +364,7 @@ if (path.resolve(inputHtmlPath) !== path.resolve(finalIndexPath)) {
 }
 
 const swCode = `const CACHE_NAME = ${JSON.stringify(cacheName)};
+const QUL_RUNTIME_CACHE = "rutinitas-qul-runtime-v1";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -381,6 +382,14 @@ const STATIC_ASSETS = [
   "./fonts/UthmanicHafs.woff2"
 ];
 
+function isArchiveAsset(pathname) {
+  return /\\.(zip|bz2|gz|tar|db)$/i.test(pathname);
+}
+
+function isQulRuntimeJson(pathname) {
+  return pathname.includes("/qul/") && /\\.json$/i.test(pathname) && !isArchiveAsset(pathname);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((c) => c.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
@@ -390,7 +399,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== QUL_RUNTIME_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -398,6 +407,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const req = event.request;
+  const url = new URL(req.url);
+  if (isArchiveAsset(url.pathname)) return;
   if (req.mode === "navigate" || req.destination === "document") {
     event.respondWith(
       fetch(req)
@@ -410,10 +421,33 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+  if (isQulRuntimeJson(url.pathname)) {
+    event.respondWith(
+      caches.open(QUL_RUNTIME_CACHE).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req))
   );
 });
 `;
+// Copy QUL runtime JSON directory (excluding any archives/.md) if present alongside the built HTML
+const builtQulDir = path.join(path.dirname(inputHtmlPath), 'qul');
+if (fs.existsSync(builtQulDir) && path.resolve(builtQulDir) !== path.resolve(path.join(outDir, 'qul'))) {
+  fs.cpSync(builtQulDir, path.join(outDir, 'qul'), {
+    recursive: true,
+    force: true,
+    filter: (src) => !/\.(zip|bz2|gz|tar|db|md)$/i.test(src)
+  });
+}
 fs.writeFileSync(path.join(outDir, 'sw.js'), swCode, 'utf8');
 console.log(`Built PWA site at ${outDir}`);

@@ -62,7 +62,8 @@ import { bindIbadahStatsEvents, openIbadahStats, closeIbadahStats, renderIbadahS
 import { renderHome, renderHeartbeat, flushHomeRenderIfDirty } from './ui/home-renderer.js';
 import { pendingDeleteRoutineId, unifiedEditingBlockId, closeUnifiedBlockEditor, setUnifiedEditorAnchorType, toggleUnifiedEditorDay, toggleUnifiedEditorFlexible, toggleUnifiedEditorStartGated, toggleUnifiedEditorHifz, toggleUnifiedEditorCommute, syncUnifiedEditorSubUI, openUnifiedBlockEditor, saveUnifiedBlockFromEditor, closeDeleteConfirmModal, deleteCustomRoutineById, renderUnifiedScheduleTab, setScheduleCategoryFilter, setScheduleEditorUiCallbacks } from './ui/schedule-editor.js';
 import { sabaqAccordionOpen, manzilAccordionOpen, advancedSettingsAccordionOpen, priorJuzCheckboxEls, pendingJuzSwitch, showDrawerToast, setSettingsCategory, syncSettingsDrawerUI, syncTimerAlarmDesc, refreshHifzCorpusTab, prewarmHifzCorpusIfIdle, populateSurahDropdown, applySabqiFreezeToggle, commitPendingSettingsInputs, openSettingsDrawer, closeJuzSwitchConfirmModal, openJuzSwitchConfirmModal, closeSettingsDrawer, setHifzAccordion, syncPriorJuzCheckboxesUI, applyPriorJuzList, closePriorJuzPopover, openPriorJuzPopover, setManzilDayDirect, updateDetachedSabaq, syncCompactSelects, setSettingsDrawerUiCallbacks } from './ui/settings-drawer.js';
-import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, setQuranHifzMode, toggleQuranHifzMode, isQuranHifzModePopoverOpen, toggleQuranHifzModePopover, closeQuranHifzModePopover, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI } from './ui/quran-reader.js';
+import { quranCurrentPage, quranActiveHighlight, quranPrefs, replaceQuranPrefs, isQuranHifzHiddenMode, setQuranHifzHiddenMode, toggleQuranHifzHiddenMode, toggleQuranHifzStyle, setQuranHifzMode, toggleQuranHifzMode, isQuranHifzModePopoverOpen, toggleQuranHifzModePopover, closeQuranHifzModePopover, revealNextQuranHifzWord, revealNextQuranHifzAyah, rewindPrevQuranHifzAyah, getActiveQuranHifzTarget, fitQuranMushafLines, invalidateQuranFitCache, ensureQuranPickersPopulated, openQuranSearchOverlay, closeQuranSearchOverlay, renderQuranPage, animateQuranPageStep, openQuranReader, closeQuranReader, jumpToQuranReference, scheduleQuranScrollSync, bindQuranSwipeEvents, syncQuranHifzUI, suppressQuranReaderTapFor, isAyahHiddenInHifz, captureQuranReaderSnapshot, restoreQuranReaderSnapshot, syncQuranHeaderChromeAfterAyahView } from './ui/quran-reader.js';
+import { isAyahViewOpen, openAyahView, closeAyahView, stepAyahView, setAyahViewCallbacks } from './ui/quran-ayah-view.js';
 import { NAV_ORDER, getRealCurrentNavView, driveBottomNavVisual, syncBottomNavVisual } from './ui/bottom-nav.js';
 import { handleDawnStepPass, handleDawnStepRepeat, handleStepBack, shiftActiveSpanIndex, openQuranForActiveSpan, handleNavSpanStep, handleGateDecision } from './actions/hifz-actions.js';
 
@@ -150,10 +151,97 @@ function bindQuranReaderEvents() {
         closeQuranSearchOverlay();
       }
     });
-    const goPrevPage = () => { if (quranCurrentPage > 1) animateQuranPageStep(-1); };
-    const goNextPage = () => { if (quranCurrentPage < 604) animateQuranPageStep(1); };
+    const goPrevPage = () => {
+      if (isAyahViewOpen()) { stepAyahView(-1); return; }
+      if (quranCurrentPage > 1) animateQuranPageStep(-1);
+    };
+    const goNextPage = () => {
+      if (isAyahViewOpen()) { stepAyahView(1); return; }
+      if (quranCurrentPage < 604) animateQuranPageStep(1);
+    };
     if (quranReaderDom.prevPage) quranReaderDom.prevPage.addEventListener('click', goPrevPage);
     if (quranReaderDom.nextPage) quranReaderDom.nextPage.addEventListener('click', goNextPage);
+    if (quranReaderDom.ayahClose) quranReaderDom.ayahClose.addEventListener('click', () => closeAyahView());
+    setAyahViewCallbacks({
+      onCloseRestore: restoreQuranReaderSnapshot,
+      onHeaderReset: syncQuranHeaderChromeAfterAyahView,
+      onJumpToMushaf: (page, ref) => {
+        if (quranMushafData && page >= 1 && page <= 604) {
+          renderQuranPage(page, ref || null);
+        }
+      }
+    });
+    // Long-press (~450ms, canceled on scroll/move) on any ayah opens single-ayah inspection view
+    if (quranReaderDom.ayahList) {
+      const LONG_PRESS_MS = 450;
+      const MOVE_CANCEL_PX = 10;
+      let lpTimer = 0;
+      let lpStartX = 0;
+      let lpStartY = 0;
+      let lpTarget = null;
+      let lpFired = false;
+      const clearLp = () => {
+        if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
+        lpTarget = null;
+        if (quranReaderDom.scroll) quranReaderDom.scroll.classList.remove('is-longpress-holding');
+      };
+      quranReaderDom.ayahList.addEventListener('pointerdown', (ev) => {
+        if (isAyahViewOpen()) return;
+        if (ev.button !== undefined && ev.button !== 0) return;
+        const tEl = ev.target;
+        const hit = tEl && typeof tEl.closest === 'function'
+          ? (tEl.closest('.quran-word') || tEl.closest('.quran-verse-marker'))
+          : null;
+        if (!hit || !hit.dataset) return;
+        const sNum = Number(hit.dataset.surah);
+        const aNum = Number(hit.dataset.ayah);
+        if (!sNum || !aNum) return;
+        clearLp();
+        lpFired = false;
+        lpStartX = Number(ev.clientX) || 0;
+        lpStartY = Number(ev.clientY) || 0;
+        lpTarget = { surah: sNum, ayah: aNum };
+        if (quranReaderDom.scroll) quranReaderDom.scroll.classList.add('is-longpress-holding');
+        lpTimer = setTimeout(() => {
+          lpTimer = 0;
+          const picked = lpTarget;
+          lpTarget = null;
+          if (!picked || isAyahViewOpen()) return;
+          if (isAyahHiddenInHifz(picked.surah, picked.ayah)) {
+            if (quranReaderDom.scroll) quranReaderDom.scroll.classList.remove('is-longpress-holding');
+            return;
+          }
+          lpFired = true;
+          suppressQuranReaderTapFor(450);
+          if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
+            try { window.getSelection().removeAllRanges(); } catch (_) { /* ignore */ }
+          }
+          if (quranReaderDom.scroll) quranReaderDom.scroll.classList.remove('is-longpress-holding');
+          openAyahView(picked.surah, picked.ayah, captureQuranReaderSnapshot());
+        }, LONG_PRESS_MS);
+      });
+      quranReaderDom.ayahList.addEventListener('pointermove', (ev) => {
+        if (!lpTimer) return;
+        const dx = Math.abs((Number(ev.clientX) || 0) - lpStartX);
+        const dy = Math.abs((Number(ev.clientY) || 0) - lpStartY);
+        if (dx > MOVE_CANCEL_PX || dy > MOVE_CANCEL_PX) clearLp();
+      });
+      quranReaderDom.ayahList.addEventListener('pointerup', clearLp);
+      quranReaderDom.ayahList.addEventListener('pointercancel', clearLp);
+      quranReaderDom.ayahList.addEventListener('contextmenu', (ev) => {
+        if (lpTimer || lpFired) ev.preventDefault();
+      });
+      quranReaderDom.ayahList.addEventListener('click', (ev) => {
+        if (lpFired) {
+          lpFired = false;
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      }, true);
+      if (quranReaderDom.scroll) {
+        quranReaderDom.scroll.addEventListener('scroll', clearLp, { passive: true });
+      }
+    }
     if (quranReaderDom.headerSearch) quranReaderDom.headerSearch.addEventListener('click', openQuranSearchOverlay);
     if (quranReaderDom.searchClose) quranReaderDom.searchClose.addEventListener('click', closeQuranSearchOverlay);
     if (quranReaderDom.searchOverlay) {
@@ -236,9 +324,22 @@ function bindQuranReaderEvents() {
     if (quranReaderDom.hifzRevealWord) quranReaderDom.hifzRevealWord.addEventListener('click', revealNextQuranHifzWord);
     if (quranReaderDom.hifzPrevAyah) quranReaderDom.hifzPrevAyah.addEventListener('click', rewindPrevQuranHifzAyah);
     quranReaderDom.root.addEventListener('keydown', (event) => {
+      if (isAyahViewOpen()) {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          stepAyahView(1); // RTL: left arrow = next ayah
+          return;
+        }
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          stepAyahView(-1); // RTL: right arrow = previous ayah
+          return;
+        }
+      }
       if (event.key === 'Escape') {
         if (!isQuranOnlyMode && dom.languageOnboardingOverlay && !dom.languageOnboardingOverlay.classList.contains('hidden')) return;
         if (typeof event.stopPropagation === 'function') event.stopPropagation();
+        if (isAyahViewOpen()) { closeAyahView(); return; }
         if (isQuranHifzModePopoverOpen()) { closeQuranHifzModePopover(); return; }
         const customSelectPop = document.getElementById('customSelectPopover');
         if (customSelectPop && !customSelectPop.classList.contains('hidden')) { closeCustomSelectPopover(); return; }
@@ -519,6 +620,10 @@ function bootQuranOnlyMode() {
 
   if (typeof window !== 'undefined') {
     window.__onAndroidBack = () => {
+      if (isAyahViewOpen()) {
+        closeAyahView();
+        return 'closed';
+      }
       if (isQuranHifzModePopoverOpen()) {
         closeQuranHifzModePopover();
         return 'closed';
@@ -993,6 +1098,10 @@ function handleBackOrEscape({ fromAndroidBack = false } = {}) {
   if (dom.ibadahStatsOverlay && !dom.ibadahStatsOverlay.classList.contains('hidden')) { closeIbadahStats(); return 'closed'; }
   if (quranReaderDom.searchOverlay && !quranReaderDom.searchOverlay.classList.contains('hidden')) { closeQuranSearchOverlay(); return 'closed'; }
   if (quranReaderDom.root && !quranReaderDom.root.classList.contains('hidden')) {
+    if (isAyahViewOpen()) {
+      closeAyahView();
+      return 'closed';
+    }
     if (isQuranHifzHiddenMode()) {
       setQuranHifzHiddenMode(false);
       return 'closed';

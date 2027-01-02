@@ -70,6 +70,17 @@
       --nav-glass: rgba(255, 255, 255, 0.86);
       --nav-active-shadow: rgba(21, 116, 90, 0.16);
 
+      /* Mutashabihat semantic highlight tokens (dark-mode safe, no raw RGB neon) */
+      --mut-exact-bg: rgba(21, 116, 90, 0.11);
+      --mut-exact-line: rgba(21, 116, 90, 0.55);
+      --mut-exact-text: #0F5E48;
+      --mut-trap-bg: rgba(180, 120, 14, 0.13);
+      --mut-trap-line: rgba(180, 120, 14, 0.62);
+      --mut-trap-text: #7A4E00;
+      --mut-diff-bg: rgba(184, 66, 78, 0.12);
+      --mut-diff-line: rgba(184, 66, 78, 0.58);
+      --mut-diff-text: #8E2430;
+
       --shadow-xs: 0 1px 2px rgba(24, 48, 34, 0.035);
       --shadow-sm: 0 1px 3px rgba(24, 48, 34, 0.045), 0 1px 2px rgba(24, 48, 34, 0.025);
       --shadow-md: 0 4px 16px rgba(24, 48, 34, 0.055), 0 1px 3px rgba(24, 48, 34, 0.035);
@@ -115,6 +126,17 @@
       --scrim: rgba(0, 0, 0, 0.62);
       --nav-glass: rgba(23, 33, 27, 0.92);
       --nav-active-shadow: rgba(0, 0, 0, 0.3);
+
+      /* Mutashabihat semantic highlight tokens (dark mode) */
+      --mut-exact-bg: rgba(99, 198, 154, 0.14);
+      --mut-exact-line: rgba(99, 198, 154, 0.58);
+      --mut-exact-text: #8EE0B9;
+      --mut-trap-bg: rgba(240, 184, 72, 0.16);
+      --mut-trap-line: rgba(240, 184, 72, 0.65);
+      --mut-trap-text: #F6CF7A;
+      --mut-diff-bg: rgba(238, 122, 134, 0.16);
+      --mut-diff-line: rgba(238, 122, 134, 0.62);
+      --mut-diff-text: #F6A6AE;
       --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.14);
       --shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.16);
       --shadow-md: 0 5px 16px rgba(0, 0, 0, 0.2);

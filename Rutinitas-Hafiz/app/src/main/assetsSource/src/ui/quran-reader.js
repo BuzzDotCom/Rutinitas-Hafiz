@@ -12,6 +12,7 @@ import { dom, quranReaderDom } from './dom-refs.js';
 import { driveBottomNavVisual, syncBottomNavVisual } from './bottom-nav.js';
 import { closeCustomSelectPopover, syncCustomSelectTriggers } from './custom-select.js';
 import { closeSettingsDrawer, closePriorJuzPopover } from './settings-drawer.js';
+import { closeAyahView } from './quran-ayah-view.js';
 
 
 export let quranCurrentPage = 1;
@@ -2536,6 +2537,7 @@ export function bindQuranSwipeEvents() {
 }
 
 export function closeQuranReader(opts = {}) {
+  closeAyahView({ skipRestore: true });
   resetQuranSwipeState();
   clearQuranSwipeDomCache();
   setQuranLoadProgressVisible(false);
@@ -2663,4 +2665,57 @@ export function scheduleQuranScrollSync() {
       setQuranCurrentRef(nextRef);
     }
   }, 180);
+}
+
+export function suppressQuranReaderTapFor(ms = 350) {
+  quranSuppressTapUntilMs = Math.max(quranSuppressTapUntilMs, Date.now() + ms);
+}
+
+export function isAyahHiddenInHifz(surah, ayah) {
+  if (!quranHifzState.enabled) return false;
+  const key = `${Number(surah)}:${Number(ayah)}`;
+  const entry = quranCurrentPageAyahs.find((e) => e.key === key);
+  if (!entry) return false;
+  return getAyahEffectiveVisibleCount(entry) < entry.words.length;
+}
+
+export function captureQuranReaderSnapshot() {
+  return {
+    page: quranCurrentPage,
+    scrollTop: quranReaderDom.scroll ? (Number(quranReaderDom.scroll.scrollTop) || 0) : 0,
+    ref: { ...quranCurrentRef },
+    openBookRef: { ...quranOpenBookRef },
+    hifzEnabled: Boolean(quranHifzState.enabled),
+    hifzStyle: quranHifzState.style,
+    hifzMode: quranHifzState.mode,
+    hifzPage: quranHifzState.page,
+    revealedEntries: Array.from(quranHifzState.revealedMap.entries())
+  };
+}
+
+export function syncQuranHeaderChromeAfterAyahView() {
+  const pageAyahs = getAyahsOnPage(quranCurrentPage);
+  if (pageAyahs && pageAyahs.length > 0) {
+    syncQuranPageChrome(quranCurrentPage, pageAyahs, null);
+  }
+  syncQuranHifzUI();
+}
+
+export function restoreQuranReaderSnapshot(snap) {
+  if (!snap) return;
+  quranHifzState.enabled = Boolean(snap.hifzEnabled);
+  quranHifzState.style = normalizeHifzStyle(snap.hifzStyle);
+  quranHifzState.mode = normalizeHifzMode(snap.hifzMode);
+  quranHifzState.page = Number(snap.hifzPage) || snap.page || quranCurrentPage;
+  quranHifzState.revealedMap = new Map(Array.isArray(snap.revealedEntries) ? snap.revealedEntries : []);
+  if (snap.page && snap.page !== quranCurrentPage) {
+    renderQuranPage(snap.page, snap.ref || null);
+  } else {
+    quranOpenBookRef = snap.openBookRef ? { ...snap.openBookRef } : { ...quranOpenBookRef };
+    applyQuranHifzMask();
+    syncQuranHeaderChromeAfterAyahView();
+  }
+  if (quranReaderDom.scroll) {
+    quranReaderDom.scroll.scrollTop = Number(snap.scrollTop) || 0;
+  }
 }

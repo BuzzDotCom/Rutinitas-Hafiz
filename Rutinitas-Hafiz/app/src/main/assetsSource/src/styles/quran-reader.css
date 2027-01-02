@@ -1145,6 +1145,20 @@
 
     .quran-ayah-list.is-hifz-masked.is-hifz-blank-mode .quran-verse-marker:not(.is-hifz-marker-revealed) {
       color: transparent !important;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule.is-hifz-blank-mode .quran-verse-marker:not(.is-hifz-marker-revealed) {
+      border-radius: 0.24em;
+      background-color: var(--bg-hover);
+      box-shadow: inset 0 0 0 1px var(--border-hairline);
+    }
+
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule.is-hifz-blank-mode .quran-verse-marker.is-current:not(.is-hifz-marker-revealed),
+    .quran-ayah-list.is-hifz-masked.is-hifz-capsule.is-hifz-blank-mode .quran-mushaf-line.is-current-line .quran-verse-marker:not(.is-hifz-marker-revealed) {
+      background-color: var(--accent-border);
+      box-shadow: inset 0 0 0 1px var(--accent-soft);
     }
 
     /* Floating Hifz Mode Selector Popover (above reader & dock z-index, animated like custom select) */
@@ -1367,5 +1381,352 @@
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word:not(:disabled):active,
     html[data-theme="dark"].android-webview .quran-hifz-btn.is-reveal-word[data-tactile-pressed="1"]:not(:disabled) {
       box-shadow: 0 0 0 #378D66, inset 0 2px 4px rgba(11, 38, 25, 0.18);
+    }
+
+    /* Prevent native selection/callout while holding an ayah for long-press inspection */
+    .quran-reader-scroll.is-longpress-holding,
+    .quran-reader-scroll.is-longpress-holding .quran-word,
+    .quran-reader-scroll.is-longpress-holding .quran-verse-marker {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+
+    /* Single-ayah inspection view (swaps content area above navbar, fixed header reused) */
+    .quran-ayah-view {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.75rem 0.25rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .quran-ayah-content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .quran-ayah-wbw-card {
+      padding: 0.9rem 0.75rem;
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .quran-ayah-wbw-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      align-items: flex-start;
+      gap: 0.65rem 0.55rem;
+    }
+
+    .quran-ayah-wbw-tile {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.18rem;
+      padding: 0.2rem 0.28rem 0.28rem;
+      max-width: 100%;
+    }
+
+    .quran-ayah-wbw-tile.is-mut-word .quran-ayah-wbw-ar {
+      border-bottom: 1.5px dotted var(--accent);
+      padding-bottom: 0.08rem;
+    }
+
+    .quran-ayah-wbw-tile.is-marker {
+      justify-content: center;
+      padding-top: 0.26rem;
+    }
+
+    .quran-ayah-wbw-ar {
+      font-family: "UthmanicHafs", "Noto Naskh Arabic", "Noto Naskh Arabic UI", serif;
+      font-size: 1.58rem;
+      line-height: 1.7;
+      color: var(--text-primary);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .quran-ayah-wbw-gloss {
+      font-family: var(--font-sans);
+      font-size: 0.69rem;
+      line-height: 1.25;
+      color: var(--text-muted);
+      max-width: 8.5rem;
+      overflow-wrap: anywhere;
+    }
+
+    .quran-ayah-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .quran-ayah-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 0.15rem;
+    }
+
+    .quran-ayah-tr-text {
+      padding: 0.78rem 0.85rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      line-height: 1.62;
+      color: var(--text-primary);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .quran-ayah-fn-ref {
+      font-size: 0.68em;
+      font-weight: 700;
+      color: var(--accent-text);
+      margin: 0 0.08em;
+    }
+
+    .quran-ayah-fn-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.15rem 0.35rem 0;
+    }
+
+    .quran-ayah-fn-item {
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .quran-ayah-fn-num {
+      font-weight: 700;
+      color: var(--accent-text);
+    }
+
+    .quran-ayah-mut-empty {
+      padding: 0.7rem 0.85rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .quran-mut-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .quran-mut-legend-chip {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      border-bottom: 1.5px solid transparent;
+    }
+
+    .quran-mut-legend-chip.is-exact {
+      background-color: var(--mut-exact-bg);
+      color: var(--mut-exact-text);
+      border-bottom-color: var(--mut-exact-line);
+    }
+
+    .quran-mut-legend-chip.is-trap {
+      background-color: var(--mut-trap-bg);
+      color: var(--mut-trap-text);
+      border-bottom-color: var(--mut-trap-line);
+    }
+
+    .quran-mut-legend-chip.is-diff {
+      background-color: var(--mut-diff-bg);
+      color: var(--mut-diff-text);
+      border-bottom-color: var(--mut-diff-line);
+    }
+
+    .quran-mut-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+      padding: 0.7rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .quran-mut-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .quran-mut-group-ref {
+      font-family: "UthmanicHafs", "Noto Naskh Arabic", serif;
+      font-size: 1.25rem;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+
+    .quran-mut-group-count {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--accent-text);
+      background-color: var(--accent-soft);
+      padding: 0.16rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    .quran-mut-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .quran-mut-row-btn {
+      width: 100%;
+      text-align: left;
+      padding: 0.55rem 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+      touch-action: manipulation;
+    }
+
+    .quran-mut-row-btn:active {
+      background-color: var(--bg-press);
+    }
+
+    .quran-mut-row-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .quran-mut-row-loc {
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .quran-mut-same-badge {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--accent-text);
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 999px;
+      padding: 0.06rem 0.38rem;
+    }
+
+    .quran-mut-row-pg {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-muted);
+    }
+
+    .quran-mut-snippet {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.22rem 0.28rem;
+      font-family: "UthmanicHafs", "Noto Naskh Arabic", serif;
+      font-size: 1.28rem;
+      line-height: 1.65;
+    }
+
+    .quran-mut-tok {
+      padding: 0.02rem 0.24rem;
+      border-radius: 0.3rem;
+      border-bottom: 2px solid transparent;
+    }
+
+    .quran-mut-tok.is-context {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .quran-mut-tok.is-exact {
+      background-color: var(--mut-exact-bg);
+      border-bottom-color: var(--mut-exact-line);
+      color: var(--mut-exact-text);
+    }
+
+    .quran-mut-tok.is-trap {
+      background-color: var(--mut-trap-bg);
+      border-bottom-color: var(--mut-trap-line);
+      color: var(--mut-trap-text);
+      font-weight: 600;
+    }
+
+    .quran-mut-tok.is-diff {
+      background-color: var(--mut-diff-bg);
+      border-bottom-color: var(--mut-diff-line);
+      color: var(--mut-diff-text);
+      font-weight: 600;
+    }
+
+    .quran-mut-expanded {
+      padding: 0.55rem 0.65rem 0.65rem;
+      border-top: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .quran-mut-full-ar {
+      font-family: "UthmanicHafs", "Noto Naskh Arabic", serif;
+      font-size: 1.32rem;
+      line-height: 1.78;
+      color: var(--text-primary);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .quran-mut-full-word.is-in-phrase {
+      background-color: var(--accent-soft);
+      border-radius: 0.22em;
+      padding: 0 0.1em;
+    }
+
+    .quran-mut-jump-btn {
+      align-self: flex-start;
+      height: 36px;
+      padding: 0 0.7rem;
+      font-size: 0.74rem;
+    }
+
+    .quran-credits-detail {
+      margin-top: 0.25rem;
+      font-size: 0.68rem;
+      line-height: 1.4;
+      color: var(--text-muted);
+      text-align: center;
     }
 

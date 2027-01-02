@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -553,6 +554,19 @@ fun SystemScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         modifier = Modifier.clickable { host.onOpenUrl("https://qul.tarteel.ai/") }
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "Translations: Kemenag RI & Saheeh International (QuranEnc) · WBW: QUL (permission required) · Mutashabihat ul Quran: QUL (CC BY 4.0)"
+                        } else {
+                            "Terjemahan: Kemenag RI & Saheeh International (QuranEnc) · Kata-per-kata: QUL (izin khusus) · Mutasyabihat ul Quran: QUL (CC BY 4.0)"
+                        },
+                        color = palette.textMuted,
+                        fontFamily = fonts.sans,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
             }

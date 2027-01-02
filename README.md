@@ -275,6 +275,14 @@ app/src/main/
 └── res/                     # Android resources
 ```
 
+### 🙏 Attribution & QUL Data Licences
+Data sourced from the [Quranic Universal Library (QUL)](https://qul.tarteel.ai/):
+- **Mushaf Layout & Script:** KFGQPC V2 (1421H print)
+- **Indonesian Translation:** Indonesian Islamic Affairs Ministry (Kemenag RI) — *QuranEnc terms* (`https://quranenc.com/en/home#transes`)
+- **English Translation:** Saheeh International — *QuranEnc terms* (`https://quranenc.com/en/home#transes`)
+- **Word-by-Word Translations (ID & EN):** QUL — *Permission required* (see `Rutinitas-Hafiz/qul/README.md`)
+- **Mutashabihat ul Quran:** QUL — *CC BY 4.0* (`https://creativecommons.org/licenses/by/4.0/`)
+
 ### 🤝 Contributing
 1. Fork the repository and create a focused feature branch.
 2. Keep Quran, scheduling, and storage behavior consistent across Indonesian and English interfaces.
